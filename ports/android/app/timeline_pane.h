@@ -46,15 +46,14 @@ public:
         m_requestedMeasure = index;
     }
 
-    void sync(std::optional<int> selection, std::optional<int> playback, bool follow)
+    void sync(std::optional<TimelineSelection> selection, std::optional<int> playback, bool follow)
     {
-        const auto selected = selection ? m_data.measureAtTick(*selection) : std::nullopt;
         const auto playing = playback ? m_data.measureAtTick(*playback) : std::nullopt;
-        if (selected != m_scoreSelection) {
-            m_scoreSelection = selected;
-            m_selected = selected;
-            if (follow && selected && !playing) {
-                m_requestedMeasure = selected;
+        if (selection != m_scoreSelection) {
+            m_scoreSelection = selection;
+            m_selected.reset();
+            if (follow && selection && !playing && !m_requestedMeasure) {
+                m_requestedMeasure = m_data.measureAtTick(selection->firstTick);
             }
         }
         if (playing != m_playing) {
@@ -64,6 +63,25 @@ public:
             }
         }
     }
+
+    std::optional<TimelineCell> cellAt(const PointF& point) const
+    {
+        if (!m_hitGrid.isValid() || !m_hitGrid.contains(point)) {
+            return {};
+        }
+        const auto column = static_cast<size_t>((point.x() - m_hitGrid.left() + m_scroll.x()) / columnWidth);
+        if (column >= m_data.measures.size()) {
+            return {};
+        }
+        if (m_marksVisible || point.y() < m_rowsTop) {
+            return TimelineCell { column, std::nullopt };
+        }
+        const auto row = static_cast<size_t>((point.y() - m_rowsTop + m_scroll.y()) / rowHeight);
+        return row < m_data.tracks.size() ? std::optional(TimelineCell { column, row }) : std::nullopt;
+    }
+
+    bool selecting() const { return m_selecting; }
+    void toggleSelecting() { m_selecting = !m_selecting; }
 
     void toggleMarks()
     {
@@ -82,6 +100,7 @@ public:
     void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel)
     {
         using namespace draw;
+        m_hitGrid = {};
         if (!panel.isValid()) {
             return;
         }
@@ -111,8 +130,11 @@ public:
         painter.fillRect(panel, Color("#F5F5F6"));
         painter.fillRect(heading, Color("#E6E9ED"));
         painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), separator);
-        textButton(painter, buttons, RectF(panel.left() + 3., panel.top(), trackWidth - 6., headerHeight),
+        const double half = trackWidth / 2.;
+        textButton(painter, buttons, RectF(panel.left() + 1., panel.top(), half - 2., headerHeight),
                    m_marksVisible ? u"Parts" : u"Marks", Action::TimelineMetadata, 0, m_marksVisible);
+        textButton(painter, buttons, RectF(panel.left() + half + 1., panel.top(), half - 2., headerHeight),
+                   u"Range", Action::TimelineSelect, 0, m_selecting);
 
         const auto firstRow = static_cast<size_t>(m_scroll.y() / rowHeight);
         const auto lastRow = std::min(rowCount(), static_cast<size_t>(std::ceil((m_scroll.y() + m_rowsHeight) / rowHeight)));
@@ -137,15 +159,31 @@ public:
         }
 
         const RectF grid(gridLeft, panel.top(), m_gridWidth, panel.height());
+        m_hitGrid = grid;
+        m_rowsTop = heading.bottom();
+        const auto firstSelected = m_scoreSelection ? m_data.measureAtTick(m_scoreSelection->firstTick) : std::nullopt;
+        const auto lastSelected = m_scoreSelection ? m_data.measureAtTick(m_scoreSelection->lastTick) : std::nullopt;
         painter.save();
         painter.setClipRect(grid);
         for (size_t column = firstColumn; column < lastColumn; ++column) {
             const auto& measure = m_data.measures[column];
             const double left = gridLeft + column * columnWidth - m_scroll.x();
             const RectF header(left, panel.top(), columnWidth, headerHeight);
-            const bool selected = m_selected == column;
-            if (selected) {
+            const bool selected = firstSelected && lastSelected && column >= *firstSelected && column <= *lastSelected;
+            if (m_selected == column || (selected && m_marksVisible)) {
                 painter.fillRect(RectF(left, panel.top() + 1., columnWidth, panel.height() - 1.), Color("#BCD9F3"));
+            } else if (selected) {
+                painter.fillRect(header, Color("#BCD9F3"));
+                for (size_t row = firstRow; row < lastRow; ++row) {
+                    const auto& part = m_data.tracks[row];
+                    if (part.firstStaff < m_scoreSelection->endStaff && part.endStaff > m_scoreSelection->firstStaff) {
+                        const double top = std::max(heading.bottom(), rowTop(row));
+                        const double bottom = std::min(panel.bottom(), rowTop(row) + rowHeight);
+                        if (bottom > top) {
+                            painter.fillRect(RectF(left, top, columnWidth, bottom - top), Color("#BCD9F3"));
+                        }
+                    }
+                }
             }
             painter.fillRect(RectF(left, panel.top(), 1., panel.height()), separator);
             if (m_playing == column) {
@@ -209,9 +247,12 @@ private:
     PointF m_scroll;
     double m_gridWidth = 0.;
     double m_rowsHeight = 0.;
+    RectF m_hitGrid;
+    double m_rowsTop = 0.;
     bool m_marksVisible = false;
+    bool m_selecting = false;
     std::optional<size_t> m_selected;
-    std::optional<size_t> m_scoreSelection;
+    std::optional<TimelineSelection> m_scoreSelection;
     std::optional<size_t> m_playing;
     std::optional<size_t> m_requestedMeasure;
     std::optional<uint64_t> m_revision;

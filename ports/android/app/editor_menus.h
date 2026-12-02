@@ -7,9 +7,10 @@
 
 #include "editor_controls.h"
 #include "workspace_layout.h"
+#include "score_session.h"
 
 namespace muse::android {
-enum class EditorMenu { None, File, Edit, View, Add, Format, Tools, Help };
+enum class EditorMenu { None, File, Edit, View, Add, Format, Tools, Plugins, Help };
 
 struct EditorMenuTab {
     EditorMenu menu;
@@ -25,17 +26,21 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Add, u"Add", 46., 'A' },
     { EditorMenu::Format, u"Format", 59., 'O' },
     { EditorMenu::Tools, u"Tools", 50., 'T' },
+    { EditorMenu::Plugins, u"Plugins", 61., 'P' },
     { EditorMenu::Help, u"Help", 45., 'H' }
 });
 
 struct EditorMenuState {
     bool canCreateScore = false;
     bool scoreOpen = false;
+    bool libraryScoreOpen = false;
     bool scoreVisible = false;
     bool partOpen = false;
     bool canUndo = false;
     bool canRedo = false;
     bool hasSelection = false;
+    bool hasClipboard = false;
+    bool canSelectSection = false;
     bool hasSelectedNote = false;
     bool canAddInstruments = false;
     bool canStretchMeasure = false;
@@ -48,10 +53,16 @@ struct EditorMenuState {
     bool navigator = false;
     bool timeline = false;
     bool playing = false;
+    bool playbackActive = false;
+    bool transport = false;
+    bool followPlayback = true;
     bool showInvisible = false;
     bool showUnprintable = false;
     bool noteToolbar = true;
-    WorkspaceProfile workspace = WorkspaceProfile::Editing;
+    size_t workspace = 0;
+    bool floatSidebar = false;
+    bool floatProperties = false;
+    bool colorNotesEnabled = true;
 };
 
 struct EditorMenuChoice {
@@ -73,7 +84,12 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     case EditorMenu::File:
         return {
             { u"New Score…", Action::NewScore, state.canCreateScore, u"Ctrl+N" },
+            { u"Open from Downloads…", Action::OpenDownloads, state.canCreateScore },
             { u"Open Recent…", Action::HomeRecent, state.canCreateScore },
+            { u"Score Library…", Action::HomeLibrary, state.canCreateScore },
+            { u"Save to Library", Action::LibrarySave, state.scoreOpen },
+            { u"Remove from Library…", Action::LibraryRemove, state.libraryScoreOpen },
+            { u"Close Score", Action::CloseScore, state.scoreOpen, u"Ctrl+W" },
             { u"Save a Copy…", Action::Save, state.scoreOpen, u"Ctrl+S" },
             { u"Export…", Action::Export, state.scoreOpen },
             { u"Export Part as MSCZ…", Action::PartExport, state.partOpen },
@@ -83,6 +99,14 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Undo", Action::Undo, state.scoreVisible && state.canUndo, u"Ctrl+Z" },
             { u"Redo", Action::Redo, state.scoreVisible && state.canRedo, u"Ctrl+Shift+Z" },
+            { u"Cut", Action::Cut, selection, u"Ctrl+X" },
+            { u"Copy", Action::Copy, selection, u"Ctrl+C" },
+            { u"Paste", Action::Paste, selection && state.hasClipboard, u"Ctrl+V" },
+            { u"Paste at Half Duration", Action::Paste, selection && state.hasClipboard, u"", false, -1 },
+            { u"Paste at Double Duration", Action::Paste, selection && state.hasClipboard, u"", false, 1 },
+            { u"Select All", Action::SelectAll, state.scoreVisible, u"Ctrl+A" },
+            { u"Select Section", Action::SelectSection, state.scoreVisible && state.canSelectSection },
+            { u"Clear Selection", Action::ClearSelection, selection },
             { u"Delete", Action::Delete, selection, u"Delete" },
             { u"Go to Measure…", Action::GoToMeasure, state.scoreVisible, u"Ctrl+F" },
         };
@@ -94,16 +118,22 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Navigator", Action::Pages, state.scoreVisible, u"", state.navigator },
             { u"Timeline", Action::Timeline, state.scoreVisible, u"F12", state.timeline },
             { u"Mixer", Action::Mixer, state.scoreVisible, u"F10", state.mixer },
+            { u"Playback Controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport },
+            { u"Follow Playback", Action::PlaybackFollow, state.scoreVisible, u"", state.followPlayback },
             { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
             { u"Zoom…", Action::ZoomOptions, state.scoreVisible },
             { u"Show Invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },
             { u"Show Unprintable", Action::ShowUnprintable, state.scoreVisible, u"", state.showUnprintable },
             { u"Note Input Toolbar", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
+            { u"Customize Note Input Toolbar…", Action::CustomizeToolbar, state.scoreVisible },
             { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
-            { u"Workspace: Editing", Action::Workspace, state.scoreVisible, u"", state.workspace == WorkspaceProfile::Editing,
+            { u"Workspace: Editing", Action::Workspace, state.scoreVisible, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Editing),
               static_cast<int>(WorkspaceProfile::Editing) },
-            { u"Workspace: Review", Action::Workspace, state.scoreVisible, u"", state.workspace == WorkspaceProfile::Review,
+            { u"Workspace: Review", Action::Workspace, state.scoreVisible, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Review),
               static_cast<int>(WorkspaceProfile::Review) },
+            { u"Workspaces…", Action::WorkspaceList, state.scoreVisible },
+            { u"Float Navigator / Palettes / Instruments", Action::FloatSidebar, state.scoreVisible, u"", state.floatSidebar },
+            { u"Float Properties", Action::FloatProperties, state.scoreVisible && state.properties, u"", state.floatProperties },
             { u"Restore Default Layout", Action::ResetWorkspace, state.scoreVisible },
         };
     case EditorMenu::Add:
@@ -119,17 +149,39 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Increase Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canStretchMeasure, u"}", false, 1 },
             { u"Decrease Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canStretchMeasure, u"{", false, -1 },
             { u"Reset Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canResetMeasureStretch },
+            { u"Reset Beams", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::ResetBeams) },
+            { u"Reset Text Style Overrides", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::ResetTextOverrides) },
         };
     case EditorMenu::Tools:
         return {
             { u"Raise Pitch by a Semitone", Action::PitchUp, note, u"↑" },
             { u"Lower Pitch by a Semitone", Action::PitchDown, note, u"↓" },
             { u"Flip Direction", Action::Flip, selection, u"X" },
-            { state.playing ? u"Stop Playback" : u"Start Playback", Action::Play, state.scoreVisible, u"Space" },
+            { u"Swap Voices 1 and 2", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 1 },
+            { u"Swap Voices 1 and 3", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 2 },
+            { u"Swap Voices 1 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 3 },
+            { u"Swap Voices 2 and 3", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 6 },
+            { u"Swap Voices 2 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 7 },
+            { u"Swap Voices 3 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 11 },
+            { u"Fill with Slashes", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::FillSlashes) },
+            { u"Toggle Rhythmic Slash Notation", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::SlashRhythm) },
+            { u"Regroup Rhythms", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RegroupRhythms) },
+            { u"Optimize Enharmonic Spelling", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::SpellPitches) },
+            { u"Resequence Rehearsal Marks", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::ResequenceRehearsalMarks) },
+            { u"Remove Empty Trailing Measures", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RemoveEmptyTail) },
+            { state.playing ? u"Pause" : state.playbackActive ? u"Resume" : u"Start Playback", Action::Play, state.scoreVisible, u"Space" },
+            { u"Play from Selection", Action::PlayFromSelection, selection, u"Shift+Space" },
+            { u"Stop Playback", Action::PlaybackStop, state.playbackActive, u"Ctrl+Space" },
+        };
+    case EditorMenu::Plugins:
+        return {
+            { u"Manage Built-in Extensions…", Action::PluginManager },
+            { u"Color Notes", Action::PluginColorNotes, state.scoreVisible && state.colorNotesEnabled },
         };
     case EditorMenu::Help:
         return {
             { u"Getting Started", Action::HomeHelp, true, u"F1" },
+            { u"MuseScore Studio Handbook", Action::Handbook },
         };
     }
     return {};

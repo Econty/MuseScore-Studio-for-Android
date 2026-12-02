@@ -39,6 +39,7 @@ struct ScorePlayback {
     std::vector<PlaybackChannel> channels;
     std::vector<PlaybackEvent> events;
     std::vector<uint64_t> trackIds;
+    double durationSeconds = 0.;
 };
 
 struct MixerTrackSettings {

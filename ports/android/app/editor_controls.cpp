@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "editor_controls.h"
 
+#include <algorithm>
 #include <array>
 
 #include "draw/types/fontstypes.h"
@@ -36,6 +37,7 @@ constexpr double separatorWidth = 11.;
 
 struct ToolbarItem {
     Icon icon;
+    const char16_t* name = u"";
     Action action = Action::Pad;
     int argument = 0;
     DurationType duration = DurationType::V_INVALID;
@@ -43,42 +45,66 @@ struct ToolbarItem {
 
 constexpr ToolbarItem separator { Icon::NONE };
 constexpr auto items = std::to_array<ToolbarItem>({
-    { Icon::EDIT, Action::NoteInput, int(NoteEntryMethod::BY_NOTE_NAME) },
-    { Icon::DURATION_CURSOR, Action::NoteInput, int(NoteEntryMethod::BY_DURATION) },
+    { Icon::EDIT, u"By note name", Action::NoteInput, int(NoteEntryMethod::BY_NOTE_NAME) },
+    { Icon::DURATION_CURSOR, u"By duration", Action::NoteInput, int(NoteEntryMethod::BY_DURATION) },
     separator,
-    { Icon::NOTE_64TH, Action::Pad, int(Pad::NOTE64), DurationType::V_64TH },
-    { Icon::NOTE_32ND, Action::Pad, int(Pad::NOTE32), DurationType::V_32ND },
-    { Icon::NOTE_16TH, Action::Pad, int(Pad::NOTE16), DurationType::V_16TH },
-    { Icon::NOTE_8TH, Action::Pad, int(Pad::NOTE8), DurationType::V_EIGHTH },
-    { Icon::NOTE_QUARTER, Action::Pad, int(Pad::NOTE4), DurationType::V_QUARTER },
-    { Icon::NOTE_HALF, Action::Pad, int(Pad::NOTE2), DurationType::V_HALF },
-    { Icon::NOTE_WHOLE, Action::Pad, int(Pad::NOTE1), DurationType::V_WHOLE },
+    { Icon::NOTE_64TH, u"64th note", Action::Pad, int(Pad::NOTE64), DurationType::V_64TH },
+    { Icon::NOTE_32ND, u"32nd note", Action::Pad, int(Pad::NOTE32), DurationType::V_32ND },
+    { Icon::NOTE_16TH, u"16th note", Action::Pad, int(Pad::NOTE16), DurationType::V_16TH },
+    { Icon::NOTE_8TH, u"Eighth note", Action::Pad, int(Pad::NOTE8), DurationType::V_EIGHTH },
+    { Icon::NOTE_QUARTER, u"Quarter note", Action::Pad, int(Pad::NOTE4), DurationType::V_QUARTER },
+    { Icon::NOTE_HALF, u"Half note", Action::Pad, int(Pad::NOTE2), DurationType::V_HALF },
+    { Icon::NOTE_WHOLE, u"Whole note", Action::Pad, int(Pad::NOTE1), DurationType::V_WHOLE },
     separator,
-    { Icon::NOTE_DOTTED, Action::Pad, int(Pad::DOT) },
-    { Icon::REST, Action::Pad, int(Pad::REST) },
+    { Icon::NOTE_DOTTED, u"Dot", Action::Pad, int(Pad::DOT) },
+    { Icon::REST, u"Rest", Action::Pad, int(Pad::REST) },
     separator,
-    { Icon::FLAT_DOUBLE, Action::Accidental, int(AccidentalType::FLAT2) },
-    { Icon::FLAT, Action::Accidental, int(AccidentalType::FLAT) },
-    { Icon::NATURAL, Action::Accidental, int(AccidentalType::NATURAL) },
-    { Icon::SHARP, Action::Accidental, int(AccidentalType::SHARP) },
-    { Icon::SHARP_DOUBLE, Action::Accidental, int(AccidentalType::SHARP2) },
+    { Icon::FLAT_DOUBLE, u"Double flat", Action::Accidental, int(AccidentalType::FLAT2) },
+    { Icon::FLAT, u"Flat", Action::Accidental, int(AccidentalType::FLAT) },
+    { Icon::NATURAL, u"Natural", Action::Accidental, int(AccidentalType::NATURAL) },
+    { Icon::SHARP, u"Sharp", Action::Accidental, int(AccidentalType::SHARP) },
+    { Icon::SHARP_DOUBLE, u"Double sharp", Action::Accidental, int(AccidentalType::SHARP2) },
     separator,
-    { Icon::NOTE_TIE, Action::Tie },
-    { Icon::NOTE_SLUR, Action::Slur },
+    { Icon::NOTE_TIE, u"Tie", Action::Tie },
+    { Icon::NOTE_SLUR, u"Slur", Action::Slur },
     separator,
-    { Icon::MARCATO, Action::Articulation, int(SymId::articMarcatoAbove) },
-    { Icon::ACCENT, Action::Articulation, int(SymId::articAccentAbove) },
-    { Icon::TENUTO, Action::Articulation, int(SymId::articTenutoAbove) },
-    { Icon::STACCATO, Action::Articulation, int(SymId::articStaccatoAbove) },
+    { Icon::MARCATO, u"Marcato", Action::Articulation, int(SymId::articMarcatoAbove) },
+    { Icon::ACCENT, u"Accent", Action::Articulation, int(SymId::articAccentAbove) },
+    { Icon::TENUTO, u"Tenuto", Action::Articulation, int(SymId::articTenutoAbove) },
+    { Icon::STACCATO, u"Staccato", Action::Articulation, int(SymId::articStaccatoAbove) },
     separator,
-    { Icon::NOTE_TUPLET, Action::Triplet },
-    { Icon::NOTE_FLIP, Action::Flip },
+    { Icon::NOTE_TUPLET, u"Triplet", Action::Triplet },
+    { Icon::NOTE_FLIP, u"Flip", Action::Flip },
     separator,
-    { Icon::VOICE_1, Action::Voice, 0 },
-    { Icon::VOICE_2, Action::Voice, 1 },
-    { Icon::VOICE_3, Action::Voice, 2 },
-    { Icon::VOICE_4, Action::Voice, 3 },
+    { Icon::VOICE_1, u"Voice 1", Action::Voice, 0 },
+    { Icon::VOICE_2, u"Voice 2", Action::Voice, 1 },
+    { Icon::VOICE_3, u"Voice 3", Action::Voice, 2 },
+    { Icon::VOICE_4, u"Voice 4", Action::Voice, 3 },
 });
+
+// Indices are persisted with the workspace. Append new entries to keep existing indices stable.
+static_assert(items.size() <= 64);
+constexpr uint64_t toolbarBit(size_t index) { return uint64_t{1} << index; }
+
+template<typename Draw>
+void forVisibleToolbarItem(uint64_t visible, Draw&& draw)
+{
+    bool started = false;
+    bool separatorPending = false;
+    for (size_t index = 0; index < items.size(); ++index) {
+        const auto& item = items[index];
+        if (item.icon == Icon::NONE) {
+            separatorPending = started;
+        } else if (visible & toolbarBit(index)) {
+            if (separatorPending) {
+                draw(separator);
+                separatorPending = false;
+            }
+            draw(item);
+            started = true;
+        }
+    }
+}
 
 bool checked(const ToolbarItem& item, const InputState& input)
 {
@@ -130,17 +156,91 @@ void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const Rect
     }
 }
 
-double noteInputToolbarWidth()
+double noteInputToolbarWidth(uint64_t visible)
 {
     double width = 8.;
-    for (const ToolbarItem& item : items) {
+    forVisibleToolbarItem(visible, [&](const ToolbarItem& item) {
         width += item.icon == Icon::NONE ? separatorWidth : buttonWidth;
-    }
+    });
     return width;
 }
 
+uint64_t toggleNoteToolbarItem(uint64_t visible, int index)
+{
+    if (index < 0 || static_cast<size_t>(index) >= items.size() || items[index].icon == Icon::NONE) {
+        return visible;
+    }
+    return visible ^ toolbarBit(static_cast<size_t>(index));
+}
+
+int adjacentNoteToolbarItem(int index, int direction)
+{
+    const int step = direction < 0 ? -1 : 1;
+    for (int next = index + step; next >= 0 && next < static_cast<int>(items.size()); next += step) {
+        if (items[next].icon != Icon::NONE) {
+            return next;
+        }
+    }
+    return index;
+}
+
+RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                             uint64_t visible, double& scroll, int focused, bool revealFocus)
+{
+    painter.fillRect(screen, Color(17, 17, 50, 85));
+    buttons.clear();
+    buttons.push_back({ screen, Action::BlockInput });
+    const double width = std::min(470., screen.width() - 16.);
+    const double height = std::min(385., screen.height() - 16.);
+    const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
+    painter.fillRect(panel, Color("#F5F5F6"));
+    label(painter, RectF(panel.left() + 12., panel.top() + 4., width - 24., 30.), u"Customize note input toolbar", 17, Color("#111132"));
+    const RectF list = panel.adjusted(7., 40., -7., -44.);
+    if (list.isValid()) {
+        constexpr double rowHeight = 34.;
+        const int columns = width >= 320. ? 2 : 1;
+        const auto count = std::count_if(items.begin(), items.end(), [](const auto& item) { return item.icon != Icon::NONE; });
+        const double total = ((count + columns - 1) / columns) * rowHeight;
+        if (revealFocus && focused >= 0 && focused < static_cast<int>(items.size())) {
+            const auto previous = std::count_if(items.begin(), items.begin() + focused,
+                                                [](const auto& item) { return item.icon != Icon::NONE; });
+            const double top = (previous / columns) * rowHeight;
+            if (top < scroll) {
+                scroll = top;
+            } else if (top + rowHeight > scroll + list.height()) {
+                scroll = top + rowHeight - list.height();
+            }
+        }
+        scroll = std::clamp(scroll, 0., std::max(0., total - list.height()));
+        painter.save();
+        painter.setClipRect(list);
+        const double colWidth = list.width() / columns;
+        int row = 0;
+        for (size_t index = 0; index < items.size(); ++index) {
+            const auto& item = items[index];
+            if (item.icon == Icon::NONE) {
+                continue;
+            }
+            const RectF bounds(list.left() + (row % columns) * colWidth, list.top() + (row / columns) * rowHeight - scroll,
+                               colWidth - 2., rowHeight - 2.);
+            textButton(painter, buttons, bounds, String(visible & toolbarBit(index) ? u"✓  " : u"     ") + item.name,
+                       Action::ToolbarToggle, static_cast<int>(index), (visible & toolbarBit(index)) != 0, true, true, list);
+            if (focused == static_cast<int>(index) && bounds.intersects(list)) {
+                painter.fillRect(RectF(bounds.left(), bounds.bottom() - 2., bounds.width(), 2.), Color("#0065BF"));
+            }
+            ++row;
+        }
+        painter.restore();
+    }
+    textButton(painter, buttons, RectF(panel.left() + 8., panel.bottom() - 36., 95., 30.), u"Reset",
+               Action::ToolbarDefaults);
+    textButton(painter, buttons, RectF(panel.right() - 82., panel.bottom() - 36., 74., 30.), u"Done",
+               Action::ToolbarClose, 0, true);
+    return list;
+}
+
 void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, const ScoreSession& score,
-                          const RectF& bounds, double scroll)
+                          const RectF& bounds, double scroll, uint64_t visible)
 {
     painter.fillRect(bounds, Color("#F5F5F6"));
     painter.fillRect(RectF(bounds.left(), bounds.bottom() - 1., bounds.width(), 1.), Color("#CED1D4"));
@@ -153,11 +253,11 @@ void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, 
     const bool entry = input && input->noteEntryMode();
     const bool hasSelection = score.hasSelection();
     double x = bounds.left() + 4. - scroll;
-    for (const ToolbarItem& item : items) {
+    forVisibleToolbarItem(visible, [&](const ToolbarItem& item) {
         if (item.icon == Icon::NONE) {
             painter.fillRect(RectF(x + (separatorWidth - 1.) / 2., bounds.top() + 8., 1., bounds.height() - 16.), Color("#CED1D4"));
             x += separatorWidth;
-            continue;
+            return;
         }
         const RectF button(x, bounds.top() + 3., buttonWidth, bounds.height() - 7.);
         if (button.intersects(bounds)) {
@@ -167,7 +267,7 @@ void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, 
                        input && checked(item, *input), input && (!needsSelection || hasSelection || entry), bounds);
         }
         x += buttonWidth;
-    }
+    });
     painter.restore();
 }
 }

@@ -2,6 +2,7 @@
 #include "score_session.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -14,11 +15,13 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/notedot.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/slur.h"
+#include "engraving/dom/sig.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stringdata.h"
 #include "engraving/dom/system.h"
@@ -27,6 +30,7 @@
 #include "engraving/dom/utils.h"
 #include "engraving/editing/editdata.h"
 #include "engraving/editing/undo.h"
+#include "engraving/infrastructure/imimedata.h"
 
 namespace muse::android {
 using namespace mu::engraving;
@@ -124,6 +128,181 @@ void ScoreSession::markSaved(const ByteArray& archive)
 bool ScoreSession::hasSelection() const
 {
     return m_score && !m_score->selection().isNone();
+}
+
+namespace {
+class ScoreClipboard final : public IMimeData
+{
+public:
+    ScoreClipboard(const std::string& type, const ByteArray& contents) : m_type(type), m_contents(contents) {}
+    std::vector<std::string> formats() const override { return { m_type }; }
+    bool hasFormat(const std::string& mimeType) const override { return mimeType == m_type; }
+    ByteArray data(const std::string& mimeType) const override { return hasFormat(mimeType) ? m_contents : ByteArray(); }
+    bool hasImage() const override { return false; }
+    std::shared_ptr<draw::Pixmap> imageData() const override { return {}; }
+
+private:
+    const std::string& m_type;
+    const ByteArray& m_contents;
+};
+}
+
+void ScoreSession::selectAll()
+{
+    if (m_score && !m_score->selection().isLocked()) {
+        m_score->cmdSelectAll();
+        ++m_paintRevision;
+    }
+}
+
+bool ScoreSession::canSelectSection() const
+{
+    return m_score && m_score->selection().isRange() && m_score->selection().startSegment();
+}
+
+void ScoreSession::selectSection()
+{
+    if (canSelectSection() && !m_score->selection().isLocked()) {
+        m_score->cmdSelectSection();
+        m_score->selection().updateSelectedElements();
+        ++m_paintRevision;
+    }
+}
+
+void ScoreSession::clearSelection()
+{
+    if (hasSelection() && !m_score->selection().isLocked()) {
+        m_score->deselectAll();
+        ++m_paintRevision;
+    }
+}
+
+bool ScoreSession::copySelection()
+{
+    if (!hasSelection()) {
+        return false;
+    }
+    const auto& selection = m_score->selection();
+    if (!selection.canCopy()) {
+        return false;
+    }
+    auto contents = selection.mimeData();
+    auto type = selection.mimeType().toStdString();
+    if (contents.empty() || type.empty()) {
+        return false;
+    }
+    m_clipboardContents = std::move(contents);
+    m_clipboardType = std::move(type);
+    return true;
+}
+
+bool ScoreSession::cutSelection()
+{
+    if (!m_score || m_score->readOnly() || !copySelection()) {
+        return false;
+    }
+    deleteSelection();
+    return true;
+}
+
+bool ScoreSession::pasteSelection(int durationPower)
+{
+    if (!m_score || m_score->readOnly() || !hasClipboard() || !hasSelection() || durationPower < -1 || durationPower > 1) {
+        return false;
+    }
+    const ScoreClipboard clipboard(m_clipboardType, m_clipboardContents);
+    const Fraction scale(durationPower > 0 ? 2 : 1, durationPower < 0 ? 2 : 1);
+    m_score->startCmd(TranslatableString::untranslatable("Paste"));
+    const bool pasted = m_score->cmdPaste(&clipboard, nullptr, scale);
+    m_score->endCmd(!pasted);
+    ++m_paintRevision;
+    if (pasted) {
+        m_playbackEvents.reset();
+    }
+    return pasted;
+}
+
+bool ScoreSession::colorNotesByPitch()
+{
+    if (!m_score || m_score->readOnly() || m_score->selection().isLocked()) {
+        return false;
+    }
+    // Native port of the bundled Color Notes extension (share/extensions/colornotes).
+    static const std::array<Color, 12> colors {
+        Color("#e21c48"), Color("#f26622"), Color("#f99d1c"), Color("#ffcc33"), Color("#fff32b"), Color("#bcd85f"),
+        Color("#62bc47"), Color("#009c95"), Color("#0071bb"), Color("#5e50a1"), Color("#8d5ba6"), Color("#cf3e96")
+    };
+    const bool wholeScore = !hasSelection();
+    if (wholeScore) {
+        selectAll();
+    }
+    const auto notes = m_score->selection().uniqueNotes(muse::nidx, false);
+    if (!notes.empty()) {
+        edit("Color notes by pitch", [&] {
+            for (auto* note : notes) {
+                const auto pitch = std::clamp(note->pitch(), 0, 127);
+                auto color = colors[pitch % colors.size()];
+                auto* accidental = note->accidental();
+                if ((accidental ? accidental->color() : note->color()) == color) {
+                    color = Color::BLACK;
+                }
+                note->undoChangeProperty(Pid::COLOR, PropertyValue::fromValue(color));
+                if (accidental) {
+                    accidental->undoChangeProperty(Pid::COLOR, PropertyValue::fromValue(color));
+                }
+                for (auto* dot : note->dots()) {
+                    if (dot) {
+                        dot->undoChangeProperty(Pid::COLOR, PropertyValue::fromValue(color));
+                    }
+                }
+            }
+        });
+    }
+    if (wholeScore) {
+        clearSelection();
+    }
+    return !notes.empty();
+}
+
+void ScoreSession::runUtility(ScoreUtility command)
+{
+    switch (command) {
+    case ScoreUtility::ResetBeams:
+        edit("Reset beams", [&] { m_score->cmdResetBeamMode(); });
+        break;
+    case ScoreUtility::ResetTextOverrides:
+        edit("Reset text style overrides", [&] { m_score->cmdResetTextStyleOverrides(); });
+        break;
+    case ScoreUtility::RegroupRhythms:
+        edit("Regroup rhythms", [&] { m_score->cmdResetNoteAndRestGroupings(); });
+        break;
+    case ScoreUtility::ResequenceRehearsalMarks:
+        edit("Resequence rehearsal marks", [&] { m_score->cmdResequenceRehearsalMarks(); });
+        break;
+    case ScoreUtility::RemoveEmptyTail:
+        edit("Remove empty trailing measures", [&] { m_score->cmdRemoveEmptyTrailingMeasures(); });
+        break;
+    case ScoreUtility::FillSlashes:
+        if (hasSelection()) {
+            edit("Fill with slashes", [&] { m_score->cmdSlashFill(); });
+        }
+        break;
+    case ScoreUtility::SlashRhythm:
+        if (hasSelection()) {
+            edit("Toggle rhythmic slash notation", [&] { m_score->cmdSlashRhythm(); });
+        }
+        break;
+    case ScoreUtility::SpellPitches:
+        edit("Optimize enharmonic spelling", [&] { m_score->spell(); });
+        break;
+    }
+}
+
+void ScoreSession::exchangeVoices(int first, int second)
+{
+    if (canSelectSection() && first >= 0 && second > first && second < static_cast<int>(VOICES)) {
+        edit("Swap voices", [&] { m_score->cmdExchangeVoice(static_cast<voice_idx_t>(first), static_cast<voice_idx_t>(second)); });
+    }
 }
 
 const InputState* ScoreSession::inputState() const
@@ -275,6 +454,29 @@ std::optional<PlaybackCursor> ScoreSession::playbackCursor(double seconds) const
     const double top = system->staffYpage(firstStaff) - 3. * spatium;
     const double bottom = system->staffYpage(lastStaff) + system->staff(lastStaff)->bbox().height() + 3. * spatium;
     return PlaybackCursor { static_cast<size_t>(page - pages.begin()), RectF(x, top, .4 * spatium, bottom - top), tick };
+}
+
+std::optional<double> ScoreSession::selectionPlaybackSeconds() const
+{
+    if (const auto selection = timelineSelection()) {
+        const auto& repeats = m_score->repeatList();
+        const double seconds = repeats.utick2utime(repeats.tick2utick(selection->firstTick));
+        if (std::isfinite(seconds) && seconds >= 0.) {
+            return seconds;
+        }
+    }
+    return {};
+}
+
+String ScoreSession::playbackBeat(int tick) const
+{
+    const auto* measure = m_score ? m_score->tick2measure(Fraction::fromTicks(tick)) : nullptr;
+    if (!measure) {
+        return {};
+    }
+    const TimeSigFrac signature(measure->timesig());
+    const int beat = std::max(0, tick - measure->tick().ticks()) / std::max(1, signature.beatTicks());
+    return String::number(std::max(0, measure->no() + 1)) + u":" + String::number(beat + 1);
 }
 
 Ret ScoreSession::putNote(size_t page, const PointF& position, bool addToChord)

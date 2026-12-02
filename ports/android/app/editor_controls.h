@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 #include "draw/painter.h"
@@ -14,15 +15,22 @@ enum class Action {
     Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
     GoToMeasure, MeasureDigit, MeasureErase, MeasureGo, MeasureCancel,
-    ZoomOptions, ZoomPreset, ZoomCancel, Workspace, ResetWorkspace, SwapDocks, ShowNoteToolbar, ShowInvisible, ShowUnprintable, Timeline, TimelineMeasure, TimelineMetadata,
-    RecentScore, HomeHelp, HomeRecent,
+    ZoomOptions, ZoomPreset, ZoomCancel, Workspace, ResetWorkspace, SwapDocks, ShowNoteToolbar, ShowInvisible, ShowUnprintable, Timeline, TimelineMeasure, TimelineMetadata, TimelineSelect,
+    CustomizeToolbar, ToolbarToggle, ToolbarDefaults, ToolbarClose,
+    ScoreUtility, ExchangeVoices,
+    PluginManager, PluginToggleColorNotes, PluginColorNotes,
+    OpenDownloads, DownloadScore, DownloadListClose,
+    CloseScore, SelectAll, SelectSection, ClearSelection, Copy, Cut, Paste, Handbook,
+    TextCharacter, TextShift, TextLanguage, TextErase, TextCancel, TextConfirm,
+    WorkspaceList, WorkspaceNew, WorkspaceRename, WorkspaceListClose, FloatSidebar, FloatProperties,
+    RecentScore, HomeHelp, HomeRecent, HomeLibrary, LibraryScore, LibrarySearch, LibrarySort, LibrarySave, LibraryRemove, LibraryConfirmRemove,
     Parts, PartsClose, PartOpen, PartCreate, PartsCreateAll, PartRemove, PartExport,
     NewScore, Instruments, AddInstruments, InstrumentSelect, InstrumentShow, InstrumentUp, InstrumentDown, InstrumentRemove,
     CatalogInstruments, CatalogTemplates, CatalogGroup, CatalogEntry, CatalogRemove, CatalogMeasures, CatalogDone, CatalogCancel,
     CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo,
     BlockInput,
     ViewMode, ViewModeMenu,
-    Play, SoundDownload, SoundCancel, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
+    Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, SoundDownload, SoundCancel, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
     NoteInput, Pad, Accidental, Tie, Slur, Articulation, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility, MeasureStretch
 };
 
@@ -40,7 +48,12 @@ void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, cons
 void iconButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 ui::IconCode::Code icon, Action action, int argument = 0, bool active = false, bool enabled = true,
                 const RectF& clip = {});
-double noteInputToolbarWidth();
+inline constexpr uint64_t defaultNoteToolbar = ~uint64_t{0};
+double noteInputToolbarWidth(uint64_t visible = defaultNoteToolbar);
+uint64_t toggleNoteToolbarItem(uint64_t visible, int index);
+int adjacentNoteToolbarItem(int index, int direction);
+RectF drawNoteToolbarOptions(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                             uint64_t visible, double& scroll, int focused, bool revealFocus);
 void drawNoteInputToolbar(draw::Painter& painter, std::vector<EditorButton>& buttons,
-                          const ScoreSession& score, const RectF& bounds, double scroll);
+                          const ScoreSession& score, const RectF& bounds, double scroll, uint64_t visible = defaultNoteToolbar);
 }

@@ -15,8 +15,10 @@
 namespace muse::android {
 namespace {
 namespace fs = std::filesystem;
-constexpr size_t maxEntries = 8;
+constexpr size_t maxRecentEntries = 8;
+constexpr size_t maxLibraryEntries = 128;
 constexpr uintmax_t maxStoredBytes = 128 * 1024 * 1024;
+constexpr uintmax_t maxLibraryBytes = 512 * 1024 * 1024;
 constexpr size_t maxTitleBytes = 4096;
 constexpr auto extension = ".recent";
 
@@ -96,10 +98,10 @@ bool validId(std::string_view id)
 }
 }
 
-RecentScores::RecentScores(const char* dataPath)
+RecentScores::RecentScores(const char* dataPath, Storage storage) : m_storage(storage)
 {
     if (dataPath && *dataPath) {
-        m_directory = fs::path(dataPath) / "recent-scores-v1";
+        m_directory = fs::path(dataPath) / (storage == Storage::Library ? "score-library-v1" : "recent-scores-v1");
         refresh();
     }
 }
@@ -110,6 +112,7 @@ void RecentScores::refresh()
     if (m_directory.empty()) {
         return;
     }
+    const auto maxEntries = m_storage == Storage::Library ? maxLibraryEntries : maxRecentEntries;
     for (auto& record : records(m_directory)) {
         if (validId(record.id) && !record.title.empty()) {
             m_entries.push_back({ std::move(record.id), std::move(record.title) });
@@ -167,6 +170,25 @@ std::string RecentScores::remember(const ByteArray& contents, const String& titl
         }
     }
 
+    std::string label = title.left(256).toStdString();
+    if (label.empty()) {
+        label = "Untitled score";
+    }
+    if (m_storage == Storage::Library) {
+        const uintmax_t available = maxLibraryBytes - sizeof(uint32_t) - label.size() - contents.size();
+        uintmax_t total = 0;
+        size_t count = 0;
+        for (const auto& record : records(m_directory)) {
+            if (record.id == id) {
+                continue;
+            }
+            if (++count >= maxLibraryEntries || record.bytes > available - total) {
+                return {};
+            }
+            total += record.bytes;
+        }
+    }
+
     std::string temporary = (m_directory / ".tmp-XXXXXX").string();
     const int fd = mkstemp(temporary.data());
     if (fd < 0) {
@@ -174,10 +196,6 @@ std::string RecentScores::remember(const ByteArray& contents, const String& titl
     }
     const std::string storedId = id.empty() ? fs::path(temporary).filename().string().substr(5) : std::string(id);
     const fs::path destination = m_directory / (storedId + extension);
-    std::string label = title.left(256).toStdString();
-    if (label.empty()) {
-        label = "Untitled score";
-    }
     const auto size = static_cast<uint32_t>(label.size());
     bool written = false;
     if (std::FILE* file = fdopen(fd, "wb")) {
@@ -193,10 +211,15 @@ std::string RecentScores::remember(const ByteArray& contents, const String& titl
         return {};
     }
 
+    if (m_storage == Storage::Library) {
+        refresh();
+        return storedId;
+    }
+
     size_t count = 0;
     uintmax_t storedBytes = 0;
     for (const auto& record : records(m_directory)) {
-        if (record.title.empty() || count >= maxEntries || record.bytes > maxStoredBytes - storedBytes) {
+        if (record.title.empty() || count >= maxRecentEntries || record.bytes > maxStoredBytes - storedBytes) {
             std::error_code removal;
             fs::remove(m_directory / (record.id + extension), removal);
         } else {
@@ -221,6 +244,21 @@ bool RecentScores::touch(const Entry& entry)
     fs::last_write_time(m_directory / (entry.id + extension), fs::file_time_type::clock::now(), error);
     refresh();
     return !error;
+}
+
+bool RecentScores::removeLibraryScore(std::string_view id)
+{
+    if (m_storage != Storage::Library || m_directory.empty() || !validId(id)) {
+        return false;
+    }
+    const CacheLock lock(m_directory);
+    if (!lock) {
+        return false;
+    }
+    std::error_code error;
+    const bool removed = fs::remove(m_directory / (std::string(id) + extension), error);
+    refresh();
+    return removed && !error;
 }
 
 std::string RecentScores::importedId(std::string_view uri)

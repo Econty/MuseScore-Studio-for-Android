@@ -91,7 +91,7 @@ void SoundFontSynth::resetChannels(const ScorePlayback& playback)
     }
 }
 
-bool SoundFontSynth::start(const ScorePlayback& playback, const SoundPlan& plan, const std::filesystem::path& cache)
+bool SoundFontSynth::start(const ScorePlayback& playback, const SoundPlan& plan, const std::filesystem::path& cache, double startSeconds)
 {
     std::lock_guard lock(soundFontCache);
     if (!initialize()) {
@@ -138,6 +138,7 @@ bool SoundFontSynth::start(const ScorePlayback& playback, const SoundPlan& plan,
     m_frame = 0;
     m_tailFrames = 0;
     m_releasing = false;
+    positionAt(playback, plan, startSeconds);
     return true;
 }
 
@@ -153,6 +154,58 @@ void SoundFontSynth::mix(const ScorePlayback& playback, std::span<const MixerTra
     }
 }
 
+void SoundFontSynth::processEvent(const ScorePlayback& playback, const SoundPlan& plan, bool soundNotes)
+{
+    const auto& event = playback.events[m_next];
+    auto* synth = m_synth.get();
+    if (m_nextSoundChange < plan.changes.size() && plan.changes[m_nextSoundChange].event == m_next) {
+        const auto* preset = plan.changes[m_nextSoundChange++].preset;
+        const int channel = static_cast<int>(event.channel);
+        if (preset) {
+            fluid_synth_program_select(synth, channel, m_soundFonts[preset->pack], preset->bank, preset->program);
+        } else {
+            fluid_synth_unset_program(synth, channel);
+        }
+    }
+    if (event.channel < std::min<size_t>(midiChannels, playback.channels.size())) {
+        if (event.type == PlaybackEvent::Type::Control && event.dataA == 7) {
+            m_midiVolume[event.channel] = event.dataB;
+            fluid_synth_cc(synth, static_cast<int>(event.channel), 7,
+                           std::lround(event.dataB * m_mixerGain[event.channel]));
+        } else if (soundNotes || event.type != PlaybackEvent::Type::Note) {
+            applyEvent(synth, event);
+        }
+    }
+    ++m_next;
+}
+
+void SoundFontSynth::positionAt(const ScorePlayback& playback, const SoundPlan& plan, double seconds)
+{
+    if (seconds <= 0.) {
+        return;
+    }
+    m_frame = static_cast<uint64_t>(std::ceil(seconds * sampleRate));
+    std::array<std::array<uint8_t, 128>, midiChannels> held {};
+    while (m_next < playback.events.size() && playback.events[m_next].seconds < seconds) {
+        const auto& event = playback.events[m_next];
+        if (event.channel < std::min<size_t>(midiChannels, playback.channels.size())) {
+            if (event.type == PlaybackEvent::Type::Note && event.dataA >= 0 && event.dataA < 128) {
+                held[event.channel][event.dataA] = static_cast<uint8_t>(std::clamp(event.dataB, 0, 127));
+            } else if (event.type == PlaybackEvent::Type::Control && (event.dataA == 120 || event.dataA == 123)) {
+                held[event.channel].fill(0);
+            }
+        }
+        processEvent(playback, plan, false);
+    }
+    for (size_t channel = 0; channel < held.size(); ++channel) {
+        for (size_t pitch = 0; pitch < held[channel].size(); ++pitch) {
+            if (const int velocity = held[channel][pitch]) {
+                fluid_synth_noteon(m_synth.get(), static_cast<int>(channel), static_cast<int>(pitch), velocity);
+            }
+        }
+    }
+}
+
 bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo)
 {
     auto* synth = m_synth.get();
@@ -163,35 +216,22 @@ bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan
     const auto& events = playback.events;
     size_t offset = 0;
     const size_t frames = stereo.size() / 2;
+    const double endFrame = std::ceil(playback.durationSeconds * sampleRate);
     while (offset < frames) {
         size_t span = frames - offset;
         if (m_next < events.size()) {
             const auto& event = events[m_next];
             const double nextFrame = std::ceil(event.seconds * sampleRate);
             if (nextFrame <= m_frame) {
-                if (m_nextSoundChange < plan.changes.size() && plan.changes[m_nextSoundChange].event == m_next) {
-                    const auto* preset = plan.changes[m_nextSoundChange++].preset;
-                    const int channel = static_cast<int>(event.channel);
-                    if (preset) {
-                        fluid_synth_program_select(synth, channel, m_soundFonts[preset->pack], preset->bank, preset->program);
-                    } else {
-                        fluid_synth_unset_program(synth, channel);
-                    }
-                }
-                if (event.channel < std::min<size_t>(midiChannels, playback.channels.size())) {
-                    if (event.type == PlaybackEvent::Type::Control && event.dataA == 7) {
-                        m_midiVolume[event.channel] = event.dataB;
-                        fluid_synth_cc(synth, static_cast<int>(event.channel), 7,
-                                       std::lround(event.dataB * m_mixerGain[event.channel]));
-                    } else {
-                        applyEvent(synth, event);
-                    }
-                }
-                ++m_next;
+                processEvent(playback, plan, true);
                 continue;
             }
             if (nextFrame < m_frame + span) {
                 span = static_cast<size_t>(nextFrame) - m_frame;
+            }
+        } else if (endFrame > m_frame) {
+            if (endFrame < m_frame + span) {
+                span = static_cast<size_t>(endFrame) - m_frame;
             }
         } else {
             if (!m_releasing) {

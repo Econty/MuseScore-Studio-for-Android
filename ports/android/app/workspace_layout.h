@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <array>
+#include <cstdint>
 #include <filesystem>
+#include <string>
+#include <vector>
 
 namespace muse::android {
 enum class Dock { Hidden, Palettes, Pages, Instruments };
 enum class WorkspaceProfile { Editing, Review };
+
+struct FloatingDock {
+    bool visible = false;
+    double x = .5;
+    double y = .5;
+};
 
 struct WorkspaceLayout {
     Dock dock = Dock::Palettes;
@@ -17,6 +25,9 @@ struct WorkspaceLayout {
     bool noteToolbar = true;
     double sidebarFraction = .245;
     double propertiesFraction = .25;
+    uint64_t toolbarItems = ~uint64_t{0};
+    FloatingDock sidebarFloat;
+    FloatingDock propertiesFloat;
 };
 
 WorkspaceLayout defaultWorkspace(WorkspaceProfile profile);
@@ -24,17 +35,27 @@ WorkspaceLayout defaultWorkspace(WorkspaceProfile profile);
 class WorkspaceLayouts
 {
 public:
+    struct Entry {
+        std::string name;
+        WorkspaceLayout layout;
+    };
+    static constexpr size_t builtInCount = 2;
+    static constexpr size_t maxCount = 24;
+
     explicit WorkspaceLayouts(std::filesystem::path file);
 
-    WorkspaceProfile active() const { return m_active; }
+    size_t active() const { return m_active; }
+    const std::vector<Entry>& entries() const { return m_entries; }
     const WorkspaceLayout& current() const;
-    void select(WorkspaceProfile profile) { m_active = profile; }
+    bool select(size_t index);
+    bool create(std::string name, const WorkspaceLayout& layout);
+    bool renameActive(std::string name);
     void remember(const WorkspaceLayout& layout);
     bool save() const;
 
 private:
     const std::filesystem::path m_file;
-    WorkspaceProfile m_active = WorkspaceProfile::Editing;
-    std::array<WorkspaceLayout, 2> m_layouts;
+    size_t m_active = 0;
+    std::vector<Entry> m_entries;
 };
 }

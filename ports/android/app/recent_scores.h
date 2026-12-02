@@ -20,16 +20,19 @@ public:
         String title;
     };
 
-    explicit RecentScores(const char* dataPath);
+    enum class Storage { Recent, Library };
+    explicit RecentScores(const char* dataPath, Storage storage = Storage::Recent);
     void refresh();
     const std::vector<Entry>& entries() const { return m_entries; }
     ByteArray read(const Entry& entry) const;
     std::string remember(const ByteArray& contents, const String& title, std::string_view id = {});
     bool touch(const Entry& entry);
+    bool removeLibraryScore(std::string_view id);
 
     static std::string importedId(std::string_view uri);
 
 private:
+    const Storage m_storage;
     std::filesystem::path m_directory;
     std::vector<Entry> m_entries;
 };

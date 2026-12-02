@@ -19,6 +19,7 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/page.h"
+#include "engraving/dom/repeatlist.h"
 #include "engraving/dom/part.h"
 #include "engraving/engravingmodule.h"
 #include "engraving/engravingerrors.h"
@@ -267,6 +268,15 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
     ++m_paintRevision;
 }
 
+void ScoreSession::closeScore()
+{
+    m_score = nullptr;
+    m_masterScore.reset();
+    m_savedArchive.clear();
+    m_playbackEvents.reset();
+    ++m_paintRevision;
+}
+
 size_t ScoreSession::pageCount() const
 {
     return m_score ? m_score->pages().size() : 0;
@@ -423,6 +433,14 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
     std::stable_sort(playback->events.begin(), playback->events.end(), [](const auto& lhs, const auto& rhs) {
         return lhs.seconds < rhs.seconds;
     });
+    const auto& repeats = m_score->repeatList();
+    const double duration = repeats.utick2utime(repeats.ticks());
+    if (std::isfinite(duration) && duration >= 0.) {
+        playback->durationSeconds = duration;
+    }
+    if (!playback->events.empty()) {
+        playback->durationSeconds = std::max(playback->durationSeconds, playback->events.back().seconds);
+    }
     m_playbackEvents = std::move(playback);
     return m_playbackEvents;
 }

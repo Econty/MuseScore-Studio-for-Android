@@ -17,11 +17,15 @@ class OpenAlPlayback
 public:
     explicit OpenAlPlayback(std::filesystem::path cache) : m_cache(std::move(cache)) {}
     ~OpenAlPlayback();
-    void play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify = {});
+    void play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify = {},
+              double startSeconds = 0., bool startPaused = false);
     void setMix(const std::vector<MixerTrackSettings>& tracks);
+    void setPaused(bool paused);
     void stop();
     void shutdown();
-    bool playing() const { return m_playing.load(); }
+    bool active() const { return m_active.load(); }
+    bool playing() const { return active() && !m_paused.load(); }
+    bool paused() const { return active() && m_paused.load(); }
     std::optional<double> positionSeconds() const;
     bool failed() const { return m_failed.load(); }
     unsigned underruns() const { return m_underruns.load(); }
@@ -32,6 +36,7 @@ private:
         SoundPlan sounds;
         std::function<void()> notify;
         uint64_t generation;
+        double startSeconds;
     };
     void run();
 
@@ -43,7 +48,8 @@ private:
     std::shared_ptr<const std::vector<MixerTrackSettings>> m_mix;
     bool m_shutdown = false;
     std::atomic<uint64_t> m_generation = 0;
-    std::atomic<bool> m_playing = false;
+    std::atomic<bool> m_active = false;
+    std::atomic<bool> m_paused = false;
     std::atomic<double> m_positionSeconds = -1.;
     std::atomic<bool> m_failed = false;
     std::atomic<unsigned> m_underruns = 0;

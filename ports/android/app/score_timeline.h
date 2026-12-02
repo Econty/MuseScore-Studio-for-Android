@@ -12,6 +12,22 @@ namespace muse::android {
 struct TimelineTrack {
     String name;
     bool visible;
+    size_t firstStaff;
+    size_t endStaff;
+};
+
+struct TimelineCell {
+    size_t measure;
+    std::optional<size_t> part;
+};
+
+struct TimelineSelection {
+    int firstTick;
+    int lastTick;
+    size_t firstStaff;
+    size_t endStaff;
+
+    bool operator==(const TimelineSelection&) const = default;
 };
 
 enum class TimelineMark { Tempo, Key, Time, Rehearsal, Repeats, Count };

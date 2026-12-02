@@ -125,6 +125,44 @@ static bool testNoteEntry()
     return true;
 }
 
+static bool testClipboardAndColorNotes()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::TrebleClef) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    score.padNote(Pad::NOTE4);
+    score.enterNote(0, false, 0);
+    score.endNoteInput();
+    const TimelineCell source { 0, 0 };
+    const TimelineCell target { 1, 0 };
+    if (!score.selectTimelineRange(source, source) || !score.copySelection()
+        || !score.selectTimelineRange(target, target) || !score.pasteSelection() || score.noteEvents().size() != 4) {
+        std::cerr << "Paste into the next measure did not preserve the source and add a note\n";
+        return false;
+    }
+    if (!score.selectTimelineRange(target, target) || !score.cutSelection() || score.noteEvents().size() != 2) {
+        std::cerr << "Cut did not remove only the selected measure's note\n";
+        return false;
+    }
+    score.undoRedo(true);
+    score.markSaved();
+    score.clearSelection();
+    if (!score.colorNotesByPitch() || !score.hasUnsavedChanges() || score.noteEvents().size() != 4) {
+        std::cerr << "Color Notes did not produce an undoable appearance-only change\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.hasUnsavedChanges() || score.noteEvents().size() != 4) {
+        std::cerr << "Undoing Color Notes did not restore the saved revision\n";
+        return false;
+    }
+    score.closeScore();
+    return score.pageCount() == 0 && score.hasClipboard();
+}
+
 static bool testScoreSetup()
 {
     using namespace android;
@@ -337,12 +375,29 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "Timeline metadata missing or incorrect\n";
         return false;
     }
-    if (!score.startNoteInput(mu::engraving::NoteEntryMethod::BY_NOTE_NAME, 0) || !score.selectedTimelineTick()
-        || timeline.measureAtTick(*score.selectedTimelineTick()) != 0) {
+    if (!score.startNoteInput(mu::engraving::NoteEntryMethod::BY_NOTE_NAME, 0) || !score.timelineSelection()
+        || timeline.measureAtTick(score.timelineSelection()->firstTick) != 0) {
         std::cerr << "Timeline did not follow the selected note\n";
         return false;
     }
     score.endNoteInput();
+    if (!score.selectTimelineRange({ 1, 0 }, { 0, 0 }) || score.selectTimelineRange({ 0, 10 }, { 1, 10 })) {
+        std::cerr << "Timeline could not create a score selection for a valid range and reject an invalid part\n";
+        return false;
+    }
+    const auto selection = score.timelineSelection();
+    if (!selection || timeline.measureAtTick(selection->firstTick) != 0 || timeline.measureAtTick(selection->lastTick) != 1
+        || selection->firstStaff != 0 || selection->endStaff != 1 || score.hasUnsavedChanges()) {
+        std::cerr << "Timeline range boundaries did not match the score selection\n";
+        return false;
+    }
+    if (!score.selectTimelineRange({ 1, 0 }, { 1, 0 })
+        || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 2.) > 1e-6
+        || std::abs(score.playbackEvents()->durationSeconds - 8.) > 1e-6
+        || score.playbackBeat(second->tick) != u"2:1") {
+        std::cerr << "Transport did not report the expected start, duration or beat across a repeat\n";
+        return false;
+    }
     const std::array exports { score.saveScore(), score.exportMusicXml(true), score.exportMei() };
     for (size_t i = 0; i < exports.size(); ++i) {
         ScoreSession imported;
@@ -504,7 +559,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry() || !testScoreSetup() || !testLinkedParts() || !testPlaybackCursorAndExchange() || !testScoreLayoutModes()) {
+    if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testLinkedParts() || !testPlaybackCursorAndExchange() || !testScoreLayoutModes()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

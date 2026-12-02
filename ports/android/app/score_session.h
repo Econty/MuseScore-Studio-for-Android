@@ -29,6 +29,7 @@ enum class DynamicType : unsigned char;
 }
 
 #include "score_playback.h"
+#include "score_timeline.h"
 
 namespace muse::android {
 using AssetReader = std::function<ByteArray(const std::string&)>;
@@ -43,7 +44,7 @@ struct CatalogEntry {
     std::string identifier;
 };
 
-struct TimelineData;
+
 
 struct ScoreInstrument {
     String name;
@@ -55,6 +56,9 @@ struct ScoreInstrument {
 };
 
 enum class InstrumentEdit { ShowHide, MoveUp, MoveDown, Remove };
+enum class ScoreUtility {
+    ResetBeams, ResetTextOverrides, RegroupRhythms, ResequenceRehearsalMarks, RemoveEmptyTail, FillSlashes, SlashRhythm, SpellPitches
+};
 
 struct NewScoreSettings {
     int measures = 32;
@@ -94,12 +98,14 @@ public:
     Ret openScore(const std::string& name, const ByteArray& contents);
     Ret openSharedScore(const ByteArray& contents);
     Ret openExample();
+    void closeScore();
     Ret newScore(ScoreTemplate scoreTemplate);
     Ret newScoreFromTemplate(size_t index);
     Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings);
     std::vector<ScoreInstrument> scoreInstruments() const;
     TimelineData timelineData() const;
-    std::optional<int> selectedTimelineTick() const;
+    std::optional<TimelineSelection> timelineSelection() const;
+    bool selectTimelineRange(TimelineCell first, TimelineCell last);
     bool addInstruments(std::span<const size_t> instruments);
     bool editInstrument(size_t index, InstrumentEdit action);
     bool canEditInstruments() const;
@@ -129,6 +135,8 @@ public:
     std::vector<NoteEvent> noteEvents() const;
     std::shared_ptr<const ScorePlayback> playbackEvents() const;
     std::optional<PlaybackCursor> playbackCursor(double seconds) const;
+    std::optional<double> selectionPlaybackSeconds() const;
+    String playbackBeat(int tick) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false);
     bool hasSelectedNote() const;
     void transposeSelectedNote(bool up);
@@ -138,6 +146,17 @@ public:
     bool hasUnsavedChanges() const;
     void markSaved(const ByteArray& archive = {});
     bool hasSelection() const;
+    void selectAll();
+    bool canSelectSection() const;
+    void selectSection();
+    void clearSelection();
+    bool copySelection();
+    bool cutSelection();
+    bool hasClipboard() const { return !m_clipboardContents.empty(); }
+    bool pasteSelection(int durationPower = 0);
+    bool colorNotesByPitch();
+    void runUtility(ScoreUtility command);
+    void exchangeVoices(int first, int second);
 
     const mu::engraving::InputState* inputState() const;
     bool startNoteInput(mu::engraving::NoteEntryMethod method, size_t page);
@@ -178,6 +197,8 @@ private:
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
     mu::engraving::Score* m_score = nullptr;
     ByteArray m_savedArchive;
+    ByteArray m_clipboardContents;
+    std::string m_clipboardType;
     uint64_t m_paintRevision = 0;
     mutable std::shared_ptr<const ScorePlayback> m_playbackEvents;
 };

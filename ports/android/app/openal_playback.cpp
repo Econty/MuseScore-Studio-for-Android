@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 
 #include <AL/al.h>
@@ -68,7 +69,8 @@ using Mix = std::shared_ptr<const std::vector<MixerTrackSettings>>;
 StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const SoundPlan& sounds,
                     const std::function<Mix()>& currentMix,
                     const std::function<bool()>& current,
-                    const std::function<void()>& waitForBuffers, const std::function<void(double)>& onPosition)
+                    const std::function<bool()>& paused, const std::function<void(bool)>& waitForBuffers,
+                    const std::function<void(double)>& onPosition)
 {
     AudioDevice device;
     if (!current() || !device.activate()) {
@@ -104,12 +106,21 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
         }
         queue(buffer);
     }
-    if (current()) {
-        alSourcePlay(source);
-    }
     unsigned underruns = 0;
     ALenum error = alGetError();
     while (current() && error == AL_NO_ERROR) {
+        if (paused()) {
+            ALint state = AL_INITIAL;
+            alGetSourcei(source, AL_SOURCE_STATE, &state);
+            if (state == AL_PLAYING) {
+                alSourcePause(source);
+            }
+            error = alGetError();
+            if (error == AL_NO_ERROR) {
+                waitForBuffers(true);
+            }
+            continue;
+        }
         ALint processed = 0;
         alGetSourcei(source, AL_BUFFERS_PROCESSED, &processed);
         while (processed-- > 0 && current()) {
@@ -125,8 +136,10 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
         }
         ALint state = AL_STOPPED;
         alGetSourcei(source, AL_SOURCE_STATE, &state);
-        if (state == AL_STOPPED) {
-            ++underruns;
+        if (state != AL_PLAYING) {
+            if (state == AL_STOPPED) {
+                ++underruns;
+            }
             alSourcePlay(source);
         }
         const auto now = std::chrono::steady_clock::now();
@@ -150,7 +163,7 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
             nextUpdate = now + updateInterval;
         }
         error = alGetError();
-        waitForBuffers();
+        waitForBuffers(false);
     }
     alSourceStop(source);
     alDeleteSources(1, &source);
@@ -177,7 +190,8 @@ std::optional<double> OpenAlPlayback::positionSeconds() const
     return seconds < 0. ? std::nullopt : std::optional(seconds);
 }
 
-void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify)
+void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify,
+                          double startSeconds, bool startPaused)
 {
     if (!playback || playback->events.empty()) {
         stop();
@@ -188,14 +202,29 @@ void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPl
         if (m_shutdown) {
             return;
         }
-        m_pending.emplace(Request { std::move(playback), std::move(sounds), std::move(notify), ++m_generation });
+        const double duration = std::max(playback->durationSeconds, playback->events.back().seconds);
+        startSeconds = std::isfinite(startSeconds) ? std::clamp(startSeconds, 0., duration) : 0.;
+        m_pending.emplace(Request { std::move(playback), std::move(sounds), std::move(notify), ++m_generation, startSeconds });
         m_failed = false;
         m_underruns = 0;
-        m_positionSeconds = -1.;
-        m_playing = true;
+        m_positionSeconds = startSeconds;
+        m_paused = startPaused;
+        m_active = true;
         if (!m_thread.joinable()) {
             m_thread = std::thread([this] { run(); });
         }
+    }
+    m_changed.notify_one();
+}
+
+void OpenAlPlayback::setPaused(bool paused)
+{
+    {
+        std::lock_guard lock(m_mutex);
+        if (!m_active || m_paused == paused) {
+            return;
+        }
+        m_paused = paused;
     }
     m_changed.notify_one();
 }
@@ -204,13 +233,14 @@ void OpenAlPlayback::stop()
 {
     {
         std::lock_guard lock(m_mutex);
-        if (!m_playing && !m_pending) {
+        if (!m_active && !m_pending) {
             return;
         }
         ++m_generation;
         m_pending.reset();
         m_positionSeconds = -1.;
-        m_playing = false;
+        m_active = false;
+        m_paused = false;
     }
     m_changed.notify_one();
 }
@@ -223,7 +253,8 @@ void OpenAlPlayback::shutdown()
         ++m_generation;
         m_pending.reset();
         m_positionSeconds = -1.;
-        m_playing = false;
+        m_active = false;
+        m_paused = false;
     }
     m_changed.notify_one();
     if (m_thread.joinable()) {
@@ -246,21 +277,27 @@ void OpenAlPlayback::run()
 
         auto current = [this, generation = request.generation] { return m_generation.load() == generation; };
         StreamResult result { false, 0 };
-        if (current() && synth.start(*request.playback, request.sounds, m_cache) && current()) {
+        if (current() && synth.start(*request.playback, request.sounds, m_cache, request.startSeconds) && current()) {
             auto currentMix = [this] {
                 std::lock_guard mixLock(m_mutex);
                 return m_mix;
             };
-            result = stream(synth, *request.playback, request.sounds, currentMix, current, [&] {
+            result = stream(synth, *request.playback, request.sounds, currentMix, current, [this] { return m_paused.load(); },
+                            [&](bool wasPaused) {
                 std::unique_lock waitLock(m_mutex);
-                m_changed.wait_for(waitLock, std::chrono::milliseconds(8), [&] { return !current(); });
+                auto wake = [&] { return !current() || m_paused.load() != wasPaused; };
+                if (wasPaused) {
+                    m_changed.wait(waitLock, wake);
+                } else {
+                    m_changed.wait_for(waitLock, std::chrono::milliseconds(8), wake);
+                }
             }, [&](double seconds) {
                 {
                     std::lock_guard positionLock(m_mutex);
                     if (!current()) {
                         return;
                     }
-                    m_positionSeconds = seconds;
+                    m_positionSeconds = request.startSeconds + seconds;
                 }
                 if (request.notify) {
                     request.notify();
@@ -275,7 +312,8 @@ void OpenAlPlayback::run()
         m_failed = !result.success;
         m_underruns = result.underruns;
         m_positionSeconds = -1.;
-        m_playing = false;
+        m_active = false;
+        m_paused = false;
         lock.unlock();
         if (!result.success) {
             __android_log_print(ANDROID_LOG_ERROR, "MuseScoreAndroid", "SoundFont or OpenAL playback failed");

@@ -39,7 +39,7 @@ std::optional<size_t> TimelineData::measureAtTick(int tick) const
     return next == measures.begin() ? std::nullopt : std::optional(static_cast<size_t>(next - measures.begin() - 1));
 }
 
-std::optional<int> ScoreSession::selectedTimelineTick() const
+std::optional<TimelineSelection> ScoreSession::timelineSelection() const
 {
     if (!hasSelection()) {
         return {};
@@ -47,7 +47,68 @@ std::optional<int> ScoreSession::selectedTimelineTick() const
     const auto& selection = m_score->selection();
     const auto* element = selection.element();
     const auto tick = element ? element->tick() : selection.tickStart();
-    return tick < Fraction(0, 1) ? std::nullopt : std::optional(tick.ticks());
+    if (tick < Fraction(0, 1)) {
+        return {};
+    }
+    const int first = tick.ticks();
+    if (selection.isRange()) {
+        return TimelineSelection { first, std::max(first, selection.tickEnd().ticks() - 1),
+                                   selection.staffStart(), selection.staffEnd() };
+    }
+    const auto staff = element ? element->staffIdx() : muse::nidx;
+    if (staff < m_score->nstaves()) {
+        return TimelineSelection { first, first, staff, staff + 1 };
+    }
+    return TimelineSelection { first, first, 0, m_score->nstaves() };
+}
+
+bool ScoreSession::selectTimelineRange(TimelineCell first, TimelineCell last)
+{
+    if (!m_score || m_score->selection().isLocked() || !m_score->nstaves()) {
+        return false;
+    }
+    const auto& parts = m_score->parts();
+    if ((first.part && *first.part >= parts.size()) || (last.part && *last.part >= parts.size())) {
+        return false;
+    }
+    size_t staffStart = 0;
+    size_t staffEnd = m_score->nstaves();
+    if (first.part && last.part) {
+        const auto* firstPart = parts[*first.part];
+        const auto* lastPart = parts[*last.part];
+        staffStart = std::min(firstPart->startTrack(), lastPart->startTrack()) / VOICES;
+        staffEnd = std::max(firstPart->endTrack(), lastPart->endTrack()) / VOICES;
+    }
+    if (staffStart >= staffEnd || staffEnd > m_score->nstaves()) {
+        return false;
+    }
+    const auto [low, high] = std::minmax(first.measure, last.measure);
+    const Measure* firstMeasure = nullptr;
+    const Measure* lastMeasure = nullptr;
+    size_t index = 0;
+    for (const auto* measure = m_score->firstMeasure(); measure; measure = measure->nextMeasure(), ++index) {
+        if (index == low) {
+            firstMeasure = measure->coveringMMRestOrThis();
+        }
+        if (index == high) {
+            lastMeasure = measure->coveringMMRestOrThis();
+            break;
+        }
+    }
+    if (!firstMeasure || !lastMeasure || !firstMeasure->first()) {
+        return false;
+    }
+    const auto* next = lastMeasure->nextMeasureMM();
+    auto* end = next ? next->first() : nullptr;
+    if (next && !end) {
+        return false;
+    }
+    auto& selection = m_score->selection();
+    selection.setRange(firstMeasure->first(), end, staffStart, staffEnd);
+    selection.updateSelectedElements();
+    m_score->setUpdateAll();
+    ++m_paintRevision;
+    return true;
 }
 
 TimelineData ScoreSession::timelineData() const
@@ -65,7 +126,7 @@ TimelineData ScoreSession::timelineData() const
         if (name.empty()) {
             name = part->instrumentName();
         }
-        data.tracks.push_back({ std::move(name), part->show() });
+        data.tracks.push_back({ std::move(name), part->show(), part->startTrack() / VOICES, part->endTrack() / VOICES });
     }
 
     const auto* referenceStaff = m_score->nstaves() ? m_score->staff(0) : nullptr;

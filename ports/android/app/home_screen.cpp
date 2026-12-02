@@ -3,11 +3,26 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace muse::android {
 using namespace draw;
 
 namespace {
+String librarySortKey(String title)
+{
+    // The Qt-free framework case helpers narrow UTF-16 characters.
+    for (size_t i = 0; i < title.size(); ++i) {
+        auto& character = title[i];
+        if ((character >= u'A' && character <= u'Z') || (character >= u'А' && character <= u'Я')) {
+            character += 32;
+        } else if (character == u'Ё') {
+            character = u'ё';
+        }
+    }
+    return title;
+}
+
 struct HelpTopic {
     const char16_t* title;
     std::array<const char16_t*, 3> lines;
@@ -18,16 +33,31 @@ constexpr HelpTopic topics[] = {
     { u"Start a new score", { u"Choose New score, then add instruments", u"or start with a template. Open Amazing", u"Grace to try editing an example." } },
     { u"Enter notes", { u"Choose a duration on the toolbar.", u"Turn on note input and tap the staff.", u"With a keyboard, press N to toggle it." } },
     { u"Navigate and play", { u"Drag to move and pinch to zoom.", u"Tap Play to hear your score. Downloaded", u"sounds are available offline." } },
+    { u"Select in Timeline", { u"Open View → Timeline (F12). Tap an", u"instrument cell to select its measure.", u"Turn on Range and tap both endpoints." } },
+    { u"Customize the editor", { u"Editing and Review save panel layouts.", u"Use Customize Note Input Toolbar in", u"View to choose the tools in each layout." } },
+    { u"Keep scores in Library", { u"Use File → Save to Library to keep a", u"local copy. Open Library on Home to", u"browse or search your saved scores." } },
     { u"Save your work", { u"Use File → Save a Copy. The file goes", u"to Downloads/MuseScore and is also", u"available in Recent scores." } }
 };
 }
 
-void HomeScreen::showHelp(bool help)
+void HomeScreen::show(Tab tab)
 {
-    if (m_showHelp != help) {
-        m_showHelp = help;
+    if (m_tab != tab) {
+        m_tab = tab;
         m_offset = 0.;
     }
+}
+
+void HomeScreen::setLibraryQuery(const String& query)
+{
+    m_libraryQuery = query;
+    m_offset = 0.;
+}
+
+void HomeScreen::toggleLibraryOrder()
+{
+    m_libraryByTitle = !m_libraryByTitle;
+    m_offset = 0.;
 }
 
 bool HomeScreen::scroll(const PointF& start, double delta)
@@ -44,7 +74,8 @@ bool HomeScreen::scroll(const PointF& start, double delta)
 }
 
 void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                       const std::vector<RecentScores::Entry>& recent, bool scoreOperationsAvailable, const String& notice)
+                       const std::vector<RecentScores::Entry>& recent, const std::vector<RecentScores::Entry>& library,
+                       bool scoreOperationsAvailable, const String& notice)
 {
     if (!screen.isValid()) {
         m_viewport = {};
@@ -57,15 +88,35 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const double inset = std::clamp(screen.width() * .035, 12., 32.);
     const double left = screen.left() + inset;
     const double width = screen.width() - 2. * inset;
-    const double tabWidth = std::min(138., (width - 6.) / 2.);
+    const double tabWidth = std::min(138., (width - 12.) / 3.);
     const double tabsY = screen.top() + 6.;
     painter.fillRect(RectF(screen.left(), screen.top(), screen.width(), 44.), Color("#F5F5F6"));
-    textButton(painter, buttons, RectF(left, tabsY, tabWidth, 32.), u"Recent scores", Action::HomeRecent, 0, !m_showHelp);
-    textButton(painter, buttons, RectF(left + tabWidth + 6., tabsY, tabWidth, 32.), u"Getting started", Action::HomeHelp, 0, m_showHelp);
+    textButton(painter, buttons, RectF(left, tabsY, tabWidth, 32.), u"Recent scores", Action::HomeRecent, 0, m_tab == Tab::Recent);
+    textButton(painter, buttons, RectF(left + tabWidth + 6., tabsY, tabWidth, 32.), u"Library", Action::HomeLibrary, 0, m_tab == Tab::Library);
+    textButton(painter, buttons, RectF(left + 2. * (tabWidth + 6.), tabsY, tabWidth, 32.), u"Getting started", Action::HomeHelp,
+               0, m_tab == Tab::Help);
 
+    struct LibraryMatch {
+        size_t index;
+        String key;
+    };
+    std::vector<LibraryMatch> matches;
+    if (m_tab == Tab::Library) {
+        const auto query = librarySortKey(m_libraryQuery);
+        for (size_t i = 0; i < library.size(); ++i) {
+            auto key = librarySortKey(library[i].title);
+            if (query.empty() || key.contains(query)) {
+                matches.push_back({ i, std::move(key) });
+            }
+        }
+        if (m_libraryByTitle) {
+            std::stable_sort(matches.begin(), matches.end(), [](const auto& left, const auto& right) { return left.key < right.key; });
+        }
+    }
     constexpr double rowHeight = 38.;
-    const double contentHeight = m_showHelp ? std::size(topics) * 94.
-                                            : 93. + std::max(recent.size() * rowHeight, 42.);
+    const double contentHeight = m_tab == Tab::Help ? std::size(topics) * 94.
+                                 : m_tab == Tab::Library ? 52. + std::max(matches.size() * rowHeight, 48.)
+                                 : 93. + std::max(recent.size() * rowHeight, 42.);
     const double statusHeight = notice.empty() ? 0. : 27.;
     if (statusHeight > 0.) {
         label(painter, RectF(left, screen.bottom() - statusHeight, width, statusHeight), notice, 13, secondary);
@@ -80,7 +131,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const double contentWidth = width - (m_maxOffset > 0. ? 11. : 0.);
     painter.save();
     painter.setClipRect(m_viewport);
-    if (m_showHelp) {
+    if (m_tab == Tab::Help) {
         for (size_t i = 0; i < std::size(topics); ++i) {
             const double y = body + i * 94.;
             const RectF card(left, y + 3., contentWidth, 87.);
@@ -92,6 +143,29 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             for (size_t line = 0; line < topics[i].lines.size(); ++line) {
                 label(painter, RectF(left + 10., y + 29. + line * 17., contentWidth - 20., 17.),
                       topics[i].lines[line], 13, secondary);
+            }
+        }
+    } else if (m_tab == Tab::Library) {
+        const double orderWidth = std::min(126., contentWidth / 3.);
+        const RectF search(left, body + 5., contentWidth - orderWidth - 6., 33.);
+        const RectF order(search.right() + 6., search.top(), orderWidth, search.height());
+        painter.fillRect(search, Color::WHITE);
+        painter.fillRect(order, Color::WHITE);
+        textButton(painter, buttons, search, m_libraryQuery.empty() ? String(u"Search scores…") : u"Search: " + m_libraryQuery,
+                   Action::LibrarySearch, 0, false, true, true, m_viewport);
+        textButton(painter, buttons, order, m_libraryByTitle ? u"Order: A–Z" : u"Order: Recent", Action::LibrarySort,
+                   0, false, true, false, m_viewport);
+        if (matches.empty()) {
+            label(painter, RectF(left, body + 48., contentWidth, 32.),
+                  m_libraryQuery.empty() ? u"Use File → Save to Library from an open score." : u"No scores match this search.", 13, secondary);
+        }
+        for (size_t row = 0; row < matches.size(); ++row) {
+            const RectF bounds(left, body + 47. + row * rowHeight, contentWidth, rowHeight - 3.);
+            if (bounds.intersects(m_viewport)) {
+                painter.fillRect(bounds, Color::WHITE);
+                const size_t index = matches[row].index;
+                textButton(painter, buttons, bounds, library[index].title, Action::LibraryScore, static_cast<int>(index),
+                           false, scoreOperationsAvailable, true, m_viewport);
             }
         }
     } else {
