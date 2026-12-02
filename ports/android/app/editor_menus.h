@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "editor_controls.h"
+#include "workspace_layout.h"
 
 namespace muse::android {
 enum class EditorMenu { None, File, Edit, View, Add, Format, Tools, Help };
@@ -50,6 +51,7 @@ struct EditorMenuState {
     bool showInvisible = false;
     bool showUnprintable = false;
     bool noteToolbar = true;
+    WorkspaceProfile workspace = WorkspaceProfile::Editing;
 };
 
 struct EditorMenuChoice {
@@ -98,6 +100,10 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Show Unprintable", Action::ShowUnprintable, state.scoreVisible, u"", state.showUnprintable },
             { u"Note Input Toolbar", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
             { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
+            { u"Workspace: Editing", Action::Workspace, state.scoreVisible, u"", state.workspace == WorkspaceProfile::Editing,
+              static_cast<int>(WorkspaceProfile::Editing) },
+            { u"Workspace: Review", Action::Workspace, state.scoreVisible, u"", state.workspace == WorkspaceProfile::Review,
+              static_cast<int>(WorkspaceProfile::Review) },
             { u"Restore Default Layout", Action::ResetWorkspace, state.scoreVisible },
         };
     case EditorMenu::Add:

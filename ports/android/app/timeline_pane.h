@@ -15,7 +15,7 @@ class TimelinePane
 public:
     double requestedHeight(double workHeight) const
     {
-        return std::min(headingHeight + rowHeight * std::max<size_t>(1, m_data.tracks.size()), workHeight * .36);
+        return std::min(headingHeight + rowHeight * std::max<size_t>(1, rowCount()), workHeight * .47);
     }
 
     void update(const ScoreSession& score)
@@ -34,6 +34,8 @@ public:
     {
         m_scroll = {};
         m_selected.reset();
+        m_scoreSelection.reset();
+        m_playing.reset();
         m_requestedMeasure.reset();
         m_revision.reset();
     }
@@ -42,6 +44,31 @@ public:
     {
         m_selected = index;
         m_requestedMeasure = index;
+    }
+
+    void sync(std::optional<int> selection, std::optional<int> playback, bool follow)
+    {
+        const auto selected = selection ? m_data.measureAtTick(*selection) : std::nullopt;
+        const auto playing = playback ? m_data.measureAtTick(*playback) : std::nullopt;
+        if (selected != m_scoreSelection) {
+            m_scoreSelection = selected;
+            m_selected = selected;
+            if (follow && selected && !playing) {
+                m_requestedMeasure = selected;
+            }
+        }
+        if (playing != m_playing) {
+            m_playing = playing;
+            if (follow && playing) {
+                m_requestedMeasure = playing;
+            }
+        }
+    }
+
+    void toggleMarks()
+    {
+        m_marksVisible = !m_marksVisible;
+        m_scroll.setY(0.);
     }
 
     bool scroll(double x, double y)
@@ -84,10 +111,11 @@ public:
         painter.fillRect(panel, Color("#F5F5F6"));
         painter.fillRect(heading, Color("#E6E9ED"));
         painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), separator);
-        label(painter, RectF(panel.left() + 8., panel.top(), trackWidth - 10., headerHeight), u"Timeline", 13, ink);
+        textButton(painter, buttons, RectF(panel.left() + 3., panel.top(), trackWidth - 6., headerHeight),
+                   m_marksVisible ? u"Parts" : u"Marks", Action::TimelineMetadata, 0, m_marksVisible);
 
         const auto firstRow = static_cast<size_t>(m_scroll.y() / rowHeight);
-        const auto lastRow = std::min(m_data.tracks.size(), static_cast<size_t>(std::ceil((m_scroll.y() + m_rowsHeight) / rowHeight)));
+        const auto lastRow = std::min(rowCount(), static_cast<size_t>(std::ceil((m_scroll.y() + m_rowsHeight) / rowHeight)));
         const auto firstColumn = static_cast<size_t>(m_scroll.x() / columnWidth);
         const auto lastColumn = std::min(m_data.measures.size(), static_cast<size_t>(std::ceil((m_scroll.x() + m_gridWidth) / columnWidth)));
         const auto rowTop = [&](size_t row) { return heading.bottom() + row * rowHeight - m_scroll.y(); };
@@ -96,10 +124,14 @@ public:
             painter.save();
             painter.setClipRect(trackNames);
             for (size_t row = firstRow; row < lastRow; ++row) {
-                const auto& track = m_data.tracks[row];
                 const RectF line(trackNames.left(), rowTop(row), trackWidth, rowHeight);
                 painter.fillRect(RectF(line.left(), line.bottom() - 1., line.width(), 1.), separator);
-                label(painter, line.adjusted(8., 0., -3., 0.), track.name, 12, track.visible ? ink : muted);
+                if (m_marksVisible) {
+                    label(painter, line.adjusted(8., 0., -3., 0.), markNames[row], 12, ink);
+                } else {
+                    const auto& track = m_data.tracks[row];
+                    label(painter, line.adjusted(8., 0., -3., 0.), track.name, 12, track.visible ? ink : muted);
+                }
             }
             painter.restore();
         }
@@ -116,17 +148,35 @@ public:
                 painter.fillRect(RectF(left, panel.top() + 1., columnWidth, panel.height() - 1.), Color("#BCD9F3"));
             }
             painter.fillRect(RectF(left, panel.top(), 1., panel.height()), separator);
-            label(painter, header, measure.irregular ? String(u"–") : String::number(measure.number), 12, ink, AlignCenter);
+            if (m_playing == column) {
+                painter.fillRect(header, Color("#0065BF"));
+                painter.fillRect(RectF(left + 1., heading.bottom(), 2., m_rowsHeight), Color("#0065BF"));
+            }
+            label(painter, header, measure.irregular ? String(u"–") : String::number(measure.number), 12,
+                  m_playing == column ? Color::WHITE : ink, AlignCenter);
             buttons.push_back({ RectF(left, panel.top(), columnWidth, panel.height()).intersected(grid),
                                 Action::TimelineMeasure, static_cast<int>(column) });
 
-            const auto first = std::lower_bound(measure.soundingTracks.begin(), measure.soundingTracks.end(), firstRow);
-            for (auto row = first; row != measure.soundingTracks.end() && *row < lastRow; ++row) {
-                const double top = std::max(heading.bottom(), rowTop(*row) + 3.);
-                const double bottom = std::min(panel.bottom(), rowTop(*row) + rowHeight - 3.);
-                if (bottom > top) {
-                    const auto color = m_data.tracks[*row].visible ? Color("#799EC3") : Color("#B7C1CD");
-                    painter.fillRect(RectF(left + 3., top, columnWidth - 6., bottom - top), color);
+            if (m_marksVisible && m_rowsHeight > 0.) {
+                for (size_t row = firstRow; row < lastRow; ++row) {
+                    const RectF cell(left + 2., rowTop(row), columnWidth - 4., rowHeight);
+                    const auto clip = cell.intersected(RectF(gridLeft, heading.bottom(), m_gridWidth, m_rowsHeight));
+                    if (!measure.marks[row].empty() && clip.isValid()) {
+                        painter.save();
+                        painter.setClipRect(clip);
+                        label(painter, cell, measure.marks[row], 11, ink, AlignCenter);
+                        painter.restore();
+                    }
+                }
+            } else {
+                const auto first = std::lower_bound(measure.soundingTracks.begin(), measure.soundingTracks.end(), firstRow);
+                for (auto row = first; row != measure.soundingTracks.end() && *row < lastRow; ++row) {
+                    const double top = std::max(heading.bottom(), rowTop(*row) + 3.);
+                    const double bottom = std::min(panel.bottom(), rowTop(*row) + rowHeight - 3.);
+                    if (bottom > top) {
+                        const auto color = m_data.tracks[*row].visible ? Color("#799EC3") : Color("#B7C1CD");
+                        painter.fillRect(RectF(left + 3., top, columnWidth - 6., bottom - top), color);
+                    }
                 }
             }
         }
@@ -142,20 +192,27 @@ public:
     }
 
 private:
+    size_t rowCount() const { return m_marksVisible ? timelineMarkCount : m_data.tracks.size(); }
+
     void clampScroll()
     {
         m_scroll.setX(std::clamp(m_scroll.x(), 0., std::max(0., m_data.measures.size() * columnWidth - m_gridWidth)));
-        m_scroll.setY(std::clamp(m_scroll.y(), 0., std::max(0., m_data.tracks.size() * rowHeight - m_rowsHeight)));
+        m_scroll.setY(std::clamp(m_scroll.y(), 0., std::max(0., rowCount() * rowHeight - m_rowsHeight)));
     }
 
     static constexpr double headingHeight = 29.;
-    static constexpr double columnWidth = 38.;
+    static constexpr double columnWidth = 62.;
+    static constexpr std::array<const char16_t*, timelineMarkCount> markNames { u"Tempo (BPM)", u"Key signature",
+                                                                                u"Time signature", u"Rehearsal", u"Repeats" };
     static constexpr double rowHeight = 24.;
     TimelineData m_data;
     PointF m_scroll;
     double m_gridWidth = 0.;
     double m_rowsHeight = 0.;
+    bool m_marksVisible = false;
     std::optional<size_t> m_selected;
+    std::optional<size_t> m_scoreSelection;
+    std::optional<size_t> m_playing;
     std::optional<size_t> m_requestedMeasure;
     std::optional<uint64_t> m_revision;
 };

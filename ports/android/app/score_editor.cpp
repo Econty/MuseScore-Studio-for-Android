@@ -274,7 +274,7 @@ std::optional<PlaybackCursor> ScoreSession::playbackCursor(double seconds) const
     const double x = startX + (endX - startX) * fraction - spatium;
     const double top = system->staffYpage(firstStaff) - 3. * spatium;
     const double bottom = system->staffYpage(lastStaff) + system->staff(lastStaff)->bbox().height() + 3. * spatium;
-    return PlaybackCursor { static_cast<size_t>(page - pages.begin()), RectF(x, top, .4 * spatium, bottom - top) };
+    return PlaybackCursor { static_cast<size_t>(page - pages.begin()), RectF(x, top, .4 * spatium, bottom - top), tick };
 }
 
 Ret ScoreSession::putNote(size_t page, const PointF& position, bool addToChord)

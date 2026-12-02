@@ -329,7 +329,8 @@ public:
         : m_activity(activity),
         m_soundCache(std::filesystem::path(activity->internalDataPath) / "sounds" / soundPackRelease),
         m_audio(m_soundCache),
-        m_recentScores(activity->internalDataPath)
+        m_recentScores(activity->internalDataPath),
+        m_workspaces(std::filesystem::path(activity->internalDataPath) / "workspaces.cfg")
     {
         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
@@ -356,6 +357,7 @@ public:
             report(m_initError);
             return;
         }
+        applyWorkspace(m_workspaces.current());
         bool external = false;
         std::string origin;
         const auto bytes = readLaunchScore(activity, external, origin);
@@ -365,6 +367,9 @@ public:
             if (opened) {
                 m_recentId = m_recentScores.remember(bytes, m_score.title(), origin);
                 m_home = false;
+                if (m_mixerOpen) {
+                    updateMixerScore(m_score.playbackEvents());
+                }
             } else {
                 m_notice = m_error;
             }
@@ -474,11 +479,13 @@ public:
         const double sidebar = m_dock == Dock::Hidden ? 0. : std::min(360., width * m_leftDockFraction);
         const double properties = m_properties ? std::min(360., width * m_rightDockFraction) : 0.;
         const double workHeight = std::max(0., height - m_headerHeight - footerHeight);
-        const double mixerHeight = m_mixerOpen && m_mixerScore ? std::min(183., workHeight * (m_timelineOpen ? .45 : .7)) : 0.;
+        const double panelBudget = std::max(0., workHeight - std::min(92., workHeight * .45));
+        const double mixerHeight = m_mixerOpen && m_mixerScore ? std::min(183., panelBudget * (m_timelineOpen ? .5 : 1.)) : 0.;
         if (m_timelineOpen && !m_home) {
             m_timeline.update(m_score);
         }
-        const double timelineHeight = m_timelineOpen && !m_home ? m_timeline.requestedHeight(workHeight - mixerHeight) : 0.;
+        const double timelineHeight = m_timelineOpen && !m_home
+                                      ? std::min(panelBudget - mixerHeight, m_timeline.requestedHeight(workHeight - mixerHeight)) : 0.;
         m_leftDockHandle = {};
         m_rightDockHandle = {};
         m_timelineViewport = RectF(0., height - footerHeight - mixerHeight - timelineHeight, width, timelineHeight);
@@ -487,6 +494,10 @@ public:
                                           workHeight - mixerHeight - timelineHeight);
         const auto position = m_audio.positionSeconds();
         m_playbackCursor = position && !m_home ? m_score.playbackCursor(*position) : std::nullopt;
+        if (m_timelineOpen && !m_home) {
+            m_timeline.sync(m_score.selectedTimelineTick(), m_playbackCursor ? std::optional(m_playbackCursor->tick) : std::nullopt,
+                            !m_scrollingTimeline && !m_scrolling);
+        }
         const RectF visible = prepareScoreViewport();
         const bool pageCached = visible.isValid()
                                 && m_pageCache.prepare(m_provider, m_score, m_page, visible, pageScale() * m_density, m_pinching);
@@ -589,7 +600,6 @@ private:
 
     double partTabTop() const { return m_noteToolbarVisible ? noteToolbarBottom : toolbarBottom; }
 
-    enum class Dock { Hidden, Palettes, Pages, Instruments };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei };
     struct ExportOption {
         const char16_t* label;
@@ -753,6 +763,7 @@ private:
             .showInvisible = m_score.showsInvisible(),
             .showUnprintable = m_score.showsUnprintable(),
             .noteToolbar = m_noteToolbarVisible,
+            .workspace = m_workspaces.active(),
         });
     }
 
@@ -1560,9 +1571,6 @@ private:
             updateMixerScore(m_mixerOpen ? m_score.playbackEvents() : nullptr);
             m_instrumentIndex = 0;
             m_instrumentScroll = 0.;
-            if (action == Action::CatalogDone) {
-                m_dock = Dock::Instruments;
-            }
         } else {
             m_catalog.close();
             m_notice = m_error;
@@ -1595,18 +1603,33 @@ private:
         setZoom(zoom, m_canvas.center());
     }
 
-    void resetWorkspace()
+    void applyWorkspace(const WorkspaceLayout& layout)
     {
-        m_dock = Dock::Palettes;
-        m_properties = false;
-        m_mixerOpen = false;
-        m_timelineOpen = false;
-        m_docksSwapped = false;
-        m_noteToolbarVisible = true;
-        m_leftDockFraction = .245;
-        m_rightDockFraction = .25;
+        m_dock = layout.dock;
+        m_properties = layout.properties;
+        m_mixerOpen = layout.mixer;
+        m_timelineOpen = layout.timeline;
+        m_docksSwapped = layout.swapped;
+        m_noteToolbarVisible = layout.noteToolbar;
+        m_leftDockFraction = layout.sidebarFraction;
+        m_rightDockFraction = layout.propertiesFraction;
         m_toolbarScroll = m_paletteScroll = m_instrumentScroll = 0.;
         m_timeline.reset();
+        if (m_dock == Dock::Pages) {
+            m_pageNavigator.reveal(m_page);
+        }
+        if (m_mixerOpen && m_score.pageCount()) {
+            updateMixerScore(m_score.playbackEvents());
+        }
+    }
+
+    void saveWorkspace()
+    {
+        m_workspaces.remember({ m_dock, m_properties, m_mixerOpen, m_timelineOpen, m_docksSwapped, m_noteToolbarVisible,
+                               m_leftDockFraction, m_rightDockFraction });
+        if (!m_workspaces.save()) {
+            m_notice = u"Could not save the workspace";
+        }
     }
 
     void followInput()
@@ -1871,7 +1894,16 @@ private:
         case Action::ZoomOptions: m_zoomOptions = m_score.pageCount() > 0; break;
         case Action::ZoomPreset: applyZoomPreset(argument); m_zoomOptions = false; break;
         case Action::ZoomCancel: m_zoomOptions = false; break;
-        case Action::ResetWorkspace: resetWorkspace(); break;
+        case Action::Workspace:
+            if (argument >= static_cast<int>(WorkspaceProfile::Editing) && argument <= static_cast<int>(WorkspaceProfile::Review)) {
+                const auto profile = static_cast<WorkspaceProfile>(argument);
+                if (profile != m_workspaces.active()) {
+                    m_workspaces.select(profile);
+                    applyWorkspace(m_workspaces.current());
+                }
+            }
+            break;
+        case Action::ResetWorkspace: applyWorkspace(defaultWorkspace(m_workspaces.active())); break;
         case Action::SwapDocks: m_docksSwapped = !m_docksSwapped; break;
         case Action::ShowNoteToolbar: m_noteToolbarVisible = !m_noteToolbarVisible; break;
         case Action::ShowInvisible: m_score.toggleShowInvisible(); break;
@@ -1879,6 +1911,7 @@ private:
         case Action::Timeline:
             m_timelineOpen = m_score.pageCount() > 0 && !m_timelineOpen;
             break;
+        case Action::TimelineMetadata: m_timeline.toggleMarks(); break;
         case Action::TimelineMeasure:
             if (argument >= 0) {
                 jumpToMeasure(static_cast<size_t>(argument));
@@ -1947,6 +1980,14 @@ private:
         case Action::CatalogSettings: case Action::CatalogBeats: case Action::CatalogBeatUnit:
         case Action::CatalogKey: case Action::CatalogPickup: case Action::CatalogTempo:
         case Action::CatalogCancel: case Action::BlockInput: break;
+        }
+        switch (action) {
+        case Action::Workspace: case Action::ResetWorkspace: case Action::SwapDocks: case Action::ShowNoteToolbar:
+        case Action::Palettes: case Action::Pages: case Action::Instruments: case Action::Properties:
+        case Action::Mixer: case Action::Timeline:
+            saveWorkspace();
+            break;
+        default: break;
         }
         requestFrame();
     }
@@ -2212,6 +2253,8 @@ private:
             }
             if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
                 m_dockResize = DockResize::None;
+                saveWorkspace();
+                requestFrame();
             }
             return true;
         }
@@ -2392,6 +2435,7 @@ private:
     OpenAlPlayback m_audio;
     HomeScreen m_homeScreen;
     RecentScores m_recentScores;
+    WorkspaceLayouts m_workspaces;
     struct RecentDocument {
         RecentScores::Entry entry;
         ByteArray contents;

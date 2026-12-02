@@ -13,6 +13,7 @@
 #include "engraving/dom/score.h"
 
 #include "score_session.h"
+#include "score_timeline.h"
 
 using namespace muse;
 
@@ -294,10 +295,11 @@ static bool testPlaybackCursorAndExchange()
   <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
   <part id="P1">
     <measure number="1">
-      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
+      <attributes><divisions>1</divisions><key><fifths>-2</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>
       <clef><sign>G</sign><line>2</line></clef></attributes>
       <barline location="left"><repeat direction="forward"/></barline>
-      <direction><sound tempo="120"/></direction>
+      <direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>120</per-minute></metronome></direction-type><sound tempo="120"/></direction>
+      <direction><direction-type><rehearsal>A</rehearsal></direction-type></direction>
       <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
     </measure>
     <measure number="2">
@@ -320,6 +322,27 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "The playback cursor did not move through the measure and return at the repeat\n";
         return false;
     }
+    const auto timeline = score.timelineData();
+    const auto second = score.playbackCursor(2.25);
+    if (!second || timeline.measures.size() != 2 || timeline.measureAtTick(start->tick) != 0
+        || timeline.measureAtTick(second->tick) != 1 || timeline.measureAtTick(repeated->tick) != 0
+        || timeline.measureAtTick(-1)) {
+        std::cerr << "Timeline could not map playback to the right measure across a repeat\n";
+        return false;
+    }
+    const auto mark = [&](size_t index, TimelineMark kind) { return timeline.measures[index].marks[static_cast<size_t>(kind)]; };
+    if (mark(0, TimelineMark::Tempo) != u"120" || mark(0, TimelineMark::Key) != u"2♭"
+        || mark(0, TimelineMark::Time) != u"4/4" || mark(0, TimelineMark::Rehearsal) != u"A"
+        || mark(0, TimelineMark::Repeats) != u"|:" || mark(1, TimelineMark::Repeats) != u":|") {
+        std::cerr << "Timeline metadata missing or incorrect\n";
+        return false;
+    }
+    if (!score.startNoteInput(mu::engraving::NoteEntryMethod::BY_NOTE_NAME, 0) || !score.selectedTimelineTick()
+        || timeline.measureAtTick(*score.selectedTimelineTick()) != 0) {
+        std::cerr << "Timeline did not follow the selected note\n";
+        return false;
+    }
+    score.endNoteInput();
     const std::array exports { score.saveScore(), score.exportMusicXml(true), score.exportMei() };
     for (size_t i = 0; i < exports.size(); ++i) {
         ScoreSession imported;
@@ -332,7 +355,7 @@ static bool testPlaybackCursorAndExchange()
             return false;
         }
     }
-    std::cout << "Verified cursor interpolation and repeats, plus MSCZ, MXL and MEI interchange\n";
+    std::cout << "Verified Timeline metadata, score selection, repeated playback, and MSCZ, MXL and MEI interchange\n";
     return true;
 }
 

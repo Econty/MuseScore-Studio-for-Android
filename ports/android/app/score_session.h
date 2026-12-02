@@ -82,6 +82,7 @@ struct MeasureLocation {
 struct PlaybackCursor {
     size_t page;
     RectF rect;
+    int tick;
 };
 
 class ScoreSession
@@ -98,6 +99,7 @@ public:
     Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings);
     std::vector<ScoreInstrument> scoreInstruments() const;
     TimelineData timelineData() const;
+    std::optional<int> selectedTimelineTick() const;
     bool addInstruments(std::span<const size_t> instruments);
     bool editInstrument(size_t index, InstrumentEdit action);
     bool canEditInstruments() const;

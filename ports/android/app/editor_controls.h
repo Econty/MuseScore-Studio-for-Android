@@ -14,7 +14,7 @@ enum class Action {
     Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
     GoToMeasure, MeasureDigit, MeasureErase, MeasureGo, MeasureCancel,
-    ZoomOptions, ZoomPreset, ZoomCancel, ResetWorkspace, SwapDocks, ShowNoteToolbar, ShowInvisible, ShowUnprintable, Timeline, TimelineMeasure,
+    ZoomOptions, ZoomPreset, ZoomCancel, Workspace, ResetWorkspace, SwapDocks, ShowNoteToolbar, ShowInvisible, ShowUnprintable, Timeline, TimelineMeasure, TimelineMetadata,
     RecentScore, HomeHelp, HomeRecent,
     Parts, PartsClose, PartOpen, PartCreate, PartsCreateAll, PartRemove, PartExport,
     NewScore, Instruments, AddInstruments, InstrumentSelect, InstrumentShow, InstrumentUp, InstrumentDown, InstrumentRemove,
