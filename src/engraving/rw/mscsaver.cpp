@@ -171,7 +171,7 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
     return true;
 }
 
-bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter)
+bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter, bool createThumbnail)
 {
     // Write excerpt style as main
     {
@@ -197,7 +197,9 @@ bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter)
         Buffer excerptBuf(&excerptData);
         excerptBuf.open(IODevice::WriteOnly);
 
-        rw::RWRegister::writer(partScore->iocContext())->writeScore(partScore, &excerptBuf);
+        WriteInOutData partWriteData(partScore);
+        partWriteData.ctx.setStandalonePart(true);
+        rw::RWRegister::writer(partScore->iocContext())->writeScore(partScore, &excerptBuf, &partWriteData);
 
         mscWriter.writeScoreFile(excerptData);
     }
@@ -207,7 +209,7 @@ bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter)
 
     // Write thumbnail
     {
-        if (!partScore->pages().empty()) {
+        if (createThumbnail && !partScore->pages().empty()) {
             auto pixmap = partScore->createThumbnail();
 
             ByteArray ba;

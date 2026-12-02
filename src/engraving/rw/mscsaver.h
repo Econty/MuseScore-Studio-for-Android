@@ -43,6 +43,6 @@ public:
 
     bool writeMscz(MasterScore* score, MscWriter& mscWriter, bool createThumbnail, const write::WriteContext* ctx = nullptr);
 
-    bool exportPart(Score* partScore, MscWriter& mscWriter);
+    bool exportPart(Score* partScore, MscWriter& mscWriter, bool createThumbnail = true);
 };
 }

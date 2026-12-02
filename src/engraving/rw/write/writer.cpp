@@ -116,7 +116,7 @@ void Writer::write(Score* score, XmlWriter& xml, WriteContext& ctx, compat::Writ
 
     TWrite::writeItemEid(score, xml, ctx);
 
-    if (Excerpt* e = score->excerpt()) {
+    if (Excerpt* e = score->excerpt(); e && !ctx.standalonePart()) {
         if (!e->name().empty()) {
             xml.tag("name", e->name());
         }

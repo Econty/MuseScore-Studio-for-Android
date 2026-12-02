@@ -3,6 +3,7 @@
 #include <array>
 #include <cerrno>
 #include <cmath>
+#include <unordered_map>
 #include <utility>
 
 #include <EGL/egl.h>
@@ -457,6 +458,8 @@ public:
         m_headerHeight = m_home ? toolbarBottom : scoreHeaderHeight;
         m_noteToolbar = {};
         m_paletteViewport = {};
+        m_partTabs = {};
+        m_partViewport = {};
         const double sidebar = m_dock == Dock::Hidden ? 0. : std::min(300., width * .245);
         const double properties = m_properties ? std::min(300., width * .25) : 0.;
         const double workHeight = std::max(0., height - m_headerHeight - footerHeight);
@@ -493,6 +496,7 @@ public:
         }
         renderHeader(painter, width);
         renderMenu(painter, width, height);
+        renderPartsDialog(painter, RectF(0., 0., width, height));
         m_catalog.paint(painter, m_buttons, RectF(0., 0., width, height));
         renderSaveDialog(painter, width, height);
         painter.endDraw();
@@ -586,12 +590,49 @@ private:
         m_noteToolbar = RectF(0, toolbarBottom, width, noteToolbarBottom - toolbarBottom);
         m_toolbarScroll = std::clamp(m_toolbarScroll, 0., std::max(0., noteInputToolbarWidth() - width));
         drawNoteInputToolbar(painter, m_buttons, m_score, m_noteToolbar, m_toolbarScroll);
-        const String title = m_score.title() + (m_score.hasUnsavedChanges() ? u" *" : u"");
-        const double tabWidth = std::min(260., width - 1.);
-        painter.fillRect(RectF(0, noteToolbarBottom, width, scoreHeaderHeight - noteToolbarBottom), Color("#E6E9ED"));
-        painter.fillRect(RectF(0, noteToolbarBottom, tabWidth, scoreHeaderHeight - noteToolbarBottom), Color("#F5F5F6"));
-        label(painter, RectF(11, noteToolbarBottom, tabWidth - 18., scoreHeaderHeight - noteToolbarBottom), title, 13, Color("#111132"));
+        renderPartTabs(painter, width);
         painter.fillRect(RectF(0, scoreHeaderHeight - 1., width, 1.), Color("#CED1D4"));
+    }
+
+    void renderPartTabs(Painter& painter, double width)
+    {
+        const double height = scoreHeaderHeight - noteToolbarBottom;
+        painter.fillRect(RectF(0., noteToolbarBottom, width, height), Color("#E6E9ED"));
+        const auto names = m_score.partNames();
+        const auto active = m_score.activePart();
+        const double scoreWidth = std::min(218., width * .5);
+        constexpr double partWidth = 124.;
+        m_partTabs = RectF(0., noteToolbarBottom, std::max(0., width - 62.), height);
+        if (std::exchange(m_revealPartTab, false)) {
+            const double begin = active ? scoreWidth + *active * partWidth : 0.;
+            const double end = begin + (active ? partWidth : scoreWidth);
+            const double firstVisible = std::clamp(end - m_partTabs.width(), 0., begin);
+            m_partTabScroll = std::clamp(m_partTabScroll, firstVisible, begin);
+        }
+        m_partTabScroll = std::clamp(m_partTabScroll, 0., std::max(0., scoreWidth + names.size() * partWidth - m_partTabs.width()));
+        painter.save();
+        painter.setClipRect(m_partTabs);
+        auto tab = [&](double x, double w, const String& labelText, int index, bool selected) {
+            const RectF rect(x - m_partTabScroll, noteToolbarBottom, w, height);
+            const auto clip = rect.intersected(m_partTabs);
+            if (!clip.isValid()) {
+                return;
+            }
+            painter.save();
+            painter.setClipRect(clip);
+            if (selected) {
+                painter.fillRect(rect, Color("#F5F5F6"));
+            }
+            button(painter, rect, labelText, Action::PartOpen, false, index, true, true, clip);
+            painter.restore();
+        };
+        const String title = m_score.title() + (m_score.hasUnsavedChanges() ? u" *" : u"");
+        tab(0., scoreWidth, title, -1, !active);
+        for (size_t index = 0; index < names.size(); ++index) {
+            tab(scoreWidth + index * partWidth, partWidth, names[index], static_cast<int>(index), active == index);
+        }
+        painter.restore();
+        button(painter, RectF(width - 61., noteToolbarBottom, 60., height), u"Parts…", Action::Parts, m_partsOpen, 0, m_score.pageCount());
     }
 
     void renderHome(Painter& painter, double width)
@@ -623,6 +664,7 @@ private:
         switch (m_menu) {
         case Menu::File:
             choices = { { u"New Score…", Action::NewScore, bool(m_initError) }, { u"Save a Copy…", Action::Save, open },
+                        { u"Export Part as MSCZ…", Action::PartExport, m_score.activePart().has_value() },
                         { u"Export MusicXML…", Action::ExportMusicXml, open } };
             break;
         case Menu::Edit:
@@ -630,7 +672,7 @@ private:
                         { u"Delete", Action::Delete, m_score.hasSelection() } };
             break;
         case Menu::View:
-            choices = { { u"Instruments", Action::Instruments, open, m_dock == Dock::Instruments },
+            choices = { { u"Parts…", Action::Parts, open }, { u"Instruments", Action::Instruments, open, m_dock == Dock::Instruments },
                         { u"Palettes", Action::Palettes, open, m_dock == Dock::Palettes },
                         { u"Properties", Action::Properties, open, m_properties },
                         { u"Mixer", Action::Mixer, open, m_mixerOpen }, { u"Pages", Action::Pages, open, m_dock == Dock::Pages },
@@ -653,6 +695,61 @@ private:
                    item.checked, 0, item.enabled, true);
             y += 29.;
         }
+    }
+
+    void renderPartsDialog(Painter& painter, const RectF& screen)
+    {
+        if (!m_partsOpen) {
+            return;
+        }
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({ screen, Action::BlockInput });
+        const double width = std::min(screen.width() - 24., 540.);
+        const RectF dialog((screen.width() - width) / 2., 10., width, screen.height() - 20.);
+        painter.fillRect(dialog, Color("#F5F5F6"));
+        const double left = dialog.left() + 10.;
+        const double right = dialog.right() - 10.;
+        const auto parts = m_score.partNames();
+        m_partCandidates = m_score.availableParts();
+        const auto active = m_score.activePart();
+        label(painter, RectF(left, dialog.top() + 3., width - 22., 30.), u"Parts", 19, Color("#111132"));
+        const double footer = dialog.bottom() - 38.;
+        m_partViewport = RectF(left, dialog.top() + 38., right - left, std::max(0., footer - dialog.top() - 43.));
+        if (m_partViewport.isValid()) {
+            constexpr double rowHeight = 31.;
+            const size_t total = 1 + parts.size() + m_partCandidates.size();
+            m_partScroll = std::clamp(m_partScroll, 0., std::max(0., total * rowHeight - m_partViewport.height()));
+            painter.fillRect(m_partViewport, Color::WHITE);
+            painter.save();
+            painter.setClipRect(m_partViewport);
+            for (size_t row = static_cast<size_t>(m_partScroll / rowHeight); row < total; ++row) {
+                const double y = m_partViewport.top() + row * rowHeight - m_partScroll;
+                if (y >= m_partViewport.bottom()) {
+                    break;
+                }
+                const RectF name(left, y, right - left - 64., rowHeight);
+                if (row == 0) {
+                    button(painter, name, u"Full score", Action::PartOpen, !active, -1, true, true, m_partViewport);
+                } else if (row <= parts.size()) {
+                    const int index = static_cast<int>(row - 1);
+                    button(painter, name, parts[row - 1], Action::PartOpen, active == row - 1, index, true, true, m_partViewport);
+                    iconButton(painter, m_buttons, RectF(right - 33., y, 32., rowHeight), Icon::DELETE_TANK,
+                               Action::PartRemove, index, false, m_score.canChangeParts(), m_partViewport);
+                } else {
+                    const size_t index = row - parts.size() - 1;
+                    label(painter, name.adjusted(9., 0., -4., 0.), m_partCandidates[index].name, 13, Color("#111132"));
+                    button(painter, RectF(right - 65., y, 64., rowHeight), u"Create", Action::PartCreate,
+                           false, static_cast<int>(index), true, false, m_partViewport);
+                }
+            }
+            painter.restore();
+        }
+        button(painter, RectF(left, footer, 103., 30.), u"Create all", Action::PartsCreateAll, false, 0, !m_partCandidates.empty());
+        if (active) {
+            button(painter, RectF(left + 109., footer, 103., 30.), u"Export MSCZ", Action::PartExport);
+        }
+        button(painter, RectF(right - 70., footer, 69., 30.), u"Close", Action::PartsClose);
     }
 
     void renderSaveDialog(Painter& painter, double width, double height)
@@ -732,13 +829,16 @@ private:
         if (m_mixerScore != playback) {
             m_activeFader.reset();
             std::vector<MixerTrackSettings> tracks(playback ? playback->trackNames.size() : 0);
-            if (m_mixerScore && playback) {
+            if (m_mixerScore) {
                 const auto& previousIds = m_mixerScore->trackIds;
+                for (size_t i = 0; i < std::min(previousIds.size(), m_mixerTracks.size()); ++i) {
+                    m_mixerSettings[previousIds[i]] = m_mixerTracks[i];
+                }
+            }
+            if (playback) {
                 for (size_t i = 0; i < playback->trackIds.size(); ++i) {
-                    const auto previous = std::find(previousIds.begin(), previousIds.end(), playback->trackIds[i]);
-                    const auto index = static_cast<size_t>(previous - previousIds.begin());
-                    if (index < m_mixerTracks.size()) {
-                        tracks[i] = m_mixerTracks[index];
+                    if (const auto stored = m_mixerSettings.find(playback->trackIds[i]); stored != m_mixerSettings.end()) {
+                        tracks[i] = stored->second;
                     }
                 }
             }
@@ -1018,6 +1118,8 @@ private:
         report(opened);
         if (opened) {
             m_catalog.close();
+            m_partsOpen = false;
+            m_partTabScroll = 0.;
             m_home = false;
             m_page = 0;
             m_pan = {};
@@ -1025,6 +1127,7 @@ private:
             m_notice.clear();
             m_mixerFirst = 0;
             m_mixerTracks.clear();
+            m_mixerSettings.clear();
             updateMixerScore(m_mixerOpen ? m_score.playbackEvents() : nullptr);
             m_instrumentIndex = 0;
             m_instrumentScroll = 0.;
@@ -1040,6 +1143,22 @@ private:
     void followInput()
     {
         m_followInput = true;
+    }
+
+    void resetPartView()
+    {
+        m_home = false;
+        m_page = 0;
+        m_pan = {};
+        m_zoom = 1.;
+        m_followInput = false;
+        m_revealPartTab = true;
+        m_instrumentIndex = 0;
+        m_instrumentScroll = 0.;
+        m_mixerFirst = 0;
+        if (m_mixerOpen) {
+            updateMixerScore(m_score.playbackEvents());
+        }
     }
 
     void finishDocumentDialog(bool save)
@@ -1073,6 +1192,52 @@ private:
             }
             break;
         case Action::Score: if (m_score.pageCount()) { m_home = false; } break;
+        case Action::Parts:
+            m_partsOpen = m_score.pageCount() > 0;
+            m_partScroll = 0.;
+            break;
+        case Action::PartsClose: m_partsOpen = false; break;
+        case Action::PartOpen: {
+            const auto selected = argument < 0 ? std::nullopt : std::optional(static_cast<size_t>(argument));
+            const auto before = m_score.activePart();
+            if (m_score.switchPart(selected)) {
+                m_partsOpen = false;
+                if (before != selected) {
+                    m_audio.stop();
+                    resetPartView();
+                } else {
+                    m_home = false;
+                }
+            }
+            break;
+        }
+        case Action::PartCreate:
+            if (static_cast<size_t>(argument) < m_partCandidates.size()) {
+                m_audio.stop();
+                m_score.createParts(m_partCandidates[argument].id);
+            }
+            break;
+        case Action::PartsCreateAll:
+            m_audio.stop();
+            m_score.createParts();
+            break;
+        case Action::PartRemove: {
+            m_audio.stop();
+            const auto before = m_score.activePart();
+            if (m_score.removePart(static_cast<size_t>(argument))) {
+                if (before && !m_score.activePart()) {
+                    resetPartView();
+                } else {
+                    m_revealPartTab = true;
+                }
+            }
+            break;
+        }
+        case Action::PartExport:
+            m_partsOpen = false;
+            m_notice = saveDownload(m_activity, m_score.exportPart(), "MuseScore part.mscz", "application/vnd.musescore.mscz")
+                       ? u"Part exported to Download/MuseScore" : u"Could not export the part";
+            break;
         case Action::Palettes: m_dock = m_dock == Dock::Palettes ? Dock::Hidden : Dock::Palettes; break;
         case Action::Pages: m_dock = m_dock == Dock::Pages ? Dock::Hidden : Dock::Pages; break;
         case Action::Instruments: m_dock = m_dock == Dock::Instruments ? Dock::Hidden : Dock::Instruments; break;
@@ -1181,8 +1346,11 @@ private:
         case Action::Undo: case Action::Redo: {
             m_audio.stop();
             const auto parts = m_mixerOpen ? m_score.scoreInstruments() : std::vector<ScoreInstrument>();
+            const auto currentPart = m_score.activePart();
             m_score.undoRedo(action == Action::Undo);
-            if (m_mixerOpen && parts != m_score.scoreInstruments()) {
+            if (currentPart != m_score.activePart()) {
+                resetPartView();
+            } else if (m_mixerOpen && parts != m_score.scoreInstruments()) {
                 updateMixerScore(m_score.playbackEvents());
             }
             followInput();
@@ -1246,6 +1414,8 @@ private:
                 activate(Action::Cancel);
             } else if (m_catalog.isOpen()) {
                 activate(Action::CatalogCancel);
+            } else if (m_partsOpen) {
+                activate(Action::PartsClose);
             } else {
                 m_score.endNoteInput();
                 m_audio.stop();
@@ -1260,6 +1430,9 @@ private:
             if (key == AKEYCODE_ENTER && m_catalog.canFinish()) {
                 activate(Action::CatalogDone);
             }
+            return true;
+        }
+        if (m_partsOpen) {
             return true;
         }
         if (ctrl) {
@@ -1334,6 +1507,12 @@ private:
                 if (!m_pendingDocument) {
                     m_catalog.scroll(point, -wheel * 38.);
                 }
+            } else if (m_partsOpen) {
+                if (m_partViewport.contains(point)) {
+                    m_partScroll -= wheel * 38.;
+                }
+            } else if (m_partTabs.contains(point)) {
+                m_partTabScroll -= wheel * 90.;
             } else if (m_paletteViewport.contains(point)) {
                 (m_dock == Dock::Instruments ? m_instrumentScroll : m_paletteScroll) -= wheel * 38.;
             } else if (m_noteToolbar.contains(point)) {
@@ -1348,7 +1527,7 @@ private:
             m_pressed = point;
             m_last = point;
             m_dragging = false;
-            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen();
+            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen;
             if (clear) {
                 const auto fader = std::find_if(m_mixerFaders.begin(), m_mixerFaders.end(), [&](const MixerFader& entry) {
                     return entry.bounds.contains(point);
@@ -1361,6 +1540,7 @@ private:
             }
             m_scrolling = clear && m_canvas.contains(point);
             m_scrollingToolbar = clear && m_noteToolbar.contains(point);
+            m_scrollingPartTabs = clear && m_partTabs.contains(point);
             m_scrollingPalette = clear && m_paletteViewport.contains(point);
             return true;
         }
@@ -1379,6 +1559,7 @@ private:
             }
             m_scrolling = false;
             m_scrollingToolbar = false;
+            m_scrollingPartTabs = false;
             m_scrollingPalette = false;
             return true;
         }
@@ -1390,11 +1571,22 @@ private:
             m_last = point;
             return true;
         }
-        if (action == AMOTION_EVENT_ACTION_MOVE && (m_scrollingToolbar || m_scrollingPalette)) {
+        if (action == AMOTION_EVENT_ACTION_MOVE && m_partsOpen) {
+            m_dragging |= std::abs(point.y() - m_pressed.y()) > 4.;
+            if (m_dragging && m_partViewport.contains(m_pressed)) {
+                m_partScroll += m_last.y() - point.y();
+                requestFrame();
+            }
+            m_last = point;
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_MOVE && (m_scrollingToolbar || m_scrollingPalette || m_scrollingPartTabs)) {
             m_dragging |= std::hypot(point.x() - m_pressed.x(), point.y() - m_pressed.y()) > 4.;
             if (m_dragging) {
                 if (m_scrollingToolbar) {
                     m_toolbarScroll += m_last.x() - point.x();
+                } else if (m_scrollingPartTabs) {
+                    m_partTabScroll += m_last.x() - point.x();
                 } else {
                     (m_dock == Dock::Instruments ? m_instrumentScroll : m_paletteScroll) += m_last.y() - point.y();
                 }
@@ -1446,6 +1638,7 @@ private:
             m_pinching = false;
             m_scrolling = false;
             m_scrollingToolbar = false;
+            m_scrollingPartTabs = false;
             m_scrollingPalette = false;
             return true;
         }
@@ -1481,10 +1674,18 @@ private:
     OpenAlPlayback m_audio;
     ScoreSession m_score;
     CatalogPicker m_catalog;
+    bool m_partsOpen = false;
+    bool m_revealPartTab = false;
+    RectF m_partViewport;
+    RectF m_partTabs;
+    double m_partScroll = 0.;
+    double m_partTabScroll = 0.;
+    std::vector<ScoreInstrument> m_partCandidates;
     size_t m_instrumentIndex = 0;
     double m_instrumentScroll = 0.;
     std::shared_ptr<const ScorePlayback> m_mixerScore;
     std::vector<MixerTrackSettings> m_mixerTracks;
+    std::unordered_map<uint64_t, MixerTrackSettings> m_mixerSettings;
     std::vector<MixerFader> m_mixerFaders;
     std::optional<MixerFader> m_activeFader;
     size_t m_mixerFirst = 0;
@@ -1515,6 +1716,7 @@ private:
     bool m_home = false;
     bool m_followInput = false;
     bool m_scrollingToolbar = false;
+    bool m_scrollingPartTabs = false;
     bool m_scrollingPalette = false;
     bool m_properties = false;
     bool m_scrolling = false;

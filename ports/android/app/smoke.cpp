@@ -208,6 +208,82 @@ static bool testScoreSetup()
     return !scoreTemplates().empty();
 }
 
+static bool testLinkedParts()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto& catalog = instrumentCatalog();
+    const auto violin = std::find_if(catalog.begin(), catalog.end(), [](const auto& entry) { return entry.identifier == "violin"; });
+    const auto flute = std::find_if(catalog.begin(), catalog.end(), [](const auto& entry) { return entry.identifier == "flute"; });
+    const std::array chosen { static_cast<size_t>(violin - catalog.begin()), static_cast<size_t>(flute - catalog.begin()) };
+    ScoreSession score;
+    if (!score.newScoreFromInstruments(chosen, { .measures = 4 }) || score.availableParts().size() != 2
+        || !score.createParts(score.availableParts().front().id) || !score.createParts()
+        || score.partNames().size() != 2 || score.createParts()) {
+        std::cerr << "Unable to generate unique linked parts\n";
+        return false;
+    }
+    for (size_t part = 0; part < 2; ++part) {
+        if (!score.switchPart(part) || !score.pageCount() || score.scoreInstruments().size() != 1
+            || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+            std::cerr << "Unable to open a linked part for editing\n";
+            return false;
+        }
+        score.enterNote(static_cast<int>(part), false, 0);
+        score.endNoteInput();
+        if (score.noteEvents().size() != 2 || score.playbackEvents()->trackNames.size() != 1) {
+            std::cerr << "Playback did not isolate the linked part\n";
+            return false;
+        }
+    }
+
+    ScoreSession single;
+    if (!single.openScore("flute.mscz", score.exportPart()) || single.scoreInstruments().size() != 1
+        || !single.partNames().empty() || single.noteEvents().size() != 2) {
+        std::cerr << "The separate MSCZ did not contain just the selected part\n";
+        return false;
+    }
+    ScoreSession reopened;
+    if (!reopened.openScore("linked-parts.mscz", score.saveScore()) || reopened.partNames().size() != 2
+        || reopened.noteEvents().size() != 4 || !reopened.switchPart(1) || reopened.noteEvents().size() != 2) {
+        std::cerr << "Linked parts or their notes did not survive saving the full score\n";
+        return false;
+    }
+    const auto before = reopened.noteEvents().front().pitch;
+    const auto page = reopened.pageSize(0);
+    if (!reopened.selectItem(0, PointF(page.width() / 2., page.height() / 2.), page.height(), true)) {
+        return false;
+    }
+    reopened.transposeSelectedNote(true);
+    const auto after = reopened.noteEvents().front().pitch;
+    reopened.switchPart(std::nullopt);
+    const auto fullEvents = reopened.noteEvents();
+    const auto fullPlayback = reopened.playbackEvents();
+    if (after != before + 1 || std::none_of(fullEvents.begin(), fullEvents.end(), [&](const NoteEvent& event) {
+        return event.velocity > 0 && event.pitch == after
+               && fullPlayback->channels[event.channel].track == 1;
+    }) || !reopened.switchPart(1)) {
+        std::cerr << "Editing the reopened part did not update the corresponding notes in the full score\n";
+        return false;
+    }
+    if (!reopened.removePart(1) || reopened.activePart() || reopened.partNames().size() != 1 || reopened.noteEvents().size() != 4) {
+        std::cerr << "Removing a part changed the full score or left the removed tab active\n";
+        return false;
+    }
+    reopened.undoRedo(true);
+    if (reopened.partNames().size() != 2 || !reopened.switchPart(1)) {
+        std::cerr << "Undo did not restore the removed linked part\n";
+        return false;
+    }
+    reopened.undoRedo(false);
+    if (reopened.activePart() || reopened.partNames().size() != 1 || reopened.noteEvents().size() != 4) {
+        std::cerr << "Redo did not safely return to the full score\n";
+        return false;
+    }
+    std::cout << "Verified linked editing, isolated playback, MSCZ export and undo for separate parts\n";
+    return true;
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2 && argc != 3) {
@@ -277,7 +353,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry() || !testScoreSetup()) {
+    if (!testNoteEntry() || !testScoreSetup() || !testLinkedParts()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

@@ -3,6 +3,7 @@ add_library(android_score STATIC
     score_session.cpp
     score_editor.cpp
     score_instruments.cpp
+    score_parts.cpp
     "${MU_ROOT}/src/framework/global/io/internal/memfilesystem.cpp")
 target_include_directories(android_score PUBLIC
     "${MU_ROOT}"

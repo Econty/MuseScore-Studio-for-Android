@@ -13,6 +13,7 @@ enum class Action {
     Menu, Home, Score, NewTreble, NewPiano, Example, Save, ExportMusicXml, ConfirmSave, Discard, Cancel,
     Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
+    Parts, PartsClose, PartOpen, PartCreate, PartsCreateAll, PartRemove, PartExport,
     NewScore, Instruments, AddInstruments, InstrumentSelect, InstrumentShow, InstrumentUp, InstrumentDown, InstrumentRemove,
     CatalogInstruments, CatalogTemplates, CatalogGroup, CatalogEntry, CatalogRemove, CatalogMeasures, CatalogDone, CatalogCancel,
     CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo,

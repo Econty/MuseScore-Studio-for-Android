@@ -68,6 +68,8 @@ public:
 
     bool clipboardmode() const { return _clipboardmode; }
     void setClipboardmode(bool v) { _clipboardmode = v; }
+    bool standalonePart() const { return m_standalonePart; }
+    void setStandalonePart(bool value) { m_standalonePart = value; }
 
     void setFilter(const SelectionFilter& f) { _filter = f; }
     bool canWrite(const EngravingItem*) const;
@@ -85,6 +87,7 @@ public:
                && _curTrack == c._curTrack
                && _trackDiff == c._trackDiff
                && _clipboardmode == c._clipboardmode
+               && m_standalonePart == c.m_standalonePart
                && _filter == c._filter
                && _range == c._range;
     }
@@ -101,6 +104,7 @@ private:
     int _trackDiff       { 0 };             // saved track is curTrack-trackDiff
 
     bool _clipboardmode  { false };     // used to modify write() behaviour
+    bool m_standalonePart = false;
 
     std::optional<WriteRange> _range;
     std::optional<SelectionFilter> _filter;

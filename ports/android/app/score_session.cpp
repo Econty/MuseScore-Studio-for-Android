@@ -14,6 +14,7 @@
 #include "engraving/compat/mscxcompat.h"
 #include "engraving/compat/scoreaccess.h"
 #include "engraving/dom/instrument.h"
+#include "engraving/dom/excerpt.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/mscore.h"
@@ -212,7 +213,8 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
         part->doLayout();
     }
     score->setPlaylistDirty();
-    m_score = std::move(score);
+    m_score = score.get();
+    m_masterScore = std::move(score);
     m_playbackEvents.reset();
     ++m_paintRevision;
 }
@@ -229,11 +231,11 @@ SizeF ScoreSession::pageSize(size_t index) const
 
 String ScoreSession::title() const
 {
-    if (!m_score) {
+    if (!m_masterScore) {
         return {};
     }
-    const String title = m_score->metaTag(u"workTitle");
-    return title.empty() ? m_score->fileInfo()->displayName() : title;
+    const String title = m_masterScore->metaTag(u"workTitle");
+    return title.empty() ? m_masterScore->fileInfo()->displayName() : title;
 }
 
 String ScoreSession::composer() const
@@ -255,7 +257,7 @@ void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& 
     if (visible.isValid()) {
         options.frameRect = visible.translated(m_score->pages().at(index)->pos());
     }
-    renderer->paintScore(&painter, m_score.get(), options);
+    renderer->paintScore(&painter, m_score, options);
 }
 
 std::vector<NoteEvent> ScoreSession::noteEvents() const
@@ -276,24 +278,29 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
     if (m_playbackEvents || !m_score) {
         return m_playbackEvents;
     }
-    m_score->rebuildMidiMapping();
-    m_score->updateChannel();
+    m_masterScore->rebuildMidiMapping();
     EventsHolder musicalEvents;
-    CompatMidiRender::renderScore(m_score.get(), musicalEvents, {}, true);
+    CompatMidiRender::renderScore(m_score, musicalEvents, {}, true);
 
     auto playback = std::make_shared<ScorePlayback>();
-    const auto& midiMapping = m_score->midiMapping();
-    playback->channels.resize(std::max(musicalEvents.size(), midiMapping.size()));
+    const auto& midiMapping = m_masterScore->midiMapping();
+    std::vector<size_t> channelMap(std::max(musicalEvents.size(), midiMapping.size()), muse::nidx);
+    const auto currentPart = activePart();
+    const auto* excerpt = currentPart ? m_masterScore->excerpts()[*currentPart] : nullptr;
     std::unordered_map<const Part*, size_t> tracks;
-    for (size_t channel = 0; channel < playback->channels.size(); ++channel) {
+    for (size_t channel = 0; channel < channelMap.size(); ++channel) {
         const Part* part = nullptr;
+        PlaybackChannel settings;
         if (channel < midiMapping.size()) {
             const auto& mapping = midiMapping[channel];
             part = mapping.part();
             if (const auto* instrument = mapping.articulation()) {
-                playback->channels[channel] = { instrument->bank(), instrument->program(), instrument->volume(),
+                settings = { instrument->bank(), instrument->program(), instrument->volume(),
                                                 instrument->pan(), instrument->reverb(), instrument->chorus() };
             }
+        }
+        if (excerpt && (!part || !excerpt->containsPart(part))) {
+            continue;
         }
         const auto [track, inserted] = tracks.try_emplace(part, playback->trackNames.size());
         if (inserted) {
@@ -301,12 +308,18 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
             playback->trackNames.push_back(name.empty() ? "Instrument" : name.toStdString());
             playback->trackIds.push_back(part ? part->id().toUint64() : 0);
         }
-        playback->channels[channel].track = track->second;
+        settings.track = track->second;
+        channelMap[channel] = playback->channels.size();
+        playback->channels.push_back(settings);
     }
 
     using Type = PlaybackEvent::Type;
-    for (size_t channel = 0; channel < musicalEvents.size(); ++channel) {
-        for (const auto& [tick, event] : musicalEvents[channel]) {
+    for (size_t source = 0; source < musicalEvents.size(); ++source) {
+        const size_t channel = channelMap[source];
+        if (channel == muse::nidx) {
+            continue;
+        }
+        for (const auto& [tick, event] : musicalEvents[source]) {
             if (event.discard() || event.isMuted()) {
                 continue;
             }
@@ -384,6 +397,9 @@ void ScoreSession::undoRedo(bool undo)
     if (m_score && (undo ? m_score->undoStack()->canUndo() : m_score->undoStack()->canRedo())) {
         EditData edit;
         m_score->undoRedo(undo, &edit);
+        if (m_score != m_masterScore.get() && !activePart()) {
+            m_score = m_masterScore.get();
+        }
         ++m_paintRevision;
         m_playbackEvents.reset();
     }
@@ -403,7 +419,7 @@ ByteArray ScoreSession::saveScore() const
     params.device = &output;
     params.mainFileName = u"score.mscx";
     MscWriter writer(params);
-    if (!writer.open() || !MscSaver(nullptr).writeMscz(m_score.get(), writer, false)) {
+    if (!writer.open() || !MscSaver(nullptr).writeMscz(m_masterScore.get(), writer, false)) {
         return {};
     }
     if (!m_savedArchive.empty()) {
@@ -437,11 +453,29 @@ ByteArray ScoreSession::exportMusicXml() const
 {
     ByteArray bytes;
     io::Buffer output(&bytes);
-    if (!m_score || !output.open(io::IODevice::WriteOnly) || !mu::iex::musicxml::saveXml(m_score.get(), &output)) {
+    if (!m_score || !output.open(io::IODevice::WriteOnly) || !mu::iex::musicxml::saveXml(m_score, &output)) {
         return {};
     }
     output.close();
     return bytes;
+}
+
+ByteArray ScoreSession::exportPart() const
+{
+    if (!activePart()) {
+        return {};
+    }
+    ByteArray bytes;
+    io::Buffer output(&bytes);
+    MscWriter::Params params;
+    params.device = &output;
+    params.mainFileName = u"score.mscx";
+    MscWriter writer(params);
+    if (!writer.open() || !MscSaver(nullptr).exportPart(m_score, writer, false)) {
+        return {};
+    }
+    writer.close();
+    return writer.hasError() ? ByteArray() : bytes;
 }
 
 }

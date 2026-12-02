@@ -413,7 +413,7 @@ void ScoreSession::deleteSelection()
 
 void ScoreSession::appendMeasure()
 {
-    edit("Append measure", [&] { m_score->insertMeasure(); });
+    edit("Append measure", [&] { m_score->insertMeasure(ElementType::MEASURE); });
 }
 
 void ScoreSession::toggleVisibility()

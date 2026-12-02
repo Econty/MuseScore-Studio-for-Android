@@ -143,7 +143,7 @@ std::vector<ScoreInstrument> ScoreSession::scoreInstruments() const
 
 bool ScoreSession::canEditInstruments() const
 {
-    return m_score && !m_score->readOnly();
+    return m_score && m_score == m_masterScore.get() && !m_score->readOnly();
 }
 
 bool ScoreSession::addInstruments(std::span<const size_t> indices)
@@ -154,7 +154,7 @@ bool ScoreSession::addInstruments(std::span<const size_t> indices)
     }
     endNoteInput();
     edit("Add instruments", [&] {
-        EditSystemLocks::removeSystemLocksContainingMMRests(m_score.get());
+        EditSystemLocks::removeSystemLocksContainingMMRests(m_score);
         appendParts(*m_score, instruments);
         m_score->setLayoutAll();
     });
@@ -172,9 +172,9 @@ bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
     switch (action) {
     case InstrumentEdit::ShowHide:
         edit(part->show() ? "Hide instrument" : "Show instrument", [&] {
-            EditPart::setPartVisible(m_score.get(), part, !part->show());
+            EditPart::setPartVisible(m_score, part, !part->show());
             if (part->show()) {
-                EditSystemLocks::removeSystemLocksContainingMMRests(m_score.get());
+                EditSystemLocks::removeSystemLocksContainingMMRests(m_score);
             }
         });
         return true;
@@ -187,7 +187,7 @@ bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
         Part* destination = parts[down ? index + 1 : index - 1];
         endNoteInput();
         edit("Move instrument", [&] {
-            EditPart::moveParts(m_score.get(), { part }, destination, down);
+            EditPart::moveParts(m_score, { part }, destination, down);
             m_score->setLayoutAll();
         });
         return true;
@@ -200,8 +200,8 @@ bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
         edit("Remove instrument", [&] {
             m_score->deselectAll();
             const auto id = part->id();
-            const auto excerpts = m_score->excerpts();
-            EditPart::removeParts(m_score.get(), { part });
+            const auto excerpts = m_masterScore->excerpts();
+            EditPart::removeParts(m_score, { part });
             for (auto* excerpt : excerpts) {
                 auto* excerptScore = excerpt->excerptScore();
                 if (!excerptScore) {
@@ -212,7 +212,7 @@ bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
                     return candidate->id() == id;
                 });
                 if (excerpt->initialPartId() == id || (matchingPart != excerptParts.end() && excerptParts.size() == 1)) {
-                    m_score->deleteExcerpt(excerpt);
+                    m_masterScore->deleteExcerpt(excerpt);
                 } else if (matchingPart != excerptParts.end()) {
                     EditPart::removeParts(excerptScore, { *matchingPart });
                     excerptScore->setLayoutAll();

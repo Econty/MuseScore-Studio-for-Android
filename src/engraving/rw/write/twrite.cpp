@@ -516,8 +516,19 @@ void TWrite::writeItemLink(const EngravingObject* item, XmlWriter& xml, WriteCon
         return;
     }
 
-    EngravingItem* mainElement = static_cast<EngravingItem*>(item->links()->mainElement());
-    if (mainElement != item) {
+    EngravingObject* mainElement = nullptr;
+    if (ctx.standalonePart()) {
+        LinkedObjects localLinks;
+        for (auto* linked : *item->links()) {
+            if (linked->score() == item->score()) {
+                localLinks.push_back(linked);
+            }
+        }
+        mainElement = localLinks.mainElement();
+    } else {
+        mainElement = item->links()->mainElement();
+    }
+    if (mainElement && mainElement != item) {
         EID eidOfMainElement = mainElement->eid();
         DO_ASSERT(eidOfMainElement.isValid());
         xml.tag("linkedTo", eidOfMainElement.toStdString());

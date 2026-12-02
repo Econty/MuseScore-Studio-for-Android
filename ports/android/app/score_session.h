@@ -17,6 +17,7 @@ class Painter;
 }
 namespace mu::engraving {
 class MasterScore;
+class Score;
 class InputState;
 enum class Pad : char;
 enum class NoteEntryMethod : char;
@@ -85,6 +86,13 @@ public:
     bool addInstruments(std::span<const size_t> instruments);
     bool editInstrument(size_t index, InstrumentEdit action);
     bool canEditInstruments() const;
+    std::vector<String> partNames() const;
+    std::vector<ScoreInstrument> availableParts() const;
+    std::optional<size_t> activePart() const;
+    bool switchPart(std::optional<size_t> index);
+    bool createParts(std::optional<uint64_t> instrumentId = {});
+    bool removePart(size_t index);
+    bool canChangeParts() const;
     size_t pageCount() const;
     SizeF pageSize(size_t index) const;
     String title() const;
@@ -127,6 +135,7 @@ public:
     void applyDynamic(mu::engraving::DynamicType dynamic);
     String selectedItemName() const;
     ByteArray saveScore() const;
+    ByteArray exportPart() const;
     ByteArray exportMusicXml() const;
 
 private:
@@ -134,7 +143,8 @@ private:
     Ret openTemplate(const std::string& path);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     void edit(const char* label, const std::function<void()>& operation);
-    std::unique_ptr<mu::engraving::MasterScore> m_score;
+    std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
+    mu::engraving::Score* m_score = nullptr;
     ByteArray m_savedArchive;
     uint64_t m_paintRevision = 0;
     mutable std::shared_ptr<const ScorePlayback> m_playbackEvents;
