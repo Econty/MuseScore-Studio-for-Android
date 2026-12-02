@@ -282,7 +282,11 @@ std::vector<DownloadedScore> downloadedScores(ANativeActivity* activity)
                     const String title(decoded.c_str());
                     if (title.endsWith(u".mscz", CaseInsensitive) || title.endsWith(u".mscx", CaseInsensitive)
                         || title.endsWith(u".mxl", CaseInsensitive) || title.endsWith(u".musicxml", CaseInsensitive)
-                        || title.endsWith(u".mei", CaseInsensitive)) {
+                        || title.endsWith(u".mei", CaseInsensitive)
+                        || title.endsWith(u".gtp", CaseInsensitive) || title.endsWith(u".gp3", CaseInsensitive)
+                        || title.endsWith(u".gp4", CaseInsensitive) || title.endsWith(u".gp5", CaseInsensitive)
+                        || title.endsWith(u".gpx", CaseInsensitive) || title.endsWith(u".gp", CaseInsensitive)
+                        || title.endsWith(u".ptb", CaseInsensitive) || title.endsWith(u".tef", CaseInsensitive)) {
                         scores.push_back({ static_cast<int64_t>(id), title });
                     }
                 }
@@ -831,7 +835,7 @@ private:
     double partTabTop() const { return m_noteToolbarVisible ? noteToolbarBottom : toolbarBottom; }
 
     enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary };
-    enum class ExportFormat { MusicXml, CompressedMusicXml, Mei };
+    enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi };
     struct ExportOption {
         const char16_t* label;
         const char* filename;
@@ -840,7 +844,9 @@ private:
     static constexpr ExportOption exportOptions[] {
         { u"MusicXML (.musicxml)", "MuseScore score.musicxml", "application/vnd.recordare.musicxml+xml" },
         { u"Compressed MusicXML (.mxl)", "MuseScore score.mxl", "application/vnd.recordare.musicxml" },
-        { u"Music Encoding Initiative (.mei)", "MuseScore score.mei", "application/mei+xml" }
+        { u"Music Encoding Initiative (.mei)", "MuseScore score.mei", "application/mei+xml" },
+        { u"Timed lyrics (.lrc)", "MuseScore lyrics.lrc", "text/plain" },
+        { u"MIDI (.mid)", "MuseScore score.mid", "audio/midi" }
     };
     using Menu = EditorMenu;
     enum class Palette { Clefs, Keys, Time, Dynamics, Articulations };
@@ -1172,13 +1178,21 @@ private:
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
         const double width = std::min(screen.width() - 24., 395.);
-        const RectF panel((screen.width() - width) / 2., (screen.height() - 172.) / 2., width, 172.);
+        const size_t count = std::size(exportOptions) + (m_exportFormat == ExportFormat::Midi ? 1 : 0);
+        const double rowHeight = std::clamp((screen.height() - 103.) / count, 18., 27.);
+        const double height = 91. + rowHeight * count;
+        const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
         painter.fillRect(panel, Color("#F5F5F6"));
-        label(painter, panel.adjusted(12., 6., -12., -133.), u"Export", 18, Color("#111132"));
+        label(painter, RectF(panel.left() + 12., panel.top() + 6., panel.width() - 24., 33.), u"Export", 18, Color("#111132"));
         for (size_t i = 0; i < std::size(exportOptions); ++i) {
-            const RectF row(panel.left() + 9., panel.top() + 43. + i * 27., panel.width() - 18., 27.);
+            const RectF row(panel.left() + 9., panel.top() + 43. + i * rowHeight, panel.width() - 18., rowHeight);
             button(painter, row, exportOptions[i].label, Action::ExportFormat, i == static_cast<size_t>(m_exportFormat),
                    static_cast<int>(i), true, true);
+        }
+        if (m_exportFormat == ExportFormat::Midi) {
+            const RectF row(panel.left() + 9., panel.top() + 43. + std::size(exportOptions) * rowHeight, panel.width() - 18., rowHeight);
+            button(painter, row, m_expandMidiRepeats ? u"Expand repeats: On" : u"Expand repeats: Off", Action::ExportRepeats,
+                   m_expandMidiRepeats, 0, true, true);
         }
         button(painter, RectF(panel.right() - 157., panel.bottom() - 40., 70., 30.), u"Cancel", Action::ExportCancel);
         button(painter, RectF(panel.right() - 81., panel.bottom() - 40., 70., 30.), u"Export", Action::ExportSubmit, true);
@@ -1904,8 +1918,19 @@ private:
     {
         stopAudio();
         const auto& option = exportOptions[static_cast<size_t>(m_exportFormat)];
-        const ByteArray contents = m_exportFormat == ExportFormat::Mei ? m_score.exportMei()
-                                   : m_score.exportMusicXml(m_exportFormat == ExportFormat::CompressedMusicXml);
+        ByteArray contents;
+        switch (m_exportFormat) {
+        case ExportFormat::MusicXml: contents = m_score.exportMusicXml(false); break;
+        case ExportFormat::CompressedMusicXml: contents = m_score.exportMusicXml(true); break;
+        case ExportFormat::Mei: contents = m_score.exportMei(); break;
+        case ExportFormat::Lrc: contents = m_score.exportLyrics(); break;
+        case ExportFormat::Midi: contents = m_score.exportMidi(m_expandMidiRepeats); break;
+        }
+        if (m_exportFormat == ExportFormat::Lrc && contents.empty()) {
+            m_notice = u"No lyrics in this score or part";
+            m_exportOpen = false;
+            return;
+        }
         m_notice = saveDownload(m_activity, contents, option.filename, option.mimeType)
                    ? u"Exported to Download/MuseScore" : u"Could not export the score";
         m_exportOpen = false;
@@ -2687,6 +2712,7 @@ private:
                 m_exportFormat = static_cast<ExportFormat>(argument);
             }
             break;
+        case Action::ExportRepeats: m_expandMidiRepeats = !m_expandMidiRepeats; break;
         case Action::ExportSubmit: exportScore(); break;
         case Action::ExportCancel: m_exportOpen = false; break;
         case Action::NoteInput: {
@@ -3354,6 +3380,7 @@ private:
     bool m_exportOpen = false;
     bool m_viewModeMenu = false;
     ExportFormat m_exportFormat = ExportFormat::MusicXml;
+    bool m_expandMidiRepeats = true;
     bool m_partsOpen = false;
     bool m_revealPartTab = false;
     RectF m_partViewport;

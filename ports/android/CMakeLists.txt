@@ -53,4 +53,8 @@ add_subdirectory("${MU_ROOT}/src/importexport/musicxml" musicxml)
 set(MEI_NO_INTERNAL ON)
 add_subdirectory("${MU_ROOT}/src/importexport/mei" mei)
 
+add_subdirectory("${MU_ROOT}/src/importexport/guitarpro" guitarpro)
+add_subdirectory("${MU_ROOT}/src/importexport/tabledit" tabledit)
+target_link_libraries(iex_tabledit PRIVATE engraving)
+
 add_subdirectory(app)

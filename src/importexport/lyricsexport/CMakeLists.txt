@@ -27,6 +27,8 @@ target_sources(iex_lyricsexport PRIVATE
 
     internal/lyricsexportconfiguration.cpp
     internal/lyricsexportconfiguration.h
+    internal/lrcdata.cpp
+    internal/lrcdata.h
     internal/lrcwriter.cpp
     internal/lrcwriter.h
 )

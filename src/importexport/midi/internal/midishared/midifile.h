@@ -22,7 +22,11 @@
 #pragma once
 
 #include <vector>
+#include "io/iodevice.h"
+
+#ifndef NO_QT_SUPPORT
 #include <QIODevice>
+#endif
 
 #include "../midishared/midievent.h"
 
@@ -59,31 +63,37 @@ public:
 
 class MidiFile
 {
-    QIODevice* fp;
+    muse::io::IODevice* m_output = nullptr;
+    bool m_writeError = false;
     std::vector<MidiTrack> _tracks;
     int _division;
     bool _isDivisionInTps;         ///< ticks per second, alternative - ticks per beat
     int _format;                 ///< midi file format (0-2)
     bool _noRunningStatus;       ///< do not use running status on output
 
-    // values used during read()
     int status;                  ///< running status
+
+#ifndef NO_QT_SUPPORT
+    // values used during read()
+    QIODevice* fp = nullptr;
     int sstatus;                 ///< running status (not reset after meta or sysex events)
     int click;                   ///< current tick position in file
     qint64 curPos;               ///< current file byte position
+#endif
 
     void writeEvent(const MidiEvent& event);
 
 protected:
     // write
-    bool write(const void*, qint64);
+    void write(const void*, size_t);
     void writeShort(int);
-    void writeLong(int);
+    void writeLong(uint32_t);
     bool writeTrack(const MidiTrack&);
     void putvl(unsigned);
     void put(unsigned char c) { write(&c, 1); }
     void writeStatus(int type, int channel);
 
+#ifndef NO_QT_SUPPORT
     // read
     void read(void*, qint64);
     int getvl();
@@ -91,13 +101,16 @@ protected:
     int readLong();
     bool readEvent(MidiEvent*);
     bool readTrack();
+#endif
 
     void resetRunningStatus() { status = -1; }
 
 public:
     MidiFile();
+#ifndef NO_QT_SUPPORT
     bool read(QIODevice*);
-    bool write(QIODevice*);
+#endif
+    bool write(muse::io::IODevice&);
 
     std::vector<MidiTrack>& tracks() { return _tracks; }
     const std::vector<MidiTrack>& tracks() const { return _tracks; }

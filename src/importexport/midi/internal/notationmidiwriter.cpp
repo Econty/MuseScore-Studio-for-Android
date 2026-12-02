@@ -22,8 +22,6 @@
 
 #include "notationmidiwriter.h"
 
-#include <QBuffer>
-
 #include "midiexport/exportmidi.h"
 
 #include "log.h"
@@ -64,16 +62,7 @@ Ret NotationMidiWriter::write(INotationPtr notation, io::IODevice& destinationDe
     bool isMidiExportRpns = midiImportExportConfiguration()->isMidiExportRpns();
     SynthesizerState synthesizerState = score->synthesizerState();
 
-    QByteArray qdata;
-    QBuffer buf(&qdata);
-    buf.open(QIODevice::WriteOnly);
-
-    bool ok = exportMidi.write(&buf, isPlayRepeatsEnabled, isMidiExportRpns, synthesizerState);
-    if (ok) {
-        ByteArray data = ByteArray::fromQByteArrayNoCopy(qdata);
-        destinationDevice.write(data);
-    }
-
+    const bool ok = exportMidi.write(destinationDevice, isPlayRepeatsEnabled, isMidiExportRpns, synthesizerState);
     return ok ? make_ret(Ret::Code::Ok) : make_ret(Ret::Code::InternalError);
 }
 

@@ -2811,9 +2811,10 @@ Err importGTP(MasterScore* score, muse::io::IODevice* io, const muse::modularity
 
     score->checkChordList();
     io->seek(0);
-    char header[5];
-    io->read((uint8_t*)(header), 4);
-    header[4] = 0;
+    char header[5] {};
+    if (io->read(reinterpret_cast<uint8_t*>(header), 4) != 4) {
+        return Err::FileBadFormat;
+    }
     io->seek(0);
     if (strcmp(header, "ptab") == 0) {
         PowerTab ptb(io, score);
@@ -2827,23 +2828,28 @@ Err importGTP(MasterScore* score, muse::io::IODevice* io, const muse::modularity
     if (strcmp(header, "PK\x3\x4") == 0) {
         gp = new GuitarPro7(score, iocCtx);
         readResult = gp->read(io);
-        gp->setTempo(0, 0);
+        if (readResult) {
+            gp->setTempo(0, 0);
+        }
         isVersionAbove6 = true;
     }
     // check to see if we are dealing with a GPX file via the extension
-    else if (strcmp(header, "BCFZ") == 0) {
+    else if (strcmp(header, "BCFZ") == 0 || strcmp(header, "BCFS") == 0) {
         gp = new GuitarPro6(score, iocCtx);
         drumset::initGuitarProDrumset();
         readResult = gp->read(io);
-        gp->setTempo(0, 0);
+        if (readResult) {
+            gp->setTempo(0, 0);
+        }
         isVersionAbove6 = true;
     }
     // otherwise it's an older version - check the header
     else if (strcmp(&header[1], "FIC") == 0) {
-        uint8_t l;
-        io->read((uint8_t*)&l, 1);
-        char ss[30];
-        io->read((uint8_t*)(ss), 30);
+        uint8_t l = 0;
+        char ss[31] {};
+        if (io->read(&l, 1) != 1 || l > 30 || io->read(reinterpret_cast<uint8_t*>(ss), 30) != 30) {
+            return Err::FileBadFormat;
+        }
         ss[l] = 0;
         String s = String::fromUtf8(ss);
         if (s.startsWith(u"FICHIER GUITAR PRO ")) {
@@ -2874,7 +2880,9 @@ Err importGTP(MasterScore* score, muse::io::IODevice* io, const muse::modularity
             return Err::FileBadFormat;
         }
         readResult = gp->read(io);
-        gp->setTempo(0, 0);
+        if (readResult) {
+            gp->setTempo(0, 0);
+        }
     } else {
         delete gp;
         return Err::FileBadFormat;

@@ -304,7 +304,11 @@ void GPConverter::fillTuplet()
     tuplet->setTrack(firstCr->track());
     tuplet->setParent(firstCr->measure());
     tuplet->setTick(firstCr->tick());
-    tuplet->setBaseLen(Fraction(1, m_nextTupletInfo.lowestBase));
+    const Fraction baseLength = m_nextTupletInfo.duration / Fraction(tuplet->ratio().denominator(), 1);
+    const TDuration baseDuration(baseLength.reduced(), true);
+    // MSCX reconstructs the tuplet length from its base duration and normal note count.
+    tuplet->setBaseLen(baseDuration.isValid() && baseDuration.fraction() == baseLength
+                       ? baseDuration : TDuration(Fraction(1, m_nextTupletInfo.lowestBase)));
     tuplet->setTicks(m_nextTupletInfo.duration);
     setupTupletStyle(tuplet);
 

@@ -188,6 +188,8 @@ public:
     ByteArray exportPart() const;
     ByteArray exportMusicXml(bool compressed = false) const;
     ByteArray exportMei() const;
+    ByteArray exportLyrics() const;
+    ByteArray exportMidi(bool expandRepeats) const;
 
 private:
     Ret open(const std::string& path);

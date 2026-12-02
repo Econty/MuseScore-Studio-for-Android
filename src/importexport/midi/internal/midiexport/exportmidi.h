@@ -23,7 +23,9 @@
 #ifndef EXPORTMIDI_H
 #define EXPORTMIDI_H
 
+#ifndef NO_QT_SUPPORT
 #include <QFile>
+#endif
 
 #include "../midishared/midifile.h"
 #include "engraving/compat/midi/pausemap.h"
@@ -44,15 +46,21 @@ class ExportMidi
 {
 public:
     ExportMidi(engraving::Score* s) { m_score = s; }
+    bool write(muse::io::IODevice&, bool midiExpandRepeats, bool exportRPNs, const engraving::SynthesizerState& synthState);
+#ifndef NO_QT_SUPPORT
     bool write(const QString& name, bool midiExpandRepeats, bool exportRPNs);
     bool write(QIODevice* device, bool midiExpandRepeats, bool exportRPNs);
     bool write(const QString& name, bool midiExpandRepeats, bool exportRPNs, const engraving::SynthesizerState& synthState);
     bool write(QIODevice* device, bool midiExpandRepeats, bool exportRPNs, const engraving::SynthesizerState& synthState);
 
+#endif
+
 private:
     void writeHeader(const engraving::CompatMidiRendererInternal::Context& context);
 
+#ifndef NO_QT_SUPPORT
     QFile m_file;
+#endif
     MidiFile m_midiFile;
     engraving::Score* m_score = nullptr;
 };

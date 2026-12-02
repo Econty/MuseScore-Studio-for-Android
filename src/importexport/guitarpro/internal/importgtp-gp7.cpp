@@ -52,6 +52,9 @@ bool GuitarPro7::read(IODevice* io)
     ByteArray partsData = zip.fileData("Content/PartConfiguration");
     zip.close();
 
+    if (fileData.empty()) {
+        return false;
+    }
     m_properties = readProperties(&partsData);
 
     readGpif(&fileData);

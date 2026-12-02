@@ -6,6 +6,9 @@ add_library(android_score STATIC
     score_instruments.cpp
     score_parts.cpp
     score_timeline.cpp
+    "${MU_ROOT}/src/importexport/lyricsexport/internal/lrcdata.cpp"
+    "${MU_ROOT}/src/importexport/midi/internal/midiexport/exportmidi.cpp"
+    "${MU_ROOT}/src/importexport/midi/internal/midishared/midifile.cpp"
     "${MU_ROOT}/src/framework/global/io/internal/memfilesystem.cpp")
 target_include_directories(android_score PUBLIC
     "${MU_ROOT}"
@@ -14,7 +17,7 @@ target_include_directories(android_score PUBLIC
     "${MU_ROOT}/src/framework/global"
     "${MU_ROOT}/src/framework/draw"
     "${PROJECT_BINARY_DIR}")
-target_link_libraries(android_score PUBLIC engraving muse::draw muse::global PRIVATE iex_musicxml iex_mei)
+target_link_libraries(android_score PUBLIC engraving muse::draw muse::global PRIVATE iex_musicxml iex_mei iex_guitarpro iex_tabledit)
 target_include_directories(android_score PRIVATE
     "${MU_ROOT}/src/framework/global/thirdparty/pugixml"
     "${MU_ROOT}/src/importexport/mei")

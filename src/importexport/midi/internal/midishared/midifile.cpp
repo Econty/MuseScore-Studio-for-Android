@@ -31,16 +31,17 @@ using namespace mu::engraving;
 namespace mu::iex::midi {
 MidiFile::MidiFile()
 {
-    fp               = 0;
     _division        = 0;
     _isDivisionInTps = false;
     _format          = 1;
     _noRunningStatus = false;
 
     status           = 0;
+#ifndef NO_QT_SUPPORT
     sstatus          = 0;
     click            = 0;
     curPos           = 0;
+#endif
 }
 
 //---------------------------------------------------------
@@ -48,9 +49,10 @@ MidiFile::MidiFile()
 //    returns true on error
 //---------------------------------------------------------
 
-bool MidiFile::write(QIODevice* out)
+bool MidiFile::write(muse::io::IODevice& out)
 {
-    fp = out;
+    m_output = &out;
+    m_writeError = false;
     write("MThd", 4);
     writeLong(6);                   // header len
     writeShort(_format);            // format
@@ -61,7 +63,7 @@ bool MidiFile::write(QIODevice* out)
             return true;
         }
     }
-    return false;
+    return m_writeError;
 }
 
 //---------------------------------------------------------
@@ -138,21 +140,18 @@ void MidiFile::writeEvent(const MidiEvent& event)
 bool MidiFile::writeTrack(const MidiTrack& t)
 {
     write("MTrk", 4);
-    qint64 lenpos = fp->pos();
+    const size_t lenpos = m_output->pos();
     writeLong(0);                   // dummy len
 
     status   = -1;
     int tick = 0;
     for (const auto& i : t.events()) {
+        if (t.outChannel() == -1) {
+            break;
+        }
         int ntick = i.first;
         putvl(ntick - tick);        // write tick delta
-        //
-        // if track channel != -1, then use this
-        //    channel for all events in this track
-        //
-        if (t.outChannel() != -1) {
-            writeEvent(i.second);
-        }
+        writeEvent(i.second);
         tick = ntick;
     }
 
@@ -165,11 +164,12 @@ bool MidiFile::writeTrack(const MidiTrack& t)
     put(0xff);          // Meta
     put(0x2f);          // EOT
     putvl(0);           // len 0
-    qint64 endpos = fp->pos();
-    fp->seek(lenpos);
-    writeLong(endpos - lenpos - 4); // tracklen
-    fp->seek(endpos);
-    return false;
+    const size_t endpos = m_output->pos();
+    if (m_writeError || endpos < lenpos + 4 || endpos - lenpos - 4 > UINT32_MAX || !m_output->seek(lenpos)) {
+        return true;
+    }
+    writeLong(static_cast<uint32_t>(endpos - lenpos - 4));
+    return m_writeError || !m_output->seek(endpos);
 }
 
 //---------------------------------------------------------
@@ -188,6 +188,7 @@ void MidiFile::writeStatus(int nstat, int c)
     }
 }
 
+#ifndef NO_QT_SUPPORT
 //---------------------------------------------------------
 //   readMidi
 //    return false on error
@@ -352,20 +353,6 @@ void MidiFile::read(void* p, qint64 len)
 }
 
 //---------------------------------------------------------
-//   write
-//---------------------------------------------------------
-
-bool MidiFile::write(const void* p, qint64 len)
-{
-    qint64 rv = fp->write((char*)p, len);
-    if (rv == len) {
-        return false;
-    }
-    LOGD("write midifile failed: %s", fp->errorString().toLatin1().data());
-    return true;
-}
-
-//---------------------------------------------------------
 //   readShort
 //---------------------------------------------------------
 
@@ -379,16 +366,6 @@ int MidiFile::readShort()
         val += (c & 0xff);
     }
     return val;
-}
-
-//---------------------------------------------------------
-//   writeShort
-//---------------------------------------------------------
-
-void MidiFile::writeShort(int i)
-{
-    fp->putChar(i >> 8);
-    fp->putChar(i);
 }
 
 //---------------------------------------------------------
@@ -406,18 +383,6 @@ int MidiFile::readLong()
         val += (c & 0xff);
     }
     return val;
-}
-
-//---------------------------------------------------------
-//   writeLong
-//---------------------------------------------------------
-
-void MidiFile::writeLong(int i)
-{
-    fp->putChar(i >> 24);
-    fp->putChar(i >> 16);
-    fp->putChar(i >> 8);
-    fp->putChar(i);
 }
 
 /*---------------------------------------------------------
@@ -438,6 +403,33 @@ int MidiFile::getvl()
         l <<= 7;
     }
     return -1;
+}
+
+#endif
+
+//---------------------------------------------------------
+//   write
+//---------------------------------------------------------
+
+void MidiFile::write(const void* data, size_t len)
+{
+    if (!m_writeError && m_output->write(static_cast<const uint8_t*>(data), len) != len) {
+        m_writeError = true;
+    }
+}
+
+void MidiFile::writeShort(int i)
+{
+    put(i >> 8);
+    put(i);
+}
+
+void MidiFile::writeLong(uint32_t i)
+{
+    put(i >> 24);
+    put(i >> 16);
+    put(i >> 8);
+    put(i);
 }
 
 /*---------------------------------------------------------
@@ -487,6 +479,7 @@ void MidiTrack::insert(int tick, const MidiEvent& event)
     _events.insert({ tick, event });
 }
 
+#ifndef NO_QT_SUPPORT
 //---------------------------------------------------------
 //   readEvent
 //    return true on success
@@ -634,6 +627,8 @@ bool MidiFile::readEvent(MidiEvent* event)
     return true;
 }
 
+#endif
+
 //---------------------------------------------------------
 //   setOutChannel
 //---------------------------------------------------------
@@ -755,7 +750,7 @@ void MidiTrack::mergeNoteOnOff()
                 }
             } else if (ev.type() == ME_SYSEX) {
                 int len = ev.len();
-                const uchar* buffer = ev.edata();
+                const unsigned char* buffer = ev.edata();
                 // Yamaha
                 if (buffer[0] == 0x43) {
                     int type   = buffer[1] & 0xf0;

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.musescore.studio.androidport"
-    android:versionCode="20261208"
-    android:versionName="v2026.12.08">
+    android:versionCode="20261209"
+    android:versionName="v2026.12.09">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
@@ -30,6 +30,12 @@
                 <data android:mimeType="application/vnd.recordare.musicxml" />
                 <data android:mimeType="application/vnd.recordare.musicxml+xml" />
                 <data android:mimeType="application/mei+xml" />
+                <data android:mimeType="application/x-guitar-pro" />
+                <data android:mimeType="application/x-guitarpro" />
+                <data android:mimeType="application/x-gtp" />
+                <data android:mimeType="application/x-ptab" />
+                <data android:mimeType="application/x-tabledit" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
     </application>

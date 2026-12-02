@@ -86,7 +86,8 @@
             <eid>K_K</eid>
             <normalNotes>2</normalNotes>
             <actualNotes>3</actualNotes>
-            <baseNote>16th</baseNote>
+            <baseNote>eighth</baseNote>
+            <baseDots>1</baseDots>
             <Number>
               <style>tuplet</style>
               <text>3</text>

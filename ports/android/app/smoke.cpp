@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string_view>
 
 #include "draw/bufferedpaintprovider.h"
 #include "draw/internal/ifontsengine.h"
@@ -338,7 +339,8 @@ static bool testPlaybackCursorAndExchange()
       <barline location="left"><repeat direction="forward"/></barline>
       <direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>120</per-minute></metronome></direction-type><sound tempo="120"/></direction>
       <direction><direction-type><rehearsal>A</rehearsal></direction-type></direction>
-      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type>
+        <lyric number="1"><syllabic>single</syllabic><text>Весна</text></lyric></note>
     </measure>
     <measure number="2">
       <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
@@ -398,6 +400,32 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "Transport did not report the expected start, duration or beat across a repeat\n";
         return false;
     }
+    const auto lyrics = score.exportLyrics();
+    if (lyrics.empty() || std::string_view(lyrics.constChar(), lyrics.size()) != "[ti:Весна]\n[00:00.00]Весна\n[00:04.00]Весна\n") {
+        std::cerr << "LRC export did not preserve Unicode text and repeated playback timing\n";
+        return false;
+    }
+    const auto midiLyrics = [](const ByteArray& contents) {
+        const std::string_view bytes(contents.constChar(), contents.size());
+        if (!bytes.starts_with("MThd") || bytes.size() < 22 || bytes.substr(14, 4) != "MTrk") {
+            return size_t(0);
+        }
+        const size_t trackSize = (size_t(contents[18]) << 24) | (size_t(contents[19]) << 16) | (size_t(contents[20]) << 8) | contents[21];
+        if (trackSize != bytes.size() - 22) {
+            return size_t(0);
+        }
+        constexpr std::string_view lyric = "\xff\x05\x0b" "Весна ";
+        size_t count = 0;
+        for (size_t pos = 22; (pos = bytes.find(lyric, pos)) != std::string_view::npos; pos += lyric.size()) {
+            ++count;
+        }
+        return count;
+    };
+    if (midiLyrics(score.exportMidi(false)) != 1 || midiLyrics(score.exportMidi(true)) != 2 || score.exportLyrics() != lyrics
+        || score.hasUnsavedChanges()) {
+        std::cerr << "MIDI export did not handle repeat options, track length or UTF-8 lyric events\n";
+        return false;
+    }
     const std::array exports { score.saveScore(), score.exportMusicXml(true), score.exportMei() };
     for (size_t i = 0; i < exports.size(); ++i) {
         ScoreSession imported;
@@ -410,7 +438,7 @@ static bool testPlaybackCursorAndExchange()
             return false;
         }
     }
-    std::cout << "Verified Timeline metadata, score selection, repeated playback, and MSCZ, MXL and MEI interchange\n";
+    std::cout << "Verified Timeline metadata, score selection, repeated playback, MSCZ, MXL and MEI interchange, and LRC and MIDI export\n";
     return true;
 }
 
@@ -490,10 +518,51 @@ static bool testScoreLayoutModes()
     return true;
 }
 
+static bool testTablatureImport(const std::filesystem::path& root)
+{
+    using android::ScoreSession;
+    const std::pair<const char*, const char*> fixtures[] {
+        { "guitarpro/tests/data/volta.gp3", "score.gtp" },
+        { "guitarpro/tests/data/volta.gp3", "score.gp3" },
+        { "guitarpro/tests/data/slide-out-down.gp4", "score.gp4" },
+        { "guitarpro/tests/guitarbendimporter_data/slight_bend.gp5", "score.gp5" },
+        { "guitarpro/tests/data/text.gpx", "score.gpx" },
+        { "guitarpro/tests/data/dotted-tuplets.gpx", "score.gpx" },
+        { "guitarpro/tests/guitarbendimporter_data/bend_release.gp", "score.gp" },
+        { "guitarpro/tests/data/ptb-baseline.ptb", "score.ptb" },
+        { "tabledit/tests/data/guitar.tef", "score.tef" },
+    };
+    ScoreSession named, shared, saved;
+    for (const auto& [fixture, filename] : fixtures) {
+        const auto contents = readFile(root / fixture);
+        const auto explicitResult = named.openScore(filename, contents);
+        const auto sharedResult = shared.openSharedScore(contents);
+        if (!explicitResult || !sharedResult || named.pageCount() == 0 || named.measureCount() == 0 || named.noteEvents().empty()
+            || named.measureCount() != shared.measureCount() || named.noteEvents().size() != shared.noteEvents().size()
+            || named.hasUnsavedChanges() || !saved.openSharedScore(shared.saveScore())
+            || saved.measureCount() != named.measureCount() || saved.noteEvents().size() != named.noteEvents().size()) {
+            std::cerr << "Tablature import or MSCZ round-trip failed for " << fixture << ", " << filename
+                      << ", explicit open status " << explicitResult.code() << ", shared open status " << sharedResult.code()
+                      << ", original note events " << named.noteEvents().size() << ", reopened note events "
+                      << saved.noteEvents().size() << '\n';
+            return false;
+        }
+    }
+    if (shared.openSharedScore(ByteArray("BCFZ\x04\x00\x00\x00", 8))
+        || shared.openSharedScore(ByteArray("BCFS")) || shared.openScore("broken.gp5", ByteArray("FICH"))
+        || shared.openScore("broken.tef", ByteArray("bad tef")) || shared.measureCount() != saved.measureCount()) {
+        std::cerr << "A truncated tablature was accepted or replaced the current score\n";
+        return false;
+    }
+    std::cout << "Verified opening Guitar Pro, Power Tab and TablEdit by name and content, MSCZ round-trips and truncated files\n";
+    return true;
+}
+
 int main(int argc, char** argv)
 {
-    if (argc != 2 && argc != 3) {
-        std::cerr << "Usage: android_score_smoke ASSETS [SCORE]\n";
+    const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
+    if (argc != 2 && argc != 3 && !testTablature) {
+        std::cerr << "Usage: android_score_smoke ASSETS [SCORE | --tablature SRC/IMPORTEXPORT]\n";
         return 2;
     }
     const std::filesystem::path assets(argv[1]);
@@ -501,6 +570,9 @@ int main(int argc, char** argv)
     if (!initialized) {
         std::cerr << initialized.text() << '\n';
         return 1;
+    }
+    if (testTablature) {
+        return testTablatureImport(argv[3]) ? 0 : 1;
     }
     android::ScoreSession score;
     const std::filesystem::path file = argc == 3 ? argv[2] : "";

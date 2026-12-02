@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <sstream>
+#include <string_view>
 #include <unordered_map>
 
 #include "draw/drawmodule.h"
@@ -34,9 +35,14 @@
 #include "global/modularity/ioc.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/serialization/zipreader.h"
+#include "importexport/guitarpro/internal/guitarproconfiguration.h"
+#include "importexport/guitarpro/internal/guitarproreader.h"
+#include "importexport/lyricsexport/internal/lrcdata.h"
 #include "importexport/mei/internal/meiexporter.h"
 #include "importexport/mei/internal/meiimporter.h"
+#include "importexport/midi/internal/midiexport/exportmidi.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
+#include "importexport/tabledit/internal/tableditreader.h"
 #include "importexport/musicxml/internal/import/importmusicxml.h"
 
 #include "engraving_configuration.h"
@@ -127,6 +133,7 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
     ioc->registerExport<io::IFileSystem>("android", files);
     ioc->registerExport<mu::iex::musicxml::IMusicXmlConfiguration>("android", new MusicXmlConfiguration());
     ioc->registerExport<mu::iex::mei::IMeiConfiguration>("android", new MeiConfiguration());
+    ioc->registerExport<mu::iex::guitarpro::IGuitarProConfiguration>("android", new mu::iex::guitarpro::GuitarProConfiguration());
     ioc->registerExport<IEngravingConfiguration>("android", std::make_shared<EngravingConfiguration>(dataPath));
     engine.files = files;
     engine.draw.registerExports();
@@ -167,6 +174,24 @@ Ret ScoreSession::openExample()
 
 Ret ScoreSession::openSharedScore(const ByteArray& contents)
 {
+    if (contents.empty()) {
+        return make_ret(Err::FileBadFormat);
+    }
+    const std::string_view data(contents.constChar(), contents.size());
+    if (data.starts_with("ptab")) {
+        return openScore("Imported score.ptb", contents);
+    }
+    if (data.starts_with("BCFZ") || data.starts_with("BCFS")) {
+        return openScore("Imported score.gpx", contents);
+    }
+    if (data.size() >= 31 && (data.substr(1).starts_with("FICHIER GUITAR PRO ")
+                              || data.substr(1).starts_with("FICHIER GUITARE PRO "))) {
+        return openScore("Imported score.gtp", contents);
+    }
+    if (data.size() >= 0xce && contents[0] == 0x10 && contents[1] == 0 && data.substr(0x38, 4) == "debt"
+        && contents[0xcd] == 10) {
+        return openScore("Imported score.tef", contents);
+    }
     if (contents.size() >= 4 && contents[0] == 'P' && contents[1] == 'K') {
         io::Buffer buffer(ByteArray::fromRawData(contents.constData(), contents.size()));
         if (!buffer.open(io::IODevice::ReadOnly)) {
@@ -174,6 +199,11 @@ Ret ScoreSession::openSharedScore(const ByteArray& contents)
         }
         ZipReader archive(&buffer);
         const auto files = archive.fileInfoList();
+        if (std::any_of(files.begin(), files.end(), [](const auto& file) {
+            return file.filePath == "Content/score.gpif";
+        })) {
+            return openScore("Imported score.gp", contents);
+        }
         const auto container = std::find_if(files.begin(), files.end(), [](const auto& file) {
             return file.filePath == "META-INF/container.xml";
         });
@@ -230,7 +260,29 @@ Ret ScoreSession::open(const std::string& path)
     std::unique_ptr<MasterScore> score(compat::ScoreAccess::createMasterScoreWithBaseStyle(nullptr));
     const auto suffix = io::suffix(path);
     Ret result;
-    if (suffix == "mei") {
+    if (suffix == "gp" || suffix == "gpx" || suffix == "gtp" || suffix == "gp3" || suffix == "gp4"
+        || suffix == "gp5" || suffix == "ptb" || suffix == "tef") {
+        score->setFileInfoProvider(std::make_shared<LocalFileInfoProvider>(path));
+        score->checkChordList();
+        if (suffix == "tef") {
+            mu::iex::tabledit::TablEditReader reader;
+            result = reader.read(score.get(), path);
+        } else {
+            mu::iex::guitarpro::GuitarProReader reader(nullptr);
+            result = reader.read(score.get(), path);
+        }
+        if (result && (!score->firstMeasure() || !score->nstaves())) {
+            return make_ret(Err::FileBadFormat, io::path_t(path));
+        }
+        if (result) {
+            score->setUpTempoMap();
+            score->connectTies();
+            score->undoRemoveStaleTieJumpPoints(false);
+            for (Part* part : score->parts()) {
+                part->updateHarmonyChannels(false);
+            }
+        }
+    } else if (suffix == "mei") {
         score->setFileInfoProvider(std::make_shared<LocalFileInfoProvider>(path));
         mu::iex::mei::MeiImporter importer(score.get());
         if (!importer.read(path) || !score->firstMeasure()) {
@@ -610,6 +662,31 @@ ByteArray ScoreSession::exportPart() const
     }
     writer.close();
     return writer.hasError() ? ByteArray() : bytes;
+}
+
+ByteArray ScoreSession::exportLyrics() const
+{
+    if (!m_score) {
+        return {};
+    }
+    const auto lyrics = mu::iex::lrcexport::lrcLyrics(*m_score, false);
+    return lyrics.empty() ? ByteArray() : (mu::iex::lrcexport::lrcMetadata(*m_score) + lyrics).toUtf8();
+}
+
+ByteArray ScoreSession::exportMidi(bool expandRepeats) const
+{
+    ByteArray bytes;
+    io::Buffer output(&bytes);
+    if (!m_score || !m_score->firstMeasure() || !output.open(io::IODevice::WriteOnly)) {
+        return {};
+    }
+    const bool previousExpandRepeats = m_masterScore->expandRepeats();
+    m_masterScore->rebuildMidiMapping();
+    mu::iex::midi::ExportMidi exporter(m_score);
+    const bool saved = exporter.write(output, expandRepeats, true, m_score->synthesizerState());
+    m_masterScore->setExpandRepeats(previousExpandRepeats);
+    output.close();
+    return saved ? bytes : ByteArray();
 }
 
 }

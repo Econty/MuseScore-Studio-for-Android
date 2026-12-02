@@ -53,10 +53,5 @@ public:
 
 private:
     muse::Ret doWrite(mu::engraving::Score* score, muse::io::IODevice*, bool);
-
-    // Core lyric functionality
-    std::map<double, QString> collectLyrics(const mu::engraving::Score*);
-    QString formatTimestamp(double ms) const;
-    void findTrackAndLyricToExport(const engraving::Score* score, mu::engraving::track_idx_t& trackNumber, int& lyricNumber);
 };
 } // namespace mu::iex::lrcexport

@@ -38,6 +38,7 @@
 #include "engraving/compat/midi/event.h"
 #include "engraving/compat/midi/compatmidirender.h"
 
+#include "io/buffer.h"
 #include "log.h"
 
 using namespace mu::engraving;
@@ -110,7 +111,7 @@ void ExportMidi::writeHeader(const CompatMidiRendererInternal::Context& context)
             default:
                 n = 2;
                 LOGD("ExportMidi: unknown time signature %s",
-                     qPrintable(ts.toString()));
+                     ts.toString().toStdString().c_str());
                 break;
             }
 
@@ -213,11 +214,12 @@ void ExportMidi::writeHeader(const CompatMidiRendererInternal::Context& context)
 //    from mscore->synthesizerState() as the synthState parameter.
 //---------------------------------------------------------
 
-bool ExportMidi::write(QIODevice* device, bool midiExpandRepeats, bool exportRPNs, const SynthesizerState& synthState)
+bool ExportMidi::write(muse::io::IODevice& device, bool midiExpandRepeats, bool exportRPNs, const SynthesizerState& synthState)
 {
     m_midiFile.setDivision(Constants::DIVISION);
     m_midiFile.setFormat(1);
     std::vector<MidiTrack>& tracks = m_midiFile.tracks();
+    tracks.clear();
 
     for (size_t i = 0; i < m_score->nstaves(); ++i) {
         tracks.push_back(MidiTrack());
@@ -424,6 +426,15 @@ bool ExportMidi::write(QIODevice* device, bool midiExpandRepeats, bool exportRPN
     return !m_midiFile.write(device);
 }
 
+#ifndef NO_QT_SUPPORT
+bool ExportMidi::write(QIODevice* device, bool midiExpandRepeats, bool exportRPNs, const SynthesizerState& synthState)
+{
+    muse::ByteArray bytes;
+    muse::io::Buffer buffer(&bytes);
+    return buffer.open(muse::io::IODevice::WriteOnly) && write(buffer, midiExpandRepeats, exportRPNs, synthState)
+           && device->write(bytes.constChar(), bytes.size()) == static_cast<qint64>(bytes.size());
+}
+
 bool ExportMidi::write(const QString& name, bool midiExpandRepeats, bool exportRPNs, const SynthesizerState& synthState)
 {
     m_file.setFileName(name);
@@ -444,4 +455,5 @@ bool ExportMidi::write(const QString& name, bool midiExpandRepeats, bool exportR
     SynthesizerState ss;
     return write(name, midiExpandRepeats, exportRPNs, ss);
 }
+#endif
 }

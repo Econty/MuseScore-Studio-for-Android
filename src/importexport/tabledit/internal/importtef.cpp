@@ -344,7 +344,7 @@ static void addVolta(Score* score, Measure* measure, const Ending& ending)
     volta->setVisible(true);
     volta->setEndings({ ending.number });
     String text;
-    text += String("%1").arg(ending.number);
+    text += String::number(ending.number);
     volta->setText(text);
     score->addElement(volta);
 }
@@ -800,7 +800,7 @@ void TablEdit::createTexts()
             continue;
         }
         StaffText* staffText = Factory::createStaffText(segment);
-        muse::String text { tefTexts.at(textMarker.index).c_str() };
+        const muse::String text = muse::String::fromStdString(tefTexts.at(textMarker.index));
         staffText->setPlainText(text);
         staffText->setTrack(track);
         segment->add(staffText);

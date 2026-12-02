@@ -308,6 +308,9 @@ ByteArray GuitarPro6::getBytes(ByteArray* buffer, int offset, int length)
 
 int GuitarPro6::readInteger(ByteArray* buffer, int offset)
 {
+    if (offset < 0 || static_cast<size_t>(offset) > buffer->size() || buffer->size() - offset < 4) {
+        return 0;
+    }
     // assign four bytes and take them from the buffer
     char bytes[4];
     bytes[0] = (*buffer)[offset + 0];
@@ -399,68 +402,86 @@ void GuitarPro6::parseFile(const char* filename, ByteArray* data)
 
 void GuitarPro6::readGPX(ByteArray* buffer)
 {
-    // start by reading the file header. It will tell us if the byte array is compressed.
-    int fileHeader = readInteger(buffer, 0);
-
+    constexpr size_t maxSize = 64 * 1024 * 1024;
+    constexpr int sectorSize = 0x1000;
+    if (buffer->size() < 4 || buffer->size() > maxSize) {
+        return;
+    }
+    const int fileHeader = readInteger(buffer, 0);
     if (fileHeader == GPX_HEADER_COMPRESSED) {
-        // this is  a compressed file.
-        int length             = readInteger(buffer, position / BITS_IN_BYTE);
-        ByteArray bcfsBuffer;
-        bcfsBuffer.reserve(length);
-        int positionCounter    = 0;
-        while ((position / BITS_IN_BYTE) < length) {
-            // read the bit indicating compression information
-            int flag = readBits(buffer, 1);
-
-            if (flag) {
-                int bits = readBits(buffer, 4);
-                int offs = readBitsReversed(buffer, bits);
-                int size = readBitsReversed(buffer, bits);
-
-                int pos = (static_cast<int>(bcfsBuffer.size()) - offs);
-                for (int i = 0; i < (size > offs ? offs : size); i++) {
-                    bcfsBuffer.insert(positionCounter, bcfsBuffer[pos + i]);
-                    positionCounter++;
+        if (buffer->size() < 8) {
+            return;
+        }
+        const int expected = readInteger(buffer, 4);
+        if (expected < 4 || static_cast<size_t>(expected) > maxSize) {
+            return;
+        }
+        ByteArray unpacked;
+        unpacked.reserve(expected);
+        const int bitCount = static_cast<int>(buffer->size() * BITS_IN_BYTE);
+        while (position + 3 <= bitCount) {
+            if (readBits(buffer, 1)) {
+                if (position + 4 > bitCount) {
+                    break;
+                }
+                const int bits = readBits(buffer, 4);
+                if (position + 2 * bits > bitCount) {
+                    break;
+                }
+                const int offset = readBitsReversed(buffer, bits);
+                const int count = std::min(offset, readBitsReversed(buffer, bits));
+                if (static_cast<size_t>(offset) > unpacked.size() || unpacked.size() + count > static_cast<size_t>(expected) + sectorSize) {
+                    return;
+                }
+                const auto start = unpacked.size() - offset;
+                for (int i = 0; i < count; ++i) {
+                    unpacked.push_back(unpacked[start + i]);
                 }
             } else {
-                int size = readBitsReversed(buffer, 2);
-                for (int i = 0; i < size; i++) {
-                    bcfsBuffer.insert(positionCounter, readBits(buffer, 8));
-                    positionCounter++;
+                const int count = readBitsReversed(buffer, 2);
+                if (position + 8 * count > bitCount) {
+                    break;
+                }
+                if (unpacked.size() + count > static_cast<size_t>(expected) + sectorSize) {
+                    return;
+                }
+                for (int i = 0; i < count; ++i) {
+                    unpacked.push_back(static_cast<char>(readBits(buffer, 8)));
                 }
             }
         }
-        // recurse on the decompressed file stored as a byte array
-        readGPX(&bcfsBuffer);
+        position = 0;
+        if (readInteger(&unpacked, 0) != GPX_HEADER_UNCOMPRESSED) {
+            return;
+        }
+        position = 0;
+        readGPX(&unpacked);
     } else if (fileHeader == GPX_HEADER_UNCOMPRESSED) {
-        // this is an uncompressed file - strip the header off
-        *buffer = buffer->right(buffer->size() - sizeof(int));
-        size_t sectorSize = 0x1000;
-        int offset        = 0;
-        while ((offset = (offset + static_cast<int>(sectorSize))) + 3 < static_cast<int>(buffer->size())) {
-            int newInt = readInteger(buffer, offset);
-            if (newInt == 2) {
-                int indexFileName = (offset + 4);
-                int indexFileSize = (offset + 0x8C);
-                int indexOfBlock  = (offset + 0x94);
-
-                // create a byte array and put information about files found in it
-                int block             = 0;
-                int blockCount        = 0;
-                ByteArray* fileBytes = new ByteArray();
-                while ((block = (readInteger(buffer, (indexOfBlock + (4 * (blockCount++)))))) != 0) {
-                    fileBytes->push_back(getBytes(buffer, (offset = (block * static_cast<int>(sectorSize))), static_cast<int>(sectorSize)));
-                }
-                // get file information and read the file
-                size_t fileSize = readInteger(buffer, indexFileSize);
-                if (fileBytes->size() >= fileSize) {
-                    ByteArray filenameBytes = readString(buffer, indexFileName, 127);
-                    const char* filename = filenameBytes.constChar();
-                    ByteArray data = getBytes(fileBytes, 0, static_cast<int>(fileSize));
-                    parseFile(filename, &data);
-                }
-                delete fileBytes;
+        *buffer = buffer->right(buffer->size() - 4);
+        const int size = static_cast<int>(buffer->size());
+        for (int directory = sectorSize; directory <= size - 0x98; directory += sectorSize) {
+            if (readInteger(buffer, directory) != 2 || readString(buffer, directory + 4, 127) != "score.gpif") {
+                continue;
             }
+            const int fileSize = readInteger(buffer, directory + 0x8c);
+            if (fileSize <= 0 || fileSize > size) {
+                return;
+            }
+            ByteArray data;
+            data.reserve(fileSize);
+            const int pointerEnd = std::min(size, directory + sectorSize);
+            for (int pointer = directory + 0x94; pointer <= pointerEnd - 4 && data.size() < static_cast<size_t>(fileSize); pointer += 4) {
+                const int block = readInteger(buffer, pointer);
+                if (block <= 0 || block > (size - 1) / sectorSize) {
+                    return;
+                }
+                const auto offset = block * sectorSize;
+                data.push_back(getBytes(buffer, offset, std::min(sectorSize, fileSize - static_cast<int>(data.size()))));
+            }
+            if (data.size() == static_cast<size_t>(fileSize)) {
+                parseFile("score.gpif", &data);
+            }
+            return;
         }
     }
 }
@@ -473,11 +494,12 @@ bool GuitarPro6::read(IODevice* io)
 {
     f = io;
     previousTempo = -1;
+    position = 0;
     // decompress and read files contained within GPX file
     ByteArray ba = io->readAll();
 
     readGPX(&ba);
 
-    return true;
+    return score->firstMeasure() != nullptr;
 }
 } // namespace mu::iex::guitarpro
