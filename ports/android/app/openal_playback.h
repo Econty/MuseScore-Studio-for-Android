@@ -9,17 +9,15 @@
 #include <optional>
 #include <thread>
 
-#include "score_playback.h"
-
-struct AAssetManager;
+#include "sound_packs.h"
 
 namespace muse::android {
 class OpenAlPlayback
 {
 public:
-    explicit OpenAlPlayback(AAssetManager* assets) : m_assets(assets) {}
+    explicit OpenAlPlayback(std::filesystem::path cache) : m_cache(std::move(cache)) {}
     ~OpenAlPlayback();
-    void play(std::shared_ptr<const ScorePlayback> playback, std::function<void()> completed = {}, std::function<void()> progressed = {});
+    void play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify = {});
     void setMix(const std::vector<MixerTrackSettings>& tracks);
     void stop();
     void shutdown();
@@ -31,13 +29,13 @@ public:
 private:
     struct Request {
         std::shared_ptr<const ScorePlayback> playback;
-        std::function<void()> completed;
-        std::function<void()> progressed;
+        SoundPlan sounds;
+        std::function<void()> notify;
         uint64_t generation;
     };
     void run();
 
-    AAssetManager* m_assets;
+    const std::filesystem::path m_cache;
     std::mutex m_mutex;
     std::condition_variable m_changed;
     std::thread m_thread;

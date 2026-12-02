@@ -28,6 +28,7 @@
 #include "openal_playback.h"
 #include "score_session.h"
 #include "score_page_cache.h"
+#include "sound_download.h"
 
 namespace muse::android {
 namespace {
@@ -310,7 +311,10 @@ private:
 class ScoreActivity
 {
 public:
-    explicit ScoreActivity(ANativeActivity* activity) : m_activity(activity), m_audio(activity->assetManager)
+    explicit ScoreActivity(ANativeActivity* activity)
+        : m_activity(activity),
+        m_soundCache(std::filesystem::path(activity->internalDataPath) / "sounds" / soundPackRelease),
+        m_audio(m_soundCache)
     {
         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
@@ -349,6 +353,7 @@ public:
 
     ~ScoreActivity()
     {
+        closeSoundDialog();
         m_audio.shutdown();
         if (m_audioNotification >= 0) {
             ALooper_removeFd(m_looper, m_audioNotification);
@@ -400,8 +405,15 @@ public:
 
     void pause()
     {
+        m_paused = true;
         cancelFrame();
         m_audio.stop();
+    }
+
+    void resume()
+    {
+        m_paused = false;
+        render();
     }
 
     void requestFrame()
@@ -429,6 +441,7 @@ public:
         if (!m_provider || !m_provider->ready() || size.width() <= 0 || size.height() <= 0 || !m_surface.makeCurrent()) {
             return;
         }
+        finishSoundDownload();
         const double width = size.width() / m_density;
         const double height = size.height() / m_density;
         m_headerHeight = m_home ? toolbarBottom : scoreHeaderHeight;
@@ -478,6 +491,7 @@ public:
         m_catalog.paint(painter, m_buttons, RectF(0., 0., width, height));
         renderExportDialog(painter, RectF(0., 0., width, height));
         renderSaveDialog(painter, width, height);
+        renderSoundDialog(painter, RectF(0., 0., width, height));
         painter.endDraw();
         if (!m_surface.swap()) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
@@ -488,6 +502,15 @@ private:
     // Choreographer owns the request until its callback runs. Detach when the window disappears.
     struct FrameRequest { ScoreActivity* activity; };
     struct MixerFader { RectF bounds; size_t track; };
+    struct PendingSounds {
+        std::shared_ptr<const ScorePlayback> playback;
+        SoundPlan plan;
+        std::shared_ptr<SoundDownload> download;
+        std::vector<size_t> missing;
+        std::vector<size_t> tracks;
+        uint64_t bytes = 0;
+        double scroll = 0.;
+    };
 
     void cancelFrame()
     {
@@ -780,6 +803,172 @@ private:
         }
         button(painter, RectF(panel.right() - 157., panel.bottom() - 40., 70., 30.), u"Cancel", Action::ExportCancel);
         button(painter, RectF(panel.right() - 81., panel.bottom() - 40., 70., 30.), u"Export", Action::ExportSubmit, true);
+    }
+
+    void startAudio(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan)
+    {
+        if (m_mixerScore) {
+            updateMixerScore(playback);
+        }
+        m_audio.play(std::move(playback), std::move(plan), [fd = m_audioNotification] {
+            if (fd >= 0) {
+                const uint64_t count = 1;
+                const auto written = ::write(fd, &count, sizeof(count));
+                (void)written;
+            }
+        });
+    }
+
+    void updateMissingSounds(PendingSounds& pending)
+    {
+        pending.missing = missingSoundPacks(m_soundCache, pending.plan);
+        pending.tracks.clear();
+        pending.bytes = 0;
+        pending.scroll = 0.;
+        std::array<bool, soundPackCount> missing {};
+        for (const auto pack : pending.missing) {
+            missing[pack] = true;
+            pending.bytes += soundPacks[pack].bytes;
+        }
+        std::vector<bool> affected(pending.playback->trackNames.size());
+        for (const auto& change : pending.plan.changes) {
+            if (change.preset && missing[change.preset->pack]) {
+                const auto& event = pending.playback->events[change.event];
+                const auto track = pending.playback->channels[event.channel].track;
+                if (track < affected.size()) {
+                    affected[track] = true;
+                }
+            }
+        }
+        for (size_t track = 0; track < affected.size(); ++track) {
+            if (affected[track]) {
+                pending.tracks.push_back(track);
+            }
+        }
+    }
+
+    void prepareAudio()
+    {
+        auto playback = m_score.playbackEvents();
+        if (!playback || playback->events.empty()) {
+            return;
+        }
+        PendingSounds pending;
+        pending.playback = std::move(playback);
+        pending.plan = planSounds(*pending.playback);
+        updateMissingSounds(pending);
+        m_notice.clear();
+        if (pending.missing.empty()) {
+            startAudio(std::move(pending.playback), std::move(pending.plan));
+        } else {
+            m_pendingSounds = std::move(pending);
+        }
+    }
+
+    void downloadSounds()
+    {
+        if (!m_pendingSounds || (m_pendingSounds->download && m_pendingSounds->download->status() == SoundDownload::Status::Running)) {
+            return;
+        }
+        auto& pending = *m_pendingSounds;
+        updateMissingSounds(pending);
+        if (pending.missing.empty()) {
+            auto ready = std::move(pending);
+            m_pendingSounds.reset();
+            startAudio(std::move(ready.playback), std::move(ready.plan));
+            return;
+        }
+        pending.download = SoundDownload::start(m_activity->vm, m_soundCache, pending.missing, m_audioNotification);
+    }
+
+    void closeSoundDialog()
+    {
+        if (m_pendingSounds && m_pendingSounds->download) {
+            m_pendingSounds->download->cancel();
+        }
+        m_pendingSounds.reset();
+    }
+
+    void finishSoundDownload()
+    {
+        if (m_paused || !m_pendingSounds || !m_pendingSounds->download
+            || m_pendingSounds->download->status() != SoundDownload::Status::Ready) {
+            return;
+        }
+        auto ready = std::move(*m_pendingSounds);
+        m_pendingSounds.reset();
+        startAudio(std::move(ready.playback), std::move(ready.plan));
+    }
+
+    void renderSoundDialog(Painter& painter, const RectF& screen)
+    {
+        if (!m_pendingSounds) {
+            return;
+        }
+        auto& pending = *m_pendingSounds;
+        using Status = SoundDownload::Status;
+        const auto status = pending.download ? pending.download->status() : Status::Cancelled;
+        const bool running = status == Status::Running;
+        const bool ready = status == Status::Ready;
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({ screen, Action::BlockInput });
+        const double width = std::min(screen.width() - 24., 420.);
+        const double height = std::min(screen.height() - 18., 235.);
+        const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
+        painter.fillRect(panel, Color("#F5F5F6"));
+        const Color ink("#111132");
+        label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 28.), u"Missing sounds", 18, ink);
+        const auto tenthsMiB = std::max<uint64_t>(1, (pending.bytes * 10 + 524288) / 1048576);
+        String summary = String::number(static_cast<int>(tenthsMiB / 10)) + u"." + String::number(static_cast<int>(tenthsMiB % 10)) + u" MiB";
+        if (running) {
+            const auto percent = pending.download->received() * 100 / pending.bytes;
+            summary += u"  ·  " + String::number(static_cast<int>(percent)) + u"%";
+        }
+        label(painter, RectF(panel.left() + 14., panel.top() + 37., panel.width() - 28., 23.), summary, 13, ink);
+
+        constexpr double rowHeight = 21.;
+        m_soundTrackViewport = RectF(panel.left() + 14., panel.top() + 63., panel.width() - 28., std::max(0., height - 142.));
+        const auto& tracks = pending.playback->trackNames;
+        const double trackHeight = pending.tracks.size() * rowHeight;
+        pending.scroll = std::clamp(pending.scroll, 0., std::max(0., trackHeight - m_soundTrackViewport.height()));
+        if (m_soundTrackViewport.isValid()) {
+            painter.save();
+            painter.setClipRect(m_soundTrackViewport);
+            for (size_t row = static_cast<size_t>(pending.scroll / rowHeight); row < pending.tracks.size(); ++row) {
+                const double top = m_soundTrackViewport.top() + row * rowHeight - pending.scroll;
+                if (top >= m_soundTrackViewport.bottom()) {
+                    break;
+                }
+                const RectF line(m_soundTrackViewport.left(), top, m_soundTrackViewport.width() - 10., rowHeight);
+                label(painter, line, String::fromStdString(tracks[pending.tracks[row]]), 13, ink);
+            }
+            if (trackHeight > m_soundTrackViewport.height()) {
+                const double step = m_soundTrackViewport.height() / trackHeight;
+                const double thumb = std::max(5., m_soundTrackViewport.height() * step);
+                const double offset = pending.scroll / (trackHeight - m_soundTrackViewport.height())
+                                      * std::max(0., m_soundTrackViewport.height() - thumb);
+                painter.fillRect(RectF(m_soundTrackViewport.right() - 3., m_soundTrackViewport.top() + offset, 3., thumb),
+                                 Color("#868796"));
+            }
+            painter.restore();
+        }
+
+        String message;
+        switch (status) {
+        case Status::Running: message = u"Downloading…"; break;
+        case Status::Ready: message = u"Sounds downloaded"; break;
+        case Status::NetworkError: message = u"Download failed. Check your connection."; break;
+        case Status::StorageError: message = u"Could not save the sounds. Check storage."; break;
+        case Status::IntegrityError: message = u"Downloaded sounds failed verification."; break;
+        case Status::Cancelled: break;
+        }
+        label(painter, RectF(panel.left() + 14., panel.bottom() - 72., panel.width() - 28., 25.), message, 13, ink);
+        const double buttonWidth = std::min(190., panel.width() - 108.);
+        button(painter, RectF(panel.right() - buttonWidth - 11., panel.bottom() - 40., buttonWidth, 30.),
+               pending.download && !running && !ready ? u"Retry download" : u"Download missing sounds",
+               Action::SoundDownload, true, 0, !running && !ready);
+        button(painter, RectF(panel.left() + 11., panel.bottom() - 40., 77., 30.), u"Cancel", Action::SoundCancel);
     }
 
     void renderFooter(Painter& painter, double width, double height)
@@ -1368,20 +1557,11 @@ private:
             if (m_audio.playing()) {
                 m_audio.stop();
             } else {
-                const auto playback = m_score.playbackEvents();
-                if (m_mixerScore) {
-                    updateMixerScore(playback);
-                }
-                auto notifyFrame = [fd = m_audioNotification] {
-                    if (fd >= 0) {
-                        const uint64_t count = 1;
-                        const auto written = ::write(fd, &count, sizeof(count));
-                        (void)written;
-                    }
-                };
-                m_audio.play(playback, notifyFrame, notifyFrame);
+                prepareAudio();
             }
             break;
+        case Action::SoundDownload: downloadSounds(); break;
+        case Action::SoundCancel: closeSoundDialog(); break;
         case Action::Previous: if (m_page > 0) { --m_page; m_pan = {}; } break;
         case Action::Next: if (m_page + 1 < m_score.pageCount()) { ++m_page; m_pan = {}; } break;
         case Action::Shrink: setZoom(m_zoom / 1.25, m_canvas.center()); break;
@@ -1459,6 +1639,14 @@ private:
             return false;
         }
         const int key = AKeyEvent_getKeyCode(event);
+        if (m_pendingSounds) {
+            if (key == AKEYCODE_ESCAPE || key == AKEYCODE_BACK) {
+                activate(Action::SoundCancel);
+            } else if (key == AKEYCODE_ENTER) {
+                activate(Action::SoundDownload);
+            }
+            return true;
+        }
         const int modifiers = AKeyEvent_getMetaState(event);
         const bool ctrl = (modifiers & AMETA_CTRL_ON) != 0;
         const bool shift = (modifiers & AMETA_SHIFT_ON) != 0;
@@ -1567,7 +1755,11 @@ private:
                 return true;
             }
             const double wheel = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0);
-            if (m_catalog.isOpen() || m_pendingDocument) {
+            if (m_pendingSounds) {
+                if (m_soundTrackViewport.contains(point)) {
+                    m_pendingSounds->scroll -= wheel * 38.;
+                }
+            } else if (m_catalog.isOpen() || m_pendingDocument) {
                 if (!m_pendingDocument) {
                     m_catalog.scroll(point, -wheel * 38.);
                 }
@@ -1591,7 +1783,7 @@ private:
             m_pressed = point;
             m_last = point;
             m_dragging = false;
-            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen;
+            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen && !m_pendingSounds;
             if (clear) {
                 const auto fader = std::find_if(m_mixerFaders.begin(), m_mixerFaders.end(), [&](const MixerFader& entry) {
                     return entry.bounds.contains(point);
@@ -1625,6 +1817,15 @@ private:
             m_scrollingToolbar = false;
             m_scrollingPartTabs = false;
             m_scrollingPalette = false;
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_MOVE && m_pendingSounds) {
+            m_dragging |= std::abs(point.y() - m_pressed.y()) > 4.;
+            if (m_dragging && m_soundTrackViewport.contains(m_pressed)) {
+                m_pendingSounds->scroll += m_last.y() - point.y();
+                requestFrame();
+            }
+            m_last = point;
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_MOVE && m_catalog.isOpen() && !m_pendingDocument) {
@@ -1735,7 +1936,11 @@ private:
     std::shared_ptr<GlesPainter> m_provider;
     ScorePageCache m_pageCache;
     FrameRequest* m_pendingFrame = nullptr;
+    const std::filesystem::path m_soundCache;
     OpenAlPlayback m_audio;
+    std::optional<PendingSounds> m_pendingSounds;
+    RectF m_soundTrackViewport;
+    bool m_paused = true;
     std::optional<PlaybackCursor> m_playbackCursor;
     ScoreSession m_score;
     CatalogPicker m_catalog;
@@ -1805,7 +2010,7 @@ extern "C" __attribute__((visibility("default"))) void ANativeActivity_onCreate(
     auto* callbacks = activity->callbacks;
     callbacks->onDestroy = [](ANativeActivity* current) { delete &scoreActivity(current); };
     callbacks->onPause = [](ANativeActivity* current) { scoreActivity(current).pause(); };
-    callbacks->onResume = [](ANativeActivity* current) { scoreActivity(current).render(); };
+    callbacks->onResume = [](ANativeActivity* current) { scoreActivity(current).resume(); };
     callbacks->onNativeWindowCreated = [](ANativeActivity* current, ANativeWindow* window) { scoreActivity(current).createWindow(window); };
     callbacks->onNativeWindowResized = [](ANativeActivity* current, ANativeWindow*) { scoreActivity(current).render(); };
     callbacks->onNativeWindowRedrawNeeded = [](ANativeActivity* current, ANativeWindow*) { scoreActivity(current).render(); };

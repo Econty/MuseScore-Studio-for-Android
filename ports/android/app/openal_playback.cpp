@@ -65,12 +65,13 @@ struct StreamResult {
 
 using Mix = std::shared_ptr<const std::vector<MixerTrackSettings>>;
 
-StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const std::function<Mix()>& currentMix,
+StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const SoundPlan& sounds,
+                    const std::function<Mix()>& currentMix,
                     const std::function<bool()>& current,
                     const std::function<void()>& waitForBuffers, const std::function<void(double)>& onPosition)
 {
     AudioDevice device;
-    if (!synth.start(playback) || !current() || !device.activate()) {
+    if (!current() || !device.activate()) {
         return { false, 0 };
     }
     std::array<int16_t, blockSize * 2> pcm;
@@ -91,7 +92,7 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
             mix = std::move(latest);
             synth.mix(playback, mix ? std::span<const MixerTrackSettings>(*mix) : std::span<const MixerTrackSettings>());
         }
-        if (!synth.render(playback, pcm)) {
+        if (!synth.render(playback, sounds, pcm)) {
             return;
         }
         alBufferData(buffer, AL_FORMAT_STEREO16, pcm.data(), sizeof(pcm), SoundFontSynth::sampleRate);
@@ -176,7 +177,7 @@ std::optional<double> OpenAlPlayback::positionSeconds() const
     return seconds < 0. ? std::nullopt : std::optional(seconds);
 }
 
-void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, std::function<void()> completed, std::function<void()> progressed)
+void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify)
 {
     if (!playback || playback->events.empty()) {
         stop();
@@ -187,7 +188,7 @@ void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, std::fu
         if (m_shutdown) {
             return;
         }
-        m_pending.emplace(Request { std::move(playback), std::move(completed), std::move(progressed), ++m_generation });
+        m_pending.emplace(Request { std::move(playback), std::move(sounds), std::move(notify), ++m_generation });
         m_failed = false;
         m_underruns = 0;
         m_positionSeconds = -1.;
@@ -245,12 +246,12 @@ void OpenAlPlayback::run()
 
         auto current = [this, generation = request.generation] { return m_generation.load() == generation; };
         StreamResult result { false, 0 };
-        if (synth.load("sound/MS_Basic.sf3", m_assets) && current()) {
+        if (current() && synth.start(*request.playback, request.sounds, m_cache) && current()) {
             auto currentMix = [this] {
                 std::lock_guard mixLock(m_mutex);
                 return m_mix;
             };
-            result = stream(synth, *request.playback, currentMix, current, [&] {
+            result = stream(synth, *request.playback, request.sounds, currentMix, current, [&] {
                 std::unique_lock waitLock(m_mutex);
                 m_changed.wait_for(waitLock, std::chrono::milliseconds(8), [&] { return !current(); });
             }, [&](double seconds) {
@@ -261,8 +262,8 @@ void OpenAlPlayback::run()
                     }
                     m_positionSeconds = seconds;
                 }
-                if (request.progressed) {
-                    request.progressed();
+                if (request.notify) {
+                    request.notify();
                 }
             });
         }
@@ -282,8 +283,8 @@ void OpenAlPlayback::run()
         if (result.underruns) {
             __android_log_print(ANDROID_LOG_WARN, "MuseScoreAndroid", "OpenAL playback underruns: %u", result.underruns);
         }
-        if (request.completed) {
-            request.completed();
+        if (request.notify) {
+            request.notify();
         }
     }
 }

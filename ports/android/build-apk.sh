@@ -32,11 +32,10 @@ cmake -S "$port_dir" -B "$project" -G Ninja \
 cmake --build "$project" --target musescore_android --parallel "${ANDROID_BUILD_JOBS:-2}"
 
 asset_dir="$apk_stage/assets"
-mkdir -p "$asset_dir/sound" "$apk_stage/lib/$ANDROID_ABI"
+mkdir -p "$apk_stage/lib/$ANDROID_ABI"
 python3 "$port_dir/stage_assets.py" "$asset_dir"
 cp "$project/_deps/openal_soft-src/COPYING" "$asset_dir/notices/OpenAL-Soft.txt"
 cp "$port_dir/../../src/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/LICENSE" "$asset_dir/notices/FluidSynth.txt"
-cp "$port_dir/../../share/sound/MS Basic.sf3" "$asset_dir/sound/MS_Basic.sf3"
 cp "$port_dir/../../share/sound/MS Basic_License.md" "$asset_dir/notices/MS_Basic_License.md"
 harfbuzz_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_HARFBUZZ:PATH=//p' "$project/CMakeCache.txt")
 cp "${harfbuzz_source:-$project/_deps/harfbuzz-src}/COPYING" "$asset_dir/notices/HarfBuzz.txt"
@@ -50,7 +49,7 @@ for host_dir in "$ndk_bin"/*; do
 done
 
 "$build_tools/aapt2" link -I "$ANDROID_SDK_ROOT/platforms/android-35/android.jar" \
-    --manifest "$port_dir/AndroidManifest.xml" --debug-mode -0 sf3 -A "$asset_dir" -o "$apk_stage/unsigned.apk"
+    --manifest "$port_dir/AndroidManifest.xml" --debug-mode -A "$asset_dir" -o "$apk_stage/unsigned.apk"
 (
     cd -- "$apk_stage"
     zip -q -0 unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"

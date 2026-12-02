@@ -1,4 +1,4 @@
-# MuseScore Studio для Android · v2026.12.04
+# MuseScore Studio для Android · v2026.12.05
 
 Предварительная версия порта на базе `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). Android-приложение использует `NativeActivity` и собственный код на C++20. Цель `musescore_android` собирает штатное ядро нотной вёрстки без Qt. EGL и OpenGL ES 2.0 выводят интерфейс и партитуру, FreeType и HarfBuzz готовят глифы, OpenAL Soft выводит звук через Android OpenSL ES.
 
@@ -25,6 +25,20 @@ ports/android/build-apk.sh
 ```
 
 Скрипт собирает и подписывает отладочный APK для `arm64-v8a` и Android 11 (API 30) или новее. Пакет с номером версии из манифеста сохраняется в `ports/android/build/`. Пути можно переопределить переменными `ANDROID_NDK_HOME`, `ANDROID_BUILD_TOOLS_DIR`, `ANDROID_PORT_BUILD_DIR` и `ANDROID_PORT_CMAKE_DIR`.
+
+## Звуки по запросу
+
+При первом воспроизведении партитуры с недостающими звуками диалог показывает затронутые инструменты и объём загрузки. Кнопка **Download missing sounds** загружает только нужные группы MS Basic. После проверки размера и SHA-256 приложение сохраняет пакеты в своём хранилище и запускает воспроизведение. При следующем запуске скачанные звуки доступны офлайн. **Retry download** повторяет загрузку оставшихся пакетов.
+
+Банк занимал 48,9 МиБ в предыдущем APK. В v2026.12.05 APK уменьшился с 70,3 до 21,4 МиБ. Каталог `ms-basic-1` содержит 17 групп с 309 вариациями тембров и наборами ударных, а также лицензию MS Basic. [Звуковые пакеты](https://github.com/Econty/MuseScore-Studio-for-Android/tree/ms-basic-1)
+
+Опубликованные файлы и каталог C++ можно воспроизвести из исходного SF3:
+
+```sh
+python3 ports/android/split_soundfont.py build-sound-packs --header ports/android/app/sound_pack_catalog.h
+```
+
+При обновлении MS Basic меняйте `RELEASE` в генераторе и публикуйте результат под новым тегом, сохраняя файлы для уже установленных версий приложения.
 
 ## Проверка ядра на Linux
 

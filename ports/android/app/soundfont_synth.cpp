@@ -3,12 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <mutex>
-
-#ifdef __ANDROID__
-#include <android/asset_manager.h>
-#endif
 
 #include "engine/internal/codecs/vorbisdecoder.h"
 
@@ -18,36 +13,6 @@ constexpr size_t minTailFrames = SoundFontSynth::sampleRate / 3;
 constexpr size_t maxTailFrames = SoundFontSynth::sampleRate * 2;
 // MuseScore's bundled FluidSynth uses a shared sample cache without GLib locks.
 std::mutex soundFontCache;
-
-#ifdef __ANDROID__
-// FluidSynth's open callback has no context parameter. Bind the APK reader
-// only while synchronously loading the bank and pinning the score's presets.
-thread_local AAssetManager* assetManager = nullptr;
-
-struct AssetScope {
-    explicit AssetScope(AAssetManager* assets) : previous(std::exchange(assetManager, assets)) {}
-    ~AssetScope() { assetManager = previous; }
-    AAssetManager* previous;
-};
-
-int readAsset(void* output, fluid_long_long_t count, void* handle)
-{
-    auto* asset = static_cast<AAsset*>(handle);
-    if (count < 0 || count > AAsset_getRemainingLength64(asset)) {
-        return FLUID_FAILED;
-    }
-    auto* bytes = static_cast<char*>(output);
-    while (count > 0) {
-        const int received = AAsset_read(asset, bytes, static_cast<size_t>(count));
-        if (received <= 0) {
-            return FLUID_FAILED;
-        }
-        bytes += received;
-        count -= received;
-    }
-    return FLUID_OK;
-}
-#endif
 
 void applyEvent(fluid_synth_t* synth, const PlaybackEvent& event)
 {
@@ -61,10 +26,12 @@ void applyEvent(fluid_synth_t* synth, const PlaybackEvent& event)
         }
         break;
     case PlaybackEvent::Type::Control:
-        fluid_synth_cc(synth, channel, event.dataA, event.dataB);
+        if (event.dataA != 0 && event.dataA != 32) {
+            fluid_synth_cc(synth, channel, event.dataA, event.dataB);
+        }
         break;
     case PlaybackEvent::Type::Program:
-        fluid_synth_program_change(synth, channel, event.dataA);
+        // Program and bank changes are planned before streaming.
         break;
     case PlaybackEvent::Type::PitchBend:
         fluid_synth_pitch_bend(synth, channel, event.dataA);
@@ -79,12 +46,11 @@ SoundFontSynth::~SoundFontSynth()
     m_synth.reset();
 }
 
-bool SoundFontSynth::load(const char* filename, AAssetManager* assets)
+bool SoundFontSynth::initialize()
 {
     if (m_synth) {
         return true;
     }
-    std::lock_guard lock(soundFontCache);
     m_settings.reset(new_fluid_settings());
     if (!m_settings) {
         return false;
@@ -101,33 +67,7 @@ bool SoundFontSynth::load(const char* filename, AAssetManager* assets)
     static audio::codec::VorbisDecoder decoder;
     audio::fluid::FluidVorbisDecoder::decoder = &decoder;
 
-#ifdef __ANDROID__
-    const AssetScope scope(assets);
-    if (assets) {
-        auto* loader = new_fluid_defsfloader(m_settings.get());
-        if (!loader) {
-            m_synth.reset();
-            return false;
-        }
-        fluid_sfloader_set_callbacks(loader,
-            [](const char* name) -> void* {
-                return assetManager ? AAssetManager_open(assetManager, name, AASSET_MODE_RANDOM) : nullptr;
-            },
-            readAsset,
-            [](void* handle, fluid_long_long_t offset, int whence) {
-                return AAsset_seek64(static_cast<AAsset*>(handle), offset, whence) < 0 ? FLUID_FAILED : FLUID_OK;
-            },
-            [](void* handle) -> fluid_long_long_t { return AAsset_seek64(static_cast<AAsset*>(handle), 0, SEEK_CUR); },
-            [](void* handle) { AAsset_close(static_cast<AAsset*>(handle)); return FLUID_OK; });
-        fluid_synth_add_sfloader(m_synth.get(), loader);
-    }
-#endif
-    m_soundFontId = fluid_synth_sfload(m_synth.get(), filename, false);
-    if (m_soundFontId == FLUID_FAILED) {
-        m_synth.reset();
-        return false;
-    }
-    m_assets = assets;
+    m_soundFonts.fill(FLUID_FAILED);
     return true;
 }
 
@@ -142,8 +82,7 @@ void SoundFontSynth::resetChannels(const ScorePlayback& playback)
         const auto& patch = playback.channels[i];
         const int channel = static_cast<int>(i);
         fluid_synth_set_channel_type(synth, channel, patch.bank == 128 ? CHANNEL_TYPE_DRUM : CHANNEL_TYPE_MELODIC);
-        fluid_synth_bank_select(synth, channel, std::max(0, patch.bank));
-        fluid_synth_program_change(synth, channel, std::clamp(patch.program, 0, 127));
+        fluid_synth_unset_program(synth, channel);
         m_midiVolume[i] = std::clamp(patch.volume, 0, 127);
         fluid_synth_cc(synth, channel, 7, m_midiVolume[i]);
         fluid_synth_cc(synth, channel, 10, patch.pan);
@@ -152,59 +91,49 @@ void SoundFontSynth::resetChannels(const ScorePlayback& playback)
     }
 }
 
-bool SoundFontSynth::start(const ScorePlayback& playback)
+bool SoundFontSynth::start(const ScorePlayback& playback, const SoundPlan& plan, const std::filesystem::path& cache)
 {
     std::lock_guard lock(soundFontCache);
-#ifdef __ANDROID__
-    const AssetScope scope(m_assets);
-#endif
+    if (!initialize()) {
+        return false;
+    }
     auto* synth = m_synth.get();
     resetChannels(playback);
 
-    // Resolve fallback banks through FluidSynth itself and retain every preset
-    // through instrument changes. Refilling an OpenAL buffer then does no file IO.
-    std::set<std::pair<int, int>> presets;
-    auto pin = [&](int channel) {
-        auto* preset = fluid_synth_get_channel_preset(synth, channel);
-        if (!preset) {
-            return false;
-        }
-        const auto key = std::pair(fluid_preset_get_banknum(preset), fluid_preset_get_num(preset));
-        if (!m_pinnedPresets.contains(key)) {
-            if (fluid_synth_pin_preset(synth, m_soundFontId, key.first, key.second) == FLUID_FAILED) {
-                return false;
-            }
-            m_pinnedPresets.insert(key);
-        }
-        presets.insert(key);
-        return true;
-    };
-    const size_t channels = std::min(playback.channels.size(), static_cast<size_t>(midiChannels));
-    for (size_t i = 0; i < channels; ++i) {
-        if (!pin(static_cast<int>(i))) {
-            return false;
+    // Pin every preset addressed by a sounding note before filling OpenAL buffers.
+    std::set<const SoundPreset*> presets;
+    for (const auto& change : plan.changes) {
+        if (change.preset) {
+            presets.insert(change.preset);
         }
     }
-    for (const auto& event : playback.events) {
-        if (event.channel >= channels) {
-            continue;
-        }
-        if (event.type == PlaybackEvent::Type::Program) {
-            applyEvent(synth, event);
-            if (!pin(static_cast<int>(event.channel))) {
-                return false;
-            }
-        } else if (event.type == PlaybackEvent::Type::Control && (event.dataA == 0 || event.dataA == 32)) {
-            applyEvent(synth, event);
-        }
-    }
-    resetChannels(playback);
-    for (const auto& preset : m_pinnedPresets) {
+    for (const auto* preset : m_pinnedPresets) {
         if (!presets.contains(preset)) {
-            fluid_synth_unpin_preset(synth, m_soundFontId, preset.first, preset.second);
+            fluid_synth_unpin_preset(synth, m_soundFonts[preset->pack], preset->bank, preset->program);
         }
     }
-    m_pinnedPresets = std::move(presets);
+    std::erase_if(m_pinnedPresets, [&](const auto* preset) { return !presets.contains(preset); });
+
+    // Keep loaded bank metadata for this synth. Dynamic sample loading frees
+    // unpinned samples without requiring FluidSynth's asynchronous bank unload.
+    for (size_t pack = 0; pack < soundPackCount; ++pack) {
+        auto& id = m_soundFonts[pack];
+        if (plan.packs[pack] && id == FLUID_FAILED) {
+            id = fluid_synth_sfload(synth, soundPackPath(cache, pack).c_str(), false);
+            if (id == FLUID_FAILED) {
+                return false;
+            }
+        }
+    }
+    for (const auto* preset : presets) {
+        if (!m_pinnedPresets.contains(preset)) {
+            if (fluid_synth_pin_preset(synth, m_soundFonts[preset->pack], preset->bank, preset->program) == FLUID_FAILED) {
+                return false;
+            }
+            m_pinnedPresets.insert(preset);
+        }
+    }
+    m_nextSoundChange = 0;
     m_next = 0;
     m_frame = 0;
     m_tailFrames = 0;
@@ -224,7 +153,7 @@ void SoundFontSynth::mix(const ScorePlayback& playback, std::span<const MixerTra
     }
 }
 
-bool SoundFontSynth::render(const ScorePlayback& playback, std::span<int16_t> stereo)
+bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo)
 {
     auto* synth = m_synth.get();
     if (m_releasing && (m_tailFrames >= maxTailFrames || (m_tailFrames >= minTailFrames && !fluid_synth_get_active_voice_count(synth)))) {
@@ -240,7 +169,16 @@ bool SoundFontSynth::render(const ScorePlayback& playback, std::span<int16_t> st
             const auto& event = events[m_next];
             const double nextFrame = std::ceil(event.seconds * sampleRate);
             if (nextFrame <= m_frame) {
-                if (event.channel < midiChannels) {
+                if (m_nextSoundChange < plan.changes.size() && plan.changes[m_nextSoundChange].event == m_next) {
+                    const auto* preset = plan.changes[m_nextSoundChange++].preset;
+                    const int channel = static_cast<int>(event.channel);
+                    if (preset) {
+                        fluid_synth_program_select(synth, channel, m_soundFonts[preset->pack], preset->bank, preset->program);
+                    } else {
+                        fluid_synth_unset_program(synth, channel);
+                    }
+                }
+                if (event.channel < std::min<size_t>(midiChannels, playback.channels.size())) {
                     if (event.type == PlaybackEvent::Type::Control && event.dataA == 7) {
                         m_midiVolume[event.channel] = event.dataB;
                         fluid_synth_cc(synth, static_cast<int>(event.channel), 7,

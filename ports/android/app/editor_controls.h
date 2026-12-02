@@ -18,7 +18,7 @@ enum class Action {
     CatalogInstruments, CatalogTemplates, CatalogGroup, CatalogEntry, CatalogRemove, CatalogMeasures, CatalogDone, CatalogCancel,
     CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo,
     BlockInput,
-    Play, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
+    Play, SoundDownload, SoundCancel, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
     NoteInput, Pad, Accidental, Tie, Slur, Articulation, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility
 };
 
