@@ -1,0 +1,1379 @@
+{
+  "release": "ms-basic-1",
+  "source_sha256": "5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a2744b27b9b3c2d99c",
+  "license": "MS_Basic_License.md",
+  "packs": [
+    {
+      "file": "ms-basic-pianos.sf3",
+      "label": "Pianos",
+      "bytes": 9884220,
+      "sha256": "35a80a19e2b3f50fdafe8027642653de7126d4a1ffea2f42257f44dba78e2f71",
+      "presets": [
+        {
+          "bank": 8,
+          "program": 5
+        },
+        {
+          "bank": 0,
+          "program": 5
+        },
+        {
+          "bank": 8,
+          "program": 6
+        },
+        {
+          "bank": 8,
+          "program": 4
+        },
+        {
+          "bank": 0,
+          "program": 6
+        },
+        {
+          "bank": 0,
+          "program": 4
+        },
+        {
+          "bank": 0,
+          "program": 2
+        },
+        {
+          "bank": 0,
+          "program": 7
+        },
+        {
+          "bank": 0,
+          "program": 0
+        },
+        {
+          "bank": 0,
+          "program": 1
+        },
+        {
+          "bank": 0,
+          "program": 3
+        },
+        {
+          "bank": 8,
+          "program": 0
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-chromatic-percussion.sf3",
+      "label": "Chromatic percussion",
+      "bytes": 485210,
+      "sha256": "7396331366960cac09a49b193a6575ce7f0270b0ec9e2c99b718daf0a27f10b9",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 10
+        },
+        {
+          "bank": 8,
+          "program": 14
+        },
+        {
+          "bank": 0,
+          "program": 13
+        },
+        {
+          "bank": 0,
+          "program": 15
+        },
+        {
+          "bank": 0,
+          "program": 11
+        },
+        {
+          "bank": 0,
+          "program": 12
+        },
+        {
+          "bank": 0,
+          "program": 8
+        },
+        {
+          "bank": 0,
+          "program": 9
+        },
+        {
+          "bank": 0,
+          "program": 14
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-organs.sf3",
+      "label": "Organs",
+      "bytes": 1347504,
+      "sha256": "d2810610264596a58b6d83364b675872409a16039d757974a4338b96dab7272b",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 22
+        },
+        {
+          "bank": 8,
+          "program": 21
+        },
+        {
+          "bank": 8,
+          "program": 19
+        },
+        {
+          "bank": 8,
+          "program": 17
+        },
+        {
+          "bank": 8,
+          "program": 16
+        },
+        {
+          "bank": 0,
+          "program": 21
+        },
+        {
+          "bank": 0,
+          "program": 20
+        },
+        {
+          "bank": 0,
+          "program": 18
+        },
+        {
+          "bank": 0,
+          "program": 17
+        },
+        {
+          "bank": 0,
+          "program": 19
+        },
+        {
+          "bank": 0,
+          "program": 16
+        },
+        {
+          "bank": 0,
+          "program": 23
+        },
+        {
+          "bank": 17,
+          "program": 16
+        },
+        {
+          "bank": 17,
+          "program": 17
+        },
+        {
+          "bank": 17,
+          "program": 18
+        },
+        {
+          "bank": 17,
+          "program": 19
+        },
+        {
+          "bank": 17,
+          "program": 20
+        },
+        {
+          "bank": 17,
+          "program": 21
+        },
+        {
+          "bank": 17,
+          "program": 22
+        },
+        {
+          "bank": 17,
+          "program": 23
+        },
+        {
+          "bank": 18,
+          "program": 16
+        },
+        {
+          "bank": 18,
+          "program": 17
+        },
+        {
+          "bank": 18,
+          "program": 19
+        },
+        {
+          "bank": 18,
+          "program": 21
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-guitars.sf3",
+      "label": "Guitars",
+      "bytes": 1658824,
+      "sha256": "e5dfbc8e0b5a4cb1949cc1b4b5b4d89fc54aba5156566d6f3bf8733fc0c4d8ac",
+      "presets": [
+        {
+          "bank": 8,
+          "program": 25
+        },
+        {
+          "bank": 8,
+          "program": 28
+        },
+        {
+          "bank": 16,
+          "program": 25
+        },
+        {
+          "bank": 8,
+          "program": 31
+        },
+        {
+          "bank": 8,
+          "program": 30
+        },
+        {
+          "bank": 8,
+          "program": 26
+        },
+        {
+          "bank": 8,
+          "program": 24
+        },
+        {
+          "bank": 0,
+          "program": 30
+        },
+        {
+          "bank": 0,
+          "program": 29
+        },
+        {
+          "bank": 0,
+          "program": 27
+        },
+        {
+          "bank": 0,
+          "program": 25
+        },
+        {
+          "bank": 0,
+          "program": 24
+        },
+        {
+          "bank": 0,
+          "program": 26
+        },
+        {
+          "bank": 0,
+          "program": 31
+        },
+        {
+          "bank": 0,
+          "program": 28
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-basses.sf3",
+      "label": "Basses",
+      "bytes": 1017752,
+      "sha256": "46255d8f883486193a5312c3e31cb5b9a5af10278797ea97fb3aa07184ef3efe",
+      "presets": [
+        {
+          "bank": 8,
+          "program": 39
+        },
+        {
+          "bank": 8,
+          "program": 38
+        },
+        {
+          "bank": 0,
+          "program": 39
+        },
+        {
+          "bank": 0,
+          "program": 38
+        },
+        {
+          "bank": 0,
+          "program": 36
+        },
+        {
+          "bank": 0,
+          "program": 37
+        },
+        {
+          "bank": 0,
+          "program": 34
+        },
+        {
+          "bank": 0,
+          "program": 33
+        },
+        {
+          "bank": 0,
+          "program": 32
+        },
+        {
+          "bank": 0,
+          "program": 35
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-strings.sf3",
+      "label": "Strings",
+      "bytes": 14496004,
+      "sha256": "8b5e3ab5a7180f2574586968e25f668992ef225f64405fe03094b1239e6bd237",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 43
+        },
+        {
+          "bank": 0,
+          "program": 42
+        },
+        {
+          "bank": 0,
+          "program": 46
+        },
+        {
+          "bank": 8,
+          "program": 40
+        },
+        {
+          "bank": 0,
+          "program": 41
+        },
+        {
+          "bank": 0,
+          "program": 40
+        },
+        {
+          "bank": 0,
+          "program": 47
+        },
+        {
+          "bank": 17,
+          "program": 40
+        },
+        {
+          "bank": 17,
+          "program": 41
+        },
+        {
+          "bank": 17,
+          "program": 42
+        },
+        {
+          "bank": 17,
+          "program": 43
+        },
+        {
+          "bank": 18,
+          "program": 40
+        },
+        {
+          "bank": 0,
+          "program": 44
+        },
+        {
+          "bank": 0,
+          "program": 45
+        },
+        {
+          "bank": 17,
+          "program": 44
+        },
+        {
+          "bank": 20,
+          "program": 44
+        },
+        {
+          "bank": 20,
+          "program": 45
+        },
+        {
+          "bank": 21,
+          "program": 44
+        },
+        {
+          "bank": 25,
+          "program": 44
+        },
+        {
+          "bank": 25,
+          "program": 45
+        },
+        {
+          "bank": 26,
+          "program": 44
+        },
+        {
+          "bank": 30,
+          "program": 44
+        },
+        {
+          "bank": 30,
+          "program": 45
+        },
+        {
+          "bank": 31,
+          "program": 44
+        },
+        {
+          "bank": 40,
+          "program": 44
+        },
+        {
+          "bank": 40,
+          "program": 45
+        },
+        {
+          "bank": 41,
+          "program": 44
+        },
+        {
+          "bank": 50,
+          "program": 44
+        },
+        {
+          "bank": 50,
+          "program": 45
+        },
+        {
+          "bank": 51,
+          "program": 44
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-ensembles.sf3",
+      "label": "Ensembles",
+      "bytes": 16624250,
+      "sha256": "ed8f43005df9d74a22f8327cc311c58396251bd2da241d61f213b2aef16600ab",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 51
+        },
+        {
+          "bank": 0,
+          "program": 50
+        },
+        {
+          "bank": 0,
+          "program": 53
+        },
+        {
+          "bank": 0,
+          "program": 52
+        },
+        {
+          "bank": 0,
+          "program": 54
+        },
+        {
+          "bank": 0,
+          "program": 55
+        },
+        {
+          "bank": 17,
+          "program": 50
+        },
+        {
+          "bank": 17,
+          "program": 51
+        },
+        {
+          "bank": 17,
+          "program": 52
+        },
+        {
+          "bank": 17,
+          "program": 53
+        },
+        {
+          "bank": 17,
+          "program": 54
+        },
+        {
+          "bank": 0,
+          "program": 48
+        },
+        {
+          "bank": 0,
+          "program": 49
+        },
+        {
+          "bank": 8,
+          "program": 48
+        },
+        {
+          "bank": 8,
+          "program": 50
+        },
+        {
+          "bank": 17,
+          "program": 48
+        },
+        {
+          "bank": 17,
+          "program": 49
+        },
+        {
+          "bank": 18,
+          "program": 50
+        },
+        {
+          "bank": 20,
+          "program": 48
+        },
+        {
+          "bank": 20,
+          "program": 49
+        },
+        {
+          "bank": 21,
+          "program": 48
+        },
+        {
+          "bank": 21,
+          "program": 49
+        },
+        {
+          "bank": 25,
+          "program": 48
+        },
+        {
+          "bank": 25,
+          "program": 49
+        },
+        {
+          "bank": 26,
+          "program": 48
+        },
+        {
+          "bank": 26,
+          "program": 49
+        },
+        {
+          "bank": 30,
+          "program": 48
+        },
+        {
+          "bank": 30,
+          "program": 49
+        },
+        {
+          "bank": 31,
+          "program": 48
+        },
+        {
+          "bank": 31,
+          "program": 49
+        },
+        {
+          "bank": 40,
+          "program": 48
+        },
+        {
+          "bank": 40,
+          "program": 49
+        },
+        {
+          "bank": 41,
+          "program": 48
+        },
+        {
+          "bank": 41,
+          "program": 49
+        },
+        {
+          "bank": 50,
+          "program": 48
+        },
+        {
+          "bank": 50,
+          "program": 49
+        },
+        {
+          "bank": 51,
+          "program": 48
+        },
+        {
+          "bank": 51,
+          "program": 49
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-brass.sf3",
+      "label": "Brass",
+      "bytes": 802734,
+      "sha256": "738ce952e9bafbce9f1c7809948ee49d101d4861310985d4edc185a7bb64d8c3",
+      "presets": [
+        {
+          "bank": 8,
+          "program": 63
+        },
+        {
+          "bank": 8,
+          "program": 62
+        },
+        {
+          "bank": 0,
+          "program": 63
+        },
+        {
+          "bank": 8,
+          "program": 61
+        },
+        {
+          "bank": 0,
+          "program": 61
+        },
+        {
+          "bank": 0,
+          "program": 58
+        },
+        {
+          "bank": 0,
+          "program": 56
+        },
+        {
+          "bank": 0,
+          "program": 57
+        },
+        {
+          "bank": 0,
+          "program": 59
+        },
+        {
+          "bank": 0,
+          "program": 60
+        },
+        {
+          "bank": 17,
+          "program": 56
+        },
+        {
+          "bank": 17,
+          "program": 57
+        },
+        {
+          "bank": 17,
+          "program": 58
+        },
+        {
+          "bank": 17,
+          "program": 59
+        },
+        {
+          "bank": 17,
+          "program": 60
+        },
+        {
+          "bank": 17,
+          "program": 61
+        },
+        {
+          "bank": 17,
+          "program": 63
+        },
+        {
+          "bank": 18,
+          "program": 61
+        },
+        {
+          "bank": 18,
+          "program": 62
+        },
+        {
+          "bank": 18,
+          "program": 63
+        },
+        {
+          "bank": 0,
+          "program": 62
+        },
+        {
+          "bank": 17,
+          "program": 62
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-reeds.sf3",
+      "label": "Reeds",
+      "bytes": 1427574,
+      "sha256": "4bb5d212a793a871b68ac9bcf863ae0e173d2629ce7b72de2e3905c344c8ef8d",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 70
+        },
+        {
+          "bank": 0,
+          "program": 69
+        },
+        {
+          "bank": 0,
+          "program": 68
+        },
+        {
+          "bank": 0,
+          "program": 64
+        },
+        {
+          "bank": 0,
+          "program": 65
+        },
+        {
+          "bank": 0,
+          "program": 66
+        },
+        {
+          "bank": 0,
+          "program": 67
+        },
+        {
+          "bank": 0,
+          "program": 71
+        },
+        {
+          "bank": 17,
+          "program": 64
+        },
+        {
+          "bank": 17,
+          "program": 65
+        },
+        {
+          "bank": 17,
+          "program": 66
+        },
+        {
+          "bank": 17,
+          "program": 67
+        },
+        {
+          "bank": 17,
+          "program": 68
+        },
+        {
+          "bank": 17,
+          "program": 69
+        },
+        {
+          "bank": 17,
+          "program": 70
+        },
+        {
+          "bank": 17,
+          "program": 71
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-pipes.sf3",
+      "label": "Pipes",
+      "bytes": 396418,
+      "sha256": "2d10d8d69442fa18e9c57bf207a1b039241f404d39f9efa23dceb8615398dad1",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 79
+        },
+        {
+          "bank": 0,
+          "program": 78
+        },
+        {
+          "bank": 0,
+          "program": 73
+        },
+        {
+          "bank": 0,
+          "program": 72
+        },
+        {
+          "bank": 0,
+          "program": 77
+        },
+        {
+          "bank": 0,
+          "program": 76
+        },
+        {
+          "bank": 0,
+          "program": 74
+        },
+        {
+          "bank": 0,
+          "program": 75
+        },
+        {
+          "bank": 17,
+          "program": 72
+        },
+        {
+          "bank": 17,
+          "program": 73
+        },
+        {
+          "bank": 17,
+          "program": 74
+        },
+        {
+          "bank": 17,
+          "program": 75
+        },
+        {
+          "bank": 17,
+          "program": 76
+        },
+        {
+          "bank": 17,
+          "program": 77
+        },
+        {
+          "bank": 17,
+          "program": 78
+        },
+        {
+          "bank": 17,
+          "program": 79
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-synth-leads.sf3",
+      "label": "Synth leads",
+      "bytes": 672546,
+      "sha256": "cc2ff2a5dadd43c3a243e7e343c0aac6b6a908d41f685319e2963289643e27ba",
+      "presets": [
+        {
+          "bank": 8,
+          "program": 80
+        },
+        {
+          "bank": 0,
+          "program": 87
+        },
+        {
+          "bank": 0,
+          "program": 86
+        },
+        {
+          "bank": 0,
+          "program": 80
+        },
+        {
+          "bank": 0,
+          "program": 83
+        },
+        {
+          "bank": 0,
+          "program": 85
+        },
+        {
+          "bank": 0,
+          "program": 84
+        },
+        {
+          "bank": 0,
+          "program": 82
+        },
+        {
+          "bank": 17,
+          "program": 80
+        },
+        {
+          "bank": 17,
+          "program": 82
+        },
+        {
+          "bank": 17,
+          "program": 83
+        },
+        {
+          "bank": 17,
+          "program": 84
+        },
+        {
+          "bank": 17,
+          "program": 85
+        },
+        {
+          "bank": 17,
+          "program": 86
+        },
+        {
+          "bank": 17,
+          "program": 87
+        },
+        {
+          "bank": 18,
+          "program": 80
+        },
+        {
+          "bank": 0,
+          "program": 81
+        },
+        {
+          "bank": 17,
+          "program": 81
+        },
+        {
+          "bank": 20,
+          "program": 81
+        },
+        {
+          "bank": 21,
+          "program": 81
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-synth-pads.sf3",
+      "label": "Synth pads",
+      "bytes": 3031034,
+      "sha256": "4a6dde7c8c2322038e6f640b43fbf88cc8dfd45253d5a068311a1528e3a063e3",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 93
+        },
+        {
+          "bank": 0,
+          "program": 94
+        },
+        {
+          "bank": 0,
+          "program": 95
+        },
+        {
+          "bank": 0,
+          "program": 92
+        },
+        {
+          "bank": 0,
+          "program": 90
+        },
+        {
+          "bank": 0,
+          "program": 88
+        },
+        {
+          "bank": 0,
+          "program": 91
+        },
+        {
+          "bank": 17,
+          "program": 90
+        },
+        {
+          "bank": 17,
+          "program": 91
+        },
+        {
+          "bank": 17,
+          "program": 92
+        },
+        {
+          "bank": 17,
+          "program": 93
+        },
+        {
+          "bank": 17,
+          "program": 94
+        },
+        {
+          "bank": 17,
+          "program": 95
+        },
+        {
+          "bank": 0,
+          "program": 89
+        },
+        {
+          "bank": 17,
+          "program": 89
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-synth-effects.sf3",
+      "label": "Synth effects",
+      "bytes": 987714,
+      "sha256": "14d74fd230a5eaffb47fffb063b34676b2163515a6be9a9d7ae10b845104a403",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 103
+        },
+        {
+          "bank": 0,
+          "program": 100
+        },
+        {
+          "bank": 0,
+          "program": 99
+        },
+        {
+          "bank": 0,
+          "program": 98
+        },
+        {
+          "bank": 0,
+          "program": 97
+        },
+        {
+          "bank": 0,
+          "program": 96
+        },
+        {
+          "bank": 0,
+          "program": 102
+        },
+        {
+          "bank": 0,
+          "program": 101
+        },
+        {
+          "bank": 17,
+          "program": 97
+        },
+        {
+          "bank": 17,
+          "program": 99
+        },
+        {
+          "bank": 17,
+          "program": 101
+        },
+        {
+          "bank": 17,
+          "program": 102
+        },
+        {
+          "bank": 17,
+          "program": 103
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-ethnic.sf3",
+      "label": "Ethnic instruments",
+      "bytes": 765018,
+      "sha256": "0595f85c550a55cd1eb8e3549f7cc370af906727cdd06d6e4890ed43304bb787",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 104
+        },
+        {
+          "bank": 8,
+          "program": 107
+        },
+        {
+          "bank": 0,
+          "program": 111
+        },
+        {
+          "bank": 0,
+          "program": 109
+        },
+        {
+          "bank": 0,
+          "program": 106
+        },
+        {
+          "bank": 0,
+          "program": 107
+        },
+        {
+          "bank": 0,
+          "program": 105
+        },
+        {
+          "bank": 0,
+          "program": 108
+        },
+        {
+          "bank": 0,
+          "program": 110
+        },
+        {
+          "bank": 17,
+          "program": 110
+        },
+        {
+          "bank": 17,
+          "program": 111
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-percussive.sf3",
+      "label": "Percussive instruments",
+      "bytes": 303862,
+      "sha256": "64d4eee285bc5e3ff03dd4168d28daae37e306383b0a05150e8bd2d03a53e82d",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 112
+        },
+        {
+          "bank": 8,
+          "program": 118
+        },
+        {
+          "bank": 8,
+          "program": 117
+        },
+        {
+          "bank": 8,
+          "program": 116
+        },
+        {
+          "bank": 8,
+          "program": 115
+        },
+        {
+          "bank": 0,
+          "program": 113
+        },
+        {
+          "bank": 0,
+          "program": 115
+        },
+        {
+          "bank": 0,
+          "program": 119
+        },
+        {
+          "bank": 0,
+          "program": 116
+        },
+        {
+          "bank": 0,
+          "program": 114
+        },
+        {
+          "bank": 0,
+          "program": 117
+        },
+        {
+          "bank": 0,
+          "program": 118
+        },
+        {
+          "bank": 1,
+          "program": 115
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-sound-effects.sf3",
+      "label": "Sound effects",
+      "bytes": 117162,
+      "sha256": "cbcdb732cdd7f3a1a89dbc3b82fadaf204328659414b05ecd269faf28d171cb2",
+      "presets": [
+        {
+          "bank": 0,
+          "program": 127
+        },
+        {
+          "bank": 0,
+          "program": 125
+        },
+        {
+          "bank": 0,
+          "program": 126
+        },
+        {
+          "bank": 0,
+          "program": 122
+        },
+        {
+          "bank": 0,
+          "program": 123
+        },
+        {
+          "bank": 0,
+          "program": 120
+        },
+        {
+          "bank": 0,
+          "program": 121
+        },
+        {
+          "bank": 0,
+          "program": 124
+        }
+      ]
+    },
+    {
+      "file": "ms-basic-drums.sf3",
+      "label": "Drum kits",
+      "bytes": 2672026,
+      "sha256": "90a8680dbb66f0bc59820ef20f4c517208767e177b15dc736ae1075c1bf3a3f6",
+      "presets": [
+        {
+          "bank": 128,
+          "program": 19
+        },
+        {
+          "bank": 128,
+          "program": 18
+        },
+        {
+          "bank": 128,
+          "program": 17
+        },
+        {
+          "bank": 128,
+          "program": 42
+        },
+        {
+          "bank": 128,
+          "program": 41
+        },
+        {
+          "bank": 128,
+          "program": 36
+        },
+        {
+          "bank": 128,
+          "program": 35
+        },
+        {
+          "bank": 128,
+          "program": 34
+        },
+        {
+          "bank": 128,
+          "program": 33
+        },
+        {
+          "bank": 128,
+          "program": 32
+        },
+        {
+          "bank": 128,
+          "program": 15
+        },
+        {
+          "bank": 128,
+          "program": 14
+        },
+        {
+          "bank": 128,
+          "program": 8
+        },
+        {
+          "bank": 128,
+          "program": 12
+        },
+        {
+          "bank": 128,
+          "program": 11
+        },
+        {
+          "bank": 128,
+          "program": 10
+        },
+        {
+          "bank": 128,
+          "program": 9
+        },
+        {
+          "bank": 128,
+          "program": 13
+        },
+        {
+          "bank": 128,
+          "program": 7
+        },
+        {
+          "bank": 128,
+          "program": 6
+        },
+        {
+          "bank": 128,
+          "program": 5
+        },
+        {
+          "bank": 128,
+          "program": 4
+        },
+        {
+          "bank": 128,
+          "program": 3
+        },
+        {
+          "bank": 128,
+          "program": 2
+        },
+        {
+          "bank": 128,
+          "program": 1
+        },
+        {
+          "bank": 128,
+          "program": 48
+        },
+        {
+          "bank": 128,
+          "program": 40
+        },
+        {
+          "bank": 128,
+          "program": 25
+        },
+        {
+          "bank": 128,
+          "program": 24
+        },
+        {
+          "bank": 128,
+          "program": 16
+        },
+        {
+          "bank": 128,
+          "program": 0
+        },
+        {
+          "bank": 128,
+          "program": 56
+        },
+        {
+          "bank": 128,
+          "program": 59
+        },
+        {
+          "bank": 128,
+          "program": 58
+        },
+        {
+          "bank": 128,
+          "program": 96
+        },
+        {
+          "bank": 128,
+          "program": 95
+        },
+        {
+          "bank": 128,
+          "program": 57
+        }
+      ]
+    }
+  ]
+}
