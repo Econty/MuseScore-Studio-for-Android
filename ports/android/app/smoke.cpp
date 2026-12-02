@@ -156,9 +156,13 @@ int main(int argc, char** argv)
         std::cerr << "Score painting, FreeType output or MIDI playback failed\n";
         return 1;
     }
-    const SizeF page = score.pageSize(0);
-    if (!score.selectItem(0, PointF(page.width() / 2., page.height() / 2.), std::max(page.width(), page.height()), true)) {
-        std::cerr << "Unable to select a note on the first page\n";
+    bool selected = false;
+    for (size_t i = 0; i < score.pageCount() && !selected; ++i) {
+        const SizeF page = score.pageSize(i);
+        selected = score.selectItem(i, PointF(page.width() / 2., page.height() / 2.), std::max(page.width(), page.height()), true);
+    }
+    if (!selected) {
+        std::cerr << "Unable to select a note in the score\n";
         return 1;
     }
     auto pitches = [](const std::vector<android::NoteEvent>& events) {
