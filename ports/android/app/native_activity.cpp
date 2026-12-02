@@ -22,6 +22,7 @@
 #include "global/serialization/xmlstreamreader.h"
 
 #include "editor_controls.h"
+#include "catalog_picker.h"
 
 #include "gles_painter.h"
 #include "openal_playback.h"
@@ -479,6 +480,8 @@ public:
                 renderPalettes(painter, sidebar);
             } else if (m_dock == Dock::Pages) {
                 renderPages(painter, sidebar);
+            } else if (m_dock == Dock::Instruments) {
+                renderInstruments(painter, sidebar);
             }
             if (m_properties) {
                 renderProperties(painter, width - properties, properties);
@@ -490,6 +493,7 @@ public:
         }
         renderHeader(painter, width);
         renderMenu(painter, width, height);
+        m_catalog.paint(painter, m_buttons, RectF(0., 0., width, height));
         renderSaveDialog(painter, width, height);
         painter.endDraw();
         if (!m_surface.swap()) {
@@ -517,7 +521,7 @@ private:
     static constexpr double footerHeight = 33.;
     static constexpr double pageMargin = 20.;
 
-    enum class Dock { Hidden, Palettes, Pages };
+    enum class Dock { Hidden, Palettes, Pages, Instruments };
     enum class Menu { None, File, Edit, View, Add };
     enum class Palette { Clefs, Keys, Time, Dynamics, Articulations };
 
@@ -532,18 +536,7 @@ private:
     void button(Painter& painter, const RectF& rect, const String& title, Action action, bool active = false,
                 int argument = 0, bool enabled = true, bool leftAligned = false, const RectF& clip = {})
     {
-        const RectF hitArea = clip.isValid() ? rect.intersected(clip) : rect;
-        if (!hitArea.isValid()) {
-            return;
-        }
-        if (active) {
-            painter.fillRect(rect.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
-        }
-        label(painter, leftAligned ? rect.adjusted(9, 0, -6, 0) : rect, title, 13,
-              enabled ? Color("#111132") : Color("#A1A4B0"), leftAligned ? AlignVCenter : AlignCenter);
-        if (enabled) {
-            m_buttons.push_back({ hitArea, action, argument });
-        }
+        textButton(painter, m_buttons, rect, title, action, argument, active, enabled, leftAligned, clip);
     }
 
     void tool(Painter& painter, const RectF& rect, Icon icon, Action action, bool active = false, bool enabled = true)
@@ -574,7 +567,7 @@ private:
             return;
         }
         double left = 126.;
-        tool(painter, RectF(left, menuHeight + 4, 31, 29), Icon::NEW_FILE, Action::Home);
+        tool(painter, RectF(left, menuHeight + 4, 31, 29), Icon::NEW_FILE, Action::NewScore, false, bool(m_initError));
         tool(painter, RectF(left + 34, menuHeight + 4, 31, 29), Icon::SAVE, Action::Save, false, m_score.pageCount());
         if (width >= 490.) {
             button(painter, RectF(left + 72, menuHeight + 4, 70, 29), u"Palettes", Action::Palettes, m_dock == Dock::Palettes);
@@ -605,7 +598,8 @@ private:
     {
         const double inset = std::clamp(width * .06, 18., 52.);
         const double card = std::min(178., (width - 2. * inset - 16.) / 2.);
-        label(painter, RectF(inset, m_headerHeight + 18., width - 2. * inset, 32.), u"New score", 22, Color("#111132"));
+        button(painter, RectF(inset, m_headerHeight + 18., card, 32.), u"New score…", Action::NewScore,
+               true, 0, bool(m_initError));
         for (int i = 0; i < 2; ++i) {
             const RectF option(inset + i * (card + 12.), m_headerHeight + 60., card, 51.);
             painter.fillRect(option, Color::WHITE);
@@ -628,7 +622,7 @@ private:
         std::vector<Choice> choices;
         switch (m_menu) {
         case Menu::File:
-            choices = { { u"New Score…", Action::Home }, { u"Save a Copy…", Action::Save, open },
+            choices = { { u"New Score…", Action::NewScore, bool(m_initError) }, { u"Save a Copy…", Action::Save, open },
                         { u"Export MusicXML…", Action::ExportMusicXml, open } };
             break;
         case Menu::Edit:
@@ -636,7 +630,8 @@ private:
                         { u"Delete", Action::Delete, m_score.hasSelection() } };
             break;
         case Menu::View:
-            choices = { { u"Palettes", Action::Palettes, open, m_dock == Dock::Palettes },
+            choices = { { u"Instruments", Action::Instruments, open, m_dock == Dock::Instruments },
+                        { u"Palettes", Action::Palettes, open, m_dock == Dock::Palettes },
                         { u"Properties", Action::Properties, open, m_properties },
                         { u"Mixer", Action::Mixer, open, m_mixerOpen }, { u"Pages", Action::Pages, open, m_dock == Dock::Pages },
                         { u"Fit page width", Action::Fit, open } };
@@ -736,8 +731,19 @@ private:
     {
         if (m_mixerScore != playback) {
             m_activeFader.reset();
+            std::vector<MixerTrackSettings> tracks(playback ? playback->trackNames.size() : 0);
+            if (m_mixerScore && playback) {
+                const auto& previousIds = m_mixerScore->trackIds;
+                for (size_t i = 0; i < playback->trackIds.size(); ++i) {
+                    const auto previous = std::find(previousIds.begin(), previousIds.end(), playback->trackIds[i]);
+                    const auto index = static_cast<size_t>(previous - previousIds.begin());
+                    if (index < m_mixerTracks.size()) {
+                        tracks[i] = m_mixerTracks[index];
+                    }
+                }
+            }
             m_mixerScore = playback;
-            m_mixerTracks.resize(playback ? playback->trackNames.size() : 0);
+            m_mixerTracks = std::move(tracks);
             m_audio.setMix(m_mixerTracks);
         }
     }
@@ -766,6 +772,52 @@ private:
             button(painter, RectF(8, panel.top() + 34 + (page - first) * rowHeight, width - 16, rowHeight - 3),
                    String(u"Page ") + String::number(page + 1), Action::Page, page == m_page, static_cast<int>(page));
         }
+    }
+
+    void renderInstruments(Painter& painter, double width)
+    {
+        const RectF panel(0., m_headerHeight, width, m_canvas.height());
+        painter.fillRect(panel, Color("#F5F5F6"));
+        painter.fillRect(RectF(width - 1., panel.top(), 1., panel.height()), Color("#CED1D4"));
+        painter.save();
+        painter.setClipRect(panel);
+        const auto parts = m_score.scoreInstruments();
+        const bool editable = m_score.canEditInstruments();
+        label(painter, RectF(8., panel.top(), width - 33., 30.), u"Instruments", 14, Color("#111132"));
+        tool(painter, RectF(width - 30., panel.top(), 29., 29.), Icon::PLUS, Action::AddInstruments, false, editable);
+        if (parts.empty()) {
+            painter.restore();
+            return;
+        }
+
+        m_instrumentIndex = std::min(m_instrumentIndex, parts.size() - 1);
+        const double controls = panel.top() + 31.;
+        const double cell = width / 4.;
+        button(painter, RectF(0., controls, cell, 28.), parts[m_instrumentIndex].visible ? u"Hide" : u"Show",
+               Action::InstrumentShow, false, 0, editable);
+        button(painter, RectF(cell, controls, cell, 28.), u"↑", Action::InstrumentUp, false, 0, editable && m_instrumentIndex > 0);
+        button(painter, RectF(2. * cell, controls, cell, 28.), u"↓", Action::InstrumentDown, false, 0,
+               editable && m_instrumentIndex + 1 < parts.size());
+        tool(painter, RectF(3. * cell, controls, cell, 28.), Icon::DELETE_TANK, Action::InstrumentRemove, false,
+             editable && parts.size() > 1);
+
+        m_paletteViewport = panel.adjusted(2., 61., -2., 0.);
+        if (m_paletteViewport.isValid()) {
+            constexpr double rowHeight = 31.;
+            const double maximum = std::max(0., parts.size() * rowHeight - m_paletteViewport.height());
+            m_instrumentScroll = std::clamp(m_instrumentScroll, 0., maximum);
+            painter.setClipRect(m_paletteViewport);
+            for (size_t index = static_cast<size_t>(m_instrumentScroll / rowHeight); index < parts.size(); ++index) {
+                const double y = m_paletteViewport.top() + index * rowHeight - m_instrumentScroll;
+                if (y >= m_paletteViewport.bottom()) {
+                    break;
+                }
+                const String name = parts[index].visible ? parts[index].name : parts[index].name + u" (hidden)";
+                button(painter, RectF(2., y, width - 4., rowHeight), name, Action::InstrumentSelect, index == m_instrumentIndex,
+                       static_cast<int>(index), true, true, m_paletteViewport);
+            }
+        }
+        painter.restore();
     }
 
     void renderPalettes(Painter& painter, double width)
@@ -955,10 +1007,17 @@ private:
             return;
         }
         m_audio.stop();
-        const Ret opened = action == Action::Example ? m_score.openExample()
-                          : m_score.newScore(action == Action::NewPiano ? ScoreTemplate::Piano : ScoreTemplate::TrebleClef);
+        Ret opened;
+        if (action == Action::CatalogDone) {
+            opened = m_catalog.usingTemplate() ? m_score.newScoreFromTemplate(m_catalog.selectedTemplate())
+                     : m_score.newScoreFromInstruments(m_catalog.instruments(), m_catalog.settings());
+        } else {
+            opened = action == Action::Example ? m_score.openExample()
+                     : m_score.newScore(action == Action::NewPiano ? ScoreTemplate::Piano : ScoreTemplate::TrebleClef);
+        }
         report(opened);
         if (opened) {
+            m_catalog.close();
             m_home = false;
             m_page = 0;
             m_pan = {};
@@ -967,7 +1026,13 @@ private:
             m_mixerFirst = 0;
             m_mixerTracks.clear();
             updateMixerScore(m_mixerOpen ? m_score.playbackEvents() : nullptr);
+            m_instrumentIndex = 0;
+            m_instrumentScroll = 0.;
+            if (action == Action::CatalogDone) {
+                m_dock = Dock::Instruments;
+            }
         } else {
+            m_catalog.close();
             m_notice = m_error;
         }
     }
@@ -988,6 +1053,10 @@ private:
 
     void activate(Action action, int argument = 0)
     {
+        if (m_catalog.isOpen() && m_catalog.activate(action, argument)) {
+            requestFrame();
+            return;
+        }
         if (action == Action::Menu) {
             const auto selected = static_cast<Menu>(argument);
             m_menu = m_menu == selected ? Menu::None : selected;
@@ -998,9 +1067,38 @@ private:
         switch (action) {
         case Action::Menu: break;
         case Action::Home: m_home = true; break;
+        case Action::NewScore:
+            if (m_initError) {
+                m_catalog.open(CatalogPicker::Mode::NewScore);
+            }
+            break;
         case Action::Score: if (m_score.pageCount()) { m_home = false; } break;
         case Action::Palettes: m_dock = m_dock == Dock::Palettes ? Dock::Hidden : Dock::Palettes; break;
         case Action::Pages: m_dock = m_dock == Dock::Pages ? Dock::Hidden : Dock::Pages; break;
+        case Action::Instruments: m_dock = m_dock == Dock::Instruments ? Dock::Hidden : Dock::Instruments; break;
+        case Action::AddInstruments:
+            if (m_score.canEditInstruments()) {
+                m_catalog.open(CatalogPicker::Mode::AddInstruments);
+            }
+            break;
+        case Action::InstrumentSelect: m_instrumentIndex = static_cast<size_t>(argument); break;
+        case Action::InstrumentShow: case Action::InstrumentUp: case Action::InstrumentDown: case Action::InstrumentRemove: {
+            const auto change = action == Action::InstrumentShow ? InstrumentEdit::ShowHide
+                                : action == Action::InstrumentUp ? InstrumentEdit::MoveUp
+                                : action == Action::InstrumentDown ? InstrumentEdit::MoveDown : InstrumentEdit::Remove;
+            m_audio.stop();
+            if (m_score.editInstrument(m_instrumentIndex, change)) {
+                if (change == InstrumentEdit::MoveUp) {
+                    --m_instrumentIndex;
+                } else if (change == InstrumentEdit::MoveDown) {
+                    ++m_instrumentIndex;
+                }
+                if (m_mixerOpen) {
+                    updateMixerScore(m_score.playbackEvents());
+                }
+            }
+            break;
+        }
         case Action::Properties: m_properties = !m_properties; break;
         case Action::Mixer:
             m_activeFader.reset();
@@ -1028,6 +1126,21 @@ private:
             m_palette = m_palette == selected ? std::nullopt : std::optional(selected);
             break;
         }
+        case Action::CatalogDone:
+            if (!m_catalog.canFinish()) {
+                break;
+            }
+            if (m_catalog.addingInstruments()) {
+                m_audio.stop();
+                if (m_score.addInstruments(m_catalog.instruments())) {
+                    m_catalog.close();
+                    if (m_mixerOpen) {
+                        updateMixerScore(m_score.playbackEvents());
+                    }
+                }
+                break;
+            }
+            [[fallthrough]];
         case Action::NewTreble: case Action::NewPiano: case Action::Example:
             if (m_score.hasUnsavedChanges()) {
                 m_pendingDocument = action;
@@ -1065,11 +1178,16 @@ private:
             m_audio.stop();
             m_score.transposeSelectedNote(action == Action::PitchUp);
             break;
-        case Action::Undo: case Action::Redo:
+        case Action::Undo: case Action::Redo: {
             m_audio.stop();
+            const auto parts = m_mixerOpen ? m_score.scoreInstruments() : std::vector<ScoreInstrument>();
             m_score.undoRedo(action == Action::Undo);
+            if (m_mixerOpen && parts != m_score.scoreInstruments()) {
+                updateMixerScore(m_score.playbackEvents());
+            }
             followInput();
             break;
+        }
         case Action::Save: saveCopy(); break;
         case Action::ExportMusicXml:
             m_notice = saveDownload(m_activity, m_score.exportMusicXml(), "MuseScore score.musicxml", "application/vnd.recordare.musicxml+xml")
@@ -1105,6 +1223,11 @@ private:
         case Action::KeySignature: m_audio.stop(); m_score.applyKeySignature(argument); break;
         case Action::TimeSignature: m_audio.stop(); m_score.applyTimeSignature(argument / 10, argument % 10); break;
         case Action::Dynamic: m_audio.stop(); m_score.applyDynamic(static_cast<DynamicType>(argument)); break;
+        case Action::CatalogInstruments: case Action::CatalogTemplates: case Action::CatalogGroup:
+        case Action::CatalogEntry: case Action::CatalogRemove: case Action::CatalogMeasures:
+        case Action::CatalogSettings: case Action::CatalogBeats: case Action::CatalogBeatUnit:
+        case Action::CatalogKey: case Action::CatalogPickup: case Action::CatalogTempo:
+        case Action::CatalogCancel: case Action::BlockInput: break;
         }
         requestFrame();
     }
@@ -1121,6 +1244,8 @@ private:
         if (key == AKEYCODE_ESCAPE) {
             if (m_menu != Menu::None || m_pendingDocument) {
                 activate(Action::Cancel);
+            } else if (m_catalog.isOpen()) {
+                activate(Action::CatalogCancel);
             } else {
                 m_score.endNoteInput();
                 m_audio.stop();
@@ -1131,9 +1256,15 @@ private:
         if (m_pendingDocument || m_menu != Menu::None) {
             return false;
         }
+        if (m_catalog.isOpen()) {
+            if (key == AKEYCODE_ENTER && m_catalog.canFinish()) {
+                activate(Action::CatalogDone);
+            }
+            return true;
+        }
         if (ctrl) {
             switch (key) {
-            case AKEYCODE_N: activate(Action::Home); return true;
+            case AKEYCODE_N: activate(Action::NewScore); return true;
             case AKEYCODE_S: activate(Action::Save); return true;
             case AKEYCODE_Z: activate(shift ? Action::Redo : Action::Undo); return true;
             case AKEYCODE_Y: activate(Action::Redo); return true;
@@ -1182,6 +1313,8 @@ private:
         case AKEYCODE_DPAD_DOWN: activate(Action::PitchDown); return true;
         case AKEYCODE_SPACE: activate(Action::Play); return true;
         case AKEYCODE_F10: activate(Action::Mixer); return true;
+        case AKEYCODE_F7: activate(Action::Instruments); return true;
+        case AKEYCODE_I: activate(Action::AddInstruments); return true;
         case AKEYCODE_DPAD_LEFT: case AKEYCODE_PAGE_UP: activate(Action::Previous); return true;
         case AKEYCODE_DPAD_RIGHT: case AKEYCODE_PAGE_DOWN: activate(Action::Next); return true;
         case AKEYCODE_PLUS: case AKEYCODE_EQUALS: activate(Action::Enlarge); return true;
@@ -1197,8 +1330,12 @@ private:
         const auto count = AMotionEvent_getPointerCount(event);
         if (action == AMOTION_EVENT_ACTION_SCROLL) {
             const double wheel = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0);
-            if (m_paletteViewport.contains(point)) {
-                m_paletteScroll -= wheel * 38.;
+            if (m_catalog.isOpen() || m_pendingDocument) {
+                if (!m_pendingDocument) {
+                    m_catalog.scroll(point, -wheel * 38.);
+                }
+            } else if (m_paletteViewport.contains(point)) {
+                (m_dock == Dock::Instruments ? m_instrumentScroll : m_paletteScroll) -= wheel * 38.;
             } else if (m_noteToolbar.contains(point)) {
                 m_toolbarScroll -= wheel * 38.;
             } else {
@@ -1211,7 +1348,7 @@ private:
             m_pressed = point;
             m_last = point;
             m_dragging = false;
-            const bool clear = m_menu == Menu::None && !m_pendingDocument;
+            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen();
             if (clear) {
                 const auto fader = std::find_if(m_mixerFaders.begin(), m_mixerFaders.end(), [&](const MixerFader& entry) {
                     return entry.bounds.contains(point);
@@ -1245,13 +1382,21 @@ private:
             m_scrollingPalette = false;
             return true;
         }
+        if (action == AMOTION_EVENT_ACTION_MOVE && m_catalog.isOpen() && !m_pendingDocument) {
+            m_dragging |= std::hypot(point.x() - m_pressed.x(), point.y() - m_pressed.y()) > 4.;
+            if (m_dragging && m_catalog.scroll(m_pressed, m_last.y() - point.y())) {
+                requestFrame();
+            }
+            m_last = point;
+            return true;
+        }
         if (action == AMOTION_EVENT_ACTION_MOVE && (m_scrollingToolbar || m_scrollingPalette)) {
             m_dragging |= std::hypot(point.x() - m_pressed.x(), point.y() - m_pressed.y()) > 4.;
             if (m_dragging) {
                 if (m_scrollingToolbar) {
                     m_toolbarScroll += m_last.x() - point.x();
                 } else {
-                    m_paletteScroll += m_last.y() - point.y();
+                    (m_dock == Dock::Instruments ? m_instrumentScroll : m_paletteScroll) += m_last.y() - point.y();
                 }
                 m_last = point;
                 requestFrame();
@@ -1335,6 +1480,9 @@ private:
     FrameRequest* m_pendingFrame = nullptr;
     OpenAlPlayback m_audio;
     ScoreSession m_score;
+    CatalogPicker m_catalog;
+    size_t m_instrumentIndex = 0;
+    double m_instrumentScroll = 0.;
     std::shared_ptr<const ScorePlayback> m_mixerScore;
     std::vector<MixerTrackSettings> m_mixerTracks;
     std::vector<MixerFader> m_mixerFaders;

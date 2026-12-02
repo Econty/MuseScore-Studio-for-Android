@@ -13,6 +13,10 @@ enum class Action {
     Menu, Home, Score, NewTreble, NewPiano, Example, Save, ExportMusicXml, ConfirmSave, Discard, Cancel,
     Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
+    NewScore, Instruments, AddInstruments, InstrumentSelect, InstrumentShow, InstrumentUp, InstrumentDown, InstrumentRemove,
+    CatalogInstruments, CatalogTemplates, CatalogGroup, CatalogEntry, CatalogRemove, CatalogMeasures, CatalogDone, CatalogCancel,
+    CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo,
+    BlockInput,
     Play, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
     NoteInput, Pad, Accidental, Tie, Slur, Articulation, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility
 };
@@ -25,6 +29,9 @@ struct EditorButton {
 
 void label(draw::Painter& painter, const RectF& bounds, const String& value, int fontSize,
            draw::Color color, int alignment = draw::AlignVCenter);
+void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
+                const String& title, Action action, int argument = 0, bool active = false,
+                bool enabled = true, bool leftAligned = false, const RectF& clip = {});
 void iconButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 ui::IconCode::Code icon, Action action, int argument = 0, bool active = false, bool enabled = true,
                 const RectF& clip = {});

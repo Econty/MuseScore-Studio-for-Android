@@ -123,6 +123,91 @@ static bool testNoteEntry()
     return true;
 }
 
+static bool testScoreSetup()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto& catalog = instrumentCatalog();
+    auto findInstrument = [&](const std::string& id) {
+        return static_cast<size_t>(std::find_if(catalog.begin(), catalog.end(), [&](const CatalogEntry& entry) {
+            return entry.identifier == id;
+        }) - catalog.begin());
+    };
+    const size_t violin = findInstrument("violin");
+    const size_t clarinet = findInstrument("bb-clarinet");
+    const size_t piano = findInstrument("piano");
+    if (violin == catalog.size() || clarinet == catalog.size() || piano == catalog.size()) {
+        std::cerr << "Expected instruments are missing from the catalog\n";
+        return false;
+    }
+
+    ScoreSession score;
+    const std::array instruments { violin, piano };
+    const NewScoreSettings settings { 8, 6, 8, -2, 1, 90 };
+    if (!score.newScoreFromInstruments(instruments, settings) || !score.pageCount()) {
+        std::cerr << "Unable to create a score from selected instruments\n";
+        return false;
+    }
+    const auto initialParts = score.scoreInstruments();
+    const auto musicXml = score.exportMusicXml();
+    const std::string xml(musicXml.constChar(), musicXml.size());
+    if (xml.find("<beats>6</beats>") == std::string::npos || xml.find("<beat-type>8</beat-type>") == std::string::npos
+        || xml.find("<fifths>-2</fifths>") == std::string::npos || xml.find("<per-minute>90</per-minute>") == std::string::npos
+        || xml.find("implicit=\"yes\"") == std::string::npos) {
+        std::cerr << "New score settings were not exported to MusicXML\n";
+        return false;
+    }
+    if (initialParts.size() != 2 || initialParts[1].staffCount != 2 || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        std::cerr << "The new score did not preserve the instrument staff layout or allow note entry\n";
+        return false;
+    }
+    score.enterNote(0, false, 0);
+    score.endNoteInput();
+    const auto notes = score.noteEvents();
+    const std::array added { clarinet };
+    if (notes.size() != 2 || !score.addInstruments(added) || !score.editInstrument(2, InstrumentEdit::MoveUp)
+        || !score.editInstrument(2, InstrumentEdit::ShowHide)) {
+        std::cerr << "Instrument editing or note entry failed\n";
+        return false;
+    }
+    auto parts = score.scoreInstruments();
+    if (parts.size() != 3 || parts[2].name != initialParts[1].name || parts[2].visible
+        || score.noteEvents().size() != notes.size()) {
+        std::cerr << "Instrument editing did not preserve the original notes and staff order\n";
+        return false;
+    }
+    score.undoRedo(true);
+    score.undoRedo(true);
+    score.undoRedo(true);
+    parts = score.scoreInstruments();
+    if (parts.size() != 2 || !parts[1].visible || parts[1].name != initialParts[1].name) {
+        std::cerr << "Undo did not restore the previous instrument setup\n";
+        return false;
+    }
+    score.undoRedo(false);
+    score.undoRedo(false);
+    score.undoRedo(false);
+    if (!score.editInstrument(2, InstrumentEdit::Remove)) {
+        std::cerr << "Unable to remove an instrument\n";
+        return false;
+    }
+    ScoreSession loaded;
+    if (!loaded.openScore("instruments.mscz", score.saveScore()) || loaded.scoreInstruments().size() != 2
+        || loaded.noteEvents().size() != notes.size()) {
+        std::cerr << "Instrument edits or notes did not survive save and reopen\n";
+        return false;
+    }
+
+    for (size_t i = 0; i < scoreTemplates().size(); ++i) {
+        if (!score.newScoreFromTemplate(i) || !score.pageCount() || score.scoreInstruments().empty()) {
+            std::cerr << "Unable to open template " << scoreTemplates()[i].identifier << '\n';
+            return false;
+        }
+    }
+    std::cout << "Verified " << scoreTemplates().size() << " score templates and editing a score with chosen instruments\n";
+    return !scoreTemplates().empty();
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2 && argc != 3) {
@@ -192,7 +277,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry()) {
+    if (!testNoteEntry() || !testScoreSetup()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

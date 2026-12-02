@@ -13,6 +13,23 @@ using namespace draw;
 using namespace mu::engraving;
 using Icon = ui::IconCode::Code;
 
+void textButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
+                const String& title, Action action, int argument, bool active, bool enabled, bool leftAligned, const RectF& clip)
+{
+    const RectF hitArea = clip.isValid() ? bounds.intersected(clip) : bounds;
+    if (!hitArea.isValid()) {
+        return;
+    }
+    if (active) {
+        painter.fillRect(bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
+    }
+    label(painter, leftAligned ? bounds.adjusted(9, 0, -5, 0) : bounds, title, 13,
+          enabled ? Color("#111132") : Color("#A1A4B0"), leftAligned ? AlignVCenter : AlignCenter);
+    if (enabled) {
+        buttons.push_back({ hitArea, action, argument });
+    }
+}
+
 namespace {
 constexpr double buttonWidth = 28.;
 constexpr double separatorWidth = 11.;

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,7 @@ struct ScorePlayback {
     std::vector<std::string> trackNames;
     std::vector<PlaybackChannel> channels;
     std::vector<PlaybackEvent> events;
+    std::vector<uint64_t> trackIds;
 };
 
 struct MixerTrackSettings {

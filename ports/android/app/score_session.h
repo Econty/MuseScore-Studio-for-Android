@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "draw/types/geometry.h"
@@ -34,6 +35,35 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
 
 enum class ScoreTemplate { TrebleClef, Piano };
 
+struct CatalogEntry {
+    String group;
+    String name;
+    std::string identifier;
+};
+
+struct ScoreInstrument {
+    String name;
+    bool visible;
+    size_t staffCount;
+    uint64_t id;
+
+    bool operator==(const ScoreInstrument&) const = default;
+};
+
+enum class InstrumentEdit { ShowHide, MoveUp, MoveDown, Remove };
+
+struct NewScoreSettings {
+    int measures = 32;
+    int numerator = 4;
+    int denominator = 4;
+    int keyFifths = 0;
+    int pickupBeats = 0;
+    int bpm = 0;
+};
+
+const std::vector<CatalogEntry>& scoreTemplates();
+const std::vector<CatalogEntry>& instrumentCatalog();
+
 struct NoteInputCursor {
     size_t page;
     RectF rect;
@@ -49,6 +79,12 @@ public:
     Ret openScore(const std::string& name, const ByteArray& contents);
     Ret openExample();
     Ret newScore(ScoreTemplate scoreTemplate);
+    Ret newScoreFromTemplate(size_t index);
+    Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings);
+    std::vector<ScoreInstrument> scoreInstruments() const;
+    bool addInstruments(std::span<const size_t> instruments);
+    bool editInstrument(size_t index, InstrumentEdit action);
+    bool canEditInstruments() const;
     size_t pageCount() const;
     SizeF pageSize(size_t index) const;
     String title() const;
@@ -95,6 +131,8 @@ public:
 
 private:
     Ret open(const std::string& path);
+    Ret openTemplate(const std::string& path);
+    void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     void edit(const char* label, const std::function<void()>& operation);
     std::unique_ptr<mu::engraving::MasterScore> m_score;
     ByteArray m_savedArchive;

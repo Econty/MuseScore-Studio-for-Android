@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
+import json
 import shutil
 import sys
 import xml.etree.ElementTree as ET
@@ -27,10 +28,19 @@ for name, source in files.items():
     target = assets / name
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
-templates = {
-    'templates/Treble Clef.mscz': root / 'share/templates/01-General/01-Treble_Clef',
-    'templates/Piano.mscz': root / 'share/templates/04-Solo/04-Piano',
-}
+templates_root = root / 'share/templates'
+templates = {}
+catalog = []
+for group in json.loads((templates_root / 'categories.json').read_text(encoding='utf-8')):
+    for entry in group['files']:
+        score = Path(entry)
+        name = score.stem.split('-', 1)[1].replace('_', ' ')
+        path = Path('templates', score.with_suffix('.mscz')).as_posix()
+        templates[path] = (templates_root / score).parent
+        catalog.append(f'{group["title"]}\t{name}\t{path}\n')
+
+(assets / 'templates/catalog.tsv').parent.mkdir(parents=True, exist_ok=True)
+(assets / 'templates/catalog.tsv').write_text(''.join(catalog), encoding='utf-8')
 for name, source in templates.items():
     target = assets / name
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +48,8 @@ for name, source in templates.items():
         for path in sorted(source.rglob('*')):
             if path.is_file():
                 archive.write(path, path.relative_to(source).as_posix())
-(assets / 'engraving-assets.txt').write_text(''.join(f'{name}\n' for name in sorted(files.keys() | templates.keys())), encoding='utf-8')
+(assets / 'engraving-assets.txt').write_text(
+    ''.join(f'{name}\n' for name in sorted(files.keys() | templates.keys() | {'templates/catalog.tsv'})), encoding='utf-8')
 
 notices = {
     'MuseScore.txt': root / 'LICENSE.txt',

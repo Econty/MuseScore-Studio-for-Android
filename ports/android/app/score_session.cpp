@@ -68,6 +68,7 @@ struct EngravingRuntime {
     draw::DrawModule draw;
     EngravingModule engraving;
     std::shared_ptr<io::MemFileSystem> files;
+    std::vector<CatalogEntry> templates;
 
     ~EngravingRuntime()
     {
@@ -104,6 +105,15 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
         }
         files->writeFile(":/" + path, contents);
     }
+    const ByteArray catalog = files->readFile(":/templates/catalog.tsv").val;
+    std::istringstream templateRows(std::string(catalog.constChar(), catalog.size()));
+    for (std::string row; std::getline(templateRows, row);) {
+        std::istringstream columns(row);
+        std::string group, name, path;
+        if (std::getline(columns, group, '\t') && std::getline(columns, name, '\t') && std::getline(columns, path)) {
+            engine.templates.push_back({ String::fromStdString(group), String::fromStdString(name), ":/" + path });
+        }
+    }
 
     auto ioc = modularity::globalIoc();
     ioc->registerExport<IApplication>("android", new AndroidApplication());
@@ -125,6 +135,11 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
 ScoreSession::ScoreSession() = default;
 ScoreSession::~ScoreSession() = default;
 
+const std::vector<CatalogEntry>& scoreTemplates()
+{
+    return runtime().templates;
+}
+
 Ret ScoreSession::openScore(const std::string& name, const ByteArray& contents)
 {
     if (!runtime().files || contents.empty()) {
@@ -144,7 +159,20 @@ Ret ScoreSession::openExample()
 
 Ret ScoreSession::newScore(ScoreTemplate scoreTemplate)
 {
-    const char* path = scoreTemplate == ScoreTemplate::Piano ? ":/templates/Piano.mscz" : ":/templates/Treble Clef.mscz";
+    return openTemplate(scoreTemplate == ScoreTemplate::Piano ? ":/templates/04-Solo/04-Piano/04-Piano.mscz"
+                        : ":/templates/01-General/01-Treble_Clef/01-Treble_Clef.mscz");
+}
+
+Ret ScoreSession::newScoreFromTemplate(size_t index)
+{
+    if (index >= scoreTemplates().size()) {
+        return make_ret(Ret::Code::UnknownError, "Choose a score template");
+    }
+    return openTemplate(scoreTemplates()[index].identifier);
+}
+
+Ret ScoreSession::openTemplate(const std::string& path)
+{
     const Ret result = open(path);
     if (result) {
         m_score->setMetaTag(u"workTitle", u"Untitled score");
@@ -173,6 +201,13 @@ Ret ScoreSession::open(const std::string& path)
     if (!result) {
         return result;
     }
+    replaceScore(std::move(score));
+    markSaved(suffix == "mscz" ? runtime().files->readFile(path).val : ByteArray());
+    return make_ok();
+}
+
+void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
+{
     for (Score* part : score->scoreList()) {
         part->doLayout();
     }
@@ -180,8 +215,6 @@ Ret ScoreSession::open(const std::string& path)
     m_score = std::move(score);
     m_playbackEvents.reset();
     ++m_paintRevision;
-    markSaved(suffix == "mscz" ? runtime().files->readFile(path).val : ByteArray());
-    return make_ok();
 }
 
 size_t ScoreSession::pageCount() const
@@ -266,6 +299,7 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
         if (inserted) {
             const String name = part ? part->partName() : String();
             playback->trackNames.push_back(name.empty() ? "Instrument" : name.toStdString());
+            playback->trackIds.push_back(part ? part->id().toUint64() : 0);
         }
         playback->channels[channel].track = track->second;
     }
