@@ -20,7 +20,6 @@
 
 #include "draw/painter.h"
 #include "engraving/dom/score.h"
-#include "global/serialization/xmlstreamreader.h"
 
 #include "editor_controls.h"
 #include "catalog_picker.h"
@@ -69,7 +68,7 @@ private:
 };
 
 // NativeActivity hands us the launch intent on the Android UI thread.
-ByteArray readLaunchScore(ANativeActivity* activity, bool& hasUri, std::string& mimeType)
+ByteArray readLaunchScore(ANativeActivity* activity, bool& hasUri)
 {
     JNIEnv* env = activity->env;
     const JniFrame frame(env);
@@ -87,17 +86,6 @@ ByteArray readLaunchScore(ANativeActivity* activity, bool& hasUri, std::string& 
     const jobject uri = env->CallObjectMethod(intent, getData);
     hasUri = uri != nullptr;
     if (!hasUri || env->ExceptionCheck()) {
-        return {};
-    }
-    const auto getType = env->GetMethodID(intentClass, "getType", "()Ljava/lang/String;");
-    const auto type = static_cast<jstring>(env->CallObjectMethod(intent, getType));
-    if (type && !env->ExceptionCheck()) {
-        if (const char* utf8 = env->GetStringUTFChars(type, nullptr)) {
-            mimeType.assign(utf8);
-            env->ReleaseStringUTFChars(type, utf8);
-        }
-    }
-    if (env->ExceptionCheck()) {
         return {};
     }
     const auto getResolver = env->GetMethodID(activityClass, "getContentResolver", "()Landroid/content/ContentResolver;");
@@ -350,21 +338,9 @@ public:
             return;
         }
         bool external = false;
-        std::string mimeType;
-        const auto bytes = readLaunchScore(activity, external, mimeType);
+        const auto bytes = readLaunchScore(activity, external);
         if (external) {
-            const bool zip = bytes.size() > 2 && bytes[0] == 'P' && bytes[1] == 'K';
-            bool musicXml = mimeType.find("musicxml") != std::string::npos;
-            if (!musicXml && !zip && !bytes.empty()) {
-                XmlStreamReader xml(bytes);
-                musicXml = xml.readNextStartElement() && (xml.name() == "score-partwise" || xml.name() == "score-timewise");
-            }
-            const char* filename = zip ? (musicXml ? "Imported score.mxl" : "Imported score.mscz")
-                                   : (musicXml ? "Imported score.musicxml" : "Imported score.mscx");
-            const Ret loaded = m_score.openScore(filename, bytes);
-            if (!loaded) {
-                report(loaded);
-            }
+            report(m_score.openSharedScore(bytes));
         } else {
             report(m_score.openExample());
         }
@@ -467,6 +443,8 @@ public:
         m_mixerFaders.clear();
         m_canvas = m_home ? RectF() : RectF(sidebar, m_headerHeight, std::max(0., width - sidebar - properties),
                                           workHeight - mixerHeight);
+        const auto position = m_audio.positionSeconds();
+        m_playbackCursor = position && !m_home ? m_score.playbackCursor(*position) : std::nullopt;
         const RectF visible = prepareScoreViewport();
         const bool pageCached = visible.isValid()
                                 && m_pageCache.prepare(m_provider, m_score, m_page, visible, pageScale() * m_density, m_pinching);
@@ -498,6 +476,7 @@ public:
         renderMenu(painter, width, height);
         renderPartsDialog(painter, RectF(0., 0., width, height));
         m_catalog.paint(painter, m_buttons, RectF(0., 0., width, height));
+        renderExportDialog(painter, RectF(0., 0., width, height));
         renderSaveDialog(painter, width, height);
         painter.endDraw();
         if (!m_surface.swap()) {
@@ -526,6 +505,17 @@ private:
     static constexpr double pageMargin = 20.;
 
     enum class Dock { Hidden, Palettes, Pages, Instruments };
+    enum class ExportFormat { MusicXml, CompressedMusicXml, Mei };
+    struct ExportOption {
+        const char16_t* label;
+        const char* filename;
+        const char* mimeType;
+    };
+    static constexpr ExportOption exportOptions[] {
+        { u"MusicXML (.musicxml)", "MuseScore score.musicxml", "application/vnd.recordare.musicxml+xml" },
+        { u"Compressed MusicXML (.mxl)", "MuseScore score.mxl", "application/vnd.recordare.musicxml" },
+        { u"Music Encoding Initiative (.mei)", "MuseScore score.mei", "application/mei+xml" }
+    };
     enum class Menu { None, File, Edit, View, Add };
     enum class Palette { Clefs, Keys, Time, Dynamics, Articulations };
 
@@ -665,7 +655,7 @@ private:
         case Menu::File:
             choices = { { u"New Score…", Action::NewScore, bool(m_initError) }, { u"Save a Copy…", Action::Save, open },
                         { u"Export Part as MSCZ…", Action::PartExport, m_score.activePart().has_value() },
-                        { u"Export MusicXML…", Action::ExportMusicXml, open } };
+                        { u"Export…", Action::Export, open } };
             break;
         case Menu::Edit:
             choices = { { u"Undo", Action::Undo, m_score.canUndo() }, { u"Redo", Action::Redo, m_score.canRedo() },
@@ -769,6 +759,27 @@ private:
         button(painter, RectF(dialog.left() + 12., dialog.bottom() - 43., slot, 30.), u"Cancel", Action::Cancel);
         button(painter, RectF(dialog.left() + 18. + slot, dialog.bottom() - 43., slot, 30.), u"Discard", Action::Discard);
         button(painter, RectF(dialog.left() + 24. + 2. * slot, dialog.bottom() - 43., slot, 30.), u"Save", Action::ConfirmSave, true);
+    }
+
+    void renderExportDialog(Painter& painter, const RectF& screen)
+    {
+        if (!m_exportOpen) {
+            return;
+        }
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({ screen, Action::BlockInput });
+        const double width = std::min(screen.width() - 24., 395.);
+        const RectF panel((screen.width() - width) / 2., (screen.height() - 172.) / 2., width, 172.);
+        painter.fillRect(panel, Color("#F5F5F6"));
+        label(painter, panel.adjusted(12., 6., -12., -133.), u"Export", 18, Color("#111132"));
+        for (size_t i = 0; i < std::size(exportOptions); ++i) {
+            const RectF row(panel.left() + 9., panel.top() + 43. + i * 27., panel.width() - 18., 27.);
+            button(painter, row, exportOptions[i].label, Action::ExportFormat, i == static_cast<size_t>(m_exportFormat),
+                   static_cast<int>(i), true, true);
+        }
+        button(painter, RectF(panel.right() - 157., panel.bottom() - 40., 70., 30.), u"Cancel", Action::ExportCancel);
+        button(painter, RectF(panel.right() - 81., panel.bottom() - 40., 70., 30.), u"Export", Action::ExportSubmit, true);
     }
 
     void renderFooter(Painter& painter, double width, double height)
@@ -1027,7 +1038,9 @@ private:
             return {};
         }
         m_page = std::min(m_page, m_score.pageCount() - 1);
-        if (std::exchange(m_followInput, false)) {
+        if (m_playbackCursor && !m_scrolling && !m_pinching && !m_partsOpen && !m_catalog.isOpen() && !m_pendingDocument && !m_exportOpen) {
+            followPlayback(*m_playbackCursor);
+        } else if (!m_playbackCursor && std::exchange(m_followInput, false)) {
             if (const auto cursor = m_score.noteInputCursor()) {
                 if (cursor->page != m_page) {
                     m_page = cursor->page;
@@ -1046,6 +1059,27 @@ private:
                               m_canvas.top() + pageMargin + m_pan.y());
         return m_canvas.translated(-m_pageOffset).scaled(SizeF(1. / scale, 1. / scale))
                .intersected(RectF(0, 0, page.width(), page.height()));
+    }
+
+    void followPlayback(const PlaybackCursor& cursor)
+    {
+        if (cursor.page != m_page) {
+            m_page = cursor.page;
+            m_pan = {};
+        }
+        const double scale = pageScale();
+        const auto page = m_score.pageSize(m_page);
+        const double margin = std::min({ pageMargin, m_canvas.width() / 4., m_canvas.height() / 4. });
+        const double x = m_canvas.center().x() + m_pan.x() + (cursor.rect.center().x() - page.width() / 2.) * scale;
+        m_pan.setX(m_pan.x() + std::clamp(x, m_canvas.left() + margin, m_canvas.right() - margin) - x);
+        const double top = m_canvas.top() + pageMargin + m_pan.y() + cursor.rect.top() * scale;
+        const double bottom = top + cursor.rect.height() * scale;
+        if (top < m_canvas.top() + margin) {
+            m_pan.setY(m_pan.y() + m_canvas.top() + margin - top);
+        } else if (bottom > m_canvas.bottom() - margin) {
+            const double shift = std::min(top - m_canvas.top() - margin, bottom - m_canvas.bottom() + margin);
+            m_pan.setY(m_pan.y() - shift);
+        }
     }
 
     void renderScore(Painter& painter, const RectF& visible, bool cached)
@@ -1070,7 +1104,10 @@ private:
         } else {
             m_score.paintPage(painter, m_page, visible);
         }
-        if (const auto cursor = m_score.noteInputCursor(); cursor && cursor->page == m_page) {
+        if (m_playbackCursor && m_playbackCursor->page == m_page) {
+            const RectF& line = m_playbackCursor->rect;
+            painter.fillRect(RectF(line.x(), line.y(), std::max(line.width(), 1.5 / scale), line.height()), Color(59, 132, 227, 178));
+        } else if (const auto cursor = m_score.noteInputCursor(); !m_playbackCursor && cursor && cursor->page == m_page) {
             constexpr Color colors[] { Color(0, 101, 191), Color(0, 127, 0), Color(197, 63, 0), Color(195, 25, 137) };
             auto color = colors[std::min(cursor->voice, std::size(colors) - 1)];
             color.setAlpha(50);
@@ -1099,6 +1136,17 @@ private:
         }
         m_notice = saved ? u"Saved in Download/MuseScore" : u"Could not save the score";
         return saved;
+    }
+
+    void exportScore()
+    {
+        m_audio.stop();
+        const auto& option = exportOptions[static_cast<size_t>(m_exportFormat)];
+        const ByteArray contents = m_exportFormat == ExportFormat::Mei ? m_score.exportMei()
+                                   : m_score.exportMusicXml(m_exportFormat == ExportFormat::CompressedMusicXml);
+        m_notice = saveDownload(m_activity, contents, option.filename, option.mimeType)
+                   ? u"Exported to Download/MuseScore" : u"Could not export the score";
+        m_exportOpen = false;
     }
 
     void openDocument(Action action)
@@ -1324,13 +1372,14 @@ private:
                 if (m_mixerScore) {
                     updateMixerScore(playback);
                 }
-                m_audio.play(playback, [fd = m_audioNotification] {
+                auto notifyFrame = [fd = m_audioNotification] {
                     if (fd >= 0) {
                         const uint64_t count = 1;
                         const auto written = ::write(fd, &count, sizeof(count));
                         (void)written;
                     }
-                });
+                };
+                m_audio.play(playback, notifyFrame, notifyFrame);
             }
             break;
         case Action::Previous: if (m_page > 0) { --m_page; m_pan = {}; } break;
@@ -1357,10 +1406,14 @@ private:
             break;
         }
         case Action::Save: saveCopy(); break;
-        case Action::ExportMusicXml:
-            m_notice = saveDownload(m_activity, m_score.exportMusicXml(), "MuseScore score.musicxml", "application/vnd.recordare.musicxml+xml")
-                       ? u"Exported to Download/MuseScore" : u"Could not export MusicXML";
+        case Action::Export: m_exportOpen = m_score.pageCount() > 0; break;
+        case Action::ExportFormat:
+            if (static_cast<size_t>(argument) < std::size(exportOptions)) {
+                m_exportFormat = static_cast<ExportFormat>(argument);
+            }
             break;
+        case Action::ExportSubmit: exportScore(); break;
+        case Action::ExportCancel: m_exportOpen = false; break;
         case Action::NoteInput: {
             const auto method = static_cast<NoteEntryMethod>(argument);
             if (const auto* input = m_score.inputState(); input && input->noteEntryMode() && input->noteEntryMethod() == method) {
@@ -1416,6 +1469,8 @@ private:
                 activate(Action::CatalogCancel);
             } else if (m_partsOpen) {
                 activate(Action::PartsClose);
+            } else if (m_exportOpen) {
+                activate(Action::ExportCancel);
             } else {
                 m_score.endNoteInput();
                 m_audio.stop();
@@ -1429,6 +1484,12 @@ private:
         if (m_catalog.isOpen()) {
             if (key == AKEYCODE_ENTER && m_catalog.canFinish()) {
                 activate(Action::CatalogDone);
+            }
+            return true;
+        }
+        if (m_exportOpen) {
+            if (key == AKEYCODE_ENTER) {
+                activate(Action::ExportSubmit);
             }
             return true;
         }
@@ -1502,6 +1563,9 @@ private:
         const PointF point(AMotionEvent_getX(event, 0) / m_density, AMotionEvent_getY(event, 0) / m_density);
         const auto count = AMotionEvent_getPointerCount(event);
         if (action == AMOTION_EVENT_ACTION_SCROLL) {
+            if (m_exportOpen) {
+                return true;
+            }
             const double wheel = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0);
             if (m_catalog.isOpen() || m_pendingDocument) {
                 if (!m_pendingDocument) {
@@ -1527,7 +1591,7 @@ private:
             m_pressed = point;
             m_last = point;
             m_dragging = false;
-            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen;
+            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen;
             if (clear) {
                 const auto fader = std::find_if(m_mixerFaders.begin(), m_mixerFaders.end(), [&](const MixerFader& entry) {
                     return entry.bounds.contains(point);
@@ -1672,8 +1736,11 @@ private:
     ScorePageCache m_pageCache;
     FrameRequest* m_pendingFrame = nullptr;
     OpenAlPlayback m_audio;
+    std::optional<PlaybackCursor> m_playbackCursor;
     ScoreSession m_score;
     CatalogPicker m_catalog;
+    bool m_exportOpen = false;
+    ExportFormat m_exportFormat = ExportFormat::MusicXml;
     bool m_partsOpen = false;
     bool m_revealPartTab = false;
     RectF m_partViewport;

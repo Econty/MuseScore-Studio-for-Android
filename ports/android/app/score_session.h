@@ -71,6 +71,11 @@ struct NoteInputCursor {
     size_t voice;
 };
 
+struct PlaybackCursor {
+    size_t page;
+    RectF rect;
+};
+
 class ScoreSession
 {
 public:
@@ -78,6 +83,7 @@ public:
     ~ScoreSession();
 
     Ret openScore(const std::string& name, const ByteArray& contents);
+    Ret openSharedScore(const ByteArray& contents);
     Ret openExample();
     Ret newScore(ScoreTemplate scoreTemplate);
     Ret newScoreFromTemplate(size_t index);
@@ -101,6 +107,7 @@ public:
     uint64_t paintRevision() const { return m_paintRevision; }
     std::vector<NoteEvent> noteEvents() const;
     std::shared_ptr<const ScorePlayback> playbackEvents() const;
+    std::optional<PlaybackCursor> playbackCursor(double seconds) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false);
     bool hasSelectedNote() const;
     void transposeSelectedNote(bool up);
@@ -136,7 +143,8 @@ public:
     String selectedItemName() const;
     ByteArray saveScore() const;
     ByteArray exportPart() const;
-    ByteArray exportMusicXml() const;
+    ByteArray exportMusicXml(bool compressed = false) const;
+    ByteArray exportMei() const;
 
 private:
     Ret open(const std::string& path);

@@ -144,7 +144,7 @@ bool MeiExporter::write(std::string& meiData)
             if (!eid.isValid()) {
                 eid = m_score->masterScore()->assignNewEID();
             }
-            String eidStr = String::fromStdString(eid.toStdString().c_str());
+            String eidStr = String::fromStdString(eid.toStdString());
             xmlId << "mscore-" << eidStr.replace('/', '.').replace('+', '-').toStdString();
             m_mei.append_attribute("xml:id") = xmlId.str().c_str();
         }
@@ -2534,7 +2534,7 @@ bool MeiExporter::isNode(pugi::xml_node node, const String& name)
         return false;
     }
 
-    String nodeName = String(node.name());
+    String nodeName = String::fromUtf8(node.name());
     return nodeName == name;
 }
 
@@ -2690,7 +2690,7 @@ std::string MeiExporter::getXmlIdFor(const EngravingItem* item, const char c)
         if (!eid.isValid()) {
             eid = item->assignNewEID();
         }
-        String eidStr = String::fromStdString(eid.toStdString().c_str());
+        String eidStr = String::fromStdString(eid.toStdString());
         return "mscore-" + eidStr.replace('/', '.').replace('+', '-').toStdString();
     } else if (m_uids->hasUid(item)) {
         return m_uids->uid(item);
@@ -2727,7 +2727,7 @@ void MeiExporter::resetLayerIDs()
 
 std::string MeiExporter::getSectionXmlId()
 {
-    return String("s%1").arg(++m_sectionCounter).toStdString();
+    return String(u"s%1").arg(++m_sectionCounter).toStdString();
 }
 
 /**
@@ -2753,7 +2753,7 @@ std::string MeiExporter::getStaffXmlId()
 {
     // Reset the layer counter when a new staff starts
     m_layerCounter = 0;
-    return String("m%1s%2").arg(m_measureCounter).arg(++m_staffCounter).toStdString();
+    return String(u"m%1s%2").arg(m_measureCounter).arg(++m_staffCounter).toStdString();
 }
 
 /**
@@ -2765,7 +2765,7 @@ std::string MeiExporter::getLayerXmlId()
 {
     // Reset the layer sub-counters when a new layer starts
     this->resetLayerIDs();
-    return String("m%1s%2l%3").arg(m_measureCounter).arg(m_staffCounter).arg(++m_layerCounter).toStdString();
+    return String(u"m%1s%2l%3").arg(m_measureCounter).arg(m_staffCounter).arg(++m_layerCounter).toStdString();
 }
 
 /**
@@ -2778,7 +2778,7 @@ std::string MeiExporter::getLayerXmlIdFor(layerElementCounter elementType)
     if (MEI_COUNTER_BASED_IDS) {
         // m (Measure) / s (Staff) / l (Layer) / ? Layer element type
         // The layer element abbreviation is given in the MeiExporter::s_layerXmlIdMap
-        id = String("m%1s%2l%3%4%5").arg(m_measureCounter).arg(m_staffCounter).arg(m_layerCounter).arg(MeiExporter::s_layerXmlIdMap.at(
+        id = String(u"m%1s%2l%3%4%5").arg(m_measureCounter).arg(m_staffCounter).arg(m_layerCounter).arg(MeiExporter::s_layerXmlIdMap.at(
                                                                                                            elementType)).arg(++(
                                                                                                                                  m_layerCounterFor
                                                                                                                                  .at(

@@ -12,7 +12,10 @@ target_include_directories(android_score PUBLIC
     "${MU_ROOT}/src/framework/global"
     "${MU_ROOT}/src/framework/draw"
     "${PROJECT_BINARY_DIR}")
-target_link_libraries(android_score PUBLIC engraving muse::draw muse::global PRIVATE iex_musicxml)
+target_link_libraries(android_score PUBLIC engraving muse::draw muse::global PRIVATE iex_musicxml iex_mei)
+target_include_directories(android_score PRIVATE
+    "${MU_ROOT}/src/framework/global/thirdparty/pugixml"
+    "${MU_ROOT}/src/importexport/mei")
 
 set(audio_dir "${MU_ROOT}/src/framework/audio")
 add_subdirectory("${audio_dir}/thirdparty/fluidsynth" fluidsynth)

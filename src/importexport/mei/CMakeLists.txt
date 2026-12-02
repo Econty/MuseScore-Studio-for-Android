@@ -22,20 +22,12 @@ muse_create_module(iex_mei)
 
 target_sources(iex_mei PRIVATE
     imeiconfiguration.h
-    meimodule.cpp
-    meimodule.h
-    internal/meiconfiguration.cpp
-    internal/meiconfiguration.h
     internal/meiconverter.cpp
     internal/meiconverter.h
     internal/meiexporter.cpp
     internal/meiexporter.h
     internal/meiimporter.cpp
     internal/meiimporter.h
-    internal/meireader.cpp
-    internal/meireader.h
-    internal/meiwriter.cpp
-    internal/meiwriter.h
     internal/libmei.h
 
     thirdparty/libmei/att.cpp
@@ -83,9 +75,22 @@ target_sources(iex_mei PRIVATE
     thirdparty/libmei/shared.h   
 )
 
+if (NOT MEI_NO_INTERNAL)
+    target_sources(iex_mei PRIVATE
+        meimodule.cpp
+        meimodule.h
+        internal/meiconfiguration.cpp
+        internal/meiconfiguration.h
+        internal/meireader.cpp
+        internal/meireader.h
+        internal/meiwriter.cpp
+        internal/meiwriter.h
+    )
+endif()
+
 target_include_directories(iex_mei PRIVATE
     internal
-    ${CMAKE_SOURCE_DIR}/src/framework/global/thirdparty/pugixml
+    "${CMAKE_CURRENT_LIST_DIR}/../../framework/global/thirdparty/pugixml"
 )
 
 target_link_libraries(iex_mei PRIVATE engraving)

@@ -699,7 +699,7 @@ void Convert::breathFromMEI(engraving::Breath* breath, const libmei::Breath& mei
     engraving::SymId symId = engraving::SymId::breathMarkComma;
 
     if (smufl && meiBreath.HasGlyphName()) {
-        symId = engraving::SymNames::symIdByName(String(meiBreath.GetGlyphName().c_str()));
+        symId = engraving::SymNames::symIdByName(String::fromStdString(meiBreath.GetGlyphName()));
         if (symId == engraving::SymId::noSym) {
             warning = true;
         }
@@ -757,7 +757,7 @@ void Convert::caesuraFromMEI(engraving::Breath* breath, const libmei::Caesura& m
     engraving::SymId symId = engraving::SymId::caesura;
 
     if (smufl && meiCeasura.HasGlyphName()) {
-        symId = engraving::SymNames::symIdByName(String(meiCeasura.GetGlyphName().c_str()));
+        symId = engraving::SymNames::symIdByName(String::fromStdString(meiCeasura.GetGlyphName()));
         if (symId == engraving::SymId::noSym) {
             warning = true;
         }
@@ -1413,12 +1413,12 @@ void Convert::endingFromMEI(engraving::Volta* volta, const libmei::Ending& meiEn
     // @type used for storing endings
     std::list<std::string> endings = Convert::getTypeValuesWithPrefix(meiEnding.GetType(), ENDING_REPEAT_TYPE);
     for (std::string ending : endings) {
-        volta->endings().push_back(String(ending.c_str()).toInt());
+        volta->endings().push_back(String::fromStdString(ending).toInt());
     }
 
     // @label
     if (meiEnding.HasLabel()) {
-        volta->setText(String(meiEnding.GetLabel().c_str()));
+        volta->setText(String::fromStdString(meiEnding.GetLabel()));
     }
 
     // @lform
@@ -1448,7 +1448,7 @@ libmei::Ending Convert::endingToMEI(const engraving::Volta* volta)
     // @type used for storing endings
     StringList endings;
     for (int ending : volta->endings()) {
-        endings << String("%1%2").arg(String(ENDING_REPEAT_TYPE)).arg(ending);
+        endings << String(u"%1%2").arg(String::fromUtf8(ENDING_REPEAT_TYPE)).arg(ending);
     }
     meiEnding.SetType(endings.join(u" ").toStdString());
 
@@ -1527,7 +1527,7 @@ void Convert::fermataFromMEI(engraving::Fermata* fermata, const libmei::Fermata&
     engraving::SymId symId = engraving::SymId::fermataAbove;
 
     if (smufl && meiFermata.HasGlyphName()) {
-        symId = engraving::SymNames::symIdByName(String(meiFermata.GetGlyphName().c_str()));
+        symId = engraving::SymNames::symIdByName(String::fromStdString(meiFermata.GetGlyphName()));
         if (symId == engraving::SymId::noSym) {
             warning = true;
         }
@@ -2196,7 +2196,7 @@ libmei::RepeatMark Convert::markerToMEI(const engraving::Marker* marker, String&
         // Here we could use @glyph.auth and @glyph.name, but they are not included in MEI Basic
         break;
     case (engraving::MarkerType::TOCODASYM):
-        text = "To 𝄌";
+        text = u"To 𝄌";
         break;
     default:
         text = marker->plainText();
@@ -2242,7 +2242,7 @@ Convert::MeasureStruct Convert::measureFromMEI(const libmei::Measure& meiMeasure
     if (meiMeasure.HasType()) {
         std::list<std::string> repeats = Convert::getTypeValuesWithPrefix(meiMeasure.GetType(), MEASURE_REPEAT_TYPE);
         if (repeats.size() > 0) {
-            measureSt.repeatCount = String(repeats.front().c_str()).toInt();
+            measureSt.repeatCount = String::fromStdString(repeats.front()).toInt();
             // make sure it is not smaller than 0
             measureSt.repeatCount = std::max(0, measureSt.repeatCount);
         }
@@ -2271,7 +2271,7 @@ libmei::Measure Convert::measureToMEI(const engraving::Measure* measure, int& me
 
     // @type used for storing measure repeat count
     if (measure->repeatEnd() && (measure->repeatCount() != 0)) {
-        meiMeasure.SetType(String(u"%1%2").arg(String(MEASURE_REPEAT_TYPE)).arg(measure->repeatCount()).toStdString());
+        meiMeasure.SetType(String(u"%1%2").arg(String::fromUtf8(MEASURE_REPEAT_TYPE)).arg(measure->repeatCount()).toStdString());
     }
 
     // @right
@@ -2349,7 +2349,7 @@ Convert::OrnamStruct Convert::mordentFromMEI(engraving::Ornament* ornament, cons
             symId = result->first;
             // Otherwise get the symId from the @glyph.name
         } else {
-            symId = engraving::SymNames::symIdByName(String(meiMordent.GetGlyphName().c_str()));
+            symId = engraving::SymNames::symIdByName(String::fromStdString(meiMordent.GetGlyphName()));
         }
         if (symId == engraving::SymId::noSym) {
             warning = true;
@@ -2657,14 +2657,14 @@ void Convert::ornamintervaleFromMEI(engraving::Ornament* ornament, const std::st
     std::string value;
 
     if (Convert::getTypeValueWithPrefix(meiType, INTERVAL_ABOVE, value)) {
-        engraving::OrnamentInterval interval = engraving::TConv::fromXml(String(value.c_str()).replace(u':',
+        engraving::OrnamentInterval interval = engraving::TConv::fromXml(String::fromStdString(value).replace(u':',
                                                                                                        u','),
                                                                          engraving::DEFAULT_ORNAMENT_INTERVAL);
         ornament->setIntervalAbove(interval);
     }
 
     if (Convert::getTypeValueWithPrefix(meiType, INTERVAL_BELOW, value)) {
-        engraving::OrnamentInterval interval = engraving::TConv::fromXml(String(value.c_str()).replace(u':',
+        engraving::OrnamentInterval interval = engraving::TConv::fromXml(String::fromStdString(value).replace(u':',
                                                                                                        u','),
                                                                          engraving::DEFAULT_ORNAMENT_INTERVAL);
         ornament->setIntervalBelow(interval);
@@ -2679,12 +2679,12 @@ String Convert::ornamintervalToMEI(const engraving::Ornament* ornament)
     if (ornament->hasIntervalAbove() && (ornament->intervalAbove().type != engraving::IntervalType::AUTO)) {
         // Since a , is not valid in a type attribute, replace with :
         String intervalStr = engraving::TConv::toXml(ornament->intervalAbove()).replace(u',', u':');
-        typeList << String("%1%2").arg(String(INTERVAL_ABOVE)).arg(intervalStr);
+        typeList << String(u"%1%2").arg(String::fromUtf8(INTERVAL_ABOVE)).arg(intervalStr);
     }
 
     if (ornament->hasIntervalBelow() && (ornament->intervalBelow().type != engraving::IntervalType::AUTO)) {
         String intervalStr = engraving::TConv::toXml(ornament->intervalBelow()).replace(u',', u':');
-        typeList << String("%1%2").arg(String(INTERVAL_BELOW)).arg(intervalStr);
+        typeList << String(u"%1%2").arg(String::fromUtf8(INTERVAL_BELOW)).arg(intervalStr);
     }
 
     return typeList.join(u" ");
@@ -3551,7 +3551,7 @@ Convert::OrnamStruct Convert::trillFromMEI(engraving::Ornament* ornament, const 
 
     // We give @glyph.name (or @glyph.num) priority over @form and @long
     if (smufl && meiTrill.HasGlyphName()) {
-        symId = engraving::SymNames::symIdByName(String(meiTrill.GetGlyphName().c_str()));
+        symId = engraving::SymNames::symIdByName(String::fromStdString(meiTrill.GetGlyphName()));
         if (symId == engraving::SymId::noSym) {
             warning = true;
         }
@@ -3677,7 +3677,7 @@ Convert::OrnamStruct Convert::turnFromMEI(engraving::Ornament* ornament, const l
 
     // We give @glyph.name (or @glyph.num) priority over @form and @long
     if (smufl && meiTurn.HasGlyphName()) {
-        symId = engraving::SymNames::symIdByName(String(meiTurn.GetGlyphName().c_str()));
+        symId = engraving::SymNames::symIdByName(String::fromStdString(meiTurn.GetGlyphName()));
         if (symId == engraving::SymId::noSym) {
             warning = true;
         }

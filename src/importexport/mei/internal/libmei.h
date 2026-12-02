@@ -8,6 +8,10 @@
 #ifndef __LIBMEI_H__
 #define __LIBMEI_H__
 
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+
 #include "meiconverter.h"
 
 #include "framework/global/types/string.h"

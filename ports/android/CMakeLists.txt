@@ -50,5 +50,7 @@ add_subdirectory("${MU_ROOT}/src/engraving" engraving)
 set(MUSICXML_NO_INTERNAL ON)
 set(MUE_BUILD_IMPORTEXPORT_TESTS OFF)
 add_subdirectory("${MU_ROOT}/src/importexport/musicxml" musicxml)
+set(MEI_NO_INTERNAL ON)
+add_subdirectory("${MU_ROOT}/src/importexport/mei" mei)
 
 add_subdirectory(app)

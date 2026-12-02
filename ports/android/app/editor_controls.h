@@ -10,7 +10,7 @@ namespace muse::android {
 class ScoreSession;
 
 enum class Action {
-    Menu, Home, Score, NewTreble, NewPiano, Example, Save, ExportMusicXml, ConfirmSave, Discard, Cancel,
+    Menu, Home, Score, NewTreble, NewPiano, Example, Save, Export, ExportFormat, ExportSubmit, ExportCancel, ConfirmSave, Discard, Cancel,
     Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
     Parts, PartsClose, PartOpen, PartCreate, PartsCreateAll, PartRemove, PartExport,

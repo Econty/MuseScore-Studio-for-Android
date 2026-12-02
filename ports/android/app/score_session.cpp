@@ -31,10 +31,15 @@
 #include "global/io/buffer.h"
 #include "global/io/internal/memfilesystem.h"
 #include "global/modularity/ioc.h"
+#include "global/serialization/xmlstreamreader.h"
+#include "global/serialization/zipreader.h"
+#include "importexport/mei/internal/meiexporter.h"
+#include "importexport/mei/internal/meiimporter.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
 #include "importexport/musicxml/internal/import/importmusicxml.h"
 
 #include "engraving_configuration.h"
+#include "mei_configuration.h"
 #include "musicxml_configuration.h"
 
 namespace muse::android {
@@ -120,6 +125,7 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
     ioc->registerExport<IApplication>("android", new AndroidApplication());
     ioc->registerExport<io::IFileSystem>("android", files);
     ioc->registerExport<mu::iex::musicxml::IMusicXmlConfiguration>("android", new MusicXmlConfiguration());
+    ioc->registerExport<mu::iex::mei::IMeiConfiguration>("android", new MeiConfiguration());
     ioc->registerExport<IEngravingConfiguration>("android", std::make_shared<EngravingConfiguration>(dataPath));
     engine.files = files;
     engine.draw.registerExports();
@@ -158,6 +164,39 @@ Ret ScoreSession::openExample()
     return open(demoPath);
 }
 
+Ret ScoreSession::openSharedScore(const ByteArray& contents)
+{
+    if (contents.size() >= 4 && contents[0] == 'P' && contents[1] == 'K') {
+        io::Buffer buffer(ByteArray::fromRawData(contents.constData(), contents.size()));
+        if (!buffer.open(io::IODevice::ReadOnly)) {
+            return make_ret(Err::FileBadFormat);
+        }
+        ZipReader archive(&buffer);
+        const auto files = archive.fileInfoList();
+        const auto container = std::find_if(files.begin(), files.end(), [](const auto& file) {
+            return file.filePath == "META-INF/container.xml";
+        });
+        const bool isMxl = container != files.end() && std::none_of(files.begin(), files.end(), [](const auto& file) {
+            return io::suffix(file.filePath) == "mscx";
+        });
+        return openScore(isMxl ? "Imported score.mxl" : "Imported score.mscz", contents);
+    }
+    XmlStreamReader xml(contents);
+    if (xml.readNextStartElement()) {
+        const auto tag = xml.name();
+        if (tag == "mei") {
+            return openScore("Imported score.mei", contents);
+        }
+        if (tag == "score-partwise" || tag == "score-timewise") {
+            return openScore("Imported score.musicxml", contents);
+        }
+        if (tag == "museScore") {
+            return openScore("Imported score.mscx", contents);
+        }
+    }
+    return make_ret(Err::FileBadFormat);
+}
+
 Ret ScoreSession::newScore(ScoreTemplate scoreTemplate)
 {
     return openTemplate(scoreTemplate == ScoreTemplate::Piano ? ":/templates/04-Solo/04-Piano/04-Piano.mscz"
@@ -190,7 +229,16 @@ Ret ScoreSession::open(const std::string& path)
     std::unique_ptr<MasterScore> score(compat::ScoreAccess::createMasterScoreWithBaseStyle(nullptr));
     const auto suffix = io::suffix(path);
     Ret result;
-    if (suffix == "musicxml" || suffix == "xml" || suffix == "mxl") {
+    if (suffix == "mei") {
+        score->setFileInfoProvider(std::make_shared<LocalFileInfoProvider>(path));
+        mu::iex::mei::MeiImporter importer(score.get());
+        if (!importer.read(path) || !score->firstMeasure()) {
+            return make_ret(Err::FileBadFormat, io::path_t(path));
+        }
+        score->setUpTempoMap();
+        score->connectTies();
+        result = make_ok();
+    } else if (suffix == "musicxml" || suffix == "xml" || suffix == "mxl") {
         score->setFileInfoProvider(std::make_shared<LocalFileInfoProvider>(path));
         const String file = String::fromStdString(path);
         const Err status = suffix == "mxl" ? mu::iex::musicxml::importCompressedMusicXml(score.get(), file, false)
@@ -449,15 +497,29 @@ ByteArray ScoreSession::saveScore() const
     return writer.hasError() ? ByteArray() : bytes;
 }
 
-ByteArray ScoreSession::exportMusicXml() const
+ByteArray ScoreSession::exportMusicXml(bool compressed) const
 {
     ByteArray bytes;
     io::Buffer output(&bytes);
-    if (!m_score || !output.open(io::IODevice::WriteOnly) || !mu::iex::musicxml::saveXml(m_score, &output)) {
+    if (!m_score || !output.open(io::IODevice::WriteOnly)) {
+        return {};
+    }
+    const bool saved = compressed ? mu::iex::musicxml::saveMxl(m_score, &output) : mu::iex::musicxml::saveXml(m_score, &output);
+    if (!saved) {
         return {};
     }
     output.close();
     return bytes;
+}
+
+ByteArray ScoreSession::exportMei() const
+{
+    if (!m_score) {
+        return {};
+    }
+    mu::iex::mei::MeiExporter exporter(m_score);
+    std::string data;
+    return exporter.write(data) ? ByteArray(reinterpret_cast<const uint8_t*>(data.data()), data.size()) : ByteArray();
 }
 
 ByteArray ScoreSession::exportPart() const

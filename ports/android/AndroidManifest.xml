@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.musescore.studio.androidport"
-    android:versionCode="20261203"
-    android:versionName="v2026.12.03">
+    android:versionCode="20261204"
+    android:versionName="v2026.12.04">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <application android:hasCode="false" android:allowBackup="false" android:extractNativeLibs="false"
@@ -28,6 +28,7 @@
                 <data android:mimeType="application/vnd.musescore.mscx" />
                 <data android:mimeType="application/vnd.recordare.musicxml" />
                 <data android:mimeType="application/vnd.recordare.musicxml+xml" />
+                <data android:mimeType="application/mei+xml" />
             </intent-filter>
         </activity>
     </application>

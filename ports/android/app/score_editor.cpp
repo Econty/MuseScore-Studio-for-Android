@@ -2,6 +2,7 @@
 #include "score_session.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "engraving/dom/articulation.h"
@@ -15,6 +16,7 @@
 #include "engraving/dom/note.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/part.h"
+#include "engraving/dom/repeatlist.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
@@ -223,6 +225,56 @@ std::optional<NoteInputCursor> ScoreSession::noteInputCursor() const
     const double x = segment->pagePos().x() - .5 * spatium;
     const double width = m_score->noteHeadWidth() * spatium / m_score->style().spatium() + spatium;
     return NoteInputCursor { static_cast<size_t>(page - pages.begin()), RectF(x, top, width, height), input->voice() };
+}
+
+std::optional<PlaybackCursor> ScoreSession::playbackCursor(double seconds) const
+{
+    if (!m_score || !m_score->lastMeasure() || !std::isfinite(seconds) || seconds < 0.) {
+        return std::nullopt;
+    }
+    const auto& repeats = m_score->repeatList();
+    const auto lastTick = m_score->lastMeasure()->endTick().ticks() - 1;
+    const int tick = std::clamp(repeats.utick2tick(repeats.utime2utick(seconds)), 0, std::max(0, lastTick));
+    const Fraction position = Fraction::fromTicks(tick);
+    const auto* measure = m_score->tick2measureMM(position);
+    const auto* system = measure ? measure->system() : nullptr;
+    if (!system || !system->page() || system->staves().size() != m_score->nstaves()) {
+        return std::nullopt;
+    }
+    const auto& pages = m_score->pages();
+    const auto page = std::find(pages.begin(), pages.end(), system->page());
+    const auto firstStaff = system->firstVisibleStaff();
+    const auto lastStaff = system->lastVisibleStaff();
+    if (page == pages.end() || firstStaff == muse::nidx || lastStaff == muse::nidx) {
+        return std::nullopt;
+    }
+
+    double startX = measure->pagePos().x();
+    double endX = startX + measure->width();
+    if (const auto* barline = measure->findSegment(SegmentType::EndBarLine, measure->endTick())) {
+        endX = barline->pagePos().x();
+    }
+    auto startTick = measure->tick();
+    auto endTick = measure->endTick();
+    for (const Segment* segment = measure->first(SegmentType::ChordRest); segment; segment = segment->next(SegmentType::ChordRest)) {
+        if (!segment->visible() || !segment->enabled()) {
+            continue;
+        }
+        if (segment->tick() > position) {
+            endX = segment->pagePos().x();
+            endTick = segment->tick();
+            break;
+        }
+        startX = segment->pagePos().x();
+        startTick = segment->tick();
+    }
+    const auto span = (endTick - startTick).ticks();
+    const double fraction = span > 0 ? std::clamp(double((position - startTick).ticks()) / span, 0., 1.) : 0.;
+    const double spatium = m_score->style().spatium();
+    const double x = startX + (endX - startX) * fraction - spatium;
+    const double top = system->staffYpage(firstStaff) - 3. * spatium;
+    const double bottom = system->staffYpage(lastStaff) + system->staff(lastStaff)->bbox().height() + 3. * spatium;
+    return PlaybackCursor { static_cast<size_t>(page - pages.begin()), RectF(x, top, .4 * spatium, bottom - top) };
 }
 
 Ret ScoreSession::putNote(size_t page, const PointF& position, bool addToChord)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -284,6 +285,57 @@ static bool testLinkedParts()
     return true;
 }
 
+static bool testPlaybackCursorAndExchange()
+{
+    using namespace android;
+    const ByteArray xml(R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>Весна</work-title></work>
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
+      <clef><sign>G</sign><line>2</line></clef></attributes>
+      <barline location="left"><repeat direction="forward"/></barline>
+      <direction><sound tempo="120"/></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+    </measure>
+    <measure number="2">
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
+      <barline location="right"><repeat direction="backward"/></barline>
+    </measure>
+  </part>
+</score-partwise>)xml");
+    ScoreSession score;
+    if (!score.openSharedScore(xml) || score.noteEvents().size() != 8) {
+        std::cerr << "The repeat fixture did not produce four played notes\n";
+        return false;
+    }
+    const auto start = score.playbackCursor(.25);
+    const auto later = score.playbackCursor(.75);
+    const auto repeated = score.playbackCursor(4.25);
+    if (!start || !later || !repeated || !start->rect.isValid() || start->page != later->page
+        || start->rect.x() >= later->rect.x() || repeated->page != start->page
+        || std::abs(repeated->rect.x() - start->rect.x()) > 1e-6 || score.playbackCursor(-1.)) {
+        std::cerr << "The playback cursor did not move through the measure and return at the repeat\n";
+        return false;
+    }
+    const std::array exports { score.saveScore(), score.exportMusicXml(true), score.exportMei() };
+    for (size_t i = 0; i < exports.size(); ++i) {
+        ScoreSession imported;
+        const auto opened = imported.openSharedScore(exports[i]);
+        if (!opened || imported.title() != u"Весна"
+            || imported.noteEvents().size() != score.noteEvents().size()) {
+            std::cerr << "Score interchange failed for format " << i << " (size " << exports[i].size()
+                      << ", status " << opened.code() << ", title " << imported.title().toStdString()
+                      << ", note events " << imported.noteEvents().size() << ")\n";
+            return false;
+        }
+    }
+    std::cout << "Verified cursor interpolation and repeats, plus MSCZ, MXL and MEI interchange\n";
+    return true;
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2 && argc != 3) {
@@ -353,7 +405,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry() || !testScoreSetup() || !testLinkedParts()) {
+    if (!testNoteEntry() || !testScoreSetup() || !testLinkedParts() || !testPlaybackCursorAndExchange()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";
