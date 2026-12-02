@@ -186,6 +186,13 @@ f26dot6_t FontFaceDU::glyphAdvance(glyph_idx_t idx) const
     return m_origin->glyphAdvance(idx);
 }
 
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+GlyphBitmap FontFaceDU::glyphBitmap(glyph_idx_t idx) const
+{
+    return m_origin->glyphBitmap(idx);
+}
+#endif
+
 #ifndef MUSE_MODULE_DRAW_USE_QTTEXTDRAW
 const msdfgen::Shape& FontFaceDU::glyphShape(glyph_idx_t idx) const
 {

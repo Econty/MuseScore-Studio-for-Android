@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+
+port_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+: "${ANDROID_SDK_ROOT:?Set ANDROID_SDK_ROOT to the Android SDK directory}"
+: "${ANDROID_NDK_HOME:=$ANDROID_SDK_ROOT/ndk/28.2.13676358}"
+: "${ANDROID_BUILD_TOOLS_DIR:=$ANDROID_SDK_ROOT/build-tools/35.0.0}"
+: "${ANDROID_PORT_BUILD_DIR:=$port_dir/build}"
+: "${ANDROID_ABI:=arm64-v8a}"
+mkdir -p "$ANDROID_PORT_BUILD_DIR"
+build_dir=$(cd -- "$ANDROID_PORT_BUILD_DIR" && pwd)
+build_tools=$ANDROID_BUILD_TOOLS_DIR
+project="${ANDROID_PORT_CMAKE_DIR:-$build_dir/cmake-$ANDROID_ABI}"
+apk_stage=$(mktemp -d -- "$build_dir/package.XXXXXXXX")
+trap 'rm -rf -- "$apk_stage"' EXIT
+version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$port_dir/AndroidManifest.xml")
+apk="$build_dir/MuseScore-Android-$version-$ANDROID_ABI.apk"
+
+for required in "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" "$build_tools/aapt2" "$build_tools/zipalign" \
+    "$build_tools/apksigner" "$ANDROID_SDK_ROOT/platforms/android-35/android.jar"; do
+    if [[ ! -r $required ]]; then
+        printf 'Missing Android SDK component %s\n' "$required" >&2
+        exit 1
+    fi
+done
+
+cmake -S "$port_dir" -B "$project" -G Ninja \
+    -DCMAKE_BUILD_TYPE=MinSizeRel \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static
+cmake --build "$project" --target musescore_android --parallel "${ANDROID_BUILD_JOBS:-2}"
+
+asset_dir="$apk_stage/assets"
+mkdir -p "$asset_dir/sound" "$apk_stage/lib/$ANDROID_ABI"
+python3 "$port_dir/stage_assets.py" "$asset_dir"
+cp "$project/_deps/openal_soft-src/COPYING" "$asset_dir/notices/OpenAL-Soft.txt"
+cp "$port_dir/../../src/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/LICENSE" "$asset_dir/notices/FluidSynth.txt"
+cp "$port_dir/../../share/sound/MS Basic.sf3" "$asset_dir/sound/MS_Basic.sf3"
+cp "$port_dir/../../share/sound/MS Basic_License.md" "$asset_dir/notices/MS_Basic_License.md"
+harfbuzz_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_HARFBUZZ:PATH=//p' "$project/CMakeCache.txt")
+cp "${harfbuzz_source:-$project/_deps/harfbuzz-src}/COPYING" "$asset_dir/notices/HarfBuzz.txt"
+ndk_bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt"
+for host_dir in "$ndk_bin"/*; do
+    if [[ -x $host_dir/bin/llvm-strip ]]; then
+        "$host_dir/bin/llvm-strip" -o "$apk_stage/lib/$ANDROID_ABI/libmusescore_android.so" \
+            "$project/app/libmusescore_android.so"
+        break
+    fi
+done
+
+"$build_tools/aapt2" link -I "$ANDROID_SDK_ROOT/platforms/android-35/android.jar" \
+    --manifest "$port_dir/AndroidManifest.xml" --debug-mode -0 sf3 -A "$asset_dir" -o "$apk_stage/unsigned.apk"
+(
+    cd -- "$apk_stage"
+    zip -q -0 unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"
+)
+"$build_tools/zipalign" -P 16 -f 4 "$apk_stage/unsigned.apk" "$apk_stage/aligned.apk"
+
+keystore="$build_dir/debug.keystore"
+if [[ ! -f $keystore ]]; then
+    keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
+        -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+fi
+"$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias androiddebugkey \
+    --ks-pass pass:android --key-pass pass:android --out "$apk" "$apk_stage/aligned.apk"
+"$build_tools/apksigner" verify --verbose "$apk"
+"$build_tools/zipalign" -P 16 -c 4 "$apk"
+printf '\n%s\n' "$apk"

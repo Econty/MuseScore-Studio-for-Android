@@ -69,25 +69,25 @@ target_sources(muse_draw PRIVATE
 if (DRAW_NO_INTERNAL)
     target_compile_definitions(muse_draw PRIVATE DRAW_NO_INTERNAL DRAW_NO_QSVGRENDER)
 else()
-    target_sources(muse_draw PRIVATE
-        internal/qpainterprovider.cpp
-        internal/qpainterprovider.h
-        internal/qimageprovider.h
-        internal/qimageprovider.cpp
-        internal/qimagepainterprovider.cpp
-        internal/qimagepainterprovider.h
-    )
+    if (MUSE_QT_SUPPORT)
+        target_sources(muse_draw PRIVATE
+            internal/qpainterprovider.cpp
+            internal/qpainterprovider.h
+            internal/qimageprovider.h
+            internal/qimageprovider.cpp
+            internal/qimagepainterprovider.cpp
+            internal/qimagepainterprovider.h
+            internal/fontproviderdispatcher.cpp
+            internal/fontproviderdispatcher.h
+            internal/qfontprovider.cpp
+            internal/qfontprovider.h
+        )
+    else()
+        target_compile_definitions(muse_draw PRIVATE DRAW_NO_QSVGRENDER)
+    endif()
 
     # fonts
     target_sources(muse_draw PRIVATE
-        internal/fontproviderdispatcher.cpp
-        internal/fontproviderdispatcher.h
-
-        internal/qfontprovider.cpp
-        internal/qfontprovider.h
-        #internal/fontengineft.cpp
-        #internal/fontengineft.h
-
         internal/ifontsengine.h
         internal/ifontsdatabase.h
         internal/ifontface.h

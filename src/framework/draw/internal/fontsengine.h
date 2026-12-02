@@ -62,6 +62,9 @@ public:
 
     // For draw
     std::vector<GlyphImage> render(const Font& f, const std::u32string& text) const override;
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+    std::vector<GlyphBitmap> renderBitmaps(const Font& f, const std::u32string& text) const override;
+#endif
 
     // For dev
     using FontFaceFactory = std::function<IFontFace* (const io::path_t&)>;

@@ -332,18 +332,24 @@ endif()
 if (ENGRAVING_NO_INTERNAL)
     target_compile_definitions(engraving PUBLIC ENGRAVING_NO_INTERNAL ENGRAVING_NO_INTERACTIVE ENGRAVING_NO_API)
 else()
-    include(${CMAKE_CURRENT_LIST_DIR}/api/v1/api_v1.cmake)
     target_sources(engraving PRIVATE
-        internal/engravingconfiguration.cpp
-        internal/engravingconfiguration.h
-        internal/qmimedataadapter.cpp
-        internal/qmimedataadapter.h
         internal/engravingfontsprovider.cpp
         internal/engravingfontsprovider.h
         internal/engravingfont.cpp
         internal/engravingfont.h
-        ${API_V1_SRC}
     )
+    if (MUSE_QT_SUPPORT)
+        include(${CMAKE_CURRENT_LIST_DIR}/api/v1/api_v1.cmake)
+        target_sources(engraving PRIVATE
+            internal/engravingconfiguration.cpp
+            internal/engravingconfiguration.h
+            internal/qmimedataadapter.cpp
+            internal/qmimedataadapter.h
+            ${API_V1_SRC}
+        )
+    else()
+        target_compile_definitions(engraving PUBLIC ENGRAVING_NO_INTERACTIVE ENGRAVING_NO_API)
+    endif()
 endif()
 
 set_source_files_properties(

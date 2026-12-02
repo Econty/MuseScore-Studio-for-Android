@@ -22,8 +22,10 @@
 
 #pragma once
 
+#ifndef NO_QT_SUPPORT
 #include <QObject>
 #include <QMetaEnum>
+#endif
 
 #ifdef WARNING
 #undef WARNING
@@ -52,7 +54,9 @@ namespace muse::ui {
  */
 
 namespace IconCode {
+#ifndef NO_QT_SUPPORT
 Q_NAMESPACE
+#endif
 
 /** APIDOC
  * Icon code
@@ -550,6 +554,7 @@ enum class Code : char16_t {
     NONE = 0xFFFF
 };
 
+#ifndef NO_QT_SUPPORT
 Q_ENUM_NS(Code)
 
 inline Code fromString(const char* key)
@@ -559,10 +564,13 @@ inline Code fromString(const char* key)
     int val = me.keyToValue(key, &ok);
     return ok ? static_cast<Code>(val) : Code::NONE;
 }
+#endif
 }
 
+#ifndef NO_QT_SUPPORT
 inline QChar iconCodeToChar(IconCode::Code code)
 {
     return QChar(static_cast<char16_t>(code));
 }
+#endif
 }

@@ -31,7 +31,10 @@
 #include "infrastructure/localfileinfoprovider.h"
 
 #ifndef ENGRAVING_NO_INTERNAL
+#include "iengravingconfiguration.h"
+#ifndef NO_QT_SUPPORT
 #include "internal/engravingconfiguration.h"
+#endif
 #include "internal/engravingfontsprovider.h"
 #endif
 
@@ -106,10 +109,13 @@ void EngravingModule::registerExports()
 {
 #ifndef ENGRAVING_NO_INTERNAL
 
+#ifndef NO_QT_SUPPORT
     m_configuration = std::make_shared<EngravingConfiguration>(iocContext());
-    m_engravingfonts = std::make_shared<EngravingFontsProvider>(iocContext());
-
     ioc()->registerExport<IEngravingConfiguration>(moduleName(), m_configuration);
+#else
+    m_configuration = ioc()->resolve<IEngravingConfiguration>(moduleName());
+#endif
+    m_engravingfonts = std::make_shared<EngravingFontsProvider>(iocContext());
     ioc()->registerExport<IEngravingFontsProvider>(moduleName(), m_engravingfonts);
 #endif
 
@@ -244,7 +250,9 @@ void EngravingModule::onInit(const IApplication::RunMode&)
         m_engravingfonts->loadAllFonts();
     }
 
-    m_configuration->init();
+#ifndef NO_QT_SUPPORT
+    static_cast<EngravingConfiguration&>(*m_configuration).init();
+#endif
 
     DefaultStyle::instance()->init(m_configuration->defaultStyleFilePath(),
                                    m_configuration->partStyleFilePath(),

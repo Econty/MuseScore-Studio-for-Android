@@ -34,6 +34,17 @@ if (MUE_COMPILE_USE_SYSTEM_HARFBUZZ)
     endif()
 endif()
 
+if (MUSE_HARFBUZZ_SOURCE_DIR)
+    set(HB_HAVE_FREETYPE ON)
+    set(HB_BUILD_UTILS OFF)
+    set(HB_BUILD_SUBSET OFF)
+    set(SKIP_INSTALL_ALL ON)
+    add_subdirectory("${MUSE_HARFBUZZ_SOURCE_DIR}" harfbuzz)
+    set(HARFBUZZ_LIBRARIES harfbuzz)
+    set(HARFBUZZ_INCLUDE_DIRS "${MUSE_HARFBUZZ_SOURCE_DIR}/src")
+    return()
+endif()
+
 # If not MUE_COMPILE_USE_SYSTEM_HARFBUZZ, or if it was not found,
 # download and build harfbuzz
 

@@ -24,10 +24,10 @@
 #include "global/modularity/ioc.h"
 
 #ifndef DRAW_NO_INTERNAL
+#ifndef NO_QT_SUPPORT
 #include "internal/qfontprovider.h"
 #include "internal/qimageprovider.h"
-
-#include "internal/fontproviderdispatcher.h"
+#endif
 #include "internal/fontprovider.h"
 #include "internal/fontsengine.h"
 #include "internal/fontsdatabase.h"
@@ -47,12 +47,13 @@ void DrawModule::registerExports()
 {
 #ifndef DRAW_NO_INTERNAL
 
+#ifndef NO_QT_SUPPORT
     ioc()->registerExport<draw::IImageProvider>(moduleName(), new QImageProvider());
-
-    auto qtFProvider = std::make_shared<QFontProvider>();
-
+    ioc()->registerExport<draw::IFontProvider>(moduleName(), std::make_shared<QFontProvider>());
+#else
+    ioc()->registerExport<draw::IFontProvider>(moduleName(), std::make_shared<FontProvider>(iocContext()));
+#endif
     m_fontsEngine = std::make_shared<FontsEngine>(iocContext());
-    ioc()->registerExport<draw::IFontProvider>(moduleName(), qtFProvider);
     ioc()->registerExport<draw::IFontsEngine>(moduleName(), m_fontsEngine);
     ioc()->registerExport<draw::IFontsDatabase>(moduleName(), new FontsDatabase());
 

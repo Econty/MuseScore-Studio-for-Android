@@ -64,7 +64,7 @@ static void to_xml_log(MusicXmlLogger::Level level, const String& text, const Xm
     str += u": ";
     str += text;
 
-    LOGD() << str;
+    LOGD() << str.toStdString();
 }
 
 //---------------------------------------------------------

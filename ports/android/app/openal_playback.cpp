@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "openal_playback.h"
+
+#include "soundfont_synth.h"
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+
+#include <AL/al.h>
+#include <AL/alc.h>
+#include <AL/alext.h>
+#include <android/log.h>
+
+namespace muse::android {
+namespace {
+constexpr size_t blockSize = 1024;
+constexpr size_t bufferCount = 6;
+
+class AudioDevice
+{
+public:
+    AudioDevice()
+    {
+        if (m_device) {
+            m_context = alcCreateContext(m_device, nullptr);
+            m_setThreadContext = reinterpret_cast<PFNALCSETTHREADCONTEXTPROC>(alcGetProcAddress(m_device, "alcSetThreadContext"));
+        }
+    }
+    ~AudioDevice()
+    {
+        if (m_context) {
+            if (m_active) {
+                makeCurrent(nullptr);
+            }
+            alcDestroyContext(m_context);
+        }
+        if (m_device) {
+            alcCloseDevice(m_device);
+        }
+    }
+    bool activate()
+    {
+        m_active = m_context && makeCurrent(m_context);
+        return m_active;
+    }
+
+private:
+    bool makeCurrent(ALCcontext* context) const
+    {
+        return m_setThreadContext ? m_setThreadContext(context) : alcMakeContextCurrent(context);
+    }
+
+    ALCdevice* m_device = alcOpenDevice(nullptr);
+    ALCcontext* m_context = nullptr;
+    PFNALCSETTHREADCONTEXTPROC m_setThreadContext = nullptr;
+    bool m_active = false;
+};
+
+struct StreamResult {
+    bool success = true;
+    unsigned underruns = 0;
+};
+
+using Mix = std::shared_ptr<const std::vector<MixerTrackSettings>>;
+
+StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const std::function<Mix()>& currentMix,
+                    const std::function<bool()>& current,
+                    const std::function<void()>& waitForBuffers)
+{
+    AudioDevice device;
+    if (!synth.start(playback) || !current() || !device.activate()) {
+        return { false, 0 };
+    }
+    std::array<int16_t, blockSize * 2> pcm;
+    std::array<ALuint, bufferCount> buffers {};
+    ALuint source = 0;
+    alGenSources(1, &source);
+    alGenBuffers(static_cast<ALsizei>(buffers.size()), buffers.data());
+
+    Mix mix;
+    auto queue = [&](ALuint buffer) {
+        if (Mix latest = currentMix(); latest != mix) {
+            mix = std::move(latest);
+            synth.mix(playback, mix ? std::span<const MixerTrackSettings>(*mix) : std::span<const MixerTrackSettings>());
+        }
+        if (!synth.render(playback, pcm)) {
+            return;
+        }
+        alBufferData(buffer, AL_FORMAT_STEREO16, pcm.data(), sizeof(pcm), SoundFontSynth::sampleRate);
+        alSourceQueueBuffers(source, 1, &buffer);
+    };
+    for (ALuint buffer : buffers) {
+        if (!current()) {
+            break;
+        }
+        queue(buffer);
+    }
+    if (current()) {
+        alSourcePlay(source);
+    }
+    unsigned underruns = 0;
+    ALenum error = alGetError();
+    while (current() && error == AL_NO_ERROR) {
+        ALint processed = 0;
+        alGetSourcei(source, AL_BUFFERS_PROCESSED, &processed);
+        while (processed-- > 0 && current()) {
+            ALuint buffer = 0;
+            alSourceUnqueueBuffers(source, 1, &buffer);
+            queue(buffer);
+        }
+        ALint pending = 0;
+        alGetSourcei(source, AL_BUFFERS_QUEUED, &pending);
+        if (!pending || !current()) {
+            break;
+        }
+        ALint state = AL_STOPPED;
+        alGetSourcei(source, AL_SOURCE_STATE, &state);
+        if (state == AL_STOPPED) {
+            ++underruns;
+            alSourcePlay(source);
+        }
+        error = alGetError();
+        waitForBuffers();
+    }
+    alSourceStop(source);
+    alDeleteSources(1, &source);
+    alDeleteBuffers(static_cast<ALsizei>(buffers.size()), buffers.data());
+    return { error == AL_NO_ERROR, underruns };
+}
+}
+
+OpenAlPlayback::~OpenAlPlayback()
+{
+    shutdown();
+}
+
+void OpenAlPlayback::setMix(const std::vector<MixerTrackSettings>& tracks)
+{
+    auto mix = std::make_shared<const std::vector<MixerTrackSettings>>(tracks);
+    std::lock_guard lock(m_mutex);
+    m_mix = std::move(mix);
+}
+
+void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, std::function<void()> completed)
+{
+    if (!playback || playback->events.empty()) {
+        stop();
+        return;
+    }
+    {
+        std::lock_guard lock(m_mutex);
+        if (m_shutdown) {
+            return;
+        }
+        m_pending.emplace(Request { std::move(playback), std::move(completed), ++m_generation });
+        m_failed = false;
+        m_underruns = 0;
+        m_playing = true;
+        if (!m_thread.joinable()) {
+            m_thread = std::thread([this] { run(); });
+        }
+    }
+    m_changed.notify_one();
+}
+
+void OpenAlPlayback::stop()
+{
+    {
+        std::lock_guard lock(m_mutex);
+        if (!m_playing && !m_pending) {
+            return;
+        }
+        ++m_generation;
+        m_pending.reset();
+        m_playing = false;
+    }
+    m_changed.notify_one();
+}
+
+void OpenAlPlayback::shutdown()
+{
+    {
+        std::lock_guard lock(m_mutex);
+        m_shutdown = true;
+        ++m_generation;
+        m_pending.reset();
+        m_playing = false;
+    }
+    m_changed.notify_one();
+    if (m_thread.joinable()) {
+        m_thread.join();
+    }
+}
+
+void OpenAlPlayback::run()
+{
+    SoundFontSynth synth;
+    for (;;) {
+        std::unique_lock lock(m_mutex);
+        m_changed.wait(lock, [this] { return m_shutdown || m_pending.has_value(); });
+        if (m_shutdown) {
+            return;
+        }
+        Request request = std::move(*m_pending);
+        m_pending.reset();
+        lock.unlock();
+
+        auto current = [this, generation = request.generation] { return m_generation.load() == generation; };
+        StreamResult result { false, 0 };
+        if (synth.load("sound/MS_Basic.sf3", m_assets) && current()) {
+            auto currentMix = [this] {
+                std::lock_guard mixLock(m_mutex);
+                return m_mix;
+            };
+            result = stream(synth, *request.playback, currentMix, current, [&] {
+                std::unique_lock waitLock(m_mutex);
+                m_changed.wait_for(waitLock, std::chrono::milliseconds(8), [&] { return !current(); });
+            });
+        }
+
+        lock.lock();
+        if (!current()) {
+            continue;
+        }
+        m_failed = !result.success;
+        m_underruns = result.underruns;
+        m_playing = false;
+        lock.unlock();
+        if (!result.success) {
+            __android_log_print(ANDROID_LOG_ERROR, "MuseScoreAndroid", "SoundFont or OpenAL playback failed");
+        }
+        if (result.underruns) {
+            __android_log_print(ANDROID_LOG_WARN, "MuseScoreAndroid", "OpenAL playback underruns: %u", result.underruns);
+        }
+        if (request.completed) {
+            request.completed();
+        }
+    }
+}
+}

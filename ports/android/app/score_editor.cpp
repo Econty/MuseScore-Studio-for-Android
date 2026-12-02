@@ -1,0 +1,487 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "score_session.h"
+
+#include <algorithm>
+#include <utility>
+
+#include "engraving/dom/articulation.h"
+#include "engraving/dom/clef.h"
+#include "engraving/dom/drumset.h"
+#include "engraving/dom/dynamic.h"
+#include "engraving/dom/factory.h"
+#include "engraving/dom/key.h"
+#include "engraving/dom/masterscore.h"
+#include "engraving/dom/measure.h"
+#include "engraving/dom/note.h"
+#include "engraving/dom/page.h"
+#include "engraving/dom/part.h"
+#include "engraving/dom/segment.h"
+#include "engraving/dom/slur.h"
+#include "engraving/dom/staff.h"
+#include "engraving/dom/stringdata.h"
+#include "engraving/dom/system.h"
+#include "engraving/dom/timesig.h"
+#include "engraving/dom/tuplet.h"
+#include "engraving/dom/utils.h"
+#include "engraving/editing/editdata.h"
+#include "engraving/editing/undo.h"
+
+namespace muse::android {
+using namespace mu::engraving;
+
+namespace {
+EngravingItem* firstPlayableItem(Page* page)
+{
+    EngravingItem* first = nullptr;
+    for (EngravingItem* item : page->items(page->ldata()->bbox())) {
+        if ((!item->isNote() && !item->isRest()) || !item->visible() || item->voice() != 0) {
+            continue;
+        }
+        if (!first || std::pair(item->tick(), item->track()) < std::pair(first->tick(), first->track())) {
+            first = item;
+        }
+    }
+    return first;
+}
+
+NoteVal inputValue(Score& score, int line)
+{
+    const InputState& input = score.inputState();
+    const Position pos { .segment = input.segment(), .staffIdx = input.staffIdx(), .line = line, .pos = {} };
+    bool error = false;
+    const NoteVal note = score.noteValForPosition(pos, input.accidentalType(), error);
+    return error ? NoteVal() : note;
+}
+
+void prepareInputPitch(Score& score, InputState& input, const EngravingItem* selected)
+{
+    if (selected && selected->isNote()) {
+        input.setNotes({ toNote(selected)->noteVal() });
+        return;
+    }
+    const auto* staff = input.staff();
+    NoteVal value;
+    if (staff->isTabStaff(input.tick())) {
+        if (const auto* strings = staff->part()->stringData(input.tick(), input.staffIdx())) {
+            value.fret = 0;
+            value.string = input.string();
+            value.pitch = strings->getPitch(value.string, value.fret, staff);
+        }
+    } else if (const auto* drumset = input.drumset()) {
+        const int pitch = drumset->isValid(input.drumNote()) ? input.drumNote() : drumset->nextPitch(input.drumNote());
+        if (drumset->isValid(pitch)) {
+            value.pitch = pitch;
+            value.headGroup = drumset->noteHead(pitch);
+            input.setDrumNote(pitch);
+        }
+    } else {
+        value = inputValue(score, staff->middleLine(input.tick()));
+    }
+    input.setNotes(value.pitch >= 0 ? NoteValList { value } : NoteValList {});
+}
+}
+
+void ScoreSession::edit(const char* label, const std::function<void()>& operation)
+{
+    if (!m_score || m_score->readOnly()) {
+        return;
+    }
+    const size_t undoIndex = m_score->undoStack()->currentIndex();
+    m_score->startCmd(TranslatableString::untranslatable(label));
+    operation();
+    m_score->endCmd();
+    ++m_paintRevision;
+    if (undoIndex != m_score->undoStack()->currentIndex()) {
+        m_playbackEvents.reset();
+    }
+}
+
+bool ScoreSession::canUndo() const
+{
+    return m_score && m_score->undoStack()->canUndo();
+}
+
+bool ScoreSession::canRedo() const
+{
+    return m_score && m_score->undoStack()->canRedo();
+}
+
+bool ScoreSession::hasUnsavedChanges() const
+{
+    return m_score && !m_score->undoStack()->isClean();
+}
+
+void ScoreSession::markSaved(const ByteArray& archive)
+{
+    if (m_score) {
+        m_score->undoStack()->setClean();
+        m_savedArchive = archive;
+    }
+}
+
+bool ScoreSession::hasSelection() const
+{
+    return m_score && !m_score->selection().isNone();
+}
+
+const InputState* ScoreSession::inputState() const
+{
+    return m_score ? &m_score->inputState() : nullptr;
+}
+
+bool ScoreSession::startNoteInput(NoteEntryMethod method, size_t page)
+{
+    if (!m_score || m_score->readOnly()) {
+        return false;
+    }
+
+    InputState& input = m_score->inputState();
+    EngravingItem* selected = m_score->selection().element();
+    if (!input.noteEntryMode()) {
+        if (!selected || (!selected->isChordRest() && !selected->isNote())) {
+            selected = m_score->selection().firstChordRest();
+        }
+        if (!selected && page < pageCount()) {
+            selected = firstPlayableItem(m_score->pages().at(page));
+        }
+        if (!selected) {
+            selected = m_score->searchNote(Fraction(0, 1), 0);
+        }
+        if (!selected) {
+            return false;
+        }
+        if (selected->isChord()) {
+            selected = toChord(selected)->upNote();
+        }
+        m_score->select(selected, SelectType::SINGLE);
+        ++m_paintRevision;
+        if (!input.isValid() || !input.staff()) {
+            return false;
+        }
+        const TDuration duration = input.duration();
+        if (!duration.isValid() || duration.isZero() || duration.type() == DurationType::V_MEASURE) {
+            input.setDuration(DurationType::V_QUARTER);
+        }
+        input.setAccidentalType(AccidentalType::NONE);
+        input.setRest(false);
+        if (input.staff()->isTabStaff(input.tick())) {
+            input.setString(selected->isNote() ? toNote(selected)->string() : 0);
+        }
+        input.setNoteEntryMode(true);
+    }
+    input.setNoteEntryMethod(method);
+    if ((method == NoteEntryMethod::BY_DURATION || method == NoteEntryMethod::RHYTHM) && input.isValid()) {
+        prepareInputPitch(*m_score, input, selected);
+    }
+    return true;
+}
+
+void ScoreSession::endNoteInput()
+{
+    if (!m_score || !m_score->noteEntryMode()) {
+        return;
+    }
+    InputState& input = m_score->inputState();
+    if (Slur* slur = input.slur()) {
+        if (auto* segment = slur->frontSegment()) {
+            segment->setSelected(false);
+        }
+        input.setSlur(nullptr);
+    }
+    input.setNoteEntryMode(false);
+    input.setNotes({});
+    input.update(m_score->selection());
+    ++m_paintRevision;
+}
+
+std::optional<NoteInputCursor> ScoreSession::noteInputCursor() const
+{
+    const InputState* input = inputState();
+    if (!input || !input->noteEntryMode() || !input->isValid() || !input->staff()) {
+        return std::nullopt;
+    }
+    const Segment* segment = input->segment();
+    const System* system = segment->measure()->system();
+    if (!system) {
+        return std::nullopt;
+    }
+    const auto& pages = m_score->pages();
+    const auto page = std::find(pages.begin(), pages.end(), system->page());
+    if (page == pages.end()) {
+        return std::nullopt;
+    }
+    const StaffType* staffType = input->staff()->staffType(input->tick());
+    const double spatium = staffType->spatium();
+    const double spacing = staffType->lineDistance().val() * spatium;
+    double top = system->staffCanvasYpage(input->staffIdx()) + staffType->yoffset().val() * spatium;
+    double height = (staffType->lines() - 1) * spacing + 1.5 * spatium;
+    top -= .75 * spatium;
+    if (staffType->isTabStaff() && input->string() >= 0) {
+        height = spacing;
+        top = system->staffCanvasYpage(input->staffIdx()) + staffType->physStringToYOffset(input->string()) * spatium - spacing / 2.;
+    }
+    const double x = segment->pagePos().x() - .5 * spatium;
+    const double width = m_score->noteHeadWidth() * spatium / m_score->style().spatium() + spatium;
+    return NoteInputCursor { static_cast<size_t>(page - pages.begin()), RectF(x, top, width, height), input->voice() };
+}
+
+Ret ScoreSession::putNote(size_t page, const PointF& position, bool addToChord)
+{
+    if (page >= pageCount() || m_score->readOnly() || !m_score->noteEntryMode()) {
+        return make_ret(Ret::Code::NotSupported);
+    }
+    const auto previous = m_score->inputState();
+    const PointF canvas = position + m_score->pages().at(page)->pos();
+    m_score->startCmd(TranslatableString::untranslatable("Enter note"));
+    const Ret result = m_score->putNote(canvas, !addToChord, false);
+    m_score->endCmd(!result);
+    if (!result) {
+        m_score->setInputState(previous);
+    } else {
+        m_playbackEvents.reset();
+    }
+    ++m_paintRevision;
+    return result;
+}
+
+void ScoreSession::enterNote(int note, bool addToChord, size_t page)
+{
+    if (!m_score || m_score->readOnly() || (!m_score->noteEntryMode() && !startNoteInput(NoteEntryMethod::BY_NOTE_NAME, page))) {
+        return;
+    }
+    InputState& input = m_score->inputState();
+    NoteInputParams params;
+    if (!input.isValid() || !m_score->resolveNoteInputParams(note, addToChord, params)) {
+        return;
+    }
+    if (input.usingNoteEntryMethod(NoteEntryMethod::BY_DURATION) && !addToChord) {
+        NoteVal value;
+        if (const auto* drumset = input.drumset()) {
+            if (drumset->isValid(params.drumPitch)) {
+                value.pitch = params.drumPitch;
+                value.headGroup = drumset->noteHead(value.pitch);
+                input.setDrumNote(value.pitch);
+                input.setVoice(drumset->voice(value.pitch));
+            }
+        } else {
+            value = inputValue(*m_score, relStep(params.step, input.staff()->clef(input.tick())));
+        }
+        if (value.pitch >= 0) {
+            input.setNotes({ value });
+            input.setRest(false);
+        }
+        return;
+    }
+    edit(addToChord ? "Add note to chord" : "Enter note", [&] { m_score->cmdAddPitch(params, addToChord, false); });
+}
+
+void ScoreSession::enterRest(size_t page)
+{
+    if (!m_score || m_score->readOnly() || (!m_score->noteEntryMode() && !startNoteInput(NoteEntryMethod::BY_NOTE_NAME, page))) {
+        return;
+    }
+    InputState& input = m_score->inputState();
+    if (input.isValid()) {
+        if (input.usingNoteEntryMethod(NoteEntryMethod::BY_DURATION) || input.usingNoteEntryMethod(NoteEntryMethod::RHYTHM)) {
+            input.setRest(!input.rest());
+        } else {
+            m_score->cmdEnterRest(input.duration());
+            ++m_paintRevision;
+            m_playbackEvents.reset();
+        }
+    }
+}
+
+void ScoreSession::padNote(Pad pad)
+{
+    if (m_score && (!m_score->noteEntryMode() || m_score->inputState().isValid())) {
+        edit("Change note duration", [&] { m_score->padToggle(pad); });
+    }
+}
+
+void ScoreSession::applyAccidental(AccidentalType accidental)
+{
+    edit("Change accidental", [&] { m_score->toggleAccidental(accidental); });
+}
+
+void ScoreSession::applyArticulation(SymId symbol)
+{
+    if (!m_score || m_score->readOnly()) {
+        return;
+    }
+    if (m_score->noteEntryMode()) {
+        auto& input = m_score->inputState();
+        input.setArticulationIds(updateArticulations(input.articulationIds(), symbol, ArticulationsUpdateMode::Remove));
+    } else {
+        edit("Toggle articulation", [&] { m_score->toggleArticulation(symbol); });
+    }
+}
+
+void ScoreSession::changeVoice(size_t voice)
+{
+    if (!m_score || m_score->readOnly() || voice >= VOICES) {
+        return;
+    }
+    if (m_score->noteEntryMode()) {
+        m_score->inputState().setVoice(voice);
+    } else {
+        edit("Change voice", [&] { m_score->changeSelectedElementsVoice(voice); });
+    }
+}
+
+void ScoreSession::addTie()
+{
+    if (m_score && !m_score->readOnly() && (hasSelectedNote() || (m_score->noteEntryMode() && m_score->inputState().isValid()))) {
+        m_score->cmdAddTie();
+        ++m_paintRevision;
+        m_playbackEvents.reset();
+    }
+}
+
+void ScoreSession::addSlur()
+{
+    if (!m_score || m_score->readOnly()) {
+        return;
+    }
+    InputState& input = m_score->inputState();
+    if (input.noteEntryMode() && input.slur()) {
+        if (auto* segment = input.slur()->frontSegment()) {
+            segment->setSelected(false);
+        }
+        input.setSlur(nullptr);
+        ++m_paintRevision;
+        return;
+    }
+    ChordRest* first = m_score->selection().firstChordRest();
+    if (!first || !first->isChord() || toChord(first)->isTrillCueNote()) {
+        return;
+    }
+    edit("Add slur", [&] {
+        Slur* slur = first->slur(nullptr);
+        if (!slur || slur->slurDirection() != DirectionV::AUTO) {
+            slur = m_score->addSlur(first, nullptr, nullptr);
+        }
+        if (input.noteEntryMode()) {
+            input.setSlur(slur);
+        }
+    });
+}
+
+void ScoreSession::addTriplet()
+{
+    if (!m_score) {
+        return;
+    }
+    InputState& input = m_score->inputState();
+    if (input.noteEntryMode() && !input.isValid()) {
+        return;
+    }
+    edit("Add triplet", [&] {
+        ChordRest* chord = m_score->selection().firstChordRest();
+        if (input.noteEntryMode()) {
+            m_score->expandVoice();
+            chord = input.cr();
+        }
+        if (!chord) {
+            return;
+        }
+        const auto duration = input.noteEntryMode() ? input.ticks() : chord->ticks();
+        const int denominator = Tuplet::computeTupletDenominator(3, duration);
+        if (input.noteEntryMode()) {
+            m_score->changeCRlen(chord, input.duration());
+            chord = input.cr();
+        }
+        if (chord && denominator > 0) {
+            m_score->addTuplet(chord, Fraction(3, denominator), TupletNumberType::SHOW_NUMBER, TupletBracketType::AUTO_BRACKET);
+        }
+    });
+}
+
+void ScoreSession::flipSelection()
+{
+    if (hasSelection()) {
+        edit("Flip direction", [&] { m_score->cmdFlip(); });
+    }
+}
+
+void ScoreSession::deleteSelection()
+{
+    if (hasSelection()) {
+        edit("Delete", [&] { m_score->cmdDeleteSelection(); });
+    }
+}
+
+void ScoreSession::appendMeasure()
+{
+    edit("Append measure", [&] { m_score->insertMeasure(); });
+}
+
+void ScoreSession::toggleVisibility()
+{
+    if (hasSelection()) {
+        edit("Toggle visibility", [&] { m_score->cmdToggleVisible(); });
+    }
+}
+
+String ScoreSession::selectedItemName() const
+{
+    const EngravingItem* item = m_score ? m_score->selection().element() : nullptr;
+    return item ? item->translatedSubtypeUserName() : String();
+}
+
+void ScoreSession::applyClef(ClefType type)
+{
+    ChordRest* target = m_score ? m_score->selection().firstChordRest() : nullptr;
+    if (target) {
+        edit("Insert clef", [&] {
+            Clef* clef = Factory::createClef(target->segment(), false);
+            clef->setClefType(type);
+            m_score->cmdInsertClef(clef, target);
+        });
+    }
+}
+
+void ScoreSession::applyKeySignature(int fifths)
+{
+    ChordRest* target = m_score ? m_score->selection().firstChordRest() : nullptr;
+    if (!target || fifths < -7 || fifths > 7) {
+        return;
+    }
+    const auto tick = target->measure()->tick();
+    KeySigEvent key;
+    key.setConcertKey(static_cast<Key>(fifths));
+    edit("Add key signature", [&] {
+        for (Staff* staff : m_score->staves()) {
+            m_score->undoChangeKeySig(staff, tick, key);
+        }
+    });
+}
+
+void ScoreSession::applyTimeSignature(int numerator, int denominator)
+{
+    ChordRest* target = m_score ? m_score->selection().firstChordRest() : nullptr;
+    if (!target || numerator <= 0 || denominator <= 0) {
+        return;
+    }
+    edit("Add time signature", [&] {
+        TimeSig* time = Factory::createTimeSig(target->segment(), false);
+        time->setSig(Fraction(numerator, denominator));
+        m_score->cmdAddTimeSig(target->measure(), target->staffIdx(), time, false);
+    });
+}
+
+void ScoreSession::applyDynamic(DynamicType type)
+{
+    ChordRest* target = m_score ? m_score->selection().firstChordRest() : nullptr;
+    if (target) {
+        edit("Add dynamic", [&] {
+            Dynamic* dynamic = Factory::createDynamic(target->segment(), false);
+            dynamic->setDynamicType(type);
+            EditData drop;
+            drop.dropElement = dynamic;
+            target->drop(drop);
+        });
+    }
+}
+
+}

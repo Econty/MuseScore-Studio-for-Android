@@ -39,6 +39,8 @@ using FBBox = RectX<f26dot6_t>;
 struct GlyphPos {
     glyph_idx_t idx = 0;
     f26dot6_t x_advance = 0.;
+    f26dot6_t xOffset = 0;
+    f26dot6_t yOffset = 0;
 };
 
 class IFontFace
@@ -65,6 +67,10 @@ public:
 
     virtual FBBox glyphBbox(glyph_idx_t idx) const = 0;
     virtual f26dot6_t glyphAdvance(glyph_idx_t idx) const = 0;
+
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+    virtual GlyphBitmap glyphBitmap(glyph_idx_t idx) const = 0;
+#endif
 
 #ifndef MUSE_MODULE_DRAW_USE_QTTEXTDRAW
     virtual const msdfgen::Shape& glyphShape(glyph_idx_t idx) const = 0;

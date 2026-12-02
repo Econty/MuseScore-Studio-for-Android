@@ -2526,18 +2526,25 @@ extern int vorbis_decode_memory(const unsigned char *mem, unsigned int len, shor
 
 static int fluid_sffile_read_vorbis(SFData *sf, unsigned int start_byte, unsigned int end_byte, short **data)
 {
-    FILE* f = sf->sffd;
+    if(end_byte <= start_byte || sf->fcbs->fseek(sf->sffd, sf->samplepos + start_byte, SEEK_SET) == FLUID_FAILED)
+    {
+        return -1;
+    }
 
-    fseek(f, sf->samplepos + start_byte, SEEK_SET);
-    size_t size = end_byte - start_byte;
-    uint8_t* mem = (uint8_t*)malloc(size);
-    fread(mem, 1, size, f);
-    fseek(f, sf->samplepos + start_byte, SEEK_SET);
+    unsigned int size = end_byte - start_byte;
+    uint8_t *mem = malloc(size);
+    if(mem == NULL)
+    {
+        return -1;
+    }
 
-    int sampleSize = vorbis_decode_memory(mem, size, data, NULL, NULL);
+    int sample_count = -1;
+    if(sf->fcbs->fread(mem, size, sf->sffd) == FLUID_OK)
+    {
+        sample_count = vorbis_decode_memory(mem, size, data, NULL, NULL);
+    }
     free(mem);
-
-    return sampleSize;
+    return sample_count;
 }
 
 #else

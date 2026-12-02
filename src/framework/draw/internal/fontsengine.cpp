@@ -463,6 +463,44 @@ std::vector<GlyphImage> FontsEngine::render(const Font& f, const std::u32string&
     return images;
 }
 
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+std::vector<GlyphBitmap> FontsEngine::renderBitmaps(const Font& f, const std::u32string& text) const
+{
+    const RequireFace* required = fontFace(f);
+    if (!required || !required->face) {
+        return {};
+    }
+
+    std::vector<GlyphBitmap> images;
+    const double scale = required->pixelScale();
+    double baseline = 0;
+    for (const TextBlock& line : splitTextByLines(text)) {
+        double advance = 0;
+        for (const TextBlock& block : splitTextByFontFaces(required, line)) {
+            const IFontFace* face = required->face;
+            if (!face->glyphIndex(*block.text)) {
+                const IFontFace* substitute = findSubtitutionFont(*block.text, required->subtitutionFaces);
+                if (substitute) {
+                    face = substitute;
+                }
+            }
+            for (const GlyphPos& glyph : face->glyphs(block.text, block.lenght)) {
+                auto bitmap = face->glyphBitmap(glyph.idx);
+                if (!bitmap.alpha.empty()) {
+                    bitmap.rect = bitmap.rect.scaled(SizeF(scale, scale));
+                    bitmap.rect.translate(advance + from_f26d6(glyph.xOffset) * scale,
+                                          baseline - from_f26d6(glyph.yOffset) * scale);
+                    images.push_back(std::move(bitmap));
+                }
+                advance += from_f26d6(glyph.x_advance) * scale;
+            }
+        }
+        baseline += lineSpacing(f);
+    }
+    return images;
+}
+#endif
+
 void FontsEngine::setFontFaceFactory(const FontFaceFactory& f)
 {
     m_fontFaceFactory = f;

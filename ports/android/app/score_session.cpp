@@ -1,0 +1,413 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "score_session.h"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <sstream>
+#include <unordered_map>
+
+#include "draw/drawmodule.h"
+#include "draw/internal/ifontsdatabase.h"
+#include "draw/painter.h"
+#include "engraving/compat/midi/compatmidirender.h"
+#include "engraving/compat/mscxcompat.h"
+#include "engraving/compat/scoreaccess.h"
+#include "engraving/dom/instrument.h"
+#include "engraving/dom/instrtemplate.h"
+#include "engraving/dom/masterscore.h"
+#include "engraving/dom/mscore.h"
+#include "engraving/dom/page.h"
+#include "engraving/dom/part.h"
+#include "engraving/engravingmodule.h"
+#include "engraving/engravingerrors.h"
+#include "engraving/infrastructure/localfileinfoprovider.h"
+#include "engraving/infrastructure/mscreader.h"
+#include "engraving/editing/editdata.h"
+#include "engraving/editing/undo.h"
+#include "engraving/rw/mscsaver.h"
+#include "engraving/rendering/iscorerenderer.h"
+#include "global/io/buffer.h"
+#include "global/io/internal/memfilesystem.h"
+#include "global/modularity/ioc.h"
+#include "importexport/musicxml/internal/export/exportmusicxml.h"
+#include "importexport/musicxml/internal/import/importmusicxml.h"
+
+#include "engraving_configuration.h"
+#include "musicxml_configuration.h"
+
+namespace muse::android {
+namespace {
+using namespace mu::engraving;
+constexpr auto demoPath = ":/examples/Amazing Grace.mscz";
+
+class AndroidApplication final : public IApplication
+{
+public:
+    String name() const override { return u"MuseScore Studio Android"; }
+    String title() const override { return name(); }
+    bool unstable() const override { return true; }
+    Version version() const override { return Version("4.7.7"); }
+    Version fullVersion() const override { return version(); }
+    String build() const override { return {}; }
+    String revision() const override { return u"b750c43"; }
+    RunMode runMode() const override { return RunMode::GuiApp; }
+    bool noGui() const override { return false; }
+    void setup() override {}
+    void finish() override {}
+    void restart() override {}
+    modularity::ContextPtr setupNewContext() override { return nullptr; }
+    int contextCount() const override { return 1; }
+    std::vector<modularity::ContextPtr> contexts() const override { return { nullptr }; }
+    const modularity::ContextPtr iocContext() const override { return nullptr; }
+    modularity::ModulesIoC* ioc() const override { return modularity::globalIoc(); }
+    void processEvents() override {}
+};
+
+struct EngravingRuntime {
+    draw::DrawModule draw;
+    EngravingModule engraving;
+    std::shared_ptr<io::MemFileSystem> files;
+
+    ~EngravingRuntime()
+    {
+        if (files) {
+            engraving.onDestroy();
+        }
+    }
+};
+
+EngravingRuntime& runtime()
+{
+    static EngravingRuntime instance;
+    return instance;
+}
+}
+
+Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPath)
+{
+    auto& engine = runtime();
+    if (engine.files) {
+        return make_ok();
+    }
+    const ByteArray manifest = readAsset("engraving-assets.txt");
+    if (manifest.empty()) {
+        return make_ret(Ret::Code::UnknownError, "Unable to read the engraving assets index");
+    }
+
+    auto files = std::make_shared<io::MemFileSystem>();
+    std::istringstream paths(std::string(reinterpret_cast<const char*>(manifest.constData()), manifest.size()));
+    for (std::string path; std::getline(paths, path);) {
+        const ByteArray contents = readAsset(path);
+        if (contents.empty()) {
+            return make_ret(Ret::Code::UnknownError, "Missing engraving asset " + path);
+        }
+        files->writeFile(":/" + path, contents);
+    }
+
+    auto ioc = modularity::globalIoc();
+    ioc->registerExport<IApplication>("android", new AndroidApplication());
+    ioc->registerExport<io::IFileSystem>("android", files);
+    ioc->registerExport<mu::iex::musicxml::IMusicXmlConfiguration>("android", new MusicXmlConfiguration());
+    ioc->registerExport<IEngravingConfiguration>("android", std::make_shared<EngravingConfiguration>(dataPath));
+    engine.files = files;
+    engine.draw.registerExports();
+    engine.engraving.registerExports();
+    engine.draw.onInit(IApplication::RunMode::GuiApp);
+    auto fonts = ioc->resolve<draw::IFontsDatabase>("android");
+    fonts->addFont(draw::FontDataKey(u"MusescoreIcon"), ":/fonts/MusescoreIcon.ttf");
+    fonts->setDefaultFont(draw::Font::Type::Icon, draw::FontDataKey(u"MusescoreIcon"));
+    engine.engraving.onInit(IApplication::RunMode::GuiApp);
+    loadInstrumentTemplates(":/engraving/instruments/instruments.xml");
+    return make_ok();
+}
+
+ScoreSession::ScoreSession() = default;
+ScoreSession::~ScoreSession() = default;
+
+Ret ScoreSession::openScore(const std::string& name, const ByteArray& contents)
+{
+    if (!runtime().files || contents.empty()) {
+        return make_ret(Ret::Code::UnknownError, "The score file is empty or unavailable");
+    }
+    const std::string path = "/scores/" + name;
+    runtime().files->writeFile(path, contents);
+    const Ret result = open(path);
+    runtime().files->remove(path);
+    return result;
+}
+
+Ret ScoreSession::openExample()
+{
+    return open(demoPath);
+}
+
+Ret ScoreSession::newScore(ScoreTemplate scoreTemplate)
+{
+    const char* path = scoreTemplate == ScoreTemplate::Piano ? ":/templates/Piano.mscz" : ":/templates/Treble Clef.mscz";
+    const Ret result = open(path);
+    if (result) {
+        m_score->setMetaTag(u"workTitle", u"Untitled score");
+        markSaved();
+    }
+    return result;
+}
+
+Ret ScoreSession::open(const std::string& path)
+{
+    if (!runtime().files) {
+        return make_ret(Ret::Code::UnknownError, "Engraving has not been initialized");
+    }
+    std::unique_ptr<MasterScore> score(compat::ScoreAccess::createMasterScoreWithBaseStyle(nullptr));
+    const auto suffix = io::suffix(path);
+    Ret result;
+    if (suffix == "musicxml" || suffix == "xml" || suffix == "mxl") {
+        score->setFileInfoProvider(std::make_shared<LocalFileInfoProvider>(path));
+        const String file = String::fromStdString(path);
+        const Err status = suffix == "mxl" ? mu::iex::musicxml::importCompressedMusicXml(score.get(), file, false)
+                           : mu::iex::musicxml::importMusicXml(score.get(), file, false);
+        result = make_ret(status, io::path_t(path));
+    } else {
+        result = compat::loadMsczOrMscx(score.get(), path);
+    }
+    if (!result) {
+        return result;
+    }
+    for (Score* part : score->scoreList()) {
+        part->doLayout();
+    }
+    score->setPlaylistDirty();
+    m_score = std::move(score);
+    m_playbackEvents.reset();
+    ++m_paintRevision;
+    markSaved(suffix == "mscz" ? runtime().files->readFile(path).val : ByteArray());
+    return make_ok();
+}
+
+size_t ScoreSession::pageCount() const
+{
+    return m_score ? m_score->pages().size() : 0;
+}
+
+SizeF ScoreSession::pageSize(size_t index) const
+{
+    return index < pageCount() ? m_score->pages().at(index)->ldata()->bbox().size() : SizeF();
+}
+
+String ScoreSession::title() const
+{
+    if (!m_score) {
+        return {};
+    }
+    const String title = m_score->metaTag(u"workTitle");
+    return title.empty() ? m_score->fileInfo()->displayName() : title;
+}
+
+String ScoreSession::composer() const
+{
+    return m_score ? m_score->metaTag(u"composer") : String();
+}
+
+void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& visible) const
+{
+    if (index >= pageCount()) {
+        return;
+    }
+    using Renderer = rendering::IScoreRenderer;
+    auto renderer = modularity::globalIoc()->resolve<Renderer>("android");
+    Renderer::ScorePaintOptions options;
+    options.isSetViewport = false;
+    options.fromPage = static_cast<int>(index);
+    options.toPage = options.fromPage;
+    if (visible.isValid()) {
+        options.frameRect = visible.translated(m_score->pages().at(index)->pos());
+    }
+    renderer->paintScore(&painter, m_score.get(), options);
+}
+
+std::vector<NoteEvent> ScoreSession::noteEvents() const
+{
+    std::vector<NoteEvent> notes;
+    if (const auto playback = playbackEvents()) {
+        for (const auto& event : playback->events) {
+            if (event.type == PlaybackEvent::Type::Note) {
+                notes.push_back({ event.seconds, event.channel, event.dataA, event.dataB });
+            }
+        }
+    }
+    return notes;
+}
+
+std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
+{
+    if (m_playbackEvents || !m_score) {
+        return m_playbackEvents;
+    }
+    m_score->rebuildMidiMapping();
+    m_score->updateChannel();
+    EventsHolder musicalEvents;
+    CompatMidiRender::renderScore(m_score.get(), musicalEvents, {}, true);
+
+    auto playback = std::make_shared<ScorePlayback>();
+    const auto& midiMapping = m_score->midiMapping();
+    playback->channels.resize(std::max(musicalEvents.size(), midiMapping.size()));
+    std::unordered_map<const Part*, size_t> tracks;
+    for (size_t channel = 0; channel < playback->channels.size(); ++channel) {
+        const Part* part = nullptr;
+        if (channel < midiMapping.size()) {
+            const auto& mapping = midiMapping[channel];
+            part = mapping.part();
+            if (const auto* instrument = mapping.articulation()) {
+                playback->channels[channel] = { instrument->bank(), instrument->program(), instrument->volume(),
+                                                instrument->pan(), instrument->reverb(), instrument->chorus() };
+            }
+        }
+        const auto [track, inserted] = tracks.try_emplace(part, playback->trackNames.size());
+        if (inserted) {
+            const String name = part ? part->partName() : String();
+            playback->trackNames.push_back(name.empty() ? "Instrument" : name.toStdString());
+        }
+        playback->channels[channel].track = track->second;
+    }
+
+    using Type = PlaybackEvent::Type;
+    for (size_t channel = 0; channel < musicalEvents.size(); ++channel) {
+        for (const auto& [tick, event] : musicalEvents[channel]) {
+            if (event.discard() || event.isMuted()) {
+                continue;
+            }
+            const double seconds = m_score->utick2utime(tick);
+            if (!std::isfinite(seconds) || seconds < 0.) {
+                continue;
+            }
+            switch (event.type()) {
+            case ME_NOTEON:
+            case ME_NOTEOFF:
+                playback->events.push_back({ seconds, channel, Type::Note, event.pitch(), event.type() == ME_NOTEOFF ? 0 : event.velo() });
+                break;
+            case ME_CONTROLLER:
+                if (event.controller() == CTRL_PROGRAM) {
+                    playback->events.push_back({ seconds, channel, Type::Program, event.value() });
+                } else if (event.controller() < 128) {
+                    playback->events.push_back({ seconds, channel, Type::Control, event.controller(), event.value() });
+                }
+                break;
+            case ME_PITCHBEND:
+                playback->events.push_back({ seconds, channel, Type::PitchBend, event.dataA() | (event.dataB() << 7) });
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    std::stable_sort(playback->events.begin(), playback->events.end(), [](const auto& lhs, const auto& rhs) {
+        return lhs.seconds < rhs.seconds;
+    });
+    m_playbackEvents = std::move(playback);
+    return m_playbackEvents;
+}
+
+bool ScoreSession::selectItem(size_t page, const PointF& position, double radius, bool notesOnly)
+{
+    if (page >= pageCount()) {
+        return false;
+    }
+    const RectF area(position.x() - radius, position.y() - radius, 2. * radius, 2. * radius);
+    EngravingItem* nearest = nullptr;
+    double nearestDistance = std::numeric_limits<double>::infinity();
+    for (EngravingItem* item : m_score->pages().at(page)->items(area)) {
+        if (item->visible() && item->selectable() && (!notesOnly || item->isNote())) {
+            const double distance = item->pageBoundingRect().distanceTo(position);
+            if (distance < nearestDistance) {
+                nearest = item;
+                nearestDistance = distance;
+            }
+        }
+    }
+    m_score->select(nearest, SelectType::SINGLE);
+    ++m_paintRevision;
+    return nearest != nullptr;
+}
+
+bool ScoreSession::hasSelectedNote() const
+{
+    return m_score && !m_score->selection().uniqueNotes().empty();
+}
+
+void ScoreSession::transposeSelectedNote(bool up)
+{
+    if (hasSelectedNote() && !m_score->readOnly()) {
+        m_score->startCmd(TranslatableString::untranslatable("Change note pitch"));
+        m_score->upDown(up, UpDownMode::CHROMATIC);
+        m_score->endCmd();
+        ++m_paintRevision;
+        m_playbackEvents.reset();
+    }
+}
+
+void ScoreSession::undoRedo(bool undo)
+{
+    if (m_score && (undo ? m_score->undoStack()->canUndo() : m_score->undoStack()->canRedo())) {
+        EditData edit;
+        m_score->undoRedo(undo, &edit);
+        ++m_paintRevision;
+        m_playbackEvents.reset();
+    }
+}
+
+ByteArray ScoreSession::saveScore() const
+{
+    if (!m_score) {
+        return {};
+    }
+    if (!m_savedArchive.empty() && !hasUnsavedChanges()) {
+        return m_savedArchive;
+    }
+    ByteArray bytes;
+    io::Buffer output(&bytes);
+    MscWriter::Params params;
+    params.device = &output;
+    params.mainFileName = u"score.mscx";
+    MscWriter writer(params);
+    if (!writer.open() || !MscSaver(nullptr).writeMscz(m_score.get(), writer, false)) {
+        return {};
+    }
+    if (!m_savedArchive.empty()) {
+        ByteArray previousArchive = m_savedArchive;
+        io::Buffer original(&previousArchive);
+        MscReader::Params previous;
+        previous.device = &original;
+        MscReader reader(previous);
+        if (reader.open()) {
+            auto copySettings = [&](const io::path_t& prefix) {
+                const auto audio = reader.readAudioSettingsJsonFile(prefix);
+                if (!audio.empty()) {
+                    writer.writeAudioSettingsJsonFile(audio, prefix);
+                }
+                const auto view = reader.readViewSettingsJsonFile(prefix);
+                if (!view.empty()) {
+                    writer.writeViewSettingsJsonFile(view, prefix);
+                }
+            };
+            copySettings("");
+            for (const String& part : reader.excerptFileNames()) {
+                copySettings(u"Excerpts/" + part + u"/");
+            }
+        }
+    }
+    writer.close();
+    return writer.hasError() ? ByteArray() : bytes;
+}
+
+ByteArray ScoreSession::exportMusicXml() const
+{
+    ByteArray bytes;
+    io::Buffer output(&bytes);
+    if (!m_score || !output.open(io::IODevice::WriteOnly) || !mu::iex::musicxml::saveXml(m_score.get(), &output)) {
+        return {};
+    }
+    output.close();
+    return bytes;
+}
+
+}

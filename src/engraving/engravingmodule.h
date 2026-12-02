@@ -27,7 +27,7 @@
 #include "modularity/imodulesetup.h"
 
 namespace mu::engraving {
-class EngravingConfiguration;
+class IEngravingConfiguration;
 class EngravingFontsProvider;
 class EngravingModule : public muse::modularity::IModuleSetup
 {
@@ -44,7 +44,7 @@ public:
 
 private:
 
-    std::shared_ptr<EngravingConfiguration> m_configuration;
+    std::shared_ptr<IEngravingConfiguration> m_configuration;
     std::shared_ptr<EngravingFontsProvider> m_engravingfonts;
 };
 }

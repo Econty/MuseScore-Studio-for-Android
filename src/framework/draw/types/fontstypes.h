@@ -32,7 +32,12 @@
 namespace muse::draw {
 using glyph_idx_t = uint32_t;
 
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+// Engraving positions are expressed in 1200-DPI score coordinates.
+static constexpr double DPI_F = 1200.0 / 72.0;
+#else
 static constexpr double DPI_F = 5.0;
+#endif
 static constexpr double DPI = 72.0 * DPI_F;
 
 struct FontDataKey {
@@ -142,6 +147,15 @@ struct GlyphImage {
 
     bool isNull() const { return rect.isNull(); }
 };
+
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+struct GlyphBitmap {
+    RectF rect;
+    ByteArray alpha;
+    unsigned int width = 0;
+    unsigned int height = 0;
+};
+#endif
 
 struct FontParams {
     std::string name;

@@ -230,7 +230,7 @@ Err importMusicXml(MasterScore* score, const String& name, bool forceMode)
     }
 
     if (!xmlFile.open(io::IODevice::ReadOnly)) {
-        LOGE() << "could not open MusicXML file: " << name;
+        LOGE() << "could not open MusicXML file: " << name.toStdString();
         return Err::FileOpenError;
     }
 

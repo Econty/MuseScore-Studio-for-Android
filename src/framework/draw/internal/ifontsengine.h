@@ -53,5 +53,8 @@ public:
 
     // Draw
     virtual std::vector<GlyphImage> render(const Font& f, const std::u32string& text) const = 0;
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+    virtual std::vector<GlyphBitmap> renderBitmaps(const Font& f, const std::u32string& text) const = 0;
+#endif
 };
 }

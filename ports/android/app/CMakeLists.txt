@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+add_library(android_score STATIC
+    score_session.cpp
+    score_editor.cpp
+    "${MU_ROOT}/src/framework/global/io/internal/memfilesystem.cpp")
+target_include_directories(android_score PUBLIC
+    "${MU_ROOT}"
+    "${MU_ROOT}/src"
+    "${MU_ROOT}/src/framework"
+    "${MU_ROOT}/src/framework/global"
+    "${MU_ROOT}/src/framework/draw"
+    "${PROJECT_BINARY_DIR}")
+target_link_libraries(android_score PUBLIC engraving muse::draw muse::global PRIVATE iex_musicxml)
+
+set(audio_dir "${MU_ROOT}/src/framework/audio")
+add_subdirectory("${audio_dir}/thirdparty/fluidsynth" fluidsynth)
+add_library(android_soundfont STATIC soundfont_synth.cpp "${audio_dir}/engine/internal/codecs/vorbisdecoder.cpp")
+target_include_directories(android_soundfont PRIVATE "${audio_dir}")
+target_link_libraries(android_soundfont PUBLIC fluidsynth)
+
+if(ANDROID)
+    include(android_app.cmake)
+else()
+    add_executable(android_score_smoke smoke.cpp)
+    target_link_libraries(android_score_smoke PRIVATE android_score)
+endif()

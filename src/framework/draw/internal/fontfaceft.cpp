@@ -21,6 +21,7 @@
  */
 #include "fontfaceft.h"
 
+#include <cstring>
 #include <unordered_map>
 
 #include <ft2build.h>
@@ -94,6 +95,9 @@ struct muse::draw::FData
     std::unordered_map<glyph_idx_t, GlyphMetrics> glyphsMetrics;
     std::unordered_map<glyph_idx_t, SymbolMetrics> symbolMetrics;
     FT_Size_Metrics metrics;
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+    std::unordered_map<glyph_idx_t, GlyphBitmap> bitmaps;
+#endif
 };
 
 FontFaceFT::FontFaceFT()
@@ -205,7 +209,8 @@ std::vector<GlyphPos> FontFaceFT::glyphs(const char32_t* text, int text_length) 
         hb_glyph_position_t* pos = hb_buffer_get_glyph_positions(hb_buffer, NULL);
 
         for (unsigned int i = 0; i < len; i++) {
-            result.push_back({ info[i].codepoint, static_cast<f26dot6_t>(pos[i].x_advance) });
+            result.push_back({ info[i].codepoint, static_cast<f26dot6_t>(pos[i].x_advance),
+                               static_cast<f26dot6_t>(pos[i].x_offset), static_cast<f26dot6_t>(pos[i].y_offset) });
         }
 
         hb_buffer_destroy(hb_buffer);
@@ -302,6 +307,35 @@ f26dot6_t FontFaceFT::glyphAdvance(glyph_idx_t idx) const
         return gm->linearAdvance;
     }
 }
+
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+GlyphBitmap FontFaceFT::glyphBitmap(glyph_idx_t idx) const
+{
+    const auto found = m_data->bitmaps.find(idx);
+    if (found != m_data->bitmaps.end()) {
+        return found->second;
+    }
+
+    GlyphBitmap glyph;
+    if (FT_Load_Glyph(m_data->face, idx, FT_LOAD_RENDER | FT_LOAD_NO_BITMAP) == 0) {
+        const FT_GlyphSlot slot = m_data->face->glyph;
+        const FT_Bitmap& bitmap = slot->bitmap;
+        if (bitmap.width && bitmap.rows && bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
+            glyph.width = bitmap.width;
+            glyph.height = bitmap.rows;
+            glyph.rect = RectF(slot->bitmap_left, -slot->bitmap_top, glyph.width, glyph.height);
+            glyph.alpha.resize(static_cast<size_t>(glyph.width) * glyph.height);
+            auto* raster = glyph.alpha.data();
+            for (unsigned int row = 0; row < glyph.height; ++row) {
+                const auto* source = bitmap.buffer + static_cast<ptrdiff_t>(row) * bitmap.pitch;
+                std::memcpy(raster + static_cast<size_t>(row) * glyph.width, source, glyph.width);
+            }
+        }
+    }
+    m_data->bitmaps.emplace(idx, glyph);
+    return glyph;
+}
+#endif
 
 #ifndef MUSE_MODULE_DRAW_USE_QTTEXTDRAW
 const msdfgen::Shape& FontFaceFT::glyphShape(glyph_idx_t idx) const

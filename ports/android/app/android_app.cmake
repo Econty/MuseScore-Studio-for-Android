@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+set(LIBTYPE STATIC)
+set(ALSOFT_UTILS OFF CACHE BOOL "" FORCE)
+set(ALSOFT_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(ALSOFT_INSTALL OFF CACHE BOOL "" FORCE)
+set(ALSOFT_UPDATE_BUILD_VERSION OFF CACHE BOOL "" FORCE)
+set(ALSOFT_BACKEND_OBOE OFF CACHE BOOL "" FORCE)
+set(ALSOFT_REQUIRE_OPENSL ON CACHE BOOL "" FORCE)
+FetchContent_Declare(openal_soft
+    URL https://codeload.github.com/kcat/openal-soft/tar.gz/refs/tags/1.24.3
+    URL_HASH SHA256=7e1fecdeb45e7f78722b776c5cf30bd33934b961d7fd2a11e0494e064cc631ce)
+FetchContent_MakeAvailable(openal_soft)
+
+add_library(musescore_android SHARED native_activity.cpp editor_controls.cpp score_page_cache.cpp gles_painter.cpp openal_playback.cpp)
+target_link_libraries(musescore_android PRIVATE android_score android_soundfont OpenAL::OpenAL android log EGL GLESv2 jnigraphics)
+target_link_options(musescore_android PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL)
+set_target_properties(musescore_android PROPERTIES CXX_VISIBILITY_PRESET hidden)

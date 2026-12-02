@@ -23,8 +23,10 @@
 
 #include <cstring>
 
+#ifndef NO_QT_SUPPORT
 #include <QFile>
 #include <QFileInfo>
+#endif
 
 #include "global/containers.h"
 #include "global/stringutils.h"
@@ -33,20 +35,32 @@
 
 using namespace muse::io;
 
-//! NOTE Very simple implementation without directory support
+//! NOTE Directories are inferred from file paths when no resource system is available.
 
 static bool isRC(const muse::io::path_t& path)
 {
+#ifndef NO_QT_SUPPORT
     return muse::strings::startsWith(path.toStdString(), ":/");
+#else
+    UNUSED(path);
+    return false;
+#endif
 }
 
 muse::Ret MemFileSystem::exists(const muse::io::path_t& path) const
 {
+#ifndef NO_QT_SUPPORT
     if (isRC(path)) {
         return QFile::exists(path.toQString());
-    } else {
-        return muse::contains(m_files, path);
     }
+#else
+    const auto directory = path.toStdString() + "/";
+    const auto descendant = m_files.lower_bound(directory);
+    if (descendant != m_files.end() && muse::strings::startsWith(descendant->first.toStdString(), directory)) {
+        return muse::make_ok();
+    }
+#endif
+    return muse::contains(m_files, path);
 }
 
 muse::Ret MemFileSystem::remove(const muse::io::path_t& path, bool onlyIfEmpty)
@@ -134,12 +148,17 @@ muse::RetVal<uint64_t> MemFileSystem::fileSize(const muse::io::path_t& path) con
         return rv;
     }
 
+#ifndef NO_QT_SUPPORT
     if (isRC(path)) {
         QFileInfo fi(path.toQString());
         return muse::RetVal<uint64_t>::make_ok(fi.size());
-    } else {
-        return muse::RetVal<uint64_t>::make_ok(m_files.at(path).size());
     }
+#endif
+    const auto file = m_files.find(path);
+    if (file == m_files.end()) {
+        return muse::make_ret(muse::Ret::Code::UnknownError);
+    }
+    return muse::RetVal<uint64_t>::make_ok(file->second.size());
 }
 
 muse::RetVal<muse::io::paths_t> MemFileSystem::scanFiles(const muse::io::path_t& /*rootDir*/, const std::vector<std::string>& /*filters*/,
@@ -174,16 +193,21 @@ muse::Ret MemFileSystem::readFile(const muse::io::path_t& path, muse::ByteArray&
         return ret;
     }
 
+#ifndef NO_QT_SUPPORT
     if (isRC(path)) {
         QFile file(path.toQString());
         file.open(QIODevice::ReadOnly);
         qint64 size = file.size();
         data.resize(static_cast<size_t>(size));
         file.read(reinterpret_cast<char*>(data.data()), size);
-    } else {
-        data = m_files.at(path);
+        return muse::make_ok();
     }
-
+#endif
+    const auto file = m_files.find(path);
+    if (file == m_files.end()) {
+        return muse::make_ret(muse::Ret::Code::UnknownError);
+    }
+    data = file->second;
     return muse::make_ok();
 }
 
