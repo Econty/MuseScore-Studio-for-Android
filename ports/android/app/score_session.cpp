@@ -277,6 +277,31 @@ SizeF ScoreSession::pageSize(size_t index) const
     return index < pageCount() ? m_score->pages().at(index)->ldata()->bbox().size() : SizeF();
 }
 
+SizeF ScoreSession::paperSize() const
+{
+    if (!m_score) {
+        return {};
+    }
+    const auto& style = m_score->style();
+    return SizeF(style.styleD(Sid::pageWidth) * DPI, style.styleD(Sid::pageHeight) * DPI);
+}
+
+LayoutMode ScoreSession::layoutMode() const
+{
+    return m_score ? m_score->layoutMode() : LayoutMode::PAGE;
+}
+
+bool ScoreSession::setLayoutMode(LayoutMode mode)
+{
+    if (!m_score || m_score->layoutMode() == mode) {
+        return false;
+    }
+    m_score->setLayoutMode(mode);
+    m_score->doLayout();
+    ++m_paintRevision;
+    return true;
+}
+
 String ScoreSession::title() const
 {
     if (!m_masterScore) {
@@ -497,6 +522,33 @@ ByteArray ScoreSession::saveScore() const
     return writer.hasError() ? ByteArray() : bytes;
 }
 
+namespace {
+// MusicXML and MEI contain page and system layout data.
+class ScopedPageLayout
+{
+public:
+    explicit ScopedPageLayout(Score& score) : m_score(score), m_mode(score.layoutMode())
+    {
+        if (m_mode != LayoutMode::PAGE) {
+            m_score.setLayoutMode(LayoutMode::PAGE);
+            m_score.doLayout();
+        }
+    }
+
+    ~ScopedPageLayout()
+    {
+        if (m_mode != LayoutMode::PAGE) {
+            m_score.setLayoutMode(m_mode);
+            m_score.doLayout();
+        }
+    }
+
+private:
+    Score& m_score;
+    LayoutMode m_mode;
+};
+}
+
 ByteArray ScoreSession::exportMusicXml(bool compressed) const
 {
     ByteArray bytes;
@@ -504,6 +556,7 @@ ByteArray ScoreSession::exportMusicXml(bool compressed) const
     if (!m_score || !output.open(io::IODevice::WriteOnly)) {
         return {};
     }
+    const ScopedPageLayout pageLayout(*m_score);
     const bool saved = compressed ? mu::iex::musicxml::saveMxl(m_score, &output) : mu::iex::musicxml::saveXml(m_score, &output);
     if (!saved) {
         return {};
@@ -517,6 +570,7 @@ ByteArray ScoreSession::exportMei() const
     if (!m_score) {
         return {};
     }
+    const ScopedPageLayout pageLayout(*m_score);
     mu::iex::mei::MeiExporter exporter(m_score);
     std::string data;
     return exporter.write(data) ? ByteArray(reinterpret_cast<const uint8_t*>(data.data()), data.size()) : ByteArray();

@@ -468,6 +468,42 @@ void ScoreSession::appendMeasure()
     edit("Append measure", [&] { m_score->insertMeasure(ElementType::MEASURE); });
 }
 
+bool ScoreSession::canResetMeasureStretch() const
+{
+    return m_score && !m_score->readOnly() && layoutMode() != LayoutMode::FLOAT;
+}
+
+bool ScoreSession::canStretchMeasure() const
+{
+    if (!canResetMeasureStretch()) {
+        return false;
+    }
+    const auto& selection = m_score->selection();
+    const auto* item = selection.element();
+    return selection.isRange() || (item && item->findMeasure());
+}
+
+void ScoreSession::changeMeasureStretch(int steps)
+{
+    if (steps == 0 ? !canResetMeasureStretch() : !canStretchMeasure()) {
+        return;
+    }
+    constexpr double stretchStep = 0.1;
+    const auto& selection = m_score->selection();
+    auto* item = selection.element();
+    const auto label = steps == 0 ? "Reset layout stretch" : steps > 0 ? "Increase layout stretch" : "Decrease layout stretch";
+    edit(label, [&] {
+        if (auto* measure = item ? item->findMeasure() : nullptr) {
+            const double stretch = steps == 0 ? 1.0 : std::max(0., measure->userStretch() + steps * stretchStep);
+            measure->undoChangeProperty(Pid::USER_STRETCH, stretch);
+        } else if (steps == 0) {
+            m_score->resetUserStretch();
+        } else {
+            m_score->cmdAddStretch(steps * stretchStep);
+        }
+    });
+}
+
 void ScoreSession::toggleVisibility()
 {
     if (hasSelection()) {

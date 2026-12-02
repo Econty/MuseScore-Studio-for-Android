@@ -336,6 +336,82 @@ static bool testPlaybackCursorAndExchange()
     return true;
 }
 
+static bool testScoreLayoutModes()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    ScoreSession score;
+    if (!score.openExample() || score.measureCount() == 0) {
+        return false;
+    }
+    score.setLayoutMode(LayoutMode::PAGE);
+    const SizeF paper = score.paperSize();
+    const size_t pages = score.pageCount();
+    const size_t measures = score.measureCount();
+    const auto playback = score.playbackEvents();
+    constexpr LayoutMode modes[] {
+        LayoutMode::LINE, LayoutMode::SYSTEM, LayoutMode::HORIZONTAL_FIXED, LayoutMode::FLOAT, LayoutMode::PAGE
+    };
+    for (const auto mode : modes) {
+        const uint64_t revision = score.paintRevision();
+        if (!score.setLayoutMode(mode) || score.layoutMode() != mode || score.paintRevision() == revision
+            || score.hasUnsavedChanges() || score.measureCount() != measures || score.playbackEvents() != playback
+            || score.setLayoutMode(mode)) {
+            std::cerr << "Layout switch did not preserve score content and invalidate painting\n";
+            return false;
+        }
+        if (score.paperSize() != paper ||
+            ((mode == LayoutMode::LINE || mode == LayoutMode::HORIZONTAL_FIXED) &&
+             (score.pageCount() != 1 || score.pageSize(0).width() <= paper.width())) ||
+            (mode == LayoutMode::SYSTEM && score.pageCount() != 1) ||
+            (mode == LayoutMode::PAGE && score.pageCount() != pages)) {
+            std::cerr << "Unexpected score geometry after changing layout mode\n";
+            return false;
+        }
+        const auto first = score.measureLocation(0);
+        const auto last = score.measureLocation(measures - 1);
+        const auto cursor = score.playbackCursor(.25);
+        if (!first || !last || score.measureLocation(measures) || !cursor || !cursor->rect.isValid()
+            || first->page >= score.pageCount() || last->page >= score.pageCount() || cursor->page >= score.pageCount()) {
+            std::cerr << "Measure and playback navigation failed after changing layout mode\n";
+            return false;
+        }
+
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Score layout mode");
+        score.paintPage(painter, cursor->page, cursor->rect.adjusted(-250., -250., 250., 250.));
+        painter.endDraw();
+        const auto data = provider->drawData();
+        if (!data || data->empty()) {
+            std::cerr << "Visible score painting failed after changing layout mode\n";
+            return false;
+        }
+
+        const bool invisible = score.showsInvisible();
+        const bool unprintable = score.showsUnprintable();
+        score.toggleShowInvisible();
+        score.toggleShowUnprintable();
+        if (score.showsInvisible() == invisible || score.showsUnprintable() == unprintable || score.hasUnsavedChanges()) {
+            std::cerr << "Display options did not remain independent of score edits\n";
+            return false;
+        }
+        score.toggleShowInvisible();
+        score.toggleShowUnprintable();
+    }
+
+    score.setLayoutMode(LayoutMode::LINE);
+    for (const auto& contents : { score.exportMusicXml(true), score.exportMei() }) {
+        ScoreSession reopened;
+        if (score.layoutMode() != LayoutMode::LINE || score.hasUnsavedChanges() || !reopened.openSharedScore(contents)
+            || reopened.measureCount() != measures || reopened.playbackEvents()->events.empty()) {
+            std::cerr << "Export from continuous view did not restore the active layout or round-trip the score\n";
+            return false;
+        }
+    }
+    std::cout << "Verified five layout modes, measure navigation, cursor geometry, and export from continuous view\n";
+    return true;
+}
+
 int main(int argc, char** argv)
 {
     if (argc != 2 && argc != 3) {
@@ -405,7 +481,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry() || !testScoreSetup() || !testLinkedParts() || !testPlaybackCursorAndExchange()) {
+    if (!testNoteEntry() || !testScoreSetup() || !testLinkedParts() || !testPlaybackCursorAndExchange() || !testScoreLayoutModes()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

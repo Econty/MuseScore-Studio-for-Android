@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "home_screen.h"
+
+#include <algorithm>
+#include <array>
+
+namespace muse::android {
+using namespace draw;
+
+namespace {
+struct HelpTopic {
+    const char16_t* title;
+    std::array<const char16_t*, 3> lines;
+};
+
+constexpr HelpTopic topics[] = {
+    { u"Open a score", { u"In Android’s Files app, select a score.", u"Choose Open with → MuseScore Studio", u"Android. It appears in Recent scores." } },
+    { u"Start a new score", { u"Choose New score, then add instruments", u"or start with a template. Open Amazing", u"Grace to try editing an example." } },
+    { u"Enter notes", { u"Choose a duration on the toolbar.", u"Turn on note input and tap the staff.", u"With a keyboard, press N to toggle it." } },
+    { u"Navigate and play", { u"Drag to move and pinch to zoom.", u"Tap Play to hear your score. Downloaded", u"sounds are available offline." } },
+    { u"Save your work", { u"Use File → Save a Copy. The file goes", u"to Downloads/MuseScore and is also", u"available in Recent scores." } }
+};
+}
+
+void HomeScreen::showHelp(bool help)
+{
+    if (m_showHelp != help) {
+        m_showHelp = help;
+        m_offset = 0.;
+    }
+}
+
+bool HomeScreen::scroll(const PointF& start, double delta)
+{
+    if (!m_viewport.contains(start)) {
+        return false;
+    }
+    const double offset = std::clamp(m_offset + delta, 0., m_maxOffset);
+    if (offset == m_offset) {
+        return false;
+    }
+    m_offset = offset;
+    return true;
+}
+
+void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                       const std::vector<RecentScores::Entry>& recent, bool scoreOperationsAvailable, const String& notice)
+{
+    if (!screen.isValid()) {
+        m_viewport = {};
+        return;
+    }
+
+    const Color text("#111132");
+    const Color secondary("#55556E");
+    const Color track("#D5DAE3");
+    const double inset = std::clamp(screen.width() * .035, 12., 32.);
+    const double left = screen.left() + inset;
+    const double width = screen.width() - 2. * inset;
+    const double tabWidth = std::min(138., (width - 6.) / 2.);
+    const double tabsY = screen.top() + 6.;
+    painter.fillRect(RectF(screen.left(), screen.top(), screen.width(), 44.), Color("#F5F5F6"));
+    textButton(painter, buttons, RectF(left, tabsY, tabWidth, 32.), u"Recent scores", Action::HomeRecent, 0, !m_showHelp);
+    textButton(painter, buttons, RectF(left + tabWidth + 6., tabsY, tabWidth, 32.), u"Getting started", Action::HomeHelp, 0, m_showHelp);
+
+    constexpr double rowHeight = 38.;
+    const double contentHeight = m_showHelp ? std::size(topics) * 94.
+                                            : 93. + std::max(recent.size() * rowHeight, 42.);
+    const double statusHeight = notice.empty() ? 0. : 27.;
+    if (statusHeight > 0.) {
+        label(painter, RectF(left, screen.bottom() - statusHeight, width, statusHeight), notice, 13, secondary);
+    }
+    m_viewport = RectF(left, screen.top() + 46., width, std::max(0., screen.height() - 51. - statusHeight));
+    if (!m_viewport.isValid()) {
+        return;
+    }
+    m_maxOffset = std::max(0., contentHeight - m_viewport.height());
+    m_offset = std::clamp(m_offset, 0., m_maxOffset);
+    const double body = m_viewport.top() - m_offset;
+    const double contentWidth = width - (m_maxOffset > 0. ? 11. : 0.);
+    painter.save();
+    painter.setClipRect(m_viewport);
+    if (m_showHelp) {
+        for (size_t i = 0; i < std::size(topics); ++i) {
+            const double y = body + i * 94.;
+            const RectF card(left, y + 3., contentWidth, 87.);
+            if (!card.intersects(m_viewport)) {
+                continue;
+            }
+            painter.fillRect(card, Color::WHITE);
+            label(painter, card.adjusted(10., 2., -10., -62.), topics[i].title, 15, text);
+            for (size_t line = 0; line < topics[i].lines.size(); ++line) {
+                label(painter, RectF(left + 10., y + 29. + line * 17., contentWidth - 20., 17.),
+                      topics[i].lines[line], 13, secondary);
+            }
+        }
+    } else {
+        const double cardWidth = std::min(172., (contentWidth - 8.) / 2.);
+        const RectF create(left, body + 8., cardWidth, 36.);
+        const RectF example(left + cardWidth + 8., body + 8., cardWidth, 36.);
+        painter.fillRect(create, Color::WHITE);
+        painter.fillRect(example, Color::WHITE);
+        textButton(painter, buttons, create, u"New score…", Action::NewScore, 0, true, scoreOperationsAvailable, false, m_viewport);
+        textButton(painter, buttons, example, u"Amazing Grace", Action::Example, 0, false, scoreOperationsAvailable, false, m_viewport);
+        label(painter, RectF(left, body + 48., contentWidth, 34.), u"Recent scores", 17, text);
+        if (recent.empty()) {
+            label(painter, RectF(left, body + 82., contentWidth, 24.), u"Open a score from Android’s Files app.", 13, secondary);
+            label(painter, RectF(left, body + 103., contentWidth, 24.), u"Find instructions under Getting started.", 13, secondary);
+        }
+        for (size_t i = 0; i < recent.size(); ++i) {
+            const RectF bounds(left, body + 85. + i * rowHeight, contentWidth, rowHeight - 3.);
+            if (!bounds.intersects(m_viewport)) {
+                continue;
+            }
+            painter.fillRect(bounds, Color::WHITE);
+            textButton(painter, buttons, bounds, recent[i].title, Action::RecentScore, static_cast<int>(i),
+                       false, scoreOperationsAvailable, true, m_viewport);
+        }
+    }
+    painter.restore();
+    if (m_maxOffset > 0.) {
+        const double thumbHeight = std::min(m_viewport.height(), std::max(20., m_viewport.height() * m_viewport.height() / contentHeight));
+        const double thumbY = m_viewport.top() + (m_viewport.height() - thumbHeight) * m_offset / m_maxOffset;
+        painter.fillRect(RectF(m_viewport.right() - 5., m_viewport.top(), 4., m_viewport.height()), track);
+        painter.fillRect(RectF(m_viewport.right() - 5., thumbY, 4., thumbHeight), Color("#9CA6BB"));
+    }
+}
+}

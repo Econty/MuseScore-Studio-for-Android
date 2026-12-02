@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <optional>
+
+#include "editor_controls.h"
+
+namespace muse::android {
+enum class EditorMenu { None, File, Edit, View, Add, Format, Tools, Help };
+
+struct EditorMenuTab {
+    EditorMenu menu;
+    const char16_t* title;
+    double width;
+    char mnemonic;
+};
+
+inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
+    { EditorMenu::File, u"File", 42., 'F' },
+    { EditorMenu::Edit, u"Edit", 45., 'E' },
+    { EditorMenu::View, u"View", 50., 'V' },
+    { EditorMenu::Add, u"Add", 46., 'A' },
+    { EditorMenu::Format, u"Format", 59., 'O' },
+    { EditorMenu::Tools, u"Tools", 50., 'T' },
+    { EditorMenu::Help, u"Help", 45., 'H' }
+});
+
+struct EditorMenuState {
+    bool canCreateScore = false;
+    bool scoreOpen = false;
+    bool scoreVisible = false;
+    bool partOpen = false;
+    bool canUndo = false;
+    bool canRedo = false;
+    bool hasSelection = false;
+    bool hasSelectedNote = false;
+    bool canAddInstruments = false;
+    bool canStretchMeasure = false;
+    bool canResetMeasureStretch = false;
+    bool parts = false;
+    bool instruments = false;
+    bool palettes = false;
+    bool properties = false;
+    bool mixer = false;
+    bool navigator = false;
+    bool timeline = false;
+    bool playing = false;
+    bool showInvisible = false;
+    bool showUnprintable = false;
+    bool noteToolbar = true;
+};
+
+struct EditorMenuChoice {
+    const char16_t* title;
+    Action action;
+    bool enabled = true;
+    const char16_t* shortcut = u"";
+    bool checked = false;
+    int argument = 0;
+};
+
+inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const EditorMenuState& state)
+{
+    const bool selection = state.scoreVisible && state.hasSelection;
+    const bool note = state.scoreVisible && state.hasSelectedNote;
+
+    switch (menu) {
+    case EditorMenu::None: return {};
+    case EditorMenu::File:
+        return {
+            { u"New Score…", Action::NewScore, state.canCreateScore, u"Ctrl+N" },
+            { u"Open Recent…", Action::HomeRecent, state.canCreateScore },
+            { u"Save a Copy…", Action::Save, state.scoreOpen, u"Ctrl+S" },
+            { u"Export…", Action::Export, state.scoreOpen },
+            { u"Export Part as MSCZ…", Action::PartExport, state.partOpen },
+            { u"Parts…", Action::Parts, state.scoreVisible, u"", state.parts },
+        };
+    case EditorMenu::Edit:
+        return {
+            { u"Undo", Action::Undo, state.scoreVisible && state.canUndo, u"Ctrl+Z" },
+            { u"Redo", Action::Redo, state.scoreVisible && state.canRedo, u"Ctrl+Shift+Z" },
+            { u"Delete", Action::Delete, selection, u"Delete" },
+            { u"Go to Measure…", Action::GoToMeasure, state.scoreVisible, u"Ctrl+F" },
+        };
+    case EditorMenu::View:
+        return {
+            { u"Palettes", Action::Palettes, state.scoreVisible, u"", state.palettes },
+            { u"Instruments", Action::Instruments, state.scoreVisible, u"F7", state.instruments },
+            { u"Properties", Action::Properties, state.scoreVisible, u"", state.properties },
+            { u"Navigator", Action::Pages, state.scoreVisible, u"", state.navigator },
+            { u"Timeline", Action::Timeline, state.scoreVisible, u"F12", state.timeline },
+            { u"Mixer", Action::Mixer, state.scoreVisible, u"F10", state.mixer },
+            { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
+            { u"Zoom…", Action::ZoomOptions, state.scoreVisible },
+            { u"Show Invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },
+            { u"Show Unprintable", Action::ShowUnprintable, state.scoreVisible, u"", state.showUnprintable },
+            { u"Note Input Toolbar", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
+            { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
+            { u"Restore Default Layout", Action::ResetWorkspace, state.scoreVisible },
+        };
+    case EditorMenu::Add:
+        return {
+            { u"Add Instruments…", Action::AddInstruments, state.scoreVisible && state.canAddInstruments, u"I" },
+            { u"Append One Measure", Action::AppendMeasure, state.scoreVisible, u"Ctrl+B" },
+            { u"Triplet", Action::Triplet, selection, u"Ctrl+3" },
+            { u"Tie", Action::Tie, note, u"T" },
+            { u"Slur", Action::Slur, note, u"S" },
+        };
+    case EditorMenu::Format:
+        return {
+            { u"Increase Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canStretchMeasure, u"}", false, 1 },
+            { u"Decrease Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canStretchMeasure, u"{", false, -1 },
+            { u"Reset Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canResetMeasureStretch },
+        };
+    case EditorMenu::Tools:
+        return {
+            { u"Raise Pitch by a Semitone", Action::PitchUp, note, u"↑" },
+            { u"Lower Pitch by a Semitone", Action::PitchDown, note, u"↓" },
+            { u"Flip Direction", Action::Flip, selection, u"X" },
+            { state.playing ? u"Stop Playback" : u"Start Playback", Action::Play, state.scoreVisible, u"Space" },
+        };
+    case EditorMenu::Help:
+        return {
+            { u"Getting Started", Action::HomeHelp, true, u"F1" },
+        };
+    }
+    return {};
+}
+
+inline constexpr double editorMenuRowHeight = 34.;
+inline constexpr double editorMenuPadding = 4.;
+
+inline double editorMenuMaxScroll(size_t count, double availableHeight)
+{
+    return std::max(0., count * editorMenuRowHeight + 2. * editorMenuPadding - availableHeight);
+}
+
+inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& buttons,
+                           const RectF& bounds, const std::vector<EditorMenuChoice>& choices,
+                           double scroll, std::optional<size_t> focus)
+{
+    if (!bounds.isValid()) {
+        return;
+    }
+    using namespace draw;
+    painter.fillRect(bounds.adjusted(0., 0., 1., 2.), Color("#CED1D4"));
+    painter.fillRect(bounds, Color("#F5F5F6"));
+    painter.save();
+    painter.setClipRect(bounds);
+    for (size_t i = 0; i < choices.size(); ++i) {
+        const double y = bounds.top() + editorMenuPadding + i * editorMenuRowHeight - scroll;
+        const RectF row(bounds.left() + editorMenuPadding, y, bounds.width() - 2. * editorMenuPadding, editorMenuRowHeight);
+        const RectF hit = row.intersected(bounds);
+        if (!hit.isValid()) {
+            continue;
+        }
+        const auto& choice = choices[i];
+        if (focus == i) {
+            painter.fillRect(row, Color("#BCD9F3"));
+        }
+        if (choice.checked) {
+            label(painter, RectF(row.left(), y, 21., row.height()), u"✓", 13, Color("#111132"), AlignCenter);
+        }
+        const Color ink(choice.enabled ? "#111132" : "#868796");
+        const bool hasShortcut = *choice.shortcut != u'\0';
+        label(painter, row.adjusted(23., 0., hasShortcut ? -82. : -5., 0.), choice.title, 13, ink);
+        if (hasShortcut) {
+            label(painter, RectF(row.right() - 80., y, 75., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);
+        }
+        if (choice.enabled) {
+            buttons.push_back({ hit, choice.action, choice.argument });
+        }
+    }
+    const double listHeight = choices.size() * editorMenuRowHeight + 2. * editorMenuPadding;
+    if (listHeight > bounds.height()) {
+        const double thumbHeight = bounds.height() * bounds.height() / listHeight;
+        const double y = bounds.top() + scroll * bounds.height() / listHeight;
+        painter.fillRect(RectF(bounds.right() - 3., y, 2., thumbHeight), Color("#868796"));
+    }
+    painter.restore();
+}
+}

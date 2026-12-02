@@ -21,6 +21,7 @@ class Score;
 class InputState;
 enum class Pad : char;
 enum class NoteEntryMethod : char;
+enum class LayoutMode : char;
 enum class AccidentalType : unsigned char;
 enum class SymId;
 enum class ClefType : signed char;
@@ -41,6 +42,8 @@ struct CatalogEntry {
     String name;
     std::string identifier;
 };
+
+struct TimelineData;
 
 struct ScoreInstrument {
     String name;
@@ -71,6 +74,11 @@ struct NoteInputCursor {
     size_t voice;
 };
 
+struct MeasureLocation {
+    size_t page;
+    PointF center;
+};
+
 struct PlaybackCursor {
     size_t page;
     RectF rect;
@@ -89,6 +97,7 @@ public:
     Ret newScoreFromTemplate(size_t index);
     Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings);
     std::vector<ScoreInstrument> scoreInstruments() const;
+    TimelineData timelineData() const;
     bool addInstruments(std::span<const size_t> instruments);
     bool editInstrument(size_t index, InstrumentEdit action);
     bool canEditInstruments() const;
@@ -101,8 +110,18 @@ public:
     bool canChangeParts() const;
     size_t pageCount() const;
     SizeF pageSize(size_t index) const;
+    SizeF paperSize() const;
+    mu::engraving::LayoutMode layoutMode() const;
+    bool setLayoutMode(mu::engraving::LayoutMode mode);
     String title() const;
     String composer() const;
+    size_t measureCount() const;
+    std::optional<size_t> measureIndexForNumber(int number) const;
+    std::optional<MeasureLocation> measureLocation(size_t index) const;
+    bool showsInvisible() const;
+    bool showsUnprintable() const;
+    void toggleShowInvisible();
+    void toggleShowUnprintable();
     void paintPage(draw::Painter& painter, size_t index, const RectF& visible = {}) const;
     uint64_t paintRevision() const { return m_paintRevision; }
     std::vector<NoteEvent> noteEvents() const;
@@ -135,6 +154,9 @@ public:
     void flipSelection();
     void deleteSelection();
     void appendMeasure();
+    bool canResetMeasureStretch() const;
+    bool canStretchMeasure() const;
+    void changeMeasureStretch(int steps);
     void toggleVisibility();
     void applyClef(mu::engraving::ClefType clef);
     void applyKeySignature(int fifths);

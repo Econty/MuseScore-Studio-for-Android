@@ -13,13 +13,17 @@ enum class Action {
     Menu, Home, Score, NewTreble, NewPiano, Example, Save, Export, ExportFormat, ExportSubmit, ExportCancel, ConfirmSave, Discard, Cancel,
     Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
+    GoToMeasure, MeasureDigit, MeasureErase, MeasureGo, MeasureCancel,
+    ZoomOptions, ZoomPreset, ZoomCancel, ResetWorkspace, SwapDocks, ShowNoteToolbar, ShowInvisible, ShowUnprintable, Timeline, TimelineMeasure,
+    RecentScore, HomeHelp, HomeRecent,
     Parts, PartsClose, PartOpen, PartCreate, PartsCreateAll, PartRemove, PartExport,
     NewScore, Instruments, AddInstruments, InstrumentSelect, InstrumentShow, InstrumentUp, InstrumentDown, InstrumentRemove,
     CatalogInstruments, CatalogTemplates, CatalogGroup, CatalogEntry, CatalogRemove, CatalogMeasures, CatalogDone, CatalogCancel,
     CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo,
     BlockInput,
+    ViewMode, ViewModeMenu,
     Play, SoundDownload, SoundCancel, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
-    NoteInput, Pad, Accidental, Tie, Slur, Articulation, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility
+    NoteInput, Pad, Accidental, Tie, Slur, Articulation, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility, MeasureStretch
 };
 
 struct EditorButton {
