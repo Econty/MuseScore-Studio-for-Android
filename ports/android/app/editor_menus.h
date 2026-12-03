@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "editor_controls.h"
+#include "layout_dialog.h"
 #include "workspace_layout.h"
 #include "score_session.h"
 
@@ -45,6 +46,12 @@ struct EditorMenuState {
     bool canAddInstruments = false;
     bool canStretchMeasure = false;
     bool canResetMeasureStretch = false;
+    bool canChangeLayout = false;
+    bool hasMeasure = false;
+    bool hasStaff = false;
+    bool hasHarpPedal = false;
+    bool hasStringTuning = false;
+    bool canLockSystems = false;
     bool parts = false;
     bool instruments = false;
     bool palettes = false;
@@ -145,20 +152,39 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Add Instruments…", Action::AddInstruments, state.scoreVisible && state.canAddInstruments, u"I" },
             { u"Append One Measure", Action::AppendMeasure, state.scoreVisible, u"Ctrl+B" },
+            { u"Horizontal Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::HorizontalFrame) },
+            { u"Vertical Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::VerticalFrame) },
+            { u"Text Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::TextFrame) },
+            { u"Guitar Diagram Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::FretFrame) },
             { u"Triplet", Action::Triplet, selection, u"Ctrl+3" },
             { u"Tie", Action::Tie, note, u"T" },
             { u"Slur", Action::Slur, note, u"S" },
         };
     case EditorMenu::Format:
         return {
+            { u"Style…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Style) },
+            { u"Page Settings…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Page) },
+            { u"System Layout…", Action::LayoutDialog, state.canLockSystems, u"", false, int(LayoutDialogKind::Systems) },
+            { u"Measure Properties…", Action::LayoutDialog, state.hasMeasure, u"", false, int(LayoutDialogKind::Measure) },
+            { u"Staff Properties…", Action::LayoutDialog, state.hasStaff, u"", false, int(LayoutDialogKind::Staff) },
+            { u"Element Properties…", Action::LayoutDialog, selection, u"", false, int(LayoutDialogKind::Elements) },
+            { u"Harp Pedals…", Action::LayoutDialog, state.hasHarpPedal, u"", false, int(LayoutDialogKind::Harp) },
+            { u"String Tuning…", Action::LayoutDialog, state.hasStringTuning, u"", false, int(LayoutDialogKind::Strings) },
+            { u"Load Style…", Action::StyleImport, state.canChangeLayout },
+            { u"Save Style…", Action::StyleExport, state.scoreOpen },
+            { u"Toggle System Break", Action::RunLayoutCommand, selection, u"", false, int(LayoutCommand::LineBreak) },
+            { u"Toggle Page Break", Action::RunLayoutCommand, selection, u"", false, int(LayoutCommand::PageBreak) },
+            { u"Toggle Section Break", Action::RunLayoutCommand, selection, u"", false, int(LayoutCommand::SectionBreak) },
             { u"Increase Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canStretchMeasure, u"}", false, 1 },
             { u"Decrease Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canStretchMeasure, u"{", false, -1 },
             { u"Reset Layout Stretch", Action::MeasureStretch, state.scoreVisible && state.canResetMeasureStretch },
             { u"Reset Beams", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::ResetBeams) },
             { u"Reset Text Style Overrides", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::ResetTextOverrides) },
+            { u"Reset Score Positions", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::ResetPositions) },
         };
     case EditorMenu::Tools:
         return {
+            { u"Transpose…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Transpose) },
             { u"Raise Pitch by a Semitone", Action::PitchUp, note, u"↑" },
             { u"Lower Pitch by a Semitone", Action::PitchDown, note, u"↓" },
             { u"Flip Direction", Action::Flip, selection, u"X" },

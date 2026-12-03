@@ -30,6 +30,7 @@ enum class ClefType : signed char;
 enum class DynamicType : unsigned char;
 }
 
+#include "score_layout.h"
 #include "score_metadata.h"
 #include "score_playback.h"
 #include "score_timeline.h"
@@ -187,6 +188,27 @@ public:
     bool canResetMeasureStretch() const;
     bool canStretchMeasure() const;
     void changeMeasureStretch(int steps);
+    bool canChangeLayout() const;
+    PageSettings pageSettings() const;
+    bool applyPageSettings(const PageSettings& settings);
+    StyleSettings layoutStyle(bool defaults = false) const;
+    bool applyLayoutStyle(const StyleSettings& settings);
+    bool importStyle(const ByteArray& data);
+    ByteArray exportStyle() const;
+    bool canRunLayoutCommand(LayoutCommand command) const;
+    bool runLayoutCommand(LayoutCommand command);
+    bool setMeasuresPerSystem(int interval);
+    std::optional<MeasureSettings> measureSettings() const;
+    bool applyMeasureSettings(const MeasureSettings& settings);
+    std::optional<StaffSettings> staffSettings() const;
+    bool applyStaffSettings(const StaffSettings& settings);
+    std::optional<std::array<int, 7>> harpPedals() const;
+    bool applyHarpPedals(const std::array<int, 7>& settings);
+    std::optional<StringTuningSettings> stringTuningSettings() const;
+    bool applyStringTuningSettings(const StringTuningSettings& settings);
+    ItemPropertyValue itemProperty(ItemProperty property) const;
+    void changeItemProperty(ItemProperty property, double change = 0.);
+    bool transposeScore(const TransposeSettings& settings);
     void toggleVisibility();
     void applyClef(mu::engraving::ClefType clef);
     void applyKeySignature(int fifths);

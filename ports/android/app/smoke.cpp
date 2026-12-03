@@ -312,6 +312,131 @@ static bool testProjectMetadata()
     return true;
 }
 
+static bool testLayoutEditing()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    ScoreSession score;
+    const auto& catalog = instrumentCatalog();
+    const auto flute = std::find_if(catalog.begin(), catalog.end(), [](const auto& entry) { return entry.identifier == "flute"; });
+    const size_t instrument = static_cast<size_t>(flute - catalog.begin());
+    if (!score.newScoreFromInstruments({ &instrument, 1 }, { .measures = 12 })) {
+        return false;
+    }
+    const auto originalPage = score.pageSettings();
+    auto page = originalPage;
+    page.width = 215.9;
+    page.height = 279.4;
+    page.left = 19.;
+    page.right = 23.;
+    page.firstPage = 5;
+    page.staffSpace = 1.55;
+    if (!score.applyPageSettings(page) || std::abs(score.pageSettings().width - page.width) > 1e-6
+        || !score.hasUnsavedChanges() || score.pageSettings().firstPage != 5) {
+        std::cerr << "Page format did not apply\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.pageSettings() != originalPage || score.hasUnsavedChanges()) {
+        std::cerr << "Page settings did not undo as one operation\n";
+        return false;
+    }
+    score.undoRedo(false);
+    auto style = score.layoutStyle();
+    style[static_cast<size_t>(StyleField::OddFooterCenter)].text = u"$p · Вёрстка";
+    style[static_cast<size_t>(StyleField::StaffDistance)].number = 9.;
+    style[static_cast<size_t>(StyleField::MusicFont)].text = u"Bravura";
+    ScoreSession imported;
+    if (!score.applyLayoutStyle(style) || !imported.newScore(ScoreTemplate::TrebleClef)
+        || !imported.importStyle(score.exportStyle()) || imported.layoutStyle() != score.layoutStyle()
+        || std::abs(imported.pageSettings().width - page.width) > .01
+        || imported.importStyle(ByteArray("<museScore><Style><pageWidth>0</pageWidth></Style></museScore>"))
+        || imported.importStyle(ByteArray("<museScore><Style>"))) {
+        std::cerr << "Style file interchange or validation failed\n";
+        return false;
+    }
+    if (!score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    score.enterNote(0, false, 0);
+    score.endNoteInput();
+    const auto notes = score.noteEvents();
+    if (notes.empty() || !score.selectTimelineRange({ 0, 0 }, { 0, 0 }) || !score.measureSettings() || !score.staffSettings()) {
+        std::cerr << "Unable to select a staff and measure\n";
+        return false;
+    }
+    auto measure = *score.measureSettings();
+    measure.stretch = 1.5;
+    measure.numbering = android::MeasureNumber::Show;
+    auto staff = *score.staffSettings();
+    staff.scale = 85.;
+    staff.extraDistance = 1.;
+    if (!score.applyMeasureSettings(measure) || score.measureSettings()->stretch != 1.5
+        || !score.applyStaffSettings(staff) || std::abs(score.staffSettings()->scale - staff.scale) > 1e-6) {
+        std::cerr << "Measure or staff properties did not apply\n";
+        return false;
+    }
+    if (!score.itemProperty(ItemProperty::Visible).supported) {
+        return false;
+    }
+    const auto offset = score.itemProperty(ItemProperty::OffsetX);
+    score.changeItemProperty(ItemProperty::OffsetX, .5);
+    if (std::abs(score.itemProperty(ItemProperty::OffsetX).number - offset.number - .5) > 1e-6) {
+        std::cerr << "Changing the selection offset failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    score.clearSelection();
+    if (!score.transposeScore({ .interval = 4 }) || score.noteEvents().front().pitch != notes.front().pitch + 2) {
+        std::cerr << "Transposing by a major second failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.noteEvents().front().pitch != notes.front().pitch) {
+        return false;
+    }
+    const auto select = [&](size_t index) { return score.selectTimelineRange({ index, 0 }, { index, 0 }); };
+    for (const auto& [index, command] : { std::pair{ 0, LayoutCommand::LineBreak }, std::pair{ 4, LayoutCommand::PageBreak },
+                                         std::pair{ 8, LayoutCommand::SectionBreak }, std::pair{ 2, LayoutCommand::HorizontalFrame },
+                                         std::pair{ 5, LayoutCommand::VerticalFrame }, std::pair{ 6, LayoutCommand::TextFrame },
+                                         std::pair{ 10, LayoutCommand::FretFrame } }) {
+        if (!select(index) || !score.runLayoutCommand(command)) {
+            std::cerr << "A layout break or frame did not apply, command " << static_cast<int>(command) << '\n';
+            return false;
+        }
+    }
+    auto bytes = score.saveScore();
+    io::Buffer buffer(&bytes);
+    MscReader::Params params;
+    params.device = &buffer;
+    MscReader reader(params);
+    const auto xml = reader.open() ? reader.readScoreFile() : ByteArray();
+    constexpr std::string_view layoutElements[] { "<LayoutBreak", "<HBox", "<VBox", "<TBox", "<FBox" };
+    if (xml.empty() || !std::all_of(std::begin(layoutElements), std::end(layoutElements), [&](std::string_view tag) {
+        return std::string_view(xml.constChar(), xml.size()).find(tag) != std::string_view::npos;
+    })) {
+        std::cerr << "Breaks or frames were missing from the saved score\n";
+        return false;
+    }
+    score.clearSelection();
+    if (!score.setMeasuresPerSystem(4)) {
+        return false;
+    }
+    auto locked = score.saveScore();
+    io::Buffer lockBuffer(&locked);
+    params.device = &lockBuffer;
+    MscReader lockReader(params);
+    const auto lockXml = lockReader.open() ? lockReader.readScoreFile() : ByteArray();
+    if (lockXml.empty() || std::string_view(lockXml.constChar(), lockXml.size()).find("<systemLock>") == std::string_view::npos
+        || !imported.openScore("layout.mscz", locked) || imported.noteEvents().size() != notes.size()
+        || imported.pageSettings().firstPage != page.firstPage) {
+        std::cerr << "System locks or layout were lost after saving\n";
+        return false;
+    }
+    std::cout << "Verified page format, styles, score layout, staff and measure properties, element offsets and transposition\n";
+    return true;
+}
+
 static bool testLinkedParts()
 {
     using namespace android;
@@ -700,7 +825,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testProjectMetadata() || !testLinkedParts()
+    if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes()) {
         return 1;
     }

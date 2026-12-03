@@ -31,6 +31,7 @@
 #include "editor_navigation.h"
 #include "timeline_pane.h"
 #include "editor_menus.h"
+#include "layout_dialog.h"
 #include "catalog_picker.h"
 
 #include "gles_painter.h"
@@ -127,7 +128,7 @@ jobject downloadsCollection(JNIEnv* env)
     return volume ? env->CallStaticObjectMethod(provider, uri, volume) : nullptr;
 }
 
-ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& origin)
+ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& origin, size_t limit = maxRecentScoreSize)
 {
     if (!resolver || !uri || env->ExceptionCheck()) {
         return {};
@@ -161,7 +162,7 @@ ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& 
             }
             break;
         }
-        if (result.size() + static_cast<size_t>(count) > maxRecentScoreSize) {
+        if (result.size() + static_cast<size_t>(count) > limit) {
             result.clear();
             break;
         }
@@ -552,6 +553,16 @@ public:
             requestFrame();
             return;
         }
+        if (request == FileRequest::ImportStyle) {
+            const JniFrame frame(m_activity->env);
+            const auto source = frame.ready() ? parseDocumentUri(m_activity->env, uri) : nullptr;
+            std::string origin;
+            const auto data = readScoreUri(m_activity->env, source ? contentResolver(m_activity) : nullptr, source, origin, 2 * 1024 * 1024);
+            stopAudio();
+            m_notice = m_score.importStyle(data) ? u"Style loaded" : u"Could not load the selected style";
+            requestFrame();
+            return;
+        }
         DocumentDestination destination { std::move(uri), request == FileRequest::ExportFolder };
         switch (request) {
         case FileRequest::Save:
@@ -569,6 +580,11 @@ public:
         case FileRequest::ExportFolder:
             exportScore(std::move(destination));
             break;
+        case FileRequest::SaveStyle:
+            m_notice = saveDocument(m_activity, destination, m_score.exportStyle(), "application/octet-stream")
+                       ? u"Style saved" : u"Could not save the style";
+            break;
+        case FileRequest::ImportStyle:
         case FileRequest::Open:
             break;
         }
@@ -782,9 +798,15 @@ public:
                                                   false, sheetOffset(Action::ProjectPropertiesCancel));
             addSheetHandle(painter, panel, Action::ProjectPropertiesCancel);
         }
+        if (m_layoutDialog) {
+            const RectF panel = m_layoutDialog->paint(painter, m_buttons, RectF(0., 0., width, height),
+                                                      sheetOffset(Action::LayoutCancel), m_score);
+            addSheetHandle(painter, panel, Action::LayoutCancel);
+        }
         if (m_textPurpose != TextPurpose::None) {
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
                                  : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
+                                 : m_textPurpose == TextPurpose::Style ? styleFieldSpec(static_cast<StyleField>(m_styleTextField)).label
                                  : m_textPurpose == TextPurpose::NewWorkspace ? u"New workspace" : u"Rename workspace";
             m_textEntry.paint(painter, m_buttons, RectF(0., 0., width, height), title,
                               m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive);
@@ -820,7 +842,7 @@ private:
         Axis axis = Axis::Undecided;
         double offset = 0.;
     };
-    enum class FileRequest { Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder };
+    enum class FileRequest { Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct PendingSounds {
         std::shared_ptr<const ScorePlayback> playback;
@@ -952,7 +974,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Metadata };
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Metadata, Style };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     struct PageExportJob {
         ~PageExportJob()
@@ -1154,6 +1176,12 @@ private:
             .canAddInstruments = m_score.canEditInstruments(),
             .canStretchMeasure = m_score.canStretchMeasure(),
             .canResetMeasureStretch = m_score.canResetMeasureStretch(),
+            .canChangeLayout = !m_home && m_score.canChangeLayout(),
+            .hasMeasure = !m_home && m_score.measureSettings().has_value(),
+            .hasStaff = !m_home && m_score.staffSettings().has_value(),
+            .hasHarpPedal = !m_home && m_score.harpPedals().has_value(),
+            .hasStringTuning = !m_home && m_score.stringTuningSettings().has_value(),
+            .canLockSystems = !m_home && m_score.canRunLayoutCommand(LayoutCommand::LockAllSystems),
             .parts = m_partsOpen,
             .instruments = m_dock == Dock::Instruments,
             .palettes = m_dock == Dock::Palettes,
@@ -2049,8 +2077,10 @@ private:
         painter.setClipRect(panel);
         label(painter, RectF(x + 13, panel.top(), width - 20, 32), u"Properties", 15, Color("#111132"));
         if (m_score.hasSelection()) {
-            label(painter, RectF(x + 13., panel.top() + 36., width - 20., 25.), m_score.selectedItemName(), 14, Color("#111132"));
-            button(painter, RectF(x + 8., panel.top() + 67., width - 16., 28.), u"Toggle visibility", Action::Visibility, false, 0, true, false, panel);
+            const auto name = m_score.selectedItemName();
+            label(painter, RectF(x + 13., panel.top() + 36., width - 20., 25.), name.empty() ? String(u"Selection") : name, 14, Color("#111132"));
+            button(painter, RectF(x + 8., panel.top() + 67., width - 16., 28.), u"Element properties…", Action::LayoutDialog,
+                   false, int(LayoutDialogKind::Elements), m_score.canChangeLayout(), false, panel);
             if (m_score.hasSelectedNote()) {
                 button(painter, RectF(x + 8., panel.top() + 100., (width - 16.) / 2., 28.), u"Pitch ↓", Action::PitchDown, false, 0, true, false, panel);
                 button(painter, RectF(x + width / 2., panel.top() + 100., (width - 16.) / 2., 28.), u"Pitch ↑", Action::PitchUp, false, 0, true, false, panel);
@@ -2430,6 +2460,7 @@ private:
     {
         m_catalog.close();
         m_projectMetadata.reset();
+        m_layoutDialog.reset();
         m_partsOpen = false;
         m_windowOverview = false;
         m_timeline.reset();
@@ -2680,7 +2711,7 @@ private:
     void openTextEntry(TextPurpose purpose, const String& initial)
     {
         m_textPurpose = purpose;
-        m_textEntry.open(initial, purpose == TextPurpose::Metadata ? 256 : 48);
+        m_textEntry.open(initial, purpose == TextPurpose::Style ? 1024 : purpose == TextPurpose::Metadata ? 256 : 48);
         m_textError.clear();
         showAndroidKeyboard();
     }
@@ -2752,6 +2783,11 @@ private:
             metadata.*(scoreMetadataFields[m_metadataField].value) = m_textEntry.value();
             break;
         }
+        case TextPurpose::Style:
+            if (m_layoutDialog) {
+                m_layoutDialog->setStyleText(m_styleTextField, m_textEntry.value());
+            }
+            break;
         case TextPurpose::None: break;
         }
         closeTextEntry();
@@ -2872,6 +2908,50 @@ private:
             }
             break;
         case Action::ProjectPropertiesCancel: m_projectMetadata.reset(); break;
+        case Action::LayoutDialog: {
+            const auto kind = static_cast<LayoutDialogKind>(argument);
+            if (!m_score.canChangeLayout() || (kind == LayoutDialogKind::Measure && !m_score.measureSettings())
+                || (kind == LayoutDialogKind::Staff && !m_score.staffSettings()) || (kind == LayoutDialogKind::Harp && !m_score.harpPedals())
+                || (kind == LayoutDialogKind::Strings && !m_score.stringTuningSettings())
+                || (kind == LayoutDialogKind::Elements && !m_score.hasSelection())) {
+                break;
+            }
+            m_layoutDialog.emplace(kind, m_score);
+            break;
+        }
+        case Action::LayoutPick: case Action::LayoutAdjust: case Action::LayoutMore: case Action::LayoutTab: case Action::LayoutReset:
+            if (m_layoutDialog) {
+                if (action == Action::LayoutPick || action == Action::LayoutAdjust) {
+                    stopAudio();
+                }
+                m_layoutDialog->change(action, argument, m_score);
+            }
+            break;
+        case Action::LayoutText:
+            if (m_layoutDialog && static_cast<size_t>(argument) < static_cast<size_t>(StyleField::Count)) {
+                m_styleTextField = static_cast<size_t>(argument);
+                openTextEntry(TextPurpose::Style, m_layoutDialog->styleText(m_styleTextField));
+            }
+            break;
+        case Action::LayoutApply:
+            if (m_layoutDialog) {
+                stopAudio();
+                if (m_layoutDialog->apply(m_score)) {
+                    m_layoutDialog.reset();
+                }
+            }
+            break;
+        case Action::LayoutCancel: m_layoutDialog.reset(); break;
+        case Action::RunLayoutCommand:
+            stopAudio();
+            m_score.runLayoutCommand(static_cast<LayoutCommand>(argument));
+            break;
+        case Action::StyleImport:
+            requestFile(FileRequest::ImportStyle, DocumentPicker::Open);
+            break;
+        case Action::StyleExport:
+            requestFile(FileRequest::SaveStyle, DocumentPicker::Create, "application/octet-stream", u"MuseScore style.mss");
+            break;
         case Action::MetadataField:
             if (static_cast<size_t>(argument) < std::size(scoreMetadataFields) && (m_projectMetadata || m_catalog.editingDetails())) {
                 const auto& metadata = m_projectMetadata ? *m_projectMetadata : m_catalog.metadata();
@@ -3424,6 +3504,7 @@ private:
             { m_preferencesOpen, Action::PreferencesDone },
             { m_windowOverview, Action::WindowOverviewClose },
             { m_textPurpose != TextPurpose::None, Action::TextCancel },
+            { m_layoutDialog.has_value(), Action::LayoutCancel },
             { m_projectMetadata.has_value(), Action::ProjectPropertiesCancel },
             { m_workspaceListOpen, Action::WorkspaceListClose },
             { m_pluginManagerOpen, Action::PluginManager },
@@ -3530,6 +3611,14 @@ private:
         if (m_projectMetadata) {
             if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
                 activate(Action::ProjectPropertiesSave);
+            }
+            return true;
+        }
+        if (m_layoutDialog) {
+            if (key == AKEYCODE_PAGE_UP || key == AKEYCODE_PAGE_DOWN) {
+                activate(Action::LayoutMore, key == AKEYCODE_PAGE_UP ? -1 : 1);
+            } else if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
+                activate(Action::LayoutApply);
             }
             return true;
         }
@@ -3745,7 +3834,7 @@ private:
             }
             if (m_exportOpen || m_pageExport || m_audioExport || m_viewModeMenu || m_measureEntry || m_zoomOptions || m_workspaceListOpen
                 || m_pluginManagerOpen || m_libraryRemoving || m_downloadListOpen
-                || m_textPurpose != TextPurpose::None || m_projectMetadata) {
+                || m_textPurpose != TextPurpose::None || m_projectMetadata || m_layoutDialog) {
                 return true;
             }
             const double wheel = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0);
@@ -3815,7 +3904,8 @@ private:
             const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen && !m_pendingSounds
                                && !m_pageExport && !m_audioExport && !m_viewModeMenu
                                && !m_measureEntry && !m_zoomOptions && !m_toolbarOptions && !m_workspaceListOpen && !m_pluginManagerOpen && !m_libraryRemoving && !m_downloadListOpen
-                               && m_textPurpose == TextPurpose::None && !m_projectMetadata && !m_preferencesOpen && !m_windowOverview;
+                               && m_textPurpose == TextPurpose::None && !m_projectMetadata && !m_layoutDialog
+                               && !m_preferencesOpen && !m_windowOverview;
             if (clear && m_transportTrack.isValid() && m_transportTrack.contains(point)) {
                 m_draggingSeek = true;
                 previewSeek(point);
@@ -4181,6 +4271,8 @@ private:
     jlong m_textSession = 0;
     bool m_imeActive = false;
     std::optional<ScoreMetadata> m_projectMetadata;
+    std::optional<LayoutDialog> m_layoutDialog;
+    size_t m_styleTextField = 0;
     size_t m_metadataField = 0;
     struct RecentDocument {
         RecentScores::Entry entry;

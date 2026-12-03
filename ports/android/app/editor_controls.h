@@ -25,6 +25,8 @@ enum class Action {
     Preferences, PreferencesPage, PreferencesReset, PreferencesDone, PreferencesCancel, ToggleWindowGestures,
     WindowOverview, WindowOverviewClose, WindowScoreClose, WindowSidebar, WindowPartOpen, PartTabClose,
     ProjectProperties, ProjectPropertiesSave, ProjectPropertiesCancel, MetadataField, CatalogDetails, CatalogDetailsBack,
+    LayoutDialog, LayoutPick, LayoutAdjust, LayoutMore, LayoutTab, LayoutApply, LayoutCancel, LayoutReset, LayoutText,
+    RunLayoutCommand, StyleImport, StyleExport,
     TextAndroidKeyboard, TextAppKeyboard,
     TextCharacter, TextShift, TextLanguage, TextErase, TextCancel, TextConfirm,
     WorkspaceList, WorkspaceNew, WorkspaceRename, WorkspaceListClose, FloatSidebar, FloatProperties,
