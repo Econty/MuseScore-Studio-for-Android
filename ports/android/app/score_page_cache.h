@@ -9,6 +9,7 @@
 namespace muse::android {
 class GlesPainter;
 class ScoreSession;
+struct RasterPage;
 
 // A single OpenGL texture covers the visible score and a margin for scrolling.
 // The owner releases it while the EGL context is current.
@@ -24,6 +25,8 @@ public:
                  size_t page, const RectF& visible, double pixelsPerUnit, bool zooming);
     void paint(GlesPainter& provider) const;
     void release();
+    static RasterPage capturePrintedPage(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
+                                         size_t page, unsigned dpi, bool transparent);
 
 private:
     bool allocate(int width, int height);

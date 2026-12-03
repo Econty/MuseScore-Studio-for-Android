@@ -64,6 +64,7 @@ public:
     std::vector<GlyphImage> render(const Font& f, const std::u32string& text) const override;
 #ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
     std::vector<GlyphBitmap> renderBitmaps(const Font& f, const std::u32string& text) const override;
+    std::vector<PositionedOutline> renderOutlines(const Font& f, const std::u32string& text) const override;
 #endif
 
     // For dev
@@ -71,6 +72,10 @@ public:
     void setFontFaceFactory(const FontFaceFactory& f);
 
 private:
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+    template<typename Emit>
+    void forEachPositionedGlyph(const Font& font, const std::u32string& text, Emit emit) const;
+#endif
 
     struct TextBlock {
         const char32_t* text = nullptr;

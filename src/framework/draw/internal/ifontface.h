@@ -27,6 +27,9 @@
 
 #include "global/io/path.h"
 #include "types/fontstypes.h"
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+#include "types/painterpath.h"
+#endif
 
 namespace muse::draw {
 using f26dot6_t = long;         // A signed 26.6 fixed-point type used for vectorial pixel coordinates.
@@ -70,6 +73,7 @@ public:
 
 #ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
     virtual GlyphBitmap glyphBitmap(glyph_idx_t idx) const = 0;
+    virtual PainterPath glyphOutline(glyph_idx_t idx) const = 0;
 #endif
 
 #ifndef MUSE_MODULE_DRAW_USE_QTTEXTDRAW

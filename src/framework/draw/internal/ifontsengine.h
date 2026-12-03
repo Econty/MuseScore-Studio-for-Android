@@ -27,6 +27,9 @@
 #include "types/font.h"
 #include "types/geometry.h"
 #include "types/fontstypes.h"
+#ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+#include "types/painterpath.h"
+#endif
 
 namespace muse::draw {
 class IFontsEngine : MODULE_GLOBAL_INTERFACE
@@ -54,7 +57,13 @@ public:
     // Draw
     virtual std::vector<GlyphImage> render(const Font& f, const std::u32string& text) const = 0;
 #ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
+    struct PositionedOutline {
+        PainterPath path;
+        PointF position;
+        double scale;
+    };
     virtual std::vector<GlyphBitmap> renderBitmaps(const Font& f, const std::u32string& text) const = 0;
+    virtual std::vector<PositionedOutline> renderOutlines(const Font& f, const std::u32string& text) const = 0;
 #endif
 };
 }

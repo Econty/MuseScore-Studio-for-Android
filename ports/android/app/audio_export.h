@@ -8,7 +8,7 @@
 #include "sound_packs.h"
 
 namespace muse::android {
-enum class AudioExportFormat { Wave, Flac };
+enum class AudioExportFormat { Wave, Flac, Mp3, Ogg };
 
 bool writeAudio(int fd, AudioExportFormat format, const ScorePlayback& playback, const SoundPlan& plan,
                const std::filesystem::path& cache, std::span<const MixerTrackSettings> tracks,

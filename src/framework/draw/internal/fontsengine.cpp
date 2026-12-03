@@ -464,14 +464,14 @@ std::vector<GlyphImage> FontsEngine::render(const Font& f, const std::u32string&
 }
 
 #ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
-std::vector<GlyphBitmap> FontsEngine::renderBitmaps(const Font& f, const std::u32string& text) const
+template<typename Emit>
+void FontsEngine::forEachPositionedGlyph(const Font& f, const std::u32string& text, Emit emit) const
 {
     const RequireFace* required = fontFace(f);
     if (!required || !required->face) {
-        return {};
+        return;
     }
 
-    std::vector<GlyphBitmap> images;
     const double scale = required->pixelScale();
     double baseline = 0;
     for (const TextBlock& line : splitTextByLines(text)) {
@@ -485,19 +485,39 @@ std::vector<GlyphBitmap> FontsEngine::renderBitmaps(const Font& f, const std::u3
                 }
             }
             for (const GlyphPos& glyph : face->glyphs(block.text, block.lenght)) {
-                auto bitmap = face->glyphBitmap(glyph.idx);
-                if (!bitmap.alpha.empty()) {
-                    bitmap.rect = bitmap.rect.scaled(SizeF(scale, scale));
-                    bitmap.rect.translate(advance + from_f26d6(glyph.xOffset) * scale,
-                                          baseline - from_f26d6(glyph.yOffset) * scale);
-                    images.push_back(std::move(bitmap));
-                }
+                emit(*face, glyph.idx, PointF(advance + from_f26d6(glyph.xOffset) * scale,
+                                             baseline - from_f26d6(glyph.yOffset) * scale), scale);
                 advance += from_f26d6(glyph.x_advance) * scale;
             }
         }
         baseline += lineSpacing(f);
     }
+}
+
+std::vector<GlyphBitmap> FontsEngine::renderBitmaps(const Font& f, const std::u32string& text) const
+{
+    std::vector<GlyphBitmap> images;
+    forEachPositionedGlyph(f, text, [&](const IFontFace& face, glyph_idx_t index, const PointF& position, double scale) {
+        auto bitmap = face.glyphBitmap(index);
+        if (!bitmap.alpha.empty()) {
+            bitmap.rect = bitmap.rect.scaled(SizeF(scale, scale));
+            bitmap.rect.translate(position);
+            images.push_back(std::move(bitmap));
+        }
+    });
     return images;
+}
+
+std::vector<IFontsEngine::PositionedOutline> FontsEngine::renderOutlines(const Font& f, const std::u32string& text) const
+{
+    std::vector<PositionedOutline> outlines;
+    forEachPositionedGlyph(f, text, [&](const IFontFace& face, glyph_idx_t index, const PointF& position, double scale) {
+        auto outline = face.glyphOutline(index);
+        if (!outline.isEmpty()) {
+            outlines.push_back({ std::move(outline), position, scale });
+        }
+    });
+    return outlines;
 }
 #endif
 

@@ -191,6 +191,11 @@ GlyphBitmap FontFaceDU::glyphBitmap(glyph_idx_t idx) const
 {
     return m_origin->glyphBitmap(idx);
 }
+
+PainterPath FontFaceDU::glyphOutline(glyph_idx_t idx) const
+{
+    return m_origin->glyphOutline(idx);
+}
 #endif
 
 #ifndef MUSE_MODULE_DRAW_USE_QTTEXTDRAW

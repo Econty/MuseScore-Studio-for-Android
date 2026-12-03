@@ -131,6 +131,7 @@ public:
     void toggleShowInvisible();
     void toggleShowUnprintable();
     void paintPage(draw::Painter& painter, size_t index, const RectF& visible = {}) const;
+    void paintPrintedPage(draw::Painter& painter, size_t index, const RectF& visible = {}) const;
     uint64_t paintRevision() const { return m_paintRevision; }
     std::vector<NoteEvent> noteEvents() const;
     std::shared_ptr<const ScorePlayback> playbackEvents() const;

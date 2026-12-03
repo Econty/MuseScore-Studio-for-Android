@@ -29,6 +29,7 @@
 #include FT_GLYPH_H
 #include FT_BBOX_H
 #include FT_TRUETYPE_TABLES_H
+#include FT_OUTLINE_H
 #include <hb-ft.h>
 
 #ifndef MUSE_MODULE_DRAW_USE_QTTEXTDRAW
@@ -334,6 +335,57 @@ GlyphBitmap FontFaceFT::glyphBitmap(glyph_idx_t idx) const
     }
     m_data->bitmaps.emplace(idx, glyph);
     return glyph;
+}
+
+PainterPath FontFaceFT::glyphOutline(glyph_idx_t idx) const
+{
+    const auto face = m_data->face;
+    if (FT_Load_Glyph(face, idx, FT_LOAD_NO_BITMAP) || face->glyph->format != FT_GLYPH_FORMAT_OUTLINE) {
+        return {};
+    }
+
+    struct Outline {
+        PainterPath path;
+        PointF current;
+
+        static PointF point(const FT_Vector* value)
+        {
+            return PointF(from_f26d6(value->x), -from_f26d6(value->y));
+        }
+    } outline;
+    const FT_Outline_Funcs handlers {
+        [](const FT_Vector* end, void* user) {
+            auto& out = *static_cast<Outline*>(user);
+            out.path.closeSubpath();
+            out.path.moveTo(out.current = Outline::point(end));
+            return 0;
+        },
+        [](const FT_Vector* end, void* user) {
+            auto& out = *static_cast<Outline*>(user);
+            out.path.lineTo(out.current = Outline::point(end));
+            return 0;
+        },
+        [](const FT_Vector* control, const FT_Vector* end, void* user) {
+            auto& out = *static_cast<Outline*>(user);
+            const PointF c = Outline::point(control);
+            const PointF p = Outline::point(end);
+            out.path.cubicTo(out.current + (c - out.current) * (2. / 3.), p + (c - p) * (2. / 3.), p);
+            out.current = p;
+            return 0;
+        },
+        [](const FT_Vector* first, const FT_Vector* second, const FT_Vector* end, void* user) {
+            auto& out = *static_cast<Outline*>(user);
+            out.path.cubicTo(Outline::point(first), Outline::point(second), out.current = Outline::point(end));
+            return 0;
+        },
+        0, 0,
+    };
+    if (FT_Outline_Decompose(&face->glyph->outline, &handlers, &outline)) {
+        return {};
+    }
+    outline.path.closeSubpath();
+    outline.path.setFillRule(PainterPath::FillRule::WindingFill);
+    return outline.path;
 }
 #endif
 

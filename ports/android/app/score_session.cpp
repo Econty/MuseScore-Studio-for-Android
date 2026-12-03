@@ -395,6 +395,27 @@ void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& 
     renderer->paintScore(&painter, m_score, options);
 }
 
+void ScoreSession::paintPrintedPage(draw::Painter& painter, size_t index, const RectF& visible) const
+{
+    if (index >= pageCount()) {
+        return;
+    }
+    using Renderer = rendering::IScoreRenderer;
+    auto renderer = modularity::globalIoc()->resolve<Renderer>("android");
+    Renderer::ScorePaintOptions options;
+    options.isSetViewport = false;
+    options.isPrinting = true;
+    options.printPageBackground = false;
+    options.fromPage = static_cast<int>(index);
+    options.toPage = options.fromPage;
+    if (visible.isValid()) {
+        options.frameRect = visible.translated(m_score->pages().at(index)->pos());
+    }
+    const bool pdfPrinting = MScore::pdfPrinting;
+    renderer->paintScore(&painter, m_score, options);
+    MScore::pdfPrinting = pdfPrinting;
+}
+
 std::vector<NoteEvent> ScoreSession::noteEvents() const
 {
     std::vector<NoteEvent> notes;
@@ -617,6 +638,7 @@ private:
     Score& m_score;
     LayoutMode m_mode;
 };
+
 }
 
 ByteArray ScoreSession::exportMusicXml(bool compressed) const

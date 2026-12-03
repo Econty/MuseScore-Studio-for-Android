@@ -51,6 +51,7 @@ public:
 
 #ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
     GlyphBitmap glyphBitmap(glyph_idx_t idx) const override;
+    PainterPath glyphOutline(glyph_idx_t idx) const override;
 #endif
 
 #ifndef MUSE_MODULE_DRAW_USE_QTTEXTDRAW

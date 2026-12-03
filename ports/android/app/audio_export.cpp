@@ -10,6 +10,8 @@
 #include <memory>
 
 #include <FLAC/stream_encoder.h>
+#include <lame.h>
+#include <opusenc.h>
 #include <unistd.h>
 
 #include "soundfont_synth.h"
@@ -81,7 +83,7 @@ bool writeAudio(int fd, AudioExportFormat format, const ScorePlayback& playback,
         uint64_t frames = 0;
         unsigned progress = 0;
         while (!cancelled && synth.render(playback, plan, block)) {
-            if (!writeBlock(std::span<const int16_t>(block))) {
+            if (!writeBlock(std::span<int16_t>(block))) {
                 return false;
             }
             frames += framesPerBlock;
@@ -110,6 +112,51 @@ bool writeAudio(int fd, AudioExportFormat format, const ScorePlayback& playback,
         }
         const auto finalHeader = waveHeader(dataBytes);
         return ::lseek(fd, 0, SEEK_SET) == 0 && writeAll(fd, std::as_bytes(std::span(finalHeader))) && !cancelled;
+    }
+
+    if (format == AudioExportFormat::Mp3) {
+        const std::unique_ptr<lame_global_flags, decltype(&lame_close)> encoder(lame_init(), lame_close);
+        if (!encoder || lame_set_in_samplerate(encoder.get(), SoundFontSynth::sampleRate) < 0
+            || lame_set_num_channels(encoder.get(), channels) < 0 || lame_set_brate(encoder.get(), 192) < 0) {
+            return false;
+        }
+        // Keep the first frame available for the seek table and encoder delay.
+        lame_set_write_id3tag_automatic(encoder.get(), 0);
+        if (lame_set_bWriteVbrTag(encoder.get(), 1) < 0 || lame_init_params(encoder.get()) < 0) {
+            return false;
+        }
+        std::array<unsigned char, framesPerBlock * 5 / 4 + 7200> bytes {};
+        const auto writeEncoded = [&](int count) {
+            return count >= 0 && writeAll(fd, std::as_bytes(std::span(bytes).first(static_cast<size_t>(count))));
+        };
+        if (!render([&](std::span<int16_t> block) {
+            return writeEncoded(lame_encode_buffer_interleaved(encoder.get(), block.data(), framesPerBlock, bytes.data(), bytes.size()));
+        }) || !writeEncoded(lame_encode_flush(encoder.get(), bytes.data(), bytes.size()))) {
+            return false;
+        }
+        const size_t tag = lame_get_lametag_frame(encoder.get(), bytes.data(), bytes.size());
+        return !cancelled && tag != 0 && tag <= bytes.size() && ::lseek(fd, 0, SEEK_SET) == 0
+               && writeAll(fd, std::as_bytes(std::span(bytes).first(tag)));
+    }
+
+    if (format == AudioExportFormat::Ogg) {
+        const std::unique_ptr<OggOpusComments, decltype(&ope_comments_destroy)> comments(ope_comments_create(), ope_comments_destroy);
+        if (!comments) {
+            return false;
+        }
+        const OpusEncCallbacks callbacks {
+            [](void* target, const unsigned char* bytes, opus_int32 length) {
+                return writeAll(*static_cast<const int*>(target), std::as_bytes(std::span(bytes, static_cast<size_t>(length)))) ? 0 : 1;
+            },
+            [](void*) { return 0; },
+        };
+        const std::unique_ptr<OggOpusEnc, decltype(&ope_encoder_destroy)> encoder(
+            ope_encoder_create_callbacks(&callbacks, &fd, comments.get(), SoundFontSynth::sampleRate, channels, 0, nullptr),
+            ope_encoder_destroy);
+        return encoder && ope_encoder_ctl(encoder.get(), OPUS_SET_BITRATE(128000)) == OPE_OK
+               && render([&](std::span<const int16_t> block) {
+            return ope_encoder_write(encoder.get(), block.data(), framesPerBlock) == OPE_OK;
+        }) && ope_encoder_drain(encoder.get()) == OPE_OK && !cancelled;
     }
 
     const std::unique_ptr<FLAC__StreamEncoder, decltype(&FLAC__stream_encoder_delete)> encoder(
