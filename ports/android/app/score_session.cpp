@@ -492,7 +492,9 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
             switch (event.type()) {
             case ME_NOTEON:
             case ME_NOTEOFF:
-                playback->events.push_back({ seconds, channel, Type::Note, event.pitch(), event.type() == ME_NOTEOFF ? 0 : event.velo() });
+                playback->events.push_back({
+                    seconds, channel, Type::Note, event.pitch(), event.type() == ME_NOTEOFF ? 0 : event.velo(), event.tuning()
+                });
                 break;
             case ME_CONTROLLER:
                 if (event.controller() == CTRL_PROGRAM) {

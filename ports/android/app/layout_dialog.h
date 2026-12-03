@@ -21,7 +21,7 @@ public:
     bool apply(ScoreSession& score);
     String textLabel(size_t field) const;
     String textValue(size_t field) const;
-    bool setTextValue(size_t field, const String& text);
+    bool setTextValue(size_t field, const String& text, ScoreSession& score);
     bool importDrumset(const ByteArray& data);
     ByteArray exportDrumset() const;
 
@@ -40,7 +40,9 @@ private:
     std::unique_ptr<mu::engraving::Drumset> m_drumset;
     int m_drumPitch = 35;
     bool m_showUnassignedDrums = false;
-    std::array<ItemPropertyValue, static_cast<size_t>(ItemProperty::Reset)> m_itemProperties;
+    ItemPropertyValues m_itemProperties;
+    std::optional<ItemProperty> m_itemChoice;
+    int m_propertyPage = 0;
     TransposeSettings m_transpose;
     int m_measuresPerSystem = 4;
     int m_tab = 0;

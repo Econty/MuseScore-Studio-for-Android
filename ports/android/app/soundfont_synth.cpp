@@ -11,16 +11,41 @@ namespace muse::android {
 namespace {
 constexpr size_t minTailFrames = SoundFontSynth::sampleRate / 3;
 constexpr size_t maxTailFrames = SoundFontSynth::sampleRate * 2;
+constexpr int synthPolyphony = 768;
 // MuseScore's bundled FluidSynth uses a shared sample cache without GLib locks.
 std::mutex soundFontCache;
 
-void applyEvent(fluid_synth_t* synth, const PlaybackEvent& event)
+void playNote(fluid_synth_t* synth, int channel, int pitch, int velocity, float tuningCents, float& preparedTuning)
+{
+    constexpr int tuningBank = 0;
+    constexpr int tuningProgram = 0;
+    bool tuned = false;
+    if (tuningCents != 0.f && std::isfinite(tuningCents)) {
+        if (preparedTuning != tuningCents) {
+            std::array<double, 12> offsets;
+            offsets.fill(tuningCents);
+            if (fluid_synth_activate_octave_tuning(synth, tuningBank, tuningProgram, "Score note tuning", offsets.data(), false) == FLUID_OK) {
+                preparedTuning = tuningCents;
+            }
+        }
+        if (preparedTuning == tuningCents) {
+            tuned = fluid_synth_activate_tuning(synth, channel, tuningBank, tuningProgram, false) == FLUID_OK;
+        }
+    }
+    fluid_synth_noteon(synth, channel, pitch, velocity);
+    if (tuned) {
+        // Leave sounding voices at their original pitch, including the note just started.
+        fluid_synth_deactivate_tuning(synth, channel, false);
+    }
+}
+
+void applyEvent(fluid_synth_t* synth, const PlaybackEvent& event, float& preparedTuning)
 {
     const int channel = static_cast<int>(event.channel);
     switch (event.type) {
     case PlaybackEvent::Type::Note:
         if (event.dataB) {
-            fluid_synth_noteon(synth, channel, event.dataA, event.dataB);
+            playNote(synth, channel, event.dataA, event.dataB, event.tuningCents, preparedTuning);
         } else {
             fluid_synth_noteoff(synth, channel, event.dataA);
         }
@@ -57,7 +82,7 @@ bool SoundFontSynth::initialize()
     }
     fluid_settings_setnum(m_settings.get(), "synth.sample-rate", sampleRate);
     fluid_settings_setint(m_settings.get(), "synth.midi-channels", midiChannels);
-    fluid_settings_setint(m_settings.get(), "synth.polyphony", 768);
+    fluid_settings_setint(m_settings.get(), "synth.polyphony", synthPolyphony);
     fluid_settings_setint(m_settings.get(), "synth.dynamic-sample-loading", 1);
     fluid_settings_setstr(m_settings.get(), "synth.midi-bank-select", "mma");
     m_synth.reset(new_fluid_synth(m_settings.get()));
@@ -173,7 +198,7 @@ void SoundFontSynth::processEvent(const ScorePlayback& playback, const SoundPlan
             fluid_synth_cc(synth, static_cast<int>(event.channel), 7,
                            std::lround(event.dataB * m_mixerGain[event.channel]));
         } else if (soundNotes || event.type != PlaybackEvent::Type::Note) {
-            applyEvent(synth, event);
+            applyEvent(synth, event, m_preparedTuning);
         }
     }
     ++m_next;
@@ -185,22 +210,27 @@ void SoundFontSynth::positionAt(const ScorePlayback& playback, const SoundPlan& 
         return;
     }
     m_frame = static_cast<uint64_t>(std::ceil(seconds * sampleRate));
-    std::array<std::array<uint8_t, 128>, midiChannels> held {};
+    struct HeldNote {
+        uint8_t velocity = 0;
+        float tuningCents = 0.f;
+    };
+    std::vector<std::array<HeldNote, 128>> held(std::min<size_t>(midiChannels, playback.channels.size()));
     while (m_next < playback.events.size() && playback.events[m_next].seconds < seconds) {
         const auto& event = playback.events[m_next];
-        if (event.channel < std::min<size_t>(midiChannels, playback.channels.size())) {
+        if (event.channel < held.size()) {
             if (event.type == PlaybackEvent::Type::Note && event.dataA >= 0 && event.dataA < 128) {
-                held[event.channel][event.dataA] = static_cast<uint8_t>(std::clamp(event.dataB, 0, 127));
+                held[event.channel][event.dataA] = { static_cast<uint8_t>(std::clamp(event.dataB, 0, 127)), event.tuningCents };
             } else if (event.type == PlaybackEvent::Type::Control && (event.dataA == 120 || event.dataA == 123)) {
-                held[event.channel].fill(0);
+                held[event.channel].fill({});
             }
         }
         processEvent(playback, plan, false);
     }
     for (size_t channel = 0; channel < held.size(); ++channel) {
         for (size_t pitch = 0; pitch < held[channel].size(); ++pitch) {
-            if (const int velocity = held[channel][pitch]) {
-                fluid_synth_noteon(m_synth.get(), static_cast<int>(channel), static_cast<int>(pitch), velocity);
+            const auto& note = held[channel][pitch];
+            if (note.velocity) {
+                playNote(m_synth.get(), static_cast<int>(channel), static_cast<int>(pitch), note.velocity, note.tuningCents, m_preparedTuning);
             }
         }
     }

@@ -12,7 +12,11 @@
 #include "draw/painter.h"
 #include "global/modularity/ioc.h"
 #include "global/io/buffer.h"
+#include "engraving/dom/chord.h"
+#include "engraving/dom/measure.h"
+#include "engraving/dom/note.h"
 #include "engraving/dom/score.h"
+#include "engraving/dom/segment.h"
 #include "engraving/infrastructure/mscreader.h"
 
 #include "score_session.h"
@@ -438,6 +442,155 @@ static bool testLayoutEditing()
     return true;
 }
 
+static bool testElementInspector()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const ByteArray fixture(R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>Flute</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>6</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      <direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>120</per-minute></metronome></direction-type><sound tempo="120"/></direction>
+      <direction placement="below"><direction-type><dynamics><mp/></dynamics></direction-type></direction>
+      <note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>eighth</type><accidental>sharp</accidental>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type="start" number="1" bracket="yes"/></notations>
+      </note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>
+      </note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type>
+        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations><tuplet type="stop" number="1"/></notations>
+      </note>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>18</duration><type>half</type><dot/><notations><fermata type="upright"/></notations></note>
+    </measure>
+  </part>
+</score-partwise>)xml");
+    ScoreSession score;
+    const auto selectFirstNote = [](ScoreSession& session) -> Chord* {
+        if (!session.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+            return nullptr;
+        }
+        auto* item = session.inputState()->cr();
+        session.endNoteInput();
+        return item && item->isChord() ? toChord(item) : nullptr;
+    };
+    if (!score.openSharedScore(fixture)) {
+        return false;
+    }
+    auto* chord = selectFirstNote(score);
+    if (!chord || !chord->tuplet() || !chord->upNote()->accidental()) {
+        std::cerr << "Inspector test could not select a note with an accidental in a triplet\n";
+        return false;
+    }
+    const auto selected = [&](ItemProperty field) { return score.itemProperty(field); };
+    const auto equal = [](ScoreSession& session, ItemProperty field, double value) {
+        const auto actual = session.itemProperty(field);
+        return actual.supported && !actual.mixed && std::abs(actual.number - value) < 1e-6;
+    };
+    const auto initialHead = selected(ItemProperty::NoteHead);
+    const auto initialWidth = selected(ItemProperty::TupletWidth);
+    const auto initialTuning = selected(ItemProperty::NoteTuning);
+    score.changeItemProperty(ItemProperty::NoteHead);
+    score.changeItemProperty(ItemProperty::TupletWidth, .2);
+    score.changeItemProperty(ItemProperty::NoteTuning, 27.);
+    score.changeItemProperty(ItemProperty::AccidentalBrackets);
+    if (!initialHead.supported || !initialWidth.supported || !initialTuning.supported
+        || !equal(score, ItemProperty::NoteHead, initialHead.number + 1.)
+        || !equal(score, ItemProperty::TupletWidth, initialWidth.number + .2)
+        || !equal(score, ItemProperty::AccidentalBrackets, 1.)
+        || !equal(score, ItemProperty::NoteTuning, initialTuning.number + 27.)
+        || selected(ItemProperty::FontFamily).supported) {
+        std::cerr << "Note, accidental, playback and parent tuplet properties did not apply\n";
+        return false;
+    }
+    const auto tunedPlayback = score.playbackEvents();
+    if (std::none_of(tunedPlayback->events.begin(), tunedPlayback->events.end(), [](const PlaybackEvent& event) {
+        return event.type == PlaybackEvent::Type::Note && event.dataB > 0 && std::abs(event.tuningCents - 27.f) < 1e-6;
+    })) {
+        std::cerr << "The edited note tuning was lost in playback\n";
+        return false;
+    }
+    score.clearSelection();
+    if (!score.selectTimelineRange({ 0, 0 }, { 0, 0 }) || !selected(ItemProperty::NoteHead).mixed) {
+        std::cerr << "The inspector did not report mixed notehead shapes\n";
+        return false;
+    }
+    score.changeItemProperty(ItemProperty::NoteHead);
+    if (!equal(score, ItemProperty::NoteHead, initialHead.number)) {
+        return false;
+    }
+    score.undoRedo(true);
+    score.clearSelection();
+    chord = selectFirstNote(score);
+    if (!chord || !equal(score, ItemProperty::NoteHead, initialHead.number + 1.)) {
+        return false;
+    }
+    auto* core = chord->score();
+    auto* segment = chord->segment();
+    const auto selectAnnotation = [](Score* engraving, Segment* s, auto predicate) {
+        const auto& annotations = s->annotations();
+        const auto item = std::find_if(annotations.begin(), annotations.end(), predicate);
+        if (item == annotations.end()) {
+            return false;
+        }
+        engraving->select(*item, SelectType::SINGLE);
+        return true;
+    };
+    if (!selectAnnotation(core, segment, [](const auto* item) { return item->isDynamic(); })) {
+        return false;
+    }
+    const auto scale = selected(ItemProperty::DynamicSymbolScale);
+    score.changeItemProperty(ItemProperty::DynamicSymbolScale, .2);
+    if (!scale.supported || !equal(score, ItemProperty::DynamicSymbolScale, scale.number + .2)
+        || !selectAnnotation(core, segment, [](const auto* item) { return item->isTempoText(); })) {
+        std::cerr << "Unable to edit the selected dynamic or select the tempo marking\n";
+        return false;
+    }
+    if (selected(ItemProperty::WrittenTempo).number != 0.) {
+        score.changeItemProperty(ItemProperty::WrittenTempo);
+    }
+    const auto tempo = selected(ItemProperty::Tempo);
+    const auto duration = score.playbackEvents()->durationSeconds;
+    score.changeItemProperty(ItemProperty::Tempo, 60.);
+    score.changeItemProperty(ItemProperty::FrameType);
+    score.changeItemProperty(ItemProperty::TextAlignH);
+    const bool edited = score.changeItemPropertyText(ItemProperty::FrameBorder, u"#35718B");
+    const auto frame = selected(ItemProperty::FrameType);
+    const auto align = selected(ItemProperty::TextAlignH);
+    if (!tempo.supported || !equal(score, ItemProperty::Tempo, tempo.number + 60.)
+        || !(score.playbackEvents()->durationSeconds < duration)
+        || !edited || selected(ItemProperty::FrameBorder).number != 0x35718b
+        || score.changeItemPropertyText(ItemProperty::FrameFill, u"bad color")) {
+        std::cerr << "Tempo override, text frame, alignment or color validation failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (selected(ItemProperty::FrameBorder).number == 0x35718b) {
+        return false;
+    }
+    score.undoRedo(false);
+
+    ScoreSession reopened;
+    if (!reopened.openScore("inspector.mscz", score.saveScore())) {
+        return false;
+    }
+    auto* savedChord = selectFirstNote(reopened);
+    if (!savedChord || !equal(reopened, ItemProperty::NoteHead, initialHead.number + 1.)
+        || !equal(reopened, ItemProperty::NoteTuning, initialTuning.number + 27.)
+        || !equal(reopened, ItemProperty::TupletWidth, initialWidth.number + .2)
+        || !selectAnnotation(savedChord->score(), savedChord->segment(), [](const auto* item) { return item->isTempoText(); })
+        || !equal(reopened, ItemProperty::Tempo, tempo.number + 60.)
+        || !equal(reopened, ItemProperty::FrameType, frame.number) || !equal(reopened, ItemProperty::TextAlignH, align.number)
+        || !equal(reopened, ItemProperty::FrameBorder, 0x35718b)) {
+        std::cerr << "Inspector settings were lost when reopening MSCZ\n";
+        return false;
+    }
+    std::cout << "Verified inspector targets, mixed selection, undo, playback tempo, and MSCZ round-trips\n";
+    return true;
+}
+
 static bool testDrumsetEditing()
 {
     using namespace android;
@@ -610,7 +763,7 @@ static bool testLinkedParts()
     reopened.switchPart(std::nullopt);
     const auto fullEvents = reopened.noteEvents();
     const auto fullPlayback = reopened.playbackEvents();
-    if (after != before + 1 || std::none_of(fullEvents.begin(), fullEvents.end(), [&](const NoteEvent& event) {
+    if (after != before + 1 || std::none_of(fullEvents.begin(), fullEvents.end(), [&](const android::NoteEvent& event) {
         return event.velocity > 0 && event.pitch == after
                && fullPlayback->channels[event.channel].track == 1;
     }) || !reopened.switchPart(1)) {
@@ -942,7 +1095,8 @@ int main(int argc, char** argv)
         return 1;
     }
     if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
-        || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()) {
+        || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
+        || !testElementInspector()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

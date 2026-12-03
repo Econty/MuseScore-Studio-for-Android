@@ -37,6 +37,7 @@ private:
     size_t m_nextSoundChange = 0;
     std::array<int, midiChannels> m_midiVolume {};
     std::array<float, midiChannels> m_mixerGain {};
+    float m_preparedTuning = 0.f;
     size_t m_next = 0;
     uint64_t m_frame = 0;
     size_t m_tailFrames = 0;

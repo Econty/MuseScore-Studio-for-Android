@@ -3,6 +3,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "global/types/string.h"
@@ -97,13 +98,37 @@ struct StringTuningSettings {
 
 enum class ItemProperty {
     Visible, Autoplace, OffsetX, OffsetY, MinimumDistance, Color, Play, Small,
-    LeadingSpace, FontSize, Velocity, VelocityChange, CapoFret, TupletNumber, TupletBracket, Reset
+    LeadingSpace, FontSize, Velocity, VelocityChange, CapoFret, TupletNumber, TupletBracket,
+    Placement, TupletDirection, TupletWidth, NoteHead, NoteHeadType, NoteHeadScheme, NoteHeadSide,
+    DotPosition, NoteParentheses, StemDirection, Stemless, StemSlash, CombineVoices, StemLength, StemWidth,
+    AccidentalBrackets, AccidentalOrder, SlurDirection, SlurLine, TiePlacement, HairpinNiente, HairpinHeight,
+    HairpinEndHeight, HairpinLineWidth, HairpinSnapBefore, HairpinSnapAfter, BarlineSpan, BarlineFrom, BarlineTo,
+    Courtesy, ClefPosition, FontFamily, Bold, Italic, Underline, Strike, TextLineSpacing, StaffRelativeText,
+    TextAlignH, TextAlignV, FrameType, FrameWidth, FramePadding, FrameRound, FrameBorder, FrameFill,
+    DynamicSymbolScale, DynamicAvoidBarlines, DynamicCenter, DynamicAtPrevious, DynamicSpeed,
+    NoteTuning, NoteVelocity, WrittenTempo, Tempo, FermataStretch, BreathPause, HairpinMethod, HairpinSingleNote,
+    VoiceScope, Reset
+};
+enum class ItemPropertySection { General, Notation, Text, Playback, Count };
+enum class ItemPropertyControl { Toggle, Number, Choice, Color, Text };
+struct ItemPropertySpec {
+    const char16_t* label;
+    ItemPropertySection section;
+    ItemPropertyControl control;
+    double step = 0.;
+    double minimum = 0.;
+    double maximum = 0.;
+    std::span<const char16_t* const> choices;
 };
 struct ItemPropertyValue {
     bool supported = false;
     bool mixed = false;
     double number = 0.;
+    String text;
 };
+using ItemPropertyValues = std::array<ItemPropertyValue, static_cast<size_t>(ItemProperty::Reset)>;
+const ItemPropertySpec& itemPropertySpec(ItemProperty property);
+String itemPropertyChoice(ItemProperty property, int value);
 
 struct TransposeSettings {
     bool byKey = false;

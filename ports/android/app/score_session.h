@@ -216,7 +216,9 @@ public:
     const mu::engraving::Drumset* drumset() const;
     bool applyDrumset(const mu::engraving::Drumset& kit);
     ItemPropertyValue itemProperty(ItemProperty property) const;
-    void changeItemProperty(ItemProperty property, double change = 0.);
+    ItemPropertyValues itemProperties() const;
+    void changeItemProperty(ItemProperty property, double change = 0., std::optional<int> choice = {});
+    bool changeItemPropertyText(ItemProperty property, const String& text);
     bool transposeScore(const TransposeSettings& settings);
     void toggleVisibility();
     void applyClef(mu::engraving::ClefType clef);

@@ -164,13 +164,27 @@ LayoutDialog::LayoutDialog(LayoutDialogKind kind, const ScoreSession& score)
 
 void LayoutDialog::readElementProperties(const ScoreSession& score)
 {
-    for (size_t index = 0; index < m_itemProperties.size(); ++index) {
-        m_itemProperties[index] = score.itemProperty(static_cast<ItemProperty>(index));
+    m_itemProperties = score.itemProperties();
+    int firstTab = static_cast<int>(ItemPropertySection::Count);
+    for (size_t i = 0; i < m_itemProperties.size(); ++i) {
+        if (m_itemProperties[i].supported) {
+            const int tab = static_cast<int>(itemPropertySpec(static_cast<ItemProperty>(i)).section);
+            if (tab == m_tab) {
+                return;
+            }
+            firstTab = std::min(firstTab, tab);
+        }
     }
+    m_tab = firstTab < static_cast<int>(ItemPropertySection::Count) ? firstTab : 0;
+    m_firstPage = 0;
 }
 
 String LayoutDialog::textLabel(size_t field) const
 {
+    if (m_kind == LayoutDialogKind::Elements && field < m_itemProperties.size() && m_itemProperties[field].supported) {
+        const auto& spec = itemPropertySpec(static_cast<ItemProperty>(field));
+        return spec.control == ItemPropertyControl::Text ? String(spec.label) : String();
+    }
     if (m_kind == LayoutDialogKind::Drums && field == DrumSearch) {
         return u"Find sound or MIDI number";
     }
@@ -201,6 +215,10 @@ String LayoutDialog::textLabel(size_t field) const
 
 String LayoutDialog::textValue(size_t field) const
 {
+    if (m_kind == LayoutDialogKind::Elements) {
+        const auto& item = m_itemProperties[field];
+        return item.mixed ? String() : item.text;
+    }
     if ((m_kind == LayoutDialogKind::Drums && field == DrumSearch)
         || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
         return m_filter;
@@ -218,10 +236,17 @@ String LayoutDialog::textValue(size_t field) const
     return field == DrumName ? drum.name : drum.shortcut;
 }
 
-bool LayoutDialog::setTextValue(size_t field, const String& value)
+bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession& score)
 {
     if (textLabel(field).empty()) {
         return false;
+    }
+    if (m_kind == LayoutDialogKind::Elements) {
+        if (!score.changeItemPropertyText(static_cast<ItemProperty>(field), value)) {
+            return false;
+        }
+        readElementProperties(score);
+        return true;
     }
     if ((m_kind == LayoutDialogKind::Drums && field == DrumSearch)
         || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
@@ -309,11 +334,14 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     const std::array<const char16_t*, 3> drumTabs { u"Sounds", u"Selected sound", u"Kit" };
     const std::array<const char16_t*, 4> textTabs { u"Styles", u"Font", u"Placement", u"Frame" };
     const std::array<const char16_t*, 2> capoTabs { u"General", u"Strings" };
+    const std::array<const char16_t*, 4> propertyTabs { u"General", u"Notation", u"Text", u"Playback" };
+    std::array<bool, propertyTabs.size()> propertyTabsEnabled {};
     const std::span<const char16_t* const> tabs = m_kind == LayoutDialogKind::Page ? std::span<const char16_t* const>(pageTabs)
                                                 : m_kind == LayoutDialogKind::Style ? std::span<const char16_t* const>(styleTabs)
                                                 : m_kind == LayoutDialogKind::Drums ? std::span<const char16_t* const>(drumTabs)
                                                 : m_kind == LayoutDialogKind::TextStyles && m_textStyle ? std::span<const char16_t* const>(textTabs)
                                                 : m_kind == LayoutDialogKind::Capo ? std::span<const char16_t* const>(capoTabs)
+                                                : m_kind == LayoutDialogKind::Elements && !m_itemChoice ? std::span<const char16_t* const>(propertyTabs)
                                                 : std::span<const char16_t* const>();
     std::vector<Row> rows;
     switch (m_kind) {
@@ -362,34 +390,62 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         }
         break;
     case LayoutDialogKind::Elements: {
-        constexpr const char16_t* names[] { u"Visibility", u"Automatic placement", u"Horizontal offset (sp)", u"Vertical offset (sp)",
-                                           u"Minimum distance (sp)", u"Color", u"Play", u"Small", u"Leading space (sp)", u"Font size (pt)",
-                                           u"Dynamic velocity", u"Velocity change", u"Capo fret", u"Tuplet number", u"Tuplet bracket" };
-        for (size_t index = 0; index < std::size(names); ++index) {
-            const auto prop = static_cast<ItemProperty>(index);
-            const auto value = m_itemProperties[index];
+        if (m_itemChoice) {
+            const auto& spec = itemPropertySpec(*m_itemChoice);
+            const auto& current = m_itemProperties[static_cast<size_t>(*m_itemChoice)];
+            for (int option = static_cast<int>(spec.minimum); option <= spec.maximum; ++option) {
+                const bool selected = !current.mixed && current.number == option;
+                rows.push_back({ itemPropertyChoice(*m_itemChoice, option), selected ? u"Selected" : u"Select", Action::LayoutPick,
+                                 option, Control::Pick, !selected });
+            }
+            break;
+        }
+        for (size_t index = 0; index < m_itemProperties.size(); ++index) {
+            const auto field = static_cast<ItemProperty>(index);
+            const auto& value = m_itemProperties[index];
             if (!value.supported) {
                 continue;
             }
-            const bool stepper = prop == ItemProperty::OffsetX || prop == ItemProperty::OffsetY || prop == ItemProperty::MinimumDistance
-                                 || (prop >= ItemProperty::LeadingSpace && prop <= ItemProperty::CapoFret);
-            String display = stepper ? number(value.number) : prop == ItemProperty::Visible
-                             ? String(value.number != 0. ? u"Visible" : u"Hidden") : String(onOff(value.number != 0.));
-            if (prop == ItemProperty::Color) {
+            const auto& spec = itemPropertySpec(field);
+            propertyTabsEnabled[static_cast<size_t>(spec.section)] = true;
+            if (static_cast<int>(spec.section) != m_tab) {
+                continue;
+            }
+            const int id = static_cast<int>(index);
+            Row row { spec.label, {}, Action::LayoutPick, id };
+            switch (spec.control) {
+            case ItemPropertyControl::Toggle:
+                row.value = field == ItemProperty::Visible ? (value.number ? u"Visible" : u"Hidden") : onOff(value.number != 0.);
+                row.control = Control::Toggle;
+                break;
+            case ItemPropertyControl::Number:
+                row = { spec.label, number(value.number), Action::LayoutAdjust, id + 1, Control::Step };
+                break;
+            case ItemPropertyControl::Choice:
+                row.value = itemPropertyChoice(field, static_cast<int>(value.number));
+                break;
+            case ItemPropertyControl::Color: {
                 const auto color = std::find(std::begin(colors), std::end(colors), static_cast<unsigned>(value.number));
-                display = color == std::end(colors) ? String(u"Custom") : String::fromAscii(colorNames[color - std::begin(colors)]);
+                row.value = color == std::end(colors) ? value.text : String::fromAscii(colorNames[color - std::begin(colors)]);
+                break;
             }
-            if (prop == ItemProperty::TupletNumber || prop == ItemProperty::TupletBracket) {
-                constexpr const char16_t* numberOptions[] { u"Number", u"Ratio", u"None" };
-                constexpr const char16_t* bracketOptions[] { u"Auto", u"Show", u"Hide" };
-                const auto choice = std::clamp(static_cast<int>(value.number), 0, 2);
-                display = prop == ItemProperty::TupletNumber ? numberOptions[choice] : bracketOptions[choice];
+            case ItemPropertyControl::Text:
+                row.value = value.text.empty() ? String(u"Edit…") : value.text;
+                row.action = Action::LayoutText;
+                break;
             }
-            rows.push_back({ names[index], value.mixed ? String(u"Mixed") : display,
-                             stepper ? Action::LayoutAdjust : Action::LayoutPick, static_cast<int>(index) + (stepper ? 1 : 0),
-                             stepper ? Control::Step : Control::Pick });
+            if (value.mixed) {
+                row.value = u"Mixed";
+            }
+            rows.push_back(std::move(row));
         }
-        rows.push_back({ u"Reset selected properties", u"Reset", Action::LayoutPick, static_cast<int>(ItemProperty::Reset) });
+        if (!rows.empty() && (m_tab == static_cast<int>(ItemPropertySection::General)
+                              || (m_tab == static_cast<int>(ItemPropertySection::Notation) && !propertyTabsEnabled[0]))) {
+            rows.push_back({ u"Reset selected properties", u"Reset", Action::LayoutPick, static_cast<int>(ItemProperty::Reset) });
+        }
+        if (rows.empty()) {
+            rows.push_back({ u"No editable properties in this tab", {}, Action::BlockInput, 0, Control::Pick, false });
+        }
         break;
     }
     case LayoutDialogKind::Systems:
@@ -545,6 +601,13 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     String heading(title(m_kind));
     if (m_kind == LayoutDialogKind::Measure) {
         heading += u"  ·  " + String::number(m_measure.number);
+    } else if (m_itemChoice) {
+        heading = itemPropertySpec(*m_itemChoice).label;
+    } else if (m_kind == LayoutDialogKind::Elements) {
+        const auto name = score.selectedItemName();
+        if (!name.empty()) {
+            heading += u"  ·  " + name;
+        }
     } else if (m_kind == LayoutDialogKind::Staff) {
         heading += u"  ·  " + String::number(m_staff.number);
     } else if (m_kind == LayoutDialogKind::Drums && m_tab == 1) {
@@ -563,7 +626,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         const double tabWidth = (right - left) / tabs.size();
         for (size_t i = 0; i < tabs.size(); ++i) {
             textButton(painter, buttons, RectF(left + i * tabWidth, body, tabWidth - 1., 27.), tabs[i], Action::LayoutTab,
-                       static_cast<int>(i), m_tab == static_cast<int>(i));
+                       static_cast<int>(i), m_tab == static_cast<int>(i), m_kind != LayoutDialogKind::Elements || propertyTabsEnabled[i]);
         }
         body += 29.;
     }
@@ -606,7 +669,9 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         textButton(painter, buttons, RectF(left + (lastPage > 0 ? 105. : 0.), footer + 5., 60., 29.), u"Reset", Action::LayoutReset);
     }
     const bool done = m_kind == LayoutDialogKind::Elements;
-    if (!done) {
+    if (m_itemChoice) {
+        textButton(painter, buttons, RectF(right - 142., footer + 5., 67., 29.), u"Back", Action::LayoutTab, m_tab);
+    } else if (!done) {
         textButton(painter, buttons, RectF(right - 142., footer + 5., 67., 29.), u"Cancel", Action::LayoutCancel);
     }
     const bool canApply = m_kind != LayoutDialogKind::TextStyles || (m_textStyle && m_tab != 0);
@@ -618,6 +683,11 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
 {
     m_error.clear();
     if (action == Action::LayoutTab) {
+        if (m_itemChoice) {
+            m_itemChoice.reset();
+            m_firstPage = m_propertyPage;
+            return;
+        }
         m_tab = argument;
         m_firstPage = 0;
         return;
@@ -691,8 +761,21 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         break;
     case LayoutDialogKind::Elements: {
+        if (m_itemChoice) {
+            score.changeItemProperty(*m_itemChoice, 0., argument);
+            m_itemChoice.reset();
+            m_firstPage = m_propertyPage;
+            readElementProperties(score);
+            break;
+        }
         const auto property = static_cast<ItemProperty>(id);
-        double delta = property >= ItemProperty::FontSize && property <= ItemProperty::CapoFret ? sign : sign * .25;
+        if (!adjust && property != ItemProperty::Reset && itemPropertySpec(property).control == ItemPropertyControl::Choice) {
+            m_itemChoice = property;
+            m_propertyPage = m_firstPage;
+            m_firstPage = 0;
+            break;
+        }
+        double delta = property == ItemProperty::Reset ? 0. : sign * itemPropertySpec(property).step;
         if (property == ItemProperty::Color) {
             const auto value = m_itemProperties[id];
             const auto existing = value.mixed ? std::end(colors) : std::find(std::begin(colors), std::end(colors), static_cast<unsigned>(value.number));

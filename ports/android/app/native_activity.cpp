@@ -2798,8 +2798,8 @@ private:
             break;
         }
         case TextPurpose::Layout:
-            if (m_layoutDialog && !m_layoutDialog->setTextValue(m_layoutTextField, m_textEntry.value())) {
-                m_textError = u"Check the text or choose an unused shortcut";
+            if (m_layoutDialog && !m_layoutDialog->setTextValue(m_layoutTextField, m_textEntry.value(), m_score)) {
+                m_textError = u"Check the value and try again";
                 return;
             }
             break;

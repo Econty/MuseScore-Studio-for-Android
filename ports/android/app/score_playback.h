@@ -22,6 +22,7 @@ struct PlaybackEvent {
     Type type;
     int dataA;
     int dataB = 0;
+    float tuningCents = 0.f;
 };
 
 struct PlaybackChannel {
