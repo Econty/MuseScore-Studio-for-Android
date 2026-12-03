@@ -11,19 +11,66 @@ namespace {
 constexpr double rowHeight = 30.;
 }
 
+RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                        const ScoreMetadata& metadata, bool newScore, double offset)
+{
+    painter.fillRect(screen, Color(17, 17, 50, 85));
+    buttons.clear();
+    buttons.push_back({ screen, Action::BlockInput });
+    const double width = std::min(650., screen.width() - 20.);
+    const double height = std::min(294., screen.height() - 12.);
+    const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
+    painter.fillRect(panel, Color("#F5F5F6"));
+    const double left = panel.left() + 12., right = panel.right() - 12.;
+    label(painter, RectF(left, panel.top() + 12., right - left, 25.),
+          newScore ? u"Score details" : u"Project Properties", 17, Color("#111132"));
+    constexpr double gap = 10.;
+    const double column = (right - left - gap) / 2.;
+    const double row = std::min(48., (height - 81.) / 4.);
+    const bool compact = row < 38.;
+    for (size_t i = 0; i < std::size(scoreMetadataFields); ++i) {
+        const auto& field = scoreMetadataFields[i];
+        const double x = left + (i % 2) * (column + gap);
+        const double y = panel.top() + 39. + (i / 2) * row;
+        const auto& value = metadata.*(field.value);
+        const double caption = compact ? std::min(72., column * .45) : 0.;
+        const RectF fieldRect(x + caption, y + (compact ? 1. : 14.), column - caption, row - (compact ? 2. : 15.));
+        label(painter, RectF(x + 3., y, (compact ? caption : column) - 6., compact ? row : 15.), field.label, 11, Color("#435168"));
+        painter.fillRect(fieldRect, Color::WHITE);
+        painter.save();
+        painter.setClipRect(fieldRect);
+        label(painter, fieldRect.adjusted(6., 0., -4., 0.), value.empty() ? String(u"Edit…") : value, 13,
+              value.empty() ? Color("#536073") : Color("#111132"));
+        painter.restore();
+        buttons.push_back({ RectF(x, y, column, row - 1.), Action::MetadataField, static_cast<int>(i) });
+    }
+    const double bottom = panel.bottom() - 35.;
+    textButton(painter, buttons, RectF(left, bottom, 82., 29.), newScore ? u"Back" : u"Cancel",
+               newScore ? Action::CatalogDetailsBack : Action::ProjectPropertiesCancel);
+    if (newScore) {
+        textButton(painter, buttons, RectF(left + 86., bottom, 82., 29.), u"Cancel", Action::CatalogCancel);
+    }
+    textButton(painter, buttons, RectF(right - 88., bottom, 88., 29.), newScore ? u"Create" : u"Apply",
+               newScore ? Action::CatalogDone : Action::ProjectPropertiesSave, 0, true);
+    return panel;
+}
+
 void CatalogPicker::open(Mode mode)
 {
     m_mode = mode;
     m_template.reset();
     m_instruments.clear();
     m_showSettings = false;
+    m_showDetails = false;
     m_settings = {};
+    m_metadata = {};
     selectTab(false);
 }
 
 void CatalogPicker::close()
 {
     m_mode = Mode::Closed;
+    m_showDetails = false;
     m_lists = {};
 }
 
@@ -60,6 +107,14 @@ bool CatalogPicker::canFinish() const
     return isOpen() && (m_templates ? m_template.has_value() : !m_instruments.empty());
 }
 
+Action CatalogPicker::nextAction() const
+{
+    if (addingInstruments() || m_showDetails) {
+        return Action::CatalogDone;
+    }
+    return m_showSettings || m_templates ? Action::CatalogDetails : Action::CatalogSettings;
+}
+
 bool CatalogPicker::activate(Action action, int argument)
 {
     const size_t index = static_cast<size_t>(argument);
@@ -88,6 +143,8 @@ bool CatalogPicker::activate(Action action, int argument)
         }
         return true;
     case Action::CatalogSettings: m_showSettings = argument != 0; return true;
+    case Action::CatalogDetails: m_showDetails = canFinish() && !addingInstruments(); return true;
+    case Action::CatalogDetailsBack: m_showDetails = false; return true;
     case Action::CatalogMeasures: m_settings.measures = std::clamp(m_settings.measures + argument, 1, 256); return true;
     case Action::CatalogBeats:
         m_settings.numerator = std::clamp(m_settings.numerator + argument, 1, 32);
@@ -132,6 +189,10 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
     if (!isOpen()) {
         return {};
     }
+    if (m_showDetails) {
+        m_lists = {};
+        return drawScoreMetadata(painter, buttons, screen, m_metadata, true, offset);
+    }
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
@@ -172,7 +233,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
              Action::CatalogTempo, s.bpm > 0, s.bpm < 300);
         textButton(painter, buttons, RectF(right - 214., footer, 67., 31.), u"Cancel", Action::CatalogCancel);
         textButton(painter, buttons, RectF(right - 142., footer, 67., 31.), u"Back", Action::CatalogSettings);
-        textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), u"Done", Action::CatalogDone, 0, true);
+        textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), u"Next", Action::CatalogDetails, 0, true);
         return dialog;
     }
 
@@ -247,9 +308,8 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
     }
 
     textButton(painter, buttons, RectF(right - 142., footer, 67., 31.), u"Cancel", Action::CatalogCancel);
-    const bool next = !addingInstruments() && !m_templates;
-    textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), next ? u"Next" : addingInstruments() ? u"Add" : u"Done",
-               next ? Action::CatalogSettings : Action::CatalogDone, next ? 1 : 0, canFinish(), canFinish());
+    textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), addingInstruments() ? u"Add" : u"Next",
+               nextAction(), 1, canFinish(), canFinish());
     return dialog;
 }
 }

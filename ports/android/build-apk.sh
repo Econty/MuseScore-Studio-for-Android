@@ -62,7 +62,7 @@ activity_class="org/musescore/studio/androidport/FileActivity"
 mkdir -p "$apk_stage/classes"
 "$JAVAC" -source 8 -target 8 -encoding UTF-8 -proc:none -bootclasspath "$android_jar" \
     -d "$apk_stage/classes" "$port_dir/java/$activity_class.java"
-"$build_tools/d8" --min-api 30 --lib "$android_jar" --output "$apk_stage" "$apk_stage/classes/$activity_class.class"
+"$build_tools/d8" --min-api 30 --lib "$android_jar" --output "$apk_stage" "$apk_stage/classes/$activity_class"*.class
 "$build_tools/aapt2" link -I "$android_jar" \
     --manifest "$port_dir/AndroidManifest.xml" --debug-mode -A "$asset_dir" -o "$apk_stage/unsigned.apk"
 (

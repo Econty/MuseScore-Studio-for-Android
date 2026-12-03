@@ -516,6 +516,7 @@ public:
     void pause()
     {
         m_paused = true;
+        closeAndroidKeyboard();
         m_adjustInterfaceScale = false;
         m_partTabDrag.reset();
         m_sheetDrag.reset();
@@ -572,6 +573,31 @@ public:
             break;
         }
         requestFrame();
+    }
+
+    void onTextInput(JNIEnv* env, jlong session, jstring text, bool done)
+    {
+        if (!m_imeActive || session != m_textSession || !text) {
+            return;
+        }
+        const auto length = env->GetStringLength(text);
+        const jchar* characters = env->GetStringChars(text, nullptr);
+        if (!characters) {
+            return;
+        }
+        String value;
+        value.reserve(length);
+        for (jsize index = 0; index < length; ++index) {
+            value += static_cast<char16_t>(characters[index]);
+        }
+        env->ReleaseStringChars(text, characters);
+        m_textEntry.replace(value);
+        m_textError.clear();
+        if (done) {
+            activate(Action::TextConfirm);
+        } else {
+            requestFrame();
+        }
     }
 
     void requestFrame()
@@ -718,9 +744,10 @@ public:
         renderViewModeMenu(painter, width, height);
         renderPartsDialog(painter, RectF(0., 0., width, height));
         if (m_catalog.isOpen()) {
+            const Action close = m_catalog.editingDetails() ? Action::CatalogDetailsBack : Action::CatalogCancel;
             const RectF panel = m_catalog.paint(painter, m_buttons, RectF(0., 0., width, height),
-                                               sheetOffset(Action::CatalogCancel));
-            addSheetHandle(painter, panel, Action::CatalogCancel);
+                                               sheetOffset(close));
+            addSheetHandle(painter, panel, close);
         }
         renderExportDialog(painter, RectF(0., 0., width, height));
         renderSaveDialog(painter, width, height);
@@ -750,11 +777,17 @@ public:
         if (m_workspaceListOpen) {
             renderWorkspaceList(painter, RectF(0., 0., width, height));
         }
+        if (m_projectMetadata) {
+            const RectF panel = drawScoreMetadata(painter, m_buttons, RectF(0., 0., width, height), *m_projectMetadata,
+                                                  false, sheetOffset(Action::ProjectPropertiesCancel));
+            addSheetHandle(painter, panel, Action::ProjectPropertiesCancel);
+        }
         if (m_textPurpose != TextPurpose::None) {
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
+                                 : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
                                  : m_textPurpose == TextPurpose::NewWorkspace ? u"New workspace" : u"Rename workspace";
             m_textEntry.paint(painter, m_buttons, RectF(0., 0., width, height), title,
-                              m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Save", m_textError);
+                              m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive);
         }
         if (m_windowOverview) {
             renderWindowOverview(painter, RectF(0., 0., width, height));
@@ -919,7 +952,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary };
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Metadata };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     struct PageExportJob {
         ~PageExportJob()
@@ -2396,6 +2429,7 @@ private:
     void resetDocumentView(bool home)
     {
         m_catalog.close();
+        m_projectMetadata.reset();
         m_partsOpen = false;
         m_windowOverview = false;
         m_timeline.reset();
@@ -2455,8 +2489,8 @@ private:
                 }
             }
         } else if (action == Action::CatalogDone) {
-            opened = m_catalog.usingTemplate() ? m_score.newScoreFromTemplate(m_catalog.selectedTemplate())
-                     : m_score.newScoreFromInstruments(m_catalog.instruments(), m_catalog.settings());
+            opened = m_catalog.usingTemplate() ? m_score.newScoreFromTemplate(m_catalog.selectedTemplate(), m_catalog.metadata())
+                     : m_score.newScoreFromInstruments(m_catalog.instruments(), m_catalog.settings(), m_catalog.metadata());
         } else {
             opened = action == Action::Example ? m_score.openExample()
                      : m_score.newScore(action == Action::NewPiano ? ScoreTemplate::Piano : ScoreTemplate::TrebleClef);
@@ -2646,8 +2680,49 @@ private:
     void openTextEntry(TextPurpose purpose, const String& initial)
     {
         m_textPurpose = purpose;
-        m_textEntry.open(initial);
+        m_textEntry.open(initial, purpose == TextPurpose::Metadata ? 256 : 48);
         m_textError.clear();
+        showAndroidKeyboard();
+    }
+
+    void showAndroidKeyboard()
+    {
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto begin = type ? env->GetMethodID(type, "beginTextInput", "(JLjava/lang/String;I)Z") : nullptr;
+        if (!begin) {
+            return;
+        }
+        const auto value = m_textEntry.value().toStdU16String();
+        const auto initial = env->NewString(reinterpret_cast<const jchar*>(value.data()), static_cast<jsize>(value.size()));
+        if (initial) {
+            if (!m_imeActive) {
+                ++m_textSession;
+            }
+            const bool focused = env->CallBooleanMethod(m_activity->clazz, begin, m_textSession, initial,
+                                                        static_cast<jint>(m_textEntry.limit()));
+            m_imeActive = focused && !env->ExceptionCheck();
+        }
+    }
+
+    void closeAndroidKeyboard()
+    {
+        if (!std::exchange(m_imeActive, false)) {
+            return;
+        }
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        if (const auto end = type ? env->GetMethodID(type, "endTextInput", "()V") : nullptr) {
+            env->CallVoidMethod(m_activity->clazz, end);
+        }
+    }
+
+    void closeTextEntry()
+    {
+        m_textPurpose = TextPurpose::None;
+        closeAndroidKeyboard();
     }
 
     void confirmTextEntry()
@@ -2672,9 +2747,14 @@ private:
         case TextPurpose::SearchLibrary:
             m_homeScreen.setLibraryQuery(value);
             break;
+        case TextPurpose::Metadata: {
+            auto& metadata = m_projectMetadata ? *m_projectMetadata : m_catalog.metadata();
+            metadata.*(scoreMetadataFields[m_metadataField].value) = m_textEntry.value();
+            break;
+        }
         case TextPurpose::None: break;
         }
-        m_textPurpose = TextPurpose::None;
+        closeTextEntry();
     }
 
     WorkspaceLayout workspaceLayout() const
@@ -2778,6 +2858,27 @@ private:
             m_scoreLibrary.refresh();
             break;
         case Action::LibrarySearch: openTextEntry(TextPurpose::SearchLibrary, m_homeScreen.libraryQuery()); break;
+        case Action::ProjectProperties:
+            if (m_score.pageCount()) {
+                m_projectMetadata = m_score.metadata();
+            }
+            break;
+        case Action::ProjectPropertiesSave:
+            if (m_projectMetadata) {
+                if (*m_projectMetadata != m_score.metadata() && !m_score.setMetadata(*m_projectMetadata)) {
+                    m_notice = u"Could not edit project properties";
+                }
+                m_projectMetadata.reset();
+            }
+            break;
+        case Action::ProjectPropertiesCancel: m_projectMetadata.reset(); break;
+        case Action::MetadataField:
+            if (static_cast<size_t>(argument) < std::size(scoreMetadataFields) && (m_projectMetadata || m_catalog.editingDetails())) {
+                const auto& metadata = m_projectMetadata ? *m_projectMetadata : m_catalog.metadata();
+                m_metadataField = static_cast<size_t>(argument);
+                openTextEntry(TextPurpose::Metadata, metadata.*(scoreMetadataFields[m_metadataField].value));
+            }
+            break;
         case Action::LibrarySort: m_homeScreen.toggleLibraryOrder(); break;
         case Action::LibrarySave: saveToLibrary(); break;
         case Action::LibraryRemove:
@@ -3170,7 +3271,9 @@ private:
         case Action::TextShift: m_textEntry.toggleCase(); break;
         case Action::TextLanguage: m_textEntry.toggleLanguage(); break;
         case Action::TextErase: m_textEntry.backspace(); m_textError.clear(); break;
-        case Action::TextCancel: m_textPurpose = TextPurpose::None; break;
+        case Action::TextAndroidKeyboard: showAndroidKeyboard(); break;
+        case Action::TextAppKeyboard: closeAndroidKeyboard(); break;
+        case Action::TextCancel: closeTextEntry(); break;
         case Action::TextConfirm: confirmTextEntry(); break;
         case Action::FloatSidebar:
             m_sidebarFloat.visible = !m_sidebarFloat.visible;
@@ -3301,7 +3404,7 @@ private:
         case Action::CatalogEntry: case Action::CatalogRemove: case Action::CatalogMeasures:
         case Action::CatalogSettings: case Action::CatalogBeats: case Action::CatalogBeatUnit:
         case Action::CatalogKey: case Action::CatalogPickup: case Action::CatalogTempo:
-        case Action::CatalogCancel: case Action::BlockInput: break;
+        case Action::CatalogCancel: case Action::CatalogDetails: case Action::CatalogDetailsBack: case Action::BlockInput: break;
         }
         switch (action) {
         case Action::Workspace: case Action::ResetWorkspace: case Action::SwapDocks: case Action::ShowNoteToolbar:
@@ -3321,6 +3424,7 @@ private:
             { m_preferencesOpen, Action::PreferencesDone },
             { m_windowOverview, Action::WindowOverviewClose },
             { m_textPurpose != TextPurpose::None, Action::TextCancel },
+            { m_projectMetadata.has_value(), Action::ProjectPropertiesCancel },
             { m_workspaceListOpen, Action::WorkspaceListClose },
             { m_pluginManagerOpen, Action::PluginManager },
             { m_libraryRemoving, Action::LibraryRemove },
@@ -3333,7 +3437,7 @@ private:
             { m_pendingSounds.has_value(), Action::SoundCancel },
             { m_pendingDocument.has_value(), Action::Cancel },
             { m_exportOpen, Action::ExportCancel },
-            { m_catalog.isOpen(), Action::CatalogCancel },
+            { m_catalog.isOpen(), m_catalog.editingDetails() ? Action::CatalogDetailsBack : Action::CatalogCancel },
             { m_partsOpen, Action::PartsClose },
             { m_viewModeMenu, Action::ViewModeMenu },
             { m_menu != Menu::None, Action::Cancel },
@@ -3411,12 +3515,21 @@ private:
             return true;
         }
         if (m_textPurpose != TextPurpose::None) {
+            if (m_imeActive) {
+                return false;
+            }
             if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
                 activate(Action::TextConfirm);
             } else if (key == AKEYCODE_DEL || key == AKEYCODE_FORWARD_DEL) {
                 activate(Action::TextErase);
             } else if (const auto character = unicodeKey(m_activity, event)) {
                 activate(Action::TextCharacter, static_cast<int>(character));
+            }
+            return true;
+        }
+        if (m_projectMetadata) {
+            if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
+                activate(Action::ProjectPropertiesSave);
             }
             return true;
         }
@@ -3487,8 +3600,8 @@ private:
             return false;
         }
         if (m_catalog.isOpen()) {
-            if (key == AKEYCODE_ENTER && m_catalog.canFinish()) {
-                activate(Action::CatalogDone);
+            if ((key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) && m_catalog.canFinish()) {
+                activate(m_catalog.nextAction(), 1);
             }
             return true;
         }
@@ -3632,7 +3745,7 @@ private:
             }
             if (m_exportOpen || m_pageExport || m_audioExport || m_viewModeMenu || m_measureEntry || m_zoomOptions || m_workspaceListOpen
                 || m_pluginManagerOpen || m_libraryRemoving || m_downloadListOpen
-                || m_textPurpose != TextPurpose::None) {
+                || m_textPurpose != TextPurpose::None || m_projectMetadata) {
                 return true;
             }
             const double wheel = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0);
@@ -3702,7 +3815,7 @@ private:
             const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen && !m_pendingSounds
                                && !m_pageExport && !m_audioExport && !m_viewModeMenu
                                && !m_measureEntry && !m_zoomOptions && !m_toolbarOptions && !m_workspaceListOpen && !m_pluginManagerOpen && !m_libraryRemoving && !m_downloadListOpen
-                               && m_textPurpose == TextPurpose::None && !m_preferencesOpen && !m_windowOverview;
+                               && m_textPurpose == TextPurpose::None && !m_projectMetadata && !m_preferencesOpen && !m_windowOverview;
             if (clear && m_transportTrack.isValid() && m_transportTrack.contains(point)) {
                 m_draggingSeek = true;
                 previewSeek(point);
@@ -4065,6 +4178,10 @@ private:
     TextPurpose m_textPurpose = TextPurpose::None;
     EditorTextEntry m_textEntry;
     String m_textError;
+    jlong m_textSession = 0;
+    bool m_imeActive = false;
+    std::optional<ScoreMetadata> m_projectMetadata;
+    size_t m_metadataField = 0;
     struct RecentDocument {
         RecentScores::Entry entry;
         ByteArray contents;
@@ -4198,6 +4315,13 @@ void JNICALL onFileResult(JNIEnv*, jobject, jlong handle, jint requestCode, jint
     }
 }
 
+void JNICALL onTextInput(JNIEnv* env, jobject, jlong handle, jlong session, jstring text, jboolean done)
+{
+    if (handle != 0) {
+        reinterpret_cast<ScoreActivity*>(handle)->onTextInput(env, session, text, done);
+    }
+}
+
 void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
 {
     auto* env = activity->env;
@@ -4208,12 +4332,12 @@ void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
         return;
     }
     if (controller) {
-        const JNINativeMethod method {
-            const_cast<char*>("onFileResult"), const_cast<char*>("(JIILandroid/content/Intent;)V"),
-            reinterpret_cast<void*>(onFileResult),
+        const JNINativeMethod methods[] {
+            { const_cast<char*>("onFileResult"), const_cast<char*>("(JIILandroid/content/Intent;)V"), reinterpret_cast<void*>(onFileResult) },
+            { const_cast<char*>("onTextInput"), const_cast<char*>("(JJLjava/lang/String;Z)V"), reinterpret_cast<void*>(onTextInput) },
         };
-        if (env->RegisterNatives(type, &method, 1) != JNI_OK) {
-            __android_log_print(ANDROID_LOG_ERROR, logTag, "Could not register Android file picker callbacks");
+        if (env->RegisterNatives(type, methods, std::size(methods)) != JNI_OK) {
+            __android_log_print(ANDROID_LOG_ERROR, logTag, "Could not register Android activity callbacks");
             return;
         }
     }

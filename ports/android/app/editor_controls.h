@@ -24,6 +24,8 @@ enum class Action {
     CloseScore, SelectAll, SelectSection, ClearSelection, Copy, Cut, Paste, Handbook,
     Preferences, PreferencesPage, PreferencesReset, PreferencesDone, PreferencesCancel, ToggleWindowGestures,
     WindowOverview, WindowOverviewClose, WindowScoreClose, WindowSidebar, WindowPartOpen, PartTabClose,
+    ProjectProperties, ProjectPropertiesSave, ProjectPropertiesCancel, MetadataField, CatalogDetails, CatalogDetailsBack,
+    TextAndroidKeyboard, TextAppKeyboard,
     TextCharacter, TextShift, TextLanguage, TextErase, TextCancel, TextConfirm,
     WorkspaceList, WorkspaceNew, WorkspaceRename, WorkspaceListClose, FloatSidebar, FloatProperties,
     RecentScore, HomeHelp, HomeRecent, HomeLibrary, LibraryScore, LibrarySearch, LibrarySort, LibrarySave, LibraryRemove, LibraryConfirmRemove,

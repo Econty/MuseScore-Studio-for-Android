@@ -9,6 +9,9 @@
 #include "score_session.h"
 
 namespace muse::android {
+RectF drawScoreMetadata(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                        const ScoreMetadata& metadata, bool newScore, double offset);
+
 class CatalogPicker
 {
 public:
@@ -20,9 +23,12 @@ public:
     bool addingInstruments() const { return m_mode == Mode::AddInstruments; }
     bool usingTemplate() const { return m_templates; }
     bool canFinish() const;
+    bool editingDetails() const { return m_showDetails; }
+    Action nextAction() const;
     size_t selectedTemplate() const { return *m_template; }
     const std::vector<size_t>& instruments() const { return m_instruments; }
     const NewScoreSettings& settings() const { return m_settings; }
+    ScoreMetadata& metadata() { return m_metadata; }
     bool activate(Action action, int argument);
     RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, double offset);
     bool scroll(const PointF& origin, double delta);
@@ -40,8 +46,10 @@ private:
     Mode m_mode = Mode::Closed;
     bool m_templates = false;
     bool m_showSettings = false;
+    bool m_showDetails = false;
     size_t m_group = 0;
     NewScoreSettings m_settings;
+    ScoreMetadata m_metadata;
     std::optional<size_t> m_template;
     std::vector<Group> m_groups;
     std::vector<size_t> m_instruments;

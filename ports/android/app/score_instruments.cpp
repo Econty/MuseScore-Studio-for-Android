@@ -77,7 +77,8 @@ const std::vector<CatalogEntry>& instrumentCatalog()
     return catalog;
 }
 
-Ret ScoreSession::newScoreFromInstruments(std::span<const size_t> indices, const NewScoreSettings& settings)
+Ret ScoreSession::newScoreFromInstruments(std::span<const size_t> indices, const NewScoreSettings& settings,
+                                          const ScoreMetadata& metadata)
 {
     const auto instruments = resolveInstruments(indices);
     if (instruments.empty() || settings.measures < 1 || settings.measures > 256
@@ -127,6 +128,7 @@ Ret ScoreSession::newScoreFromInstruments(std::span<const size_t> indices, const
     score->setUpTempoMap();
     replaceScore(std::move(score));
     markSaved();
+    applyNewScoreMetadata(metadata);
     return make_ok();
 }
 

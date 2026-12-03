@@ -30,6 +30,7 @@ enum class ClefType : signed char;
 enum class DynamicType : unsigned char;
 }
 
+#include "score_metadata.h"
 #include "score_playback.h"
 #include "score_timeline.h"
 
@@ -102,8 +103,11 @@ public:
     Ret openExample();
     void closeScore();
     Ret newScore(ScoreTemplate scoreTemplate);
-    Ret newScoreFromTemplate(size_t index);
-    Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings);
+    Ret newScoreFromTemplate(size_t index, const ScoreMetadata& metadata = {});
+    Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings,
+                                const ScoreMetadata& metadata = {});
+    ScoreMetadata metadata() const;
+    bool setMetadata(const ScoreMetadata& info);
     std::vector<ScoreInstrument> scoreInstruments() const;
     TimelineData timelineData() const;
     std::optional<TimelineSelection> timelineSelection() const;
@@ -199,6 +203,8 @@ public:
 private:
     Ret open(const std::string& path);
     Ret openTemplate(const std::string& path);
+    void applyNewScoreMetadata(const ScoreMetadata& info);
+    void applyMetadata(const ScoreMetadata& info, bool newScore);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     void edit(const char* label, const std::function<void()>& operation);
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;

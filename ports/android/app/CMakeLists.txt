@@ -4,6 +4,7 @@ add_library(android_score STATIC
     score_editor.cpp
     score_navigation.cpp
     score_instruments.cpp
+    score_metadata.cpp
     score_parts.cpp
     score_timeline.cpp
     page_export.cpp

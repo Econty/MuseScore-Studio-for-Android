@@ -234,12 +234,16 @@ Ret ScoreSession::newScore(ScoreTemplate scoreTemplate)
                         : ":/templates/01-General/01-Treble_Clef/01-Treble_Clef.mscz");
 }
 
-Ret ScoreSession::newScoreFromTemplate(size_t index)
+Ret ScoreSession::newScoreFromTemplate(size_t index, const ScoreMetadata& metadata)
 {
     if (index >= scoreTemplates().size()) {
         return make_ret(Ret::Code::UnknownError, "Choose a score template");
     }
-    return openTemplate(scoreTemplates()[index].identifier);
+    const Ret opened = openTemplate(scoreTemplates()[index].identifier);
+    if (opened) {
+        applyNewScoreMetadata(metadata);
+    }
+    return opened;
 }
 
 Ret ScoreSession::openTemplate(const std::string& path)

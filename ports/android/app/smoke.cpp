@@ -11,7 +11,9 @@
 #include "draw/internal/ifontsengine.h"
 #include "draw/painter.h"
 #include "global/modularity/ioc.h"
+#include "global/io/buffer.h"
 #include "engraving/dom/score.h"
+#include "engraving/infrastructure/mscreader.h"
 
 #include "score_session.h"
 #include "score_timeline.h"
@@ -247,6 +249,67 @@ static bool testScoreSetup()
     }
     std::cout << "Verified " << scoreTemplates().size() << " score templates and editing a score with chosen instruments\n";
     return !scoreTemplates().empty();
+}
+
+static bool testProjectMetadata()
+{
+    using namespace android;
+    const ScoreMetadata info {
+        .title = u"Весна & <лето>",
+        .subtitle = u"Suite № 2",
+        .composer = u"Композитор",
+        .lyricist = u"Автор текста",
+        .arranger = u"Arranger 🎼",
+        .translator = u"Переводчик 譯者",
+        .copyright = u"© 2026",
+        .source = u"https://example.org/score",
+    };
+    for (const bool useTemplate : { false, true }) {
+        ScoreSession score;
+        const size_t firstInstrument = 0;
+        const auto created = useTemplate ? score.newScoreFromTemplate(0, info)
+                             : score.newScoreFromInstruments({ &firstInstrument, 1 }, { .measures = 4 }, info);
+        if (!created || score.metadata() != info || !score.hasUnsavedChanges()) {
+            std::cerr << "Score setup did not apply the project metadata\n";
+            return false;
+        }
+        auto archive = score.saveScore();
+        io::Buffer input(&archive);
+        mu::engraving::MscReader::Params params;
+        params.device = &input;
+        mu::engraving::MscReader reader(params);
+        const auto xml = reader.open() ? reader.readScoreFile() : ByteArray();
+        if (xml.empty() || std::string_view(xml.constChar(), xml.size()).find("<text>Весна &amp; &lt;лето&gt;</text>") == std::string::npos) {
+            std::cerr << "The title frame did not preserve Unicode and special characters\n";
+            return false;
+        }
+        ScoreSession reopened;
+        if (!reopened.openScore("metadata.mscz", archive) || reopened.metadata() != info || reopened.hasUnsavedChanges()
+            || reopened.setMetadata(info) || !reopened.createParts() || !reopened.switchPart(0)) {
+            std::cerr << "The project metadata did not survive reopening or switching to a part\n";
+            return false;
+        }
+        auto edited = info;
+        edited.title = u"Updated work title";
+        edited.composer.clear();
+        if (!reopened.setMetadata(edited) || reopened.metadata() != edited || !reopened.hasUnsavedChanges()) {
+            std::cerr << "Editing the project properties from a linked part failed\n";
+            return false;
+        }
+        reopened.undoRedo(true);
+        if (reopened.metadata() != info || reopened.activePart() != 0) {
+            std::cerr << "Undo did not restore the project properties\n";
+            return false;
+        }
+        reopened.undoRedo(false);
+        ScoreSession saved;
+        if (!saved.openScore("updated.mscz", reopened.saveScore()) || saved.metadata() != edited || saved.partNames().empty()) {
+            std::cerr << "The updated project properties or parts did not survive saving\n";
+            return false;
+        }
+    }
+    std::cout << "Verified project properties, Unicode title frames, linked parts, undo, redo and MSCZ round-trips\n";
+    return true;
 }
 
 static bool testLinkedParts()
@@ -637,7 +700,8 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testLinkedParts() || !testPlaybackCursorAndExchange() || !testScoreLayoutModes()) {
+    if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testProjectMetadata() || !testLinkedParts()
+        || !testPlaybackCursorAndExchange() || !testScoreLayoutModes()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";
