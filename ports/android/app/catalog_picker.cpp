@@ -127,15 +127,15 @@ bool CatalogPicker::scroll(const PointF& origin, double delta)
     return false;
 }
 
-void CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen)
+RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, double offset)
 {
     if (!isOpen()) {
-        return;
+        return {};
     }
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
-    const RectF dialog = screen.adjusted(12., 8., -12., -8.);
+    const RectF dialog = screen.adjusted(12., 8., -12., -8.).translated(0., offset);
     painter.fillRect(dialog, Color("#F5F5F6"));
     const double left = dialog.left() + 10.;
     const double right = dialog.right() - 10.;
@@ -173,7 +173,7 @@ void CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         textButton(painter, buttons, RectF(right - 214., footer, 67., 31.), u"Cancel", Action::CatalogCancel);
         textButton(painter, buttons, RectF(right - 142., footer, 67., 31.), u"Back", Action::CatalogSettings);
         textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), u"Done", Action::CatalogDone, 0, true);
-        return;
+        return dialog;
     }
 
     const double tabs = top + 31.;
@@ -250,5 +250,6 @@ void CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     const bool next = !addingInstruments() && !m_templates;
     textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), next ? u"Next" : addingInstruments() ? u"Add" : u"Done",
                next ? Action::CatalogSettings : Action::CatalogDone, next ? 1 : 0, canFinish(), canFinish());
+    return dialog;
 }
 }

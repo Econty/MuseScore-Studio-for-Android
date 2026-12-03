@@ -310,6 +310,7 @@ Ret ScoreSession::open(const std::string& path)
 
 void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
 {
+    m_closedPartTabs.clear();
     for (Score* part : score->scoreList()) {
         part->doLayout();
     }
@@ -322,6 +323,7 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
 
 void ScoreSession::closeScore()
 {
+    m_closedPartTabs.clear();
     m_score = nullptr;
     m_masterScore.reset();
     m_savedArchive.clear();
@@ -561,6 +563,10 @@ void ScoreSession::undoRedo(bool undo)
     if (m_score && (undo ? m_score->undoStack()->canUndo() : m_score->undoStack()->canRedo())) {
         EditData edit;
         m_score->undoRedo(undo, &edit);
+        const auto& parts = m_masterScore->excerpts();
+        std::erase_if(m_closedPartTabs, [&parts](const Excerpt* excerpt) {
+            return std::find(parts.begin(), parts.end(), excerpt) == parts.end();
+        });
         if (m_score != m_masterScore.get() && !activePart()) {
             m_score = m_masterScore.get();
         }

@@ -62,12 +62,33 @@ bool ScoreSession::switchPart(std::optional<size_t> index)
     if (!next) {
         return false;
     }
+    if (index) {
+        m_closedPartTabs.erase(m_masterScore->excerpts()[*index]);
+    }
     if (next != m_score) {
         endNoteInput();
         m_score = next;
         m_playbackEvents.reset();
         ++m_paintRevision;
     }
+    return true;
+}
+
+bool ScoreSession::isPartTabOpen(size_t index) const
+{
+    return m_masterScore && index < m_masterScore->excerpts().size()
+           && !m_closedPartTabs.contains(m_masterScore->excerpts()[index]);
+}
+
+bool ScoreSession::closePartTab(size_t index)
+{
+    if (!isPartTabOpen(index)) {
+        return false;
+    }
+    if (activePart() == index && !switchPart(std::nullopt)) {
+        return false;
+    }
+    m_closedPartTabs.insert(m_masterScore->excerpts()[index]);
     return true;
 }
 
@@ -109,6 +130,7 @@ bool ScoreSession::removePart(size_t index)
     if (m_score == excerpt->excerptScore() && !switchPart(std::nullopt)) {
         return false;
     }
+    m_closedPartTabs.erase(excerpt);
     edit("Remove part", [&] { m_masterScore->deleteExcerpt(excerpt); });
     return true;
 }

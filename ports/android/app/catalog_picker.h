@@ -24,7 +24,7 @@ public:
     const std::vector<size_t>& instruments() const { return m_instruments; }
     const NewScoreSettings& settings() const { return m_settings; }
     bool activate(Action action, int argument);
-    void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen);
+    RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, double offset);
     bool scroll(const PointF& origin, double delta);
 
 private:

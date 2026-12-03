@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <unordered_set>
 #include <vector>
 
 #include "draw/types/geometry.h"
@@ -16,6 +17,7 @@ namespace muse::draw {
 class Painter;
 }
 namespace mu::engraving {
+class Excerpt;
 class MasterScore;
 class Score;
 class InputState;
@@ -113,6 +115,8 @@ public:
     std::vector<ScoreInstrument> availableParts() const;
     std::optional<size_t> activePart() const;
     bool switchPart(std::optional<size_t> index);
+    bool isPartTabOpen(size_t index) const;
+    bool closePartTab(size_t index);
     bool createParts(std::optional<uint64_t> instrumentId = {});
     bool removePart(size_t index);
     bool canChangeParts() const;
@@ -198,6 +202,7 @@ private:
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     void edit(const char* label, const std::function<void()>& operation);
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
+    std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;
     mu::engraving::Score* m_score = nullptr;
     ByteArray m_savedArchive;
     ByteArray m_clipboardContents;

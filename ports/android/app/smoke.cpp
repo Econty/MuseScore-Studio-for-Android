@@ -290,6 +290,12 @@ static bool testLinkedParts()
         std::cerr << "Linked parts or their notes did not survive saving the full score\n";
         return false;
     }
+    if (!reopened.isPartTabOpen(1) || !reopened.closePartTab(1) || reopened.activePart() || reopened.isPartTabOpen(1)
+        || reopened.hasUnsavedChanges() || reopened.partNames().size() != 2 || reopened.noteEvents().size() != 4
+        || !reopened.switchPart(1) || !reopened.isPartTabOpen(1) || reopened.noteEvents().size() != 2) {
+        std::cerr << "Closing and reopening a part tab changed the score\n";
+        return false;
+    }
     const auto before = reopened.noteEvents().front().pitch;
     const auto page = reopened.pageSize(0);
     if (!reopened.selectItem(0, PointF(page.width() / 2., page.height() / 2.), page.height(), true)) {

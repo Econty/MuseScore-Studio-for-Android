@@ -111,9 +111,11 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Clear Selection", Action::ClearSelection, selection },
             { u"Delete", Action::Delete, selection, u"Delete" },
             { u"Go to Measure…", Action::GoToMeasure, state.scoreVisible, u"Ctrl+F" },
+            { u"Preferences…", Action::Preferences, true, u"Ctrl+," },
         };
     case EditorMenu::View:
         return {
+            { u"Windows & Tabs…", Action::WindowOverview, state.scoreOpen },
             { u"Palettes", Action::Palettes, state.scoreVisible, u"", state.palettes },
             { u"Instruments", Action::Instruments, state.scoreVisible, u"F7", state.instruments },
             { u"Properties", Action::Properties, state.scoreVisible, u"", state.properties },
