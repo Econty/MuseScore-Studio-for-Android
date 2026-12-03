@@ -21,6 +21,7 @@ class Excerpt;
 class MasterScore;
 class Score;
 class InputState;
+class Drumset;
 enum class Pad : char;
 enum class NoteEntryMethod : char;
 enum class LayoutMode : char;
@@ -32,6 +33,7 @@ enum class DynamicType : unsigned char;
 
 #include "score_layout.h"
 #include "score_metadata.h"
+#include "score_text_styles.h"
 #include "score_playback.h"
 #include "score_timeline.h"
 
@@ -174,6 +176,7 @@ public:
     std::optional<NoteInputCursor> noteInputCursor() const;
     Ret putNote(size_t page, const PointF& position, bool addToChord = false);
     void enterNote(int note, bool addToChord, size_t page);
+    bool enterDrumShortcut(char16_t key);
     void enterRest(size_t page);
     void padNote(mu::engraving::Pad pad);
     void applyAccidental(mu::engraving::AccidentalType accidental);
@@ -193,6 +196,8 @@ public:
     bool applyPageSettings(const PageSettings& settings);
     StyleSettings layoutStyle(bool defaults = false) const;
     bool applyLayoutStyle(const StyleSettings& settings);
+    std::optional<TextStyleSettings> textStyleSettings(int id, bool defaults = false) const;
+    bool applyTextStyle(const TextStyleSettings& settings);
     bool importStyle(const ByteArray& data);
     ByteArray exportStyle() const;
     bool canRunLayoutCommand(LayoutCommand command) const;
@@ -202,10 +207,14 @@ public:
     bool applyMeasureSettings(const MeasureSettings& settings);
     std::optional<StaffSettings> staffSettings() const;
     bool applyStaffSettings(const StaffSettings& settings);
+    std::optional<CapoSettings> capoSettings() const;
+    bool applyCapoSettings(const CapoSettings& settings);
     std::optional<std::array<int, 7>> harpPedals() const;
     bool applyHarpPedals(const std::array<int, 7>& settings);
     std::optional<StringTuningSettings> stringTuningSettings() const;
     bool applyStringTuningSettings(const StringTuningSettings& settings);
+    const mu::engraving::Drumset* drumset() const;
+    bool applyDrumset(const mu::engraving::Drumset& kit);
     ItemPropertyValue itemProperty(ItemProperty property) const;
     void changeItemProperty(ItemProperty property, double change = 0.);
     bool transposeScore(const TransposeSettings& settings);

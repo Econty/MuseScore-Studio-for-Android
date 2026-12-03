@@ -553,13 +553,18 @@ public:
             requestFrame();
             return;
         }
-        if (request == FileRequest::ImportStyle) {
+        if (request == FileRequest::ImportStyle || request == FileRequest::ImportDrumset) {
             const JniFrame frame(m_activity->env);
             const auto source = frame.ready() ? parseDocumentUri(m_activity->env, uri) : nullptr;
             std::string origin;
-            const auto data = readScoreUri(m_activity->env, source ? contentResolver(m_activity) : nullptr, source, origin, 2 * 1024 * 1024);
-            stopAudio();
-            m_notice = m_score.importStyle(data) ? u"Style loaded" : u"Could not load the selected style";
+            const size_t limit = request == FileRequest::ImportStyle ? 2 * 1024 * 1024 : maxDrumsetFileSize;
+            const auto contents = readScoreUri(m_activity->env, source ? contentResolver(m_activity) : nullptr, source, origin, limit);
+            if (request == FileRequest::ImportStyle) {
+                stopAudio();
+                m_notice = m_score.importStyle(contents) ? u"Style loaded" : u"Could not load the selected style";
+            } else if (m_layoutDialog) {
+                m_layoutDialog->importDrumset(contents);
+            }
             requestFrame();
             return;
         }
@@ -584,7 +589,12 @@ public:
             m_notice = saveDocument(m_activity, destination, m_score.exportStyle(), "application/octet-stream")
                        ? u"Style saved" : u"Could not save the style";
             break;
+        case FileRequest::SaveDrumset:
+            m_notice = m_layoutDialog && saveDocument(m_activity, destination, m_layoutDialog->exportDrumset(), "application/octet-stream")
+                       ? u"Drumset saved" : u"Could not save the drumset";
+            break;
         case FileRequest::ImportStyle:
+        case FileRequest::ImportDrumset:
         case FileRequest::Open:
             break;
         }
@@ -806,7 +816,7 @@ public:
         if (m_textPurpose != TextPurpose::None) {
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
                                  : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
-                                 : m_textPurpose == TextPurpose::Style ? styleFieldSpec(static_cast<StyleField>(m_styleTextField)).label
+                                 : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
                                  : m_textPurpose == TextPurpose::NewWorkspace ? u"New workspace" : u"Rename workspace";
             m_textEntry.paint(painter, m_buttons, RectF(0., 0., width, height), title,
                               m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive);
@@ -842,7 +852,9 @@ private:
         Axis axis = Axis::Undecided;
         double offset = 0.;
     };
-    enum class FileRequest { Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle };
+    enum class FileRequest {
+        Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle, ImportDrumset, SaveDrumset
+    };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct PendingSounds {
         std::shared_ptr<const ScorePlayback> playback;
@@ -974,7 +986,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Metadata, Style };
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Metadata, Layout };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     struct PageExportJob {
         ~PageExportJob()
@@ -1181,6 +1193,8 @@ private:
             .hasStaff = !m_home && m_score.staffSettings().has_value(),
             .hasHarpPedal = !m_home && m_score.harpPedals().has_value(),
             .hasStringTuning = !m_home && m_score.stringTuningSettings().has_value(),
+            .hasDrumset = !m_home && m_menu == Menu::Format && m_score.drumset(),
+            .hasCapo = !m_home && m_menu == Menu::Format && m_score.capoSettings().has_value(),
             .canLockSystems = !m_home && m_score.canRunLayoutCommand(LayoutCommand::LockAllSystems),
             .parts = m_partsOpen,
             .instruments = m_dock == Dock::Instruments,
@@ -2711,7 +2725,7 @@ private:
     void openTextEntry(TextPurpose purpose, const String& initial)
     {
         m_textPurpose = purpose;
-        m_textEntry.open(initial, purpose == TextPurpose::Style ? 1024 : purpose == TextPurpose::Metadata ? 256 : 48);
+        m_textEntry.open(initial, purpose == TextPurpose::Layout ? 1024 : purpose == TextPurpose::Metadata ? 256 : 48);
         m_textError.clear();
         showAndroidKeyboard();
     }
@@ -2783,9 +2797,10 @@ private:
             metadata.*(scoreMetadataFields[m_metadataField].value) = m_textEntry.value();
             break;
         }
-        case TextPurpose::Style:
-            if (m_layoutDialog) {
-                m_layoutDialog->setStyleText(m_styleTextField, m_textEntry.value());
+        case TextPurpose::Layout:
+            if (m_layoutDialog && !m_layoutDialog->setTextValue(m_layoutTextField, m_textEntry.value())) {
+                m_textError = u"Check the text or choose an unused shortcut";
+                return;
             }
             break;
         case TextPurpose::None: break;
@@ -2913,6 +2928,8 @@ private:
             if (!m_score.canChangeLayout() || (kind == LayoutDialogKind::Measure && !m_score.measureSettings())
                 || (kind == LayoutDialogKind::Staff && !m_score.staffSettings()) || (kind == LayoutDialogKind::Harp && !m_score.harpPedals())
                 || (kind == LayoutDialogKind::Strings && !m_score.stringTuningSettings())
+                || (kind == LayoutDialogKind::Drums && !m_score.drumset())
+                || (kind == LayoutDialogKind::Capo && !m_score.capoSettings())
                 || (kind == LayoutDialogKind::Elements && !m_score.hasSelection())) {
                 break;
             }
@@ -2928,9 +2945,9 @@ private:
             }
             break;
         case Action::LayoutText:
-            if (m_layoutDialog && static_cast<size_t>(argument) < static_cast<size_t>(StyleField::Count)) {
-                m_styleTextField = static_cast<size_t>(argument);
-                openTextEntry(TextPurpose::Style, m_layoutDialog->styleText(m_styleTextField));
+            if (m_layoutDialog && !m_layoutDialog->textLabel(static_cast<size_t>(argument)).empty()) {
+                m_layoutTextField = static_cast<size_t>(argument);
+                openTextEntry(TextPurpose::Layout, m_layoutDialog->textValue(m_layoutTextField));
             }
             break;
         case Action::LayoutApply:
@@ -2951,6 +2968,12 @@ private:
             break;
         case Action::StyleExport:
             requestFile(FileRequest::SaveStyle, DocumentPicker::Create, "application/octet-stream", u"MuseScore style.mss");
+            break;
+        case Action::DrumsetImport:
+            requestFile(FileRequest::ImportDrumset, DocumentPicker::Open);
+            break;
+        case Action::DrumsetExport:
+            requestFile(FileRequest::SaveDrumset, DocumentPicker::Create, "application/octet-stream", u"MuseScore drumset.drm");
             break;
         case Action::MetadataField:
             if (static_cast<size_t>(argument) < std::size(scoreMetadataFields) && (m_projectMetadata || m_catalog.editingDetails())) {
@@ -3741,6 +3764,12 @@ private:
         if (ctrl || m_home || (modifiers & (AMETA_ALT_ON | AMETA_META_ON))) {
             return false;
         }
+        if (!shift && key >= AKEYCODE_A && key <= AKEYCODE_Z && m_score.enterDrumShortcut(static_cast<char16_t>(u'A' + key - AKEYCODE_A))) {
+            stopAudio();
+            followInput();
+            requestFrame();
+            return true;
+        }
         if (key >= AKEYCODE_A && key <= AKEYCODE_G) {
             stopAudio();
             m_score.enterNote((key - AKEYCODE_A + 5) % 7, shift, m_page);
@@ -4272,7 +4301,7 @@ private:
     bool m_imeActive = false;
     std::optional<ScoreMetadata> m_projectMetadata;
     std::optional<LayoutDialog> m_layoutDialog;
-    size_t m_styleTextField = 0;
+    size_t m_layoutTextField = 0;
     size_t m_metadataField = 0;
     struct RecentDocument {
         RecentScores::Entry entry;

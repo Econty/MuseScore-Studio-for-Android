@@ -16,6 +16,7 @@
 #include "engraving/infrastructure/mscreader.h"
 
 #include "score_session.h"
+#include "score_drumset.h"
 #include "score_timeline.h"
 
 using namespace muse;
@@ -437,6 +438,121 @@ static bool testLayoutEditing()
     return true;
 }
 
+static bool testDrumsetEditing()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto& catalog = instrumentCatalog();
+    const auto entry = std::find_if(catalog.begin(), catalog.end(), [](const auto& item) { return item.identifier == "drumset"; });
+    if (entry == catalog.end()) {
+        return false;
+    }
+    const size_t index = static_cast<size_t>(entry - catalog.begin());
+    ScoreSession score;
+    if (!score.newScoreFromInstruments({ &index, 1 }, { .measures = 4 }) || !score.drumset() || !score.createParts()) {
+        std::cerr << "Could not open the percussion instrument and its linked part\n";
+        return false;
+    }
+    const auto original = *score.drumset();
+    constexpr int snare = 38;
+    if (!original.isValid(snare)) {
+        return false;
+    }
+    auto kit = original;
+    auto& drum = kit.drum(snare);
+    drum.name = u"Малый барабан";
+    drum.shortcut = u"J";
+    drum.line = 5;
+    drum.notehead = NoteHeadGroup::HEAD_DIAMOND;
+    drum.stemDirection = DirectionV::DOWN;
+    drum.voice = 1;
+    kit.setPercussionPanelColumns(7);
+    const auto file = writeDrumset(kit);
+    const auto decoded = readDrumset(file);
+    if (!decoded || writeDrumset(*decoded) != file) {
+        std::cerr << "Drumset DRM round-trip failed for " << file.size() << " bytes, parsed " << decoded.has_value() << '\n';
+        return false;
+    }
+    if (readDrumset(ByteArray("<museScore><Drum pitch=\"128\"><name>Invalid</name></Drum></museScore>"))
+        || readDrumset(ByteArray("<museScore><Drum pitch=\"38\"><voice>5</voice><name>Invalid</name></Drum></museScore>"))
+        || !score.applyDrumset(*decoded) || !score.drumset() || writeDrumset(*score.drumset()) != file) {
+        std::cerr << "Drumset validation or editing failed\n";
+        return false;
+    }
+    if (!score.switchPart(0) || !score.drumset() || writeDrumset(*score.drumset()) != file) {
+        std::cerr << "Drumset changes did not reach the linked part\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (!score.drumset() || writeDrumset(*score.drumset()) != writeDrumset(original)) {
+        std::cerr << "Drumset undo did not restore the linked mapping\n";
+        return false;
+    }
+    score.undoRedo(false);
+    if (!score.switchPart(std::nullopt) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)
+        || !score.enterDrumShortcut(u'J')) {
+        std::cerr << "The edited drum shortcut could not be used in the score\n";
+        return false;
+    }
+    score.endNoteInput();
+    ScoreSession reopened;
+    const auto events = score.noteEvents();
+    if (events.empty() || events.front().pitch != snare || !reopened.openScore("percussion.mscz", score.saveScore())
+        || !reopened.drumset() || writeDrumset(*reopened.drumset()) != file || !reopened.switchPart(0)
+        || !reopened.drumset() || writeDrumset(*reopened.drumset()) != file) {
+        std::cerr << "Drum settings or the MIDI pitch changed after saving\n";
+        return false;
+    }
+    std::cout << "Verified drumset files, linked drum maps, keyboard input, undo and MSCZ round-trips\n";
+    return true;
+}
+
+static bool testTextStyles()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    ScoreSession score;
+    ScoreSession imported;
+    const int title = static_cast<int>(TextStyleType::TITLE);
+    if (scoreTextStyles().empty() || !score.newScore(ScoreTemplate::Piano) || !imported.newScore(ScoreTemplate::TrebleClef)) {
+        return false;
+    }
+    const auto initial = score.textStyleSettings(title);
+    if (!initial) {
+        return false;
+    }
+    auto changed = *initial;
+    const auto field = [&](TextStyleField key) -> StyleSetting& { return *changed.fields[static_cast<size_t>(key)]; };
+    field(TextStyleField::Family).text = u"FreeSerif";
+    field(TextStyleField::Size).number = 31.;
+    field(TextStyleField::Bold).number = 1.;
+    field(TextStyleField::Italic).number = 1.;
+    field(TextStyleField::HorizontalAlign).number = 2.;
+    field(TextStyleField::VerticalAlign).number = 2.;
+    field(TextStyleField::OffsetX).number = .75;
+    field(TextStyleField::OffsetY).number = 1.25;
+    field(TextStyleField::Color).text = u"#375AD4";
+    field(TextStyleField::FrameShape).number = 1.;
+    field(TextStyleField::FramePadding).number = .5;
+    if (!score.applyTextStyle(changed) || score.textStyleSettings(title)->fields != changed.fields) {
+        std::cerr << "Text style attributes using the same style value were not applied together\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.textStyleSettings(title)->fields != initial->fields) {
+        std::cerr << "Text style settings did not undo as one action\n";
+        return false;
+    }
+    score.undoRedo(false);
+    if (!imported.importStyle(score.exportStyle()) || imported.textStyleSettings(title)->fields != changed.fields
+        || !imported.openScore("text-styles.mscz", score.saveScore()) || imported.textStyleSettings(title)->fields != changed.fields) {
+        std::cerr << "Text styles did not survive .mss and .mscz interchange\n";
+        return false;
+    }
+    std::cout << "Verified text style fonts, weight, placement, frames, undo and file interchange\n";
+    return true;
+}
+
 static bool testLinkedParts()
 {
     using namespace android;
@@ -826,7 +942,7 @@ int main(int argc, char** argv)
         return 1;
     }
     if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
-        || !testPlaybackCursorAndExchange() || !testScoreLayoutModes()) {
+        || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

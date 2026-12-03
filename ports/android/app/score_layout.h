@@ -20,6 +20,9 @@ struct PageSettings {
 
 enum class StyleField {
     StaffDistance, SystemDistance, MaxSystemDistance, VerticalSpread, EmptyStaves, MultiMeasureRests, ConcertPitch,
+    MeasureSpacing, MinMeasureWidth, MinNoteDistance, StaffLineWidth, StemWidth, LedgerLineWidth, LedgerLineLength,
+    BeamWidth, BeamMinLength, BarWidth, EndBarWidth, BracketWidth, HairpinLineWidth, SlurEndWidth, SlurMidWidth,
+    CourtesyClef, CourtesyKey, CourtesyTime, SmallStaffScale,
     PageNumbers, FirstPageNumber, MeasureNumbers, FirstMeasureNumber, MeasureNumberInterval, NumbersAtSystems,
     Header, HeaderFirstPage, HeaderOddEven, Footer, FooterFirstPage, FooterOddEven,
     OddHeaderLeft, OddHeaderCenter, OddHeaderRight, EvenHeaderLeft, EvenHeaderCenter, EvenHeaderRight,
@@ -72,6 +75,19 @@ struct StaffSettings {
     bool small = false;
     bool invisible = false;
     bool spanBarlines = false;
+    int lines = 5;
+    double lineDistance = 1.;
+};
+
+struct CapoSettings {
+    int fret = 1;
+    int transposeMode = 0;
+    size_t stringCount = 0;
+    bool active = true;
+    bool automaticLabel = true;
+    bool aboveStaff = true;
+    std::vector<int> ignoredStrings;
+    String label;
 };
 
 struct StringTuningSettings {

@@ -5,11 +5,13 @@
 #include <cmath>
 #include <unordered_map>
 
+#include "engraving/dom/capo.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/harppedaldiagram.h"
 #include "engraving/dom/interval.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stringtunings.h"
@@ -40,6 +42,25 @@ constexpr StyleBinding styleBindings[] {
     { Sid::hideEmptyStaves, { u"Hide empty staves", StyleKind::Toggle } },
     { Sid::createMultiMeasureRests, { u"Multi-measure rests", StyleKind::Toggle } },
     { Sid::concertPitch, { u"Concert pitch", StyleKind::Toggle } },
+    { Sid::measureSpacing, { u"Measure spacing", StyleKind::Number, .1, .1, 5. } },
+    { Sid::minMeasureWidth, { u"Minimum measure width (sp)", StyleKind::Number, .5, 1., 60. } },
+    { Sid::minNoteDistance, { u"Minimum note distance (sp)", StyleKind::Number, .05, 0., 8. } },
+    { Sid::staffLineWidth, { u"Staff line width (sp)", StyleKind::Number, .01, .01, 2. } },
+    { Sid::stemWidth, { u"Stem width (sp)", StyleKind::Number, .01, .01, 2. } },
+    { Sid::ledgerLineWidth, { u"Ledger line width (sp)", StyleKind::Number, .01, .01, 2. } },
+    { Sid::ledgerLineLength, { u"Ledger line extension", StyleKind::Number, .05, 0., 4. } },
+    { Sid::beamWidth, { u"Beam thickness (sp)", StyleKind::Number, .05, .05, 3. } },
+    { Sid::beamMinLen, { u"Minimum beam length (sp)", StyleKind::Number, .1, .1, 8. } },
+    { Sid::barWidth, { u"Barline width (sp)", StyleKind::Number, .01, .01, 3. } },
+    { Sid::endBarWidth, { u"Final barline width (sp)", StyleKind::Number, .05, .05, 4. } },
+    { Sid::bracketWidth, { u"Bracket width (sp)", StyleKind::Number, .05, .05, 4. } },
+    { Sid::hairpinLineWidth, { u"Hairpin line width (sp)", StyleKind::Number, .01, .01, 2. } },
+    { Sid::slurEndWidth, { u"Slur end width (sp)", StyleKind::Number, .01, .01, 2. } },
+    { Sid::slurMidWidth, { u"Slur middle width (sp)", StyleKind::Number, .01, .01, 3. } },
+    { Sid::genCourtesyClef, { u"Courtesy clefs", StyleKind::Toggle } },
+    { Sid::genCourtesyKeysig, { u"Courtesy key signatures", StyleKind::Toggle } },
+    { Sid::genCourtesyTimesig, { u"Courtesy time signatures", StyleKind::Toggle } },
+    { Sid::smallStaffMag, { u"Small staff scale", StyleKind::Number, .05, .25, 1. } },
     { Sid::showPageNumber, { u"Show page numbers", StyleKind::Toggle } },
     { Sid::showPageNumberOne, { u"Show first page number", StyleKind::Toggle } },
     { Sid::showMeasureNumber, { u"Show measure numbers", StyleKind::Toggle } },
@@ -178,6 +199,12 @@ StringTunings* selectedTuning(Score* score)
     return item && item->isStringTunings() ? toStringTunings(item) : nullptr;
 }
 
+Capo* selectedCapo(Score* score)
+{
+    auto* item = score ? score->selection().element() : nullptr;
+    return item && item->isCapo() ? toCapo(item) : nullptr;
+}
+
 Measure* selectedMeasure(Score* score)
 {
     if (!score) {
@@ -287,9 +314,9 @@ bool ScoreSession::applyLayoutStyle(const StyleSettings& settings)
         changes.emplace(Sid::lyricsEvenFontSize, lyricsPointSize);
     }
     if (const auto font = changes.find(Sid::musicalSymbolFont); font != changes.end()) {
-        if (font->second.value<String>() == u"Leland" || font->second.value<String>() == u"Bravura") {
-            changes.emplace(Sid::musicalTextFont, font->second.value<String>() + u" Text");
-        }
+        const auto name = font->second.value<String>();
+        const String textFont = name == u"Emmentaler" ? u"MScore Text" : name == u"Gonville" ? u"Gootville Text" : name + u" Text";
+        changes.emplace(Sid::musicalTextFont, textFont);
         auto style = m_score->style();
         for (const auto& [id, value] : changes) {
             style.set(id, value);
@@ -469,23 +496,28 @@ std::optional<StaffSettings> ScoreSession::staffSettings() const
     }
     const auto* type = staff->staffType(Fraction(0, 1));
     return StaffSettings { static_cast<int>(staff->idx()) + 1, type->userMag() * 100., staff->userDist().val(),
-                           type->isSmall(), type->invisible(), staff->barLineSpan() != 0 };
+                           type->isSmall(), type->invisible(), staff->barLineSpan() != 0, type->lines(), type->lineDistance().val() };
 }
 
 bool ScoreSession::applyStaffSettings(const StaffSettings& settings)
 {
     auto* staff = selectedStaff(m_score);
     if (!staff || !canChangeLayout() || !std::isfinite(settings.scale) || !std::isfinite(settings.extraDistance)
+        || settings.lines < 1 || settings.lines > 12 || !std::isfinite(settings.lineDistance)
+        || settings.lineDistance < .25 || settings.lineDistance > 4.
         || settings.scale < 25. || settings.scale > 250. || settings.extraDistance < 0. || settings.extraDistance > 30.) {
         return false;
     }
     const auto previous = staffSettings();
     edit("Staff properties", [&] {
-        if (settings.small != previous->small || settings.invisible != previous->invisible || settings.scale != previous->scale) {
+        if (settings.small != previous->small || settings.invisible != previous->invisible || settings.scale != previous->scale
+            || settings.lines != previous->lines || settings.lineDistance != previous->lineDistance) {
             StaffType type = *staff->staffType(Fraction(0, 1));
             type.setSmall(settings.small);
             type.setInvisible(settings.invisible);
             type.setUserMag(settings.scale / 100.);
+            type.setLines(settings.lines);
+            type.setLineDistance(Spatium(settings.lineDistance));
             m_score->undo(new ChangeStaffType(staff, type));
         }
         if (settings.extraDistance != previous->extraDistance) {
@@ -493,6 +525,64 @@ bool ScoreSession::applyStaffSettings(const StaffSettings& settings)
         }
         if (settings.spanBarlines != previous->spanBarlines) {
             staff->undoChangeProperty(Pid::STAFF_BARLINE_SPAN, int(settings.spanBarlines));
+        }
+    });
+    return true;
+}
+
+std::optional<CapoSettings> ScoreSession::capoSettings() const
+{
+    const auto* capo = selectedCapo(m_score);
+    if (!capo || !canChangeLayout()) {
+        return std::nullopt;
+    }
+    const auto& params = capo->params();
+    const auto* part = capo->part();
+    const auto* strings = part ? part->stringData(capo->tick(), capo->staffIdx()) : nullptr;
+    CapoSettings settings;
+    settings.fret = params.fretPosition;
+    settings.transposeMode = static_cast<int>(params.transposeMode);
+    settings.stringCount = strings ? strings->stringList().size() : 0;
+    settings.active = params.active;
+    settings.automaticLabel = capo->shouldAutomaticallyGenerateText();
+    settings.aboveStaff = capo->getProperty(Pid::PLACEMENT).value<PlacementV>() == PlacementV::ABOVE;
+    for (auto index : params.ignoredStrings) {
+        settings.ignoredStrings.push_back(static_cast<int>(index));
+    }
+    std::sort(settings.ignoredStrings.begin(), settings.ignoredStrings.end());
+    settings.label = capo->plainText();
+    return settings;
+}
+
+bool ScoreSession::applyCapoSettings(const CapoSettings& settings)
+{
+    auto* capo = selectedCapo(m_score);
+    const auto current = capoSettings();
+    if (!capo || !current || settings.fret < 0 || settings.fret > 24 || settings.transposeMode < 0 || settings.transposeMode > 2
+        || settings.label.size() > 1024 || (settings.ignoredStrings != current->ignoredStrings
+            && std::any_of(settings.ignoredStrings.begin(), settings.ignoredStrings.end(), [&](int index) {
+                return index < 0 || (static_cast<size_t>(index) >= current->stringCount
+                    && std::find(current->ignoredStrings.begin(), current->ignoredStrings.end(), index) == current->ignoredStrings.end());
+            }))) {
+        return false;
+    }
+    auto change = [&](Pid pid, const PropertyValue& value) {
+        if (capo->getProperty(pid) != value) {
+            const auto flags = capo->propertyFlags(pid);
+            capo->undoChangeProperty(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+        }
+    };
+    edit("Capo settings", [&] {
+        change(Pid::ACTIVE, settings.active);
+        change(Pid::CAPO_FRET_POSITION, settings.fret);
+        change(Pid::CAPO_TRANSPOSE_MODE, PropertyValue::fromValue(static_cast<CapoParams::TransposeMode>(settings.transposeMode)));
+        if (settings.ignoredStrings != current->ignoredStrings) {
+            change(Pid::CAPO_IGNORED_STRINGS, settings.ignoredStrings);
+        }
+        change(Pid::PLACEMENT, PropertyValue::fromValue(settings.aboveStaff ? PlacementV::ABOVE : PlacementV::BELOW));
+        change(Pid::CAPO_GENERATE_TEXT, settings.automaticLabel);
+        if (!settings.automaticLabel && (settings.label != current->label || current->automaticLabel)) {
+            change(Pid::TEXT, TextBase::plainToXmlText(settings.label));
         }
     });
     return true;

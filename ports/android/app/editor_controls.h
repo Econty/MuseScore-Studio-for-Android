@@ -27,6 +27,7 @@ enum class Action {
     ProjectProperties, ProjectPropertiesSave, ProjectPropertiesCancel, MetadataField, CatalogDetails, CatalogDetailsBack,
     LayoutDialog, LayoutPick, LayoutAdjust, LayoutMore, LayoutTab, LayoutApply, LayoutCancel, LayoutReset, LayoutText,
     RunLayoutCommand, StyleImport, StyleExport,
+    DrumsetImport, DrumsetExport,
     TextAndroidKeyboard, TextAppKeyboard,
     TextCharacter, TextShift, TextLanguage, TextErase, TextCancel, TextConfirm,
     WorkspaceList, WorkspaceNew, WorkspaceRename, WorkspaceListClose, FloatSidebar, FloatProperties,

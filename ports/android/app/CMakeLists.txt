@@ -6,6 +6,8 @@ add_library(android_score STATIC
     score_instruments.cpp
     score_metadata.cpp
     score_layout.cpp
+    score_drumset.cpp
+    score_text_styles.cpp
     score_parts.cpp
     score_timeline.cpp
     page_export.cpp

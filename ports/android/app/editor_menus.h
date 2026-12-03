@@ -51,6 +51,8 @@ struct EditorMenuState {
     bool hasStaff = false;
     bool hasHarpPedal = false;
     bool hasStringTuning = false;
+    bool hasDrumset = false;
+    bool hasCapo = false;
     bool canLockSystems = false;
     bool parts = false;
     bool instruments = false;
@@ -163,6 +165,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     case EditorMenu::Format:
         return {
             { u"Style…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Style) },
+            { u"Text Styles…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::TextStyles) },
             { u"Page Settings…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Page) },
             { u"System Layout…", Action::LayoutDialog, state.canLockSystems, u"", false, int(LayoutDialogKind::Systems) },
             { u"Measure Properties…", Action::LayoutDialog, state.hasMeasure, u"", false, int(LayoutDialogKind::Measure) },
@@ -170,6 +173,8 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Element Properties…", Action::LayoutDialog, selection, u"", false, int(LayoutDialogKind::Elements) },
             { u"Harp Pedals…", Action::LayoutDialog, state.hasHarpPedal, u"", false, int(LayoutDialogKind::Harp) },
             { u"String Tuning…", Action::LayoutDialog, state.hasStringTuning, u"", false, int(LayoutDialogKind::Strings) },
+            { u"Drumset…", Action::LayoutDialog, state.hasDrumset, u"", false, int(LayoutDialogKind::Drums) },
+            { u"Capo Settings…", Action::LayoutDialog, state.hasCapo, u"", false, int(LayoutDialogKind::Capo) },
             { u"Load Style…", Action::StyleImport, state.canChangeLayout },
             { u"Save Style…", Action::StyleExport, state.scoreOpen },
             { u"Toggle System Break", Action::RunLayoutCommand, selection, u"", false, int(LayoutCommand::LineBreak) },

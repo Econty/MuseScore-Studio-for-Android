@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <memory>
+
 #include "editor_controls.h"
+#include "score_drumset.h"
 #include "score_layout.h"
+#include "score_text_styles.h"
 
 namespace muse::android {
-enum class LayoutDialogKind { Page, Style, Measure, Elements, Systems, Transpose, Staff, Harp, Strings };
+enum class LayoutDialogKind { Page, Style, Measure, Elements, Systems, Transpose, Staff, Harp, Strings, Drums, TextStyles, Capo };
 
 class LayoutDialog
 {
@@ -15,8 +19,11 @@ public:
                 double offset, const ScoreSession& score);
     void change(Action action, int argument, ScoreSession& score);
     bool apply(ScoreSession& score);
-    const String& styleText(size_t field) const { return m_style[field].text; }
-    void setStyleText(size_t field, const String& text) { m_style[field].text = text; }
+    String textLabel(size_t field) const;
+    String textValue(size_t field) const;
+    bool setTextValue(size_t field, const String& text);
+    bool importDrumset(const ByteArray& data);
+    ByteArray exportDrumset() const;
 
 private:
     void readElementProperties(const ScoreSession& score);
@@ -24,15 +31,21 @@ private:
     LayoutDialogKind m_kind;
     PageSettings m_page;
     StyleSettings m_style;
+    std::optional<TextStyleSettings> m_textStyle;
     MeasureSettings m_measure;
     StaffSettings m_staff;
+    CapoSettings m_capo;
     std::array<int, 7> m_harp;
     StringTuningSettings m_strings;
+    std::unique_ptr<mu::engraving::Drumset> m_drumset;
+    int m_drumPitch = 35;
+    bool m_showUnassignedDrums = false;
     std::array<ItemPropertyValue, static_cast<size_t>(ItemProperty::Reset)> m_itemProperties;
     TransposeSettings m_transpose;
     int m_measuresPerSystem = 4;
     int m_tab = 0;
     int m_firstPage = 0;
+    String m_filter;
     String m_error;
 };
 }

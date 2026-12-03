@@ -4,11 +4,43 @@
 #include <algorithm>
 #include <cmath>
 
+#include "engraving/types/typesconv.h"
 #include "score_session.h"
 
 namespace muse::android {
 namespace {
 using namespace draw;
+using mu::engraving::DirectionV;
+using mu::engraving::DRUM_INSTRUMENTS;
+using mu::engraving::NoteHeadGroup;
+
+enum DrumField { ShowUnassigned = DRUM_INSTRUMENTS, Assigned, DrumName, DrumShortcut, DrumLine, DrumVoice, DrumStem, DrumHead, DrumColumns, DrumSearch };
+constexpr size_t textStyleSearch = static_cast<size_t>(TextStyleField::Count);
+
+constexpr const char16_t* horizontalTextAlignment[] { u"Left", u"Right", u"Center", u"Justify" };
+constexpr const char16_t* verticalTextAlignment[] { u"Top", u"Center", u"Bottom", u"Baseline" };
+constexpr const char16_t* textFrameShapes[] { u"None", u"Rectangle", u"Circle" };
+constexpr const char16_t* engravingFonts[] {
+    u"Leland", u"Bravura", u"Emmentaler", u"Gonville", u"MuseJazz", u"Petaluma", u"Finale Maestro", u"Finale Broadway"
+};
+
+String textStyleChoice(TextStyleField field, double value)
+{
+    const auto index = static_cast<size_t>(std::max(0., value));
+    switch (field) {
+    case TextStyleField::HorizontalAlign: return horizontalTextAlignment[std::min(index, std::size(horizontalTextAlignment) - 1)];
+    case TextStyleField::VerticalAlign: return verticalTextAlignment[std::min(index, std::size(verticalTextAlignment) - 1)];
+    case TextStyleField::FrameShape: return textFrameShapes[std::min(index, std::size(textFrameShapes) - 1)];
+    default: return {};
+    }
+}
+
+constexpr NoteHeadGroup drumHeads[] {
+    NoteHeadGroup::HEAD_NORMAL, NoteHeadGroup::HEAD_CROSS, NoteHeadGroup::HEAD_PLUS, NoteHeadGroup::HEAD_XCIRCLE,
+    NoteHeadGroup::HEAD_WITHX, NoteHeadGroup::HEAD_TRIANGLE_UP, NoteHeadGroup::HEAD_TRIANGLE_DOWN,
+    NoteHeadGroup::HEAD_DIAMOND, NoteHeadGroup::HEAD_CIRCLED, NoteHeadGroup::HEAD_SLASH,
+    NoteHeadGroup::HEAD_HEAVY_CROSS, NoteHeadGroup::HEAD_HEAVY_CROSS_HAT
+};
 
 enum class Control { Step, Toggle, Pick };
 struct Row {
@@ -97,6 +129,9 @@ const char16_t* title(LayoutDialogKind kind)
     case LayoutDialogKind::Staff: return u"Staff Properties";
     case LayoutDialogKind::Harp: return u"Harp Pedals";
     case LayoutDialogKind::Strings: return u"String Tuning";
+    case LayoutDialogKind::Drums: return u"Drumset";
+    case LayoutDialogKind::TextStyles: return u"Text Styles";
+    case LayoutDialogKind::Capo: return u"Capo Settings";
     }
     return u"";
 }
@@ -109,12 +144,21 @@ void toggleRow(std::vector<Row>& rows, const String& label, bool state, Action a
 
 LayoutDialog::LayoutDialog(LayoutDialogKind kind, const ScoreSession& score)
     : m_kind(kind), m_page(score.pageSettings()), m_style(score.layoutStyle()), m_measure(score.measureSettings().value_or(MeasureSettings{})),
-    m_staff(score.staffSettings().value_or(StaffSettings{})), m_harp(score.harpPedals().value_or(std::array<int, 7>{})),
+    m_staff(score.staffSettings().value_or(StaffSettings{})), m_capo(score.capoSettings().value_or(CapoSettings{})),
+    m_harp(score.harpPedals().value_or(std::array<int, 7>{})),
     m_strings(score.stringTuningSettings().value_or(StringTuningSettings{}))
 {
     m_transpose.interval = 4;
     if (kind == LayoutDialogKind::Elements) {
         readElementProperties(score);
+    } else if (kind == LayoutDialogKind::Drums && score.drumset()) {
+        m_drumset = std::make_unique<mu::engraving::Drumset>(*score.drumset());
+        for (int pitch = 0; pitch < DRUM_INSTRUMENTS; ++pitch) {
+            if (m_drumset->isValid(pitch)) {
+                m_drumPitch = pitch;
+                break;
+            }
+        }
     }
 }
 
@@ -125,13 +169,151 @@ void LayoutDialog::readElementProperties(const ScoreSession& score)
     }
 }
 
+String LayoutDialog::textLabel(size_t field) const
+{
+    if (m_kind == LayoutDialogKind::Drums && field == DrumSearch) {
+        return u"Find sound or MIDI number";
+    }
+    if (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch) {
+        return u"Find text style";
+    }
+    if (m_kind == LayoutDialogKind::Capo && !m_capo.automaticLabel && field == 0) {
+        return u"Capo label";
+    }
+    if (m_kind == LayoutDialogKind::Style && field < static_cast<size_t>(StyleField::Count)) {
+        const auto& spec = styleFieldSpec(static_cast<StyleField>(field));
+        return spec.kind == StyleKind::Text ? String(spec.label) : String();
+    }
+    if (m_textStyle && field < m_textStyle->fields.size() && m_textStyle->fields[field]) {
+        const auto& spec = textStyleFieldSpec(static_cast<TextStyleField>(field));
+        return spec.control == TextStyleControl::Text ? String(spec.label) : String();
+    }
+    if (m_drumset && m_drumset->isValid(m_drumPitch)) {
+        if (field == DrumName) {
+            return u"Drum sound name";
+        }
+        if (field == DrumShortcut) {
+            return u"Drum sound shortcut";
+        }
+    }
+    return {};
+}
+
+String LayoutDialog::textValue(size_t field) const
+{
+    if ((m_kind == LayoutDialogKind::Drums && field == DrumSearch)
+        || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
+        return m_filter;
+    }
+    if (m_kind == LayoutDialogKind::Capo) {
+        return m_capo.label;
+    }
+    if (m_kind == LayoutDialogKind::Style) {
+        return m_style[field].text;
+    }
+    if (m_textStyle) {
+        return m_textStyle->fields[field]->text;
+    }
+    const auto& drum = m_drumset->drum(m_drumPitch);
+    return field == DrumName ? drum.name : drum.shortcut;
+}
+
+bool LayoutDialog::setTextValue(size_t field, const String& value)
+{
+    if (textLabel(field).empty()) {
+        return false;
+    }
+    if ((m_kind == LayoutDialogKind::Drums && field == DrumSearch)
+        || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
+        m_filter = value.trimmed();
+        m_firstPage = 0;
+        return true;
+    }
+    if (m_kind == LayoutDialogKind::Style) {
+        m_style[field].text = value;
+        return true;
+    }
+    if (m_kind == LayoutDialogKind::Capo) {
+        m_capo.label = value;
+        return true;
+    }
+    if (m_textStyle) {
+        String text = value.trimmed();
+        if (field != static_cast<size_t>(TextStyleField::Family) && !text.empty() && text[0] != u'#') {
+            text.prepend(u'#');
+        }
+        if (field == static_cast<size_t>(TextStyleField::Family) ? text.empty() || text.size() > 120
+            : !Color::fromString(text).isValid()) {
+            return false;
+        }
+        m_textStyle->fields[field]->text = text;
+        return true;
+    }
+    String text = value.trimmed();
+    auto& drum = m_drumset->drum(m_drumPitch);
+    if (field == DrumName) {
+        if (text.empty() || text.size() > 160) {
+            return false;
+        }
+        drum.name = text;
+    } else {
+        if (text.size() > 64) {
+            return false;
+        }
+        if (text.size() == 1 && text[0] >= u'a' && text[0] <= u'z') {
+            text[0] -= u'a' - u'A';
+        }
+        const int existing = m_drumset->pitchForShortcut(text);
+        if (existing >= 0 && existing != m_drumPitch) {
+            return false;
+        }
+        drum.shortcut = text;
+    }
+    return true;
+}
+
+bool LayoutDialog::importDrumset(const ByteArray& data)
+{
+    if (!m_drumset) {
+        return false;
+    }
+    const auto imported = readDrumset(data);
+    if (!imported) {
+        m_error = u"Could not read this drumset";
+        return false;
+    }
+    *m_drumset = *imported;
+    m_filter.clear();
+    for (int pitch = 0; pitch < DRUM_INSTRUMENTS; ++pitch) {
+        if (m_drumset->isValid(pitch)) {
+            m_drumPitch = pitch;
+            break;
+        }
+    }
+    m_error.clear();
+    m_tab = 0;
+    m_firstPage = 0;
+    return true;
+}
+
+ByteArray LayoutDialog::exportDrumset() const
+{
+    return m_drumset ? writeDrumset(*m_drumset) : ByteArray();
+}
+
 RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                           double offset, const ScoreSession& score)
 {
     const std::array<const char16_t*, 2> pageTabs { u"Paper", u"Margins" };
-    const std::array<const char16_t*, 4> styleTabs { u"Spacing", u"Numbers", u"Header / Footer", u"Text" };
+    const std::array<const char16_t*, 5> styleTabs { u"Spacing", u"Engraving", u"Numbers", u"Headers", u"Text" };
+    const std::array<const char16_t*, 3> drumTabs { u"Sounds", u"Selected sound", u"Kit" };
+    const std::array<const char16_t*, 4> textTabs { u"Styles", u"Font", u"Placement", u"Frame" };
+    const std::array<const char16_t*, 2> capoTabs { u"General", u"Strings" };
     const std::span<const char16_t* const> tabs = m_kind == LayoutDialogKind::Page ? std::span<const char16_t* const>(pageTabs)
                                                 : m_kind == LayoutDialogKind::Style ? std::span<const char16_t* const>(styleTabs)
+                                                : m_kind == LayoutDialogKind::Drums ? std::span<const char16_t* const>(drumTabs)
+                                                : m_kind == LayoutDialogKind::TextStyles && m_textStyle ? std::span<const char16_t* const>(textTabs)
+                                                : m_kind == LayoutDialogKind::Capo ? std::span<const char16_t* const>(capoTabs)
                                                 : std::span<const char16_t* const>();
     std::vector<Row> rows;
     switch (m_kind) {
@@ -155,7 +337,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         break;
     }
     case LayoutDialogKind::Style: {
-        constexpr StyleField first[] { StyleField::StaffDistance, StyleField::PageNumbers, StyleField::Header,
+        constexpr StyleField first[] { StyleField::StaffDistance, StyleField::MeasureSpacing, StyleField::PageNumbers, StyleField::Header,
                                        StyleField::MusicFont, StyleField::Count };
         for (size_t field = static_cast<size_t>(first[m_tab]); field < static_cast<size_t>(first[m_tab + 1]); ++field) {
             const auto& spec = styleFieldSpec(static_cast<StyleField>(field));
@@ -236,6 +418,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     case LayoutDialogKind::Staff:
         rows.push_back({ u"Scale (%)", number(m_staff.scale), Action::LayoutAdjust, 1, Control::Step });
         rows.push_back({ u"Extra distance (sp)", number(m_staff.extraDistance), Action::LayoutAdjust, 2, Control::Step });
+        rows.push_back({ u"Staff lines", String::number(m_staff.lines), Action::LayoutAdjust, 3, Control::Step });
+        rows.push_back({ u"Line spacing (sp)", number(m_staff.lineDistance), Action::LayoutAdjust, 4, Control::Step });
         toggleRow(rows, u"Small staff", m_staff.small, Action::LayoutPick, 0);
         toggleRow(rows, u"Hide staff lines", m_staff.invisible, Action::LayoutPick, 1);
         toggleRow(rows, u"Extend barlines to next staff", m_staff.spanBarlines, Action::LayoutPick, 2);
@@ -259,6 +443,95 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         }
         break;
     }
+    case LayoutDialogKind::Drums:
+        if (!m_drumset) {
+            break;
+        }
+        if (m_tab == 0) {
+            rows.push_back({ u"Find sound or MIDI number", m_filter.empty() ? String(u"Search…") : m_filter, Action::LayoutText, DrumSearch });
+            for (int pitch = 0; pitch < DRUM_INSTRUMENTS; ++pitch) {
+                const bool mapped = m_drumset->isValid(pitch);
+                if (mapped || m_showUnassignedDrums) {
+                    const String name = mapped ? m_drumset->translatedName(pitch) : String(u"Unassigned");
+                    const auto caption = String(u"%1  ·  %2").arg(pitch).arg(name);
+                    if (m_filter.empty() || caption.contains(m_filter, CaseInsensitive)) {
+                        rows.push_back({ caption, u"Edit…", Action::LayoutPick, pitch });
+                    }
+                }
+            }
+        } else if (m_tab == 1) {
+            const bool mapped = m_drumset->isValid(m_drumPitch);
+            toggleRow(rows, u"Assigned to drumset", mapped, Action::LayoutPick, Assigned);
+            if (mapped) {
+                const auto& drum = m_drumset->drum(m_drumPitch);
+                constexpr const char16_t* stems[] { u"Auto", u"Up", u"Down" };
+                rows.push_back({ u"Name", drum.name, Action::LayoutText, DrumName });
+                rows.push_back({ u"Staff position (half steps)", String::number(drum.line), Action::LayoutAdjust, DrumLine + 1, Control::Step });
+                rows.push_back({ u"Voice", String::number(drum.voice + 1), Action::LayoutAdjust, DrumVoice + 1, Control::Step });
+                rows.push_back({ u"Stem direction", stems[std::clamp(static_cast<int>(drum.stemDirection), 0, 2)], Action::LayoutPick, DrumStem });
+                const auto name = mu::engraving::TConv::userName(drum.notehead).translated();
+                rows.push_back({ u"Notehead", name, Action::LayoutPick, DrumHead });
+                rows.push_back({ u"Keyboard shortcut", drum.shortcut.empty() ? String(u"Set…") : drum.shortcut, Action::LayoutText, DrumShortcut });
+            }
+        } else {
+            toggleRow(rows, u"Show unassigned MIDI notes", m_showUnassignedDrums, Action::LayoutPick, ShowUnassigned);
+            rows.push_back({ u"Import drumset", u"Open .drm…", Action::DrumsetImport });
+            rows.push_back({ u"Export drumset", u"Save .drm…", Action::DrumsetExport });
+            rows.push_back({ u"Percussion panel columns", String::number(m_drumset->percussionPanelColumns()),
+                             Action::LayoutAdjust, DrumColumns + 1, Control::Step });
+        }
+        break;
+    case LayoutDialogKind::Capo: {
+        if (m_tab == 0) {
+            constexpr const char16_t* transposeModes[] { u"Playback only", u"Standard notation", u"Tablature" };
+            toggleRow(rows, u"Capo active", m_capo.active, Action::LayoutPick, 0);
+            rows.push_back({ u"Fret", String::number(m_capo.fret), Action::LayoutAdjust, 1, Control::Step });
+            rows.push_back({ u"Transpose for", transposeModes[std::clamp(m_capo.transposeMode, 0, 2)], Action::LayoutPick, 1 });
+            rows.push_back({ u"Placement", m_capo.aboveStaff ? u"Above staff" : u"Below staff", Action::LayoutPick, 2 });
+            toggleRow(rows, u"Automatic label", m_capo.automaticLabel, Action::LayoutPick, 3);
+            if (!m_capo.automaticLabel) {
+                rows.push_back({ u"Custom label", m_capo.label.empty() ? String(u"Edit…") : m_capo.label, Action::LayoutText, 0 });
+            }
+        } else {
+            for (size_t i = 0; i < m_capo.stringCount; ++i) {
+                const int string = static_cast<int>(i);
+                const auto found = std::find(m_capo.ignoredStrings.begin(), m_capo.ignoredStrings.end(), string);
+                toggleRow(rows, String(u"Apply capo to string %1").arg(i + 1), found == m_capo.ignoredStrings.end(), Action::LayoutPick, string);
+            }
+        }
+        break;
+    }
+    case LayoutDialogKind::TextStyles:
+        if (!m_textStyle || m_tab == 0) {
+            rows.push_back({ u"Find text style", m_filter.empty() ? String(u"Search…") : m_filter,
+                             Action::LayoutText, static_cast<int>(textStyleSearch) });
+            const auto& styles = scoreTextStyles();
+            for (size_t i = 0; i < styles.size(); ++i) {
+                if (m_filter.empty() || styles[i].name.contains(m_filter, CaseInsensitive)) {
+                    rows.push_back({ styles[i].name, u"Edit…", Action::LayoutPick, static_cast<int>(i) });
+                }
+            }
+        } else {
+            const auto section = static_cast<TextStyleSection>(m_tab - 1);
+            for (size_t i = 0; i < m_textStyle->fields.size(); ++i) {
+                const auto& setting = m_textStyle->fields[i];
+                const auto field = static_cast<TextStyleField>(i);
+                const auto& spec = textStyleFieldSpec(field);
+                if (!setting || spec.section != section) {
+                    continue;
+                }
+                const int id = static_cast<int>(i);
+                switch (spec.control) {
+                case TextStyleControl::Toggle: toggleRow(rows, spec.label, setting->number != 0., Action::LayoutPick, id); break;
+                case TextStyleControl::Choice: rows.push_back({ spec.label, textStyleChoice(field, setting->number), Action::LayoutPick, id }); break;
+                case TextStyleControl::Text: rows.push_back({ spec.label, setting->text, Action::LayoutText, id }); break;
+                case TextStyleControl::Number:
+                    rows.push_back({ spec.label, number(setting->number), Action::LayoutAdjust, id + 1, Control::Step });
+                    break;
+                }
+            }
+        }
+        break;
     }
 
     painter.fillRect(screen, Color(17, 17, 50, 85));
@@ -274,6 +547,14 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         heading += u"  ·  " + String::number(m_measure.number);
     } else if (m_kind == LayoutDialogKind::Staff) {
         heading += u"  ·  " + String::number(m_staff.number);
+    } else if (m_kind == LayoutDialogKind::Drums && m_tab == 1) {
+        heading += u"  ·  MIDI " + String::number(m_drumPitch);
+    } else if (m_kind == LayoutDialogKind::TextStyles && m_textStyle && m_tab != 0) {
+        const auto& styles = scoreTextStyles();
+        const auto it = std::find_if(styles.begin(), styles.end(), [&](const auto& style) { return style.id == m_textStyle->id; });
+        if (it != styles.end()) {
+            heading = it->name;
+        }
     }
     label(painter, RectF(left + 3., panel.top() + 11., right - left - 6., 25.), heading, 17, Color("#111132"));
     double body = panel.top() + 38.;
@@ -288,7 +569,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     }
     constexpr double rowHeight = 31.;
     const int capacity = std::max(1, static_cast<int>((footer - body - 2.) / rowHeight));
-    const int lastPage = (static_cast<int>(rows.size()) - 1) / capacity;
+    const int lastPage = std::max(0, (static_cast<int>(rows.size()) - 1) / capacity);
     m_firstPage = std::clamp(m_firstPage, 0, lastPage);
     const double column = right - left;
     for (int i = 0; i < capacity && m_firstPage * capacity + i < static_cast<int>(rows.size()); ++i) {
@@ -321,14 +602,15 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     if (!m_error.empty()) {
         label(painter, RectF(left + (lastPage > 0 ? 105. : 0.), footer + 5., column - (lastPage > 0 ? 245. : 140.), 29.),
               m_error, 11, Color("#9E3434"));
-    } else if (m_kind == LayoutDialogKind::Style) {
+    } else if (m_kind == LayoutDialogKind::Style || (m_kind == LayoutDialogKind::TextStyles && m_textStyle && m_tab != 0)) {
         textButton(painter, buttons, RectF(left + (lastPage > 0 ? 105. : 0.), footer + 5., 60., 29.), u"Reset", Action::LayoutReset);
     }
     const bool done = m_kind == LayoutDialogKind::Elements;
     if (!done) {
         textButton(painter, buttons, RectF(right - 142., footer + 5., 67., 29.), u"Cancel", Action::LayoutCancel);
     }
-    textButton(painter, buttons, RectF(right - 70., footer + 5., 70., 29.), done ? u"Done" : u"Apply", Action::LayoutApply, 0, true);
+    const bool canApply = m_kind != LayoutDialogKind::TextStyles || (m_textStyle && m_tab != 0);
+    textButton(painter, buttons, RectF(right - 70., footer + 5., 70., 29.), done ? u"Done" : u"Apply", Action::LayoutApply, 0, true, canApply);
     return panel;
 }
 
@@ -347,6 +629,8 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
     if (action == Action::LayoutReset) {
         if (m_kind == LayoutDialogKind::Style) {
             m_style = score.layoutStyle(true);
+        } else if (m_textStyle) {
+            m_textStyle = score.textStyleSettings(m_textStyle->id, true);
         }
         return;
     }
@@ -383,7 +667,11 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         } else if (spec.kind == StyleKind::Toggle) {
             setting.number = setting.number == 0.;
         } else if (spec.kind == StyleKind::MusicFont) {
-            setting.text = setting.text == u"Leland" ? u"Bravura" : u"Leland";
+            const auto font = std::find_if(std::begin(engravingFonts), std::end(engravingFonts), [&](const char16_t* name) {
+                return setting.text == name;
+            });
+            const auto next = font == std::end(engravingFonts) ? 0 : (font - std::begin(engravingFonts) + 1) % std::size(engravingFonts);
+            setting.text = engravingFonts[next];
         }
         break;
     }
@@ -447,8 +735,12 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         if (adjust) {
             if (id == 0) {
                 m_staff.scale = std::clamp(m_staff.scale + 5 * sign, 25., 250.);
-            } else {
+            } else if (id == 1) {
                 m_staff.extraDistance = std::clamp(m_staff.extraDistance + .5 * sign, 0., 30.);
+            } else if (id == 2) {
+                m_staff.lines = std::clamp(m_staff.lines + sign, 1, 12);
+            } else {
+                m_staff.lineDistance = std::clamp(m_staff.lineDistance + .1 * sign, .25, 4.);
             }
         } else if (id == 0) {
             m_staff.small = !m_staff.small;
@@ -456,6 +748,26 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
             m_staff.invisible = !m_staff.invisible;
         } else {
             m_staff.spanBarlines = !m_staff.spanBarlines;
+        }
+        break;
+    case LayoutDialogKind::Capo:
+        if (adjust) {
+            m_capo.fret = std::clamp(m_capo.fret + sign, 0, 24);
+        } else if (m_tab == 1) {
+            const auto found = std::lower_bound(m_capo.ignoredStrings.begin(), m_capo.ignoredStrings.end(), id);
+            if (found != m_capo.ignoredStrings.end() && *found == id) {
+                m_capo.ignoredStrings.erase(found);
+            } else {
+                m_capo.ignoredStrings.insert(found, id);
+            }
+        } else if (id == 0) {
+            m_capo.active = !m_capo.active;
+        } else if (id == 1) {
+            m_capo.transposeMode = (m_capo.transposeMode + 1) % 3;
+        } else if (id == 2) {
+            m_capo.aboveStaff = !m_capo.aboveStaff;
+        } else {
+            m_capo.automaticLabel = !m_capo.automaticLabel;
         }
         break;
     case LayoutDialogKind::Harp:
@@ -467,6 +779,65 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         } else {
             auto& pitch = m_strings.pitches[id - 1];
             pitch = std::clamp(pitch + sign, 0, 127);
+        }
+        break;
+    case LayoutDialogKind::Drums:
+        if (!m_drumset) {
+            break;
+        }
+        if (m_tab != 1) {
+            if (id == ShowUnassigned) {
+                m_showUnassignedDrums = !m_showUnassignedDrums;
+            } else if (id == DrumColumns) {
+                const auto columns = std::clamp(static_cast<int>(m_drumset->percussionPanelColumns()) + sign, 1, 16);
+                m_drumset->setPercussionPanelColumns(columns);
+            } else if (id >= 0 && id < DRUM_INSTRUMENTS) {
+                m_drumPitch = id;
+                m_tab = 1;
+                m_firstPage = 0;
+            }
+        } else if (id == Assigned) {
+            auto& drum = m_drumset->drum(m_drumPitch);
+            if (m_drumset->isValid(m_drumPitch)) {
+                drum = {};
+            } else {
+                drum = { String(u"Drum %1").arg(m_drumPitch), NoteHeadGroup::HEAD_NORMAL, 0, DirectionV::AUTO };
+            }
+        } else if (m_drumset->isValid(m_drumPitch)) {
+            auto& drum = m_drumset->drum(m_drumPitch);
+            if (id == DrumLine) {
+                drum.line = std::clamp(drum.line + sign, -127, 127);
+            } else if (id == DrumVoice) {
+                drum.voice = std::clamp(drum.voice + sign, 0, 3);
+            } else if (id == DrumStem) {
+                drum.stemDirection = static_cast<DirectionV>((static_cast<int>(drum.stemDirection) + 1) % 3);
+            } else if (id == DrumHead) {
+                const auto current = std::find(std::begin(drumHeads), std::end(drumHeads), drum.notehead);
+                const auto index = current == std::end(drumHeads) ? 0 : (current - std::begin(drumHeads) + 1) % std::size(drumHeads);
+                drum.notehead = drumHeads[index];
+            }
+        }
+        break;
+    case LayoutDialogKind::TextStyles:
+        if (!m_textStyle || m_tab == 0) {
+            const auto& styles = scoreTextStyles();
+            if (!adjust && static_cast<size_t>(id) < styles.size()) {
+                if (!m_textStyle || m_textStyle->id != styles[id].id) {
+                    m_textStyle = score.textStyleSettings(styles[id].id);
+                }
+                m_tab = 1;
+                m_firstPage = 0;
+            }
+        } else if (static_cast<size_t>(id) < m_textStyle->fields.size() && m_textStyle->fields[id]) {
+            const auto& spec = textStyleFieldSpec(static_cast<TextStyleField>(id));
+            auto& value = m_textStyle->fields[id]->number;
+            if (adjust) {
+                value = std::clamp(value + sign * spec.step, spec.minimum, spec.maximum);
+            } else if (spec.control == TextStyleControl::Toggle) {
+                value = value == 0.;
+            } else if (spec.control == TextStyleControl::Choice) {
+                value = (static_cast<int>(value) + 1) % (static_cast<int>(spec.maximum) + 1);
+            }
         }
         break;
     }
@@ -491,13 +862,29 @@ bool LayoutDialog::apply(ScoreSession& score)
     case LayoutDialogKind::Elements: return true;
     case LayoutDialogKind::Systems: return score.setMeasuresPerSystem(m_measuresPerSystem);
     case LayoutDialogKind::Staff: return score.applyStaffSettings(m_staff);
+    case LayoutDialogKind::Capo: return score.applyCapoSettings(m_capo);
     case LayoutDialogKind::Harp: return score.applyHarpPedals(m_harp);
     case LayoutDialogKind::Strings: return score.applyStringTuningSettings(m_strings);
+    case LayoutDialogKind::Drums:
+        if (m_drumset && score.applyDrumset(*m_drumset)) {
+            return true;
+        }
+        m_error = u"Check drumset mappings";
+        return false;
     case LayoutDialogKind::Transpose:
         if (score.transposeScore(m_transpose)) {
             return true;
         }
         m_error = u"Some notes are out of range";
+        return false;
+    case LayoutDialogKind::TextStyles:
+        if (!m_textStyle || m_tab == 0) {
+            return false;
+        }
+        if (score.applyTextStyle(*m_textStyle)) {
+            return true;
+        }
+        m_error = u"Check the style values";
         return false;
     }
     return false;
