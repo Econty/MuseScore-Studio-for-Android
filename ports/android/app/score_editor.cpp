@@ -26,6 +26,7 @@
 #include "engraving/dom/stringdata.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/timesig.h"
+#include "engraving/dom/tremolosinglechord.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/dom/utils.h"
 #include "engraving/editing/editdata.h"
@@ -568,6 +569,33 @@ void ScoreSession::applyArticulation(SymId symbol)
         input.setArticulationIds(updateArticulations(input.articulationIds(), symbol, ArticulationsUpdateMode::Remove));
     } else {
         edit("Toggle articulation", [&] { m_score->toggleArticulation(symbol); });
+    }
+}
+
+void ScoreSession::applySingleTremolo(TremoloType type)
+{
+    if (!m_score || m_score->readOnly() || type < TremoloType::R8 || type > TremoloType::BUZZ_ROLL) {
+        return;
+    }
+    std::vector<Chord*> chords;
+    std::unordered_set<Chord*> visited;
+    std::unordered_set<const LinkedObjects*> linked;
+    for (auto* item : m_score->selection().elements()) {
+        auto* chord = item->isNote() ? toNote(item)->chord() : item->isChord() ? toChord(item) : nullptr;
+        if (chord && !chord->tremoloTwoChord() && visited.insert(chord).second && (!chord->links() || linked.insert(chord->links()).second)) {
+            chords.push_back(chord);
+        }
+    }
+    if (!chords.empty()) {
+        edit("Toggle single-note tremolo", [&] {
+            for (auto* chord : chords) {
+                auto* tremolo = Factory::createTremoloSingleChord(chord, false);
+                tremolo->setTremoloType(type);
+                EditData drop;
+                drop.dropElement = tremolo;
+                chord->drop(drop);
+            }
+        });
     }
 }
 

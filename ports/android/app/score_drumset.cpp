@@ -5,13 +5,17 @@
 #include <bitset>
 #include <unordered_set>
 
+#include "draw/painter.h"
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/instrument.h"
 #include "engraving/dom/masterscore.h"
+#include "engraving/dom/note.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/score.h"
 #include "engraving/dom/staff.h"
 #include "engraving/editing/editpart.h"
+#include "engraving/iengravingfont.h"
+#include "engraving/infrastructure/smufl.h"
 #include "engraving/rw/xmlreader.h"
 #include "engraving/rw/xmlwriter.h"
 #include "global/io/buffer.h"
@@ -20,6 +24,16 @@
 namespace muse::android {
 namespace {
 using namespace mu::engraving;
+
+constexpr NoteHeadGroup headGroups[] {
+    NoteHeadGroup::HEAD_NORMAL, NoteHeadGroup::HEAD_CROSS, NoteHeadGroup::HEAD_PLUS, NoteHeadGroup::HEAD_XCIRCLE,
+    NoteHeadGroup::HEAD_WITHX, NoteHeadGroup::HEAD_TRIANGLE_UP, NoteHeadGroup::HEAD_TRIANGLE_DOWN, NoteHeadGroup::HEAD_SLASH,
+    NoteHeadGroup::HEAD_SLASHED1, NoteHeadGroup::HEAD_SLASHED2, NoteHeadGroup::HEAD_DIAMOND, NoteHeadGroup::HEAD_DIAMOND_OLD,
+    NoteHeadGroup::HEAD_CIRCLED, NoteHeadGroup::HEAD_CIRCLED_LARGE, NoteHeadGroup::HEAD_LARGE_ARROW, NoteHeadGroup::HEAD_DO,
+    NoteHeadGroup::HEAD_RE, NoteHeadGroup::HEAD_MI, NoteHeadGroup::HEAD_FA, NoteHeadGroup::HEAD_LA, NoteHeadGroup::HEAD_TI,
+    NoteHeadGroup::HEAD_HEAVY_CROSS, NoteHeadGroup::HEAD_HEAVY_CROSS_HAT, NoteHeadGroup::HEAD_SWISS_RUDIMENTS_FLAM,
+    NoteHeadGroup::HEAD_SWISS_RUDIMENTS_DOUBLE, NoteHeadGroup::HEAD_CUSTOM
+};
 
 struct DrumsetTarget {
     const Part* part;
@@ -96,10 +110,111 @@ bool validDrumset(const Drumset& drumset)
 }
 }
 
+std::span<const mu::engraving::NoteHeadGroup> drumHeadGroups()
+{
+    return headGroups;
+}
+
+const std::vector<mu::engraving::SymId>& drumHeadSymbols()
+{
+    static const auto symbols = [] {
+        constexpr const char16_t* ranges[] {
+            u"Noteheads", u"Round and square noteheads", u"Slash noteheads",
+            u"Shape note noteheads", u"Shape note noteheads supplement", u"Techniques noteheads"
+        };
+        std::vector<SymId> result {
+            SymId::noteheadBlack, SymId::noteheadHalf, SymId::noteheadWhole, SymId::noteheadDoubleWhole,
+            SymId::noteheadXBlack, SymId::noteheadDiamondBlack, SymId::noteheadTriangleUpBlack,
+            SymId::noteheadSlashHorizontalEnds, SymId::noteheadCircleX
+        };
+        std::unordered_set<SymId> included(result.begin(), result.end());
+        const auto& smufl = Smufl::smuflRanges();
+        for (const auto* range : ranges) {
+            const auto it = smufl.find(String(range));
+            if (it != smufl.end()) {
+                for (const auto symbol : it->second) {
+                    if (symbol != SymId::noteheadParenthesisLeft && symbol != SymId::noteheadParenthesisRight
+                        && symbol != SymId::noteheadParenthesis && symbol != SymId::noteheadNull && included.insert(symbol).second) {
+                        result.push_back(symbol);
+                    }
+                }
+            }
+        }
+        return result;
+    }();
+    return symbols;
+}
+
+mu::engraving::SymId drumHeadSymbol(const mu::engraving::DrumInstrument& drum, mu::engraving::NoteHeadType duration)
+{
+    if (duration < NoteHeadType::HEAD_WHOLE || duration >= NoteHeadType::HEAD_TYPES) {
+        return SymId::noSym;
+    }
+    if (drum.notehead == NoteHeadGroup::HEAD_CUSTOM) {
+        return drum.noteheads[static_cast<size_t>(duration)];
+    }
+    if (drum.notehead < NoteHeadGroup::HEAD_NORMAL || drum.notehead >= NoteHeadGroup::HEAD_GROUPS) {
+        return SymId::noSym;
+    }
+    const auto symbol = Note::noteHead(drum.stemDirection == DirectionV::UP ? 1 : 0, drum.notehead, duration);
+    return symbol == SymId::noSym ? Note::noteHead(0, NoteHeadGroup::HEAD_NORMAL, duration) : symbol;
+}
+
+void setDrumHeadGroup(mu::engraving::DrumInstrument& drum, mu::engraving::NoteHeadGroup group)
+{
+    if (group == NoteHeadGroup::HEAD_CUSTOM && drum.notehead != group) {
+        for (size_t i = 0; i < drum.noteheads.size(); ++i) {
+            drum.noteheads[i] = drumHeadSymbol(drum, static_cast<NoteHeadType>(i));
+        }
+    }
+    drum.notehead = group;
+}
+
+bool setDrumVariant(mu::engraving::DrumInstrument& drum, std::optional<size_t> index,
+                    const mu::engraving::DrumInstrumentVariant& rule)
+{
+    if (rule.pitch < 0 || rule.pitch >= DRUM_INSTRUMENTS || rule.tremolo < TremoloType::INVALID_TREMOLO
+        || rule.tremolo > TremoloType::C64 || (index && *index >= drum.variants.size())) {
+        return false;
+    }
+    const auto sameTrigger = [&](const auto& variant) {
+        return variant.tremolo == rule.tremolo && variant.articulationName == rule.articulationName;
+    };
+    if ((!index || !sameTrigger(drum.variants[*index])) && std::any_of(drum.variants.begin(), drum.variants.end(), sameTrigger)) {
+        return false;
+    }
+    if (index) {
+        drum.variants[*index] = rule;
+    } else {
+        drum.addVariant(rule);
+    }
+    return true;
+}
+
 const mu::engraving::Drumset* ScoreSession::drumset() const
 {
     const auto target = drumsetTarget(m_score);
     return target ? target->instrument->drumset() : nullptr;
+}
+
+void ScoreSession::paintEngravingSymbol(draw::Painter& painter, mu::engraving::SymId symbol, const RectF& bounds) const
+{
+    if (!m_score || symbol <= SymId::noSym || symbol >= SymId::lastSym || !bounds.isValid()) {
+        return;
+    }
+    const auto font = m_score->engravingFont();
+    if (!font) {
+        return;
+    }
+    const auto box = font->bbox(symbol, 1.);
+    if (!box.isValid()) {
+        return;
+    }
+    const double scale = std::min({ 1., bounds.width() / box.width(), bounds.height() / box.height() });
+    painter.save();
+    painter.setPen(draw::Color("#111132"));
+    font->draw(symbol, &painter, scale, bounds.center() - box.center() * scale);
+    painter.restore();
 }
 
 bool ScoreSession::enterDrumShortcut(char16_t key)

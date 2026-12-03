@@ -39,7 +39,7 @@ enum class Action {
     BlockInput,
     ViewMode, ViewModeMenu,
     Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, SoundDownload, SoundCancel, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
-    NoteInput, Pad, Accidental, Tie, Slur, Articulation, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility, MeasureStretch
+    NoteInput, Pad, Accidental, Tie, Slur, Articulation, Tremolo, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility, MeasureStretch
 };
 
 struct EditorButton {

@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "engraving/dom/articulation.h"
+#include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
 #include "score_session.h"
 
@@ -13,8 +15,18 @@ using namespace draw;
 using mu::engraving::DirectionV;
 using mu::engraving::DRUM_INSTRUMENTS;
 using mu::engraving::NoteHeadGroup;
+using mu::engraving::NoteHeadType;
+using mu::engraving::SymId;
+using mu::engraving::SymNames;
+using mu::engraving::TConv;
+using mu::engraving::TremoloType;
 
-enum DrumField { ShowUnassigned = DRUM_INSTRUMENTS, Assigned, DrumName, DrumShortcut, DrumLine, DrumVoice, DrumStem, DrumHead, DrumColumns, DrumSearch };
+enum DrumTab { DrumSoundsTab, DrumSoundTab, DrumVariantsTab, DrumKitTab };
+enum DrumField {
+    ShowUnassigned = DRUM_INSTRUMENTS, Assigned, DrumName, DrumShortcut, DrumLine, DrumVoice, DrumStem, DrumHead, DrumColumns,
+    DrumSearch, DrumChoiceSearch, DrumCustomHeads, VariantPitch, VariantArticulation, VariantTremolo, RemoveVariant
+};
+constexpr int addVariant = -1;
 constexpr size_t textStyleSearch = static_cast<size_t>(TextStyleField::Count);
 
 constexpr const char16_t* horizontalTextAlignment[] { u"Left", u"Right", u"Center", u"Justify" };
@@ -35,12 +47,63 @@ String textStyleChoice(TextStyleField field, double value)
     }
 }
 
-constexpr NoteHeadGroup drumHeads[] {
-    NoteHeadGroup::HEAD_NORMAL, NoteHeadGroup::HEAD_CROSS, NoteHeadGroup::HEAD_PLUS, NoteHeadGroup::HEAD_XCIRCLE,
-    NoteHeadGroup::HEAD_WITHX, NoteHeadGroup::HEAD_TRIANGLE_UP, NoteHeadGroup::HEAD_TRIANGLE_DOWN,
-    NoteHeadGroup::HEAD_DIAMOND, NoteHeadGroup::HEAD_CIRCLED, NoteHeadGroup::HEAD_SLASH,
-    NoteHeadGroup::HEAD_HEAVY_CROSS, NoteHeadGroup::HEAD_HEAVY_CROSS_HAT
+constexpr struct DrumArticulation {
+    const char16_t* label;
+    SymId symbol;
+} drumArticulations[] {
+    { u"None", SymId::noSym },
+    { u"Accent", SymId::articAccentAbove },
+    { u"Staccato", SymId::articStaccatoAbove },
+    { u"Staccatissimo", SymId::articStaccatissimoAbove },
+    { u"Tenuto", SymId::articTenutoAbove },
+    { u"Marcato", SymId::articMarcatoAbove },
+    { u"Accent and staccato", SymId::articAccentStaccatoAbove },
+    { u"Accent and tenuto", SymId::articTenutoAccentAbove },
+    { u"Marcato and staccato", SymId::articMarcatoStaccatoAbove },
+    { u"Marcato and tenuto", SymId::articMarcatoTenutoAbove },
+    { u"Tenuto and staccato", SymId::articTenutoStaccatoAbove },
+    { u"Open", SymId::brassMuteOpen },
+    { u"Closed", SymId::brassMuteClosed },
+    { u"Harmonic", SymId::stringsHarmonic },
+    { u"Mordent", SymId::ornamentMordent },
+    { u"Sforzato", SymId::dynamicSforzato },
 };
+
+String drumArticulationKey(SymId symbol)
+{
+    return symbol == SymId::noSym ? String() : mu::engraving::Articulation::symId2ArticulationName(symbol);
+}
+
+String drumArticulationLabel(const String& key)
+{
+    const auto item = std::find_if(std::begin(drumArticulations), std::end(drumArticulations), [&](const auto& candidate) {
+        return drumArticulationKey(candidate.symbol) == key;
+    });
+    return item == std::end(drumArticulations) ? key : String(item->label);
+}
+
+String drumTremoloLabel(TremoloType tremolo)
+{
+    return tremolo == TremoloType::INVALID_TREMOLO ? String(u"None") : TConv::userName(tremolo).translated();
+}
+
+String drumPitchLabel(const mu::engraving::Drumset& kit, int pitch)
+{
+    auto caption = String(u"%1").arg(pitch);
+    if (kit.isValid(pitch)) {
+        caption += u"  ·  " + kit.translatedName(pitch);
+    }
+    return caption;
+}
+
+String drumVariantTrigger(const mu::engraving::DrumInstrumentVariant& variant)
+{
+    if (variant.articulationName.empty()) {
+        return variant.tremolo == TremoloType::INVALID_TREMOLO ? String(u"Unmarked note") : drumTremoloLabel(variant.tremolo);
+    }
+    const auto name = drumArticulationLabel(variant.articulationName);
+    return variant.tremolo == TremoloType::INVALID_TREMOLO ? name : name + u" + " + drumTremoloLabel(variant.tremolo);
+}
 
 enum class Control { Step, Toggle, Pick };
 struct Row {
@@ -50,6 +113,7 @@ struct Row {
     int id = 0;
     Control control = Control::Pick;
     bool enabled = true;
+    SymId glyph = SymId::noSym;
 };
 
 constexpr struct Paper {
@@ -188,6 +252,9 @@ String LayoutDialog::textLabel(size_t field) const
     if (m_kind == LayoutDialogKind::Drums && field == DrumSearch) {
         return u"Find sound or MIDI number";
     }
+    if (m_kind == LayoutDialogKind::Drums && field == DrumChoiceSearch) {
+        return m_drumPage == DrumPage::Glyphs ? String(u"Find notehead") : String(u"Find sound or MIDI number");
+    }
     if (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch) {
         return u"Find text style";
     }
@@ -223,6 +290,9 @@ String LayoutDialog::textValue(size_t field) const
         || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
         return m_filter;
     }
+    if (m_kind == LayoutDialogKind::Drums && field == DrumChoiceSearch) {
+        return m_drumChoiceFilter;
+    }
     if (m_kind == LayoutDialogKind::Capo) {
         return m_capo.label;
     }
@@ -251,6 +321,11 @@ bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession&
     if ((m_kind == LayoutDialogKind::Drums && field == DrumSearch)
         || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
         m_filter = value.trimmed();
+        m_firstPage = 0;
+        return true;
+    }
+    if (m_kind == LayoutDialogKind::Drums && field == DrumChoiceSearch) {
+        m_drumChoiceFilter = value.trimmed();
         m_firstPage = 0;
         return true;
     }
@@ -315,9 +390,8 @@ bool LayoutDialog::importDrumset(const ByteArray& data)
             break;
         }
     }
-    m_error.clear();
-    m_tab = 0;
-    m_firstPage = 0;
+    m_tab = DrumSoundsTab;
+    showDrumPage(DrumPage::Main);
     return true;
 }
 
@@ -326,19 +400,156 @@ ByteArray LayoutDialog::exportDrumset() const
     return m_drumset ? writeDrumset(*m_drumset) : ByteArray();
 }
 
+void LayoutDialog::showDrumPage(DrumPage page)
+{
+    m_drumPage = page;
+    m_drumChoiceFilter.clear();
+    m_error.clear();
+    m_firstPage = 0;
+}
+
+bool LayoutDialog::goBack()
+{
+    switch (m_drumPage) {
+    case DrumPage::Main: return false;
+    case DrumPage::Glyphs: showDrumPage(DrumPage::Heads); break;
+    case DrumPage::VariantPitch: case DrumPage::Articulation: case DrumPage::Tremolo:
+        showDrumPage(DrumPage::Variant);
+        break;
+    default: showDrumPage(DrumPage::Main); break;
+    }
+    return true;
+}
+
+void LayoutDialog::changeDrumField(int field, int sign)
+{
+    if (!m_drumset) {
+        return;
+    }
+    auto& drum = m_drumset->drum(m_drumPitch);
+    switch (m_drumPage) {
+    case DrumPage::Groups: {
+        const auto group = static_cast<NoteHeadGroup>(field);
+        const auto choices = drumHeadGroups();
+        if (std::find(choices.begin(), choices.end(), group) != choices.end()) {
+            setDrumHeadGroup(drum, group);
+            showDrumPage(group == NoteHeadGroup::HEAD_CUSTOM ? DrumPage::Heads : DrumPage::Main);
+        }
+        return;
+    }
+    case DrumPage::Heads:
+        if (static_cast<size_t>(field) < drum.noteheads.size()) {
+            m_drumHeadDuration = static_cast<NoteHeadType>(field);
+            showDrumPage(DrumPage::Glyphs);
+        }
+        return;
+    case DrumPage::Glyphs: {
+        const auto glyph = static_cast<SymId>(field);
+        const auto& choices = drumHeadSymbols();
+        if (std::find(choices.begin(), choices.end(), glyph) != choices.end()) {
+            drum.noteheads[static_cast<size_t>(m_drumHeadDuration)] = glyph;
+            showDrumPage(DrumPage::Heads);
+        }
+        return;
+    }
+    case DrumPage::Variant:
+        if (field == VariantPitch) {
+            showDrumPage(DrumPage::VariantPitch);
+        } else if (field == VariantArticulation) {
+            showDrumPage(DrumPage::Articulation);
+        } else if (field == VariantTremolo) {
+            showDrumPage(DrumPage::Tremolo);
+        } else if (field == RemoveVariant && m_variantIndex && *m_variantIndex < drum.variants.size()) {
+            drum.variants.erase(drum.variants.begin() + *m_variantIndex);
+            showDrumPage(DrumPage::Main);
+        }
+        return;
+    case DrumPage::VariantPitch:
+        if (field >= 0 && field < DRUM_INSTRUMENTS) {
+            m_variant.pitch = field;
+            showDrumPage(DrumPage::Variant);
+        }
+        return;
+    case DrumPage::Articulation:
+        if (static_cast<size_t>(field) < std::size(drumArticulations)) {
+            m_variant.articulationName = drumArticulationKey(drumArticulations[field].symbol);
+            showDrumPage(DrumPage::Variant);
+        }
+        return;
+    case DrumPage::Tremolo:
+        if (field >= static_cast<int>(TremoloType::INVALID_TREMOLO) && field <= static_cast<int>(TremoloType::C64)) {
+            m_variant.tremolo = static_cast<TremoloType>(field);
+            showDrumPage(DrumPage::Variant);
+        }
+        return;
+    case DrumPage::Main:
+        break;
+    }
+    switch (m_tab) {
+    case DrumSoundsTab:
+        if (field >= 0 && field < DRUM_INSTRUMENTS) {
+            m_drumPitch = field;
+            m_tab = DrumSoundTab;
+            m_firstPage = 0;
+        }
+        break;
+    case DrumSoundTab:
+        if (field == Assigned) {
+            drum = m_drumset->isValid(m_drumPitch)
+                   ? mu::engraving::DrumInstrument{}
+                   : mu::engraving::DrumInstrument{ String(u"Drum %1").arg(m_drumPitch), NoteHeadGroup::HEAD_NORMAL, 0, DirectionV::AUTO };
+        } else if (m_drumset->isValid(m_drumPitch)) {
+            if (field == DrumLine) {
+                drum.line = std::clamp(drum.line + sign, -127, 127);
+            } else if (field == DrumVoice) {
+                drum.voice = std::clamp(drum.voice + sign, 0, 3);
+            } else if (field == DrumStem) {
+                drum.stemDirection = static_cast<DirectionV>((static_cast<int>(drum.stemDirection) + 1) % 3);
+            } else if (field == DrumHead) {
+                showDrumPage(DrumPage::Groups);
+            } else if (field == DrumCustomHeads) {
+                showDrumPage(DrumPage::Heads);
+            }
+        }
+        break;
+    case DrumVariantsTab:
+        if (m_drumset->isValid(m_drumPitch)) {
+            if (field == addVariant) {
+                m_variantIndex.reset();
+                m_variant = { m_drumPitch, TremoloType::INVALID_TREMOLO, {} };
+                showDrumPage(DrumPage::Variant);
+            } else if (static_cast<size_t>(field) < drum.variants.size()) {
+                m_variantIndex = static_cast<size_t>(field);
+                m_variant = drum.variants[*m_variantIndex];
+                showDrumPage(DrumPage::Variant);
+            }
+        }
+        break;
+    case DrumKitTab:
+        if (field == ShowUnassigned) {
+            m_showUnassignedDrums = !m_showUnassignedDrums;
+        } else if (field == DrumColumns) {
+            const auto columns = std::clamp(static_cast<int>(m_drumset->percussionPanelColumns()) + sign, 1, DRUM_INSTRUMENTS);
+            m_drumset->setPercussionPanelColumns(columns);
+        }
+        break;
+    }
+}
+
 RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                           double offset, const ScoreSession& score)
 {
     const std::array<const char16_t*, 2> pageTabs { u"Paper", u"Margins" };
     const std::array<const char16_t*, 5> styleTabs { u"Spacing", u"Engraving", u"Numbers", u"Headers", u"Text" };
-    const std::array<const char16_t*, 3> drumTabs { u"Sounds", u"Selected sound", u"Kit" };
+    const std::array<const char16_t*, 4> drumTabs { u"Sounds", u"Sound", u"Variants", u"Kit" };
     const std::array<const char16_t*, 4> textTabs { u"Styles", u"Font", u"Placement", u"Frame" };
     const std::array<const char16_t*, 2> capoTabs { u"General", u"Strings" };
     const std::array<const char16_t*, 4> propertyTabs { u"General", u"Notation", u"Text", u"Playback" };
     std::array<bool, propertyTabs.size()> propertyTabsEnabled {};
     const std::span<const char16_t* const> tabs = m_kind == LayoutDialogKind::Page ? std::span<const char16_t* const>(pageTabs)
                                                 : m_kind == LayoutDialogKind::Style ? std::span<const char16_t* const>(styleTabs)
-                                                : m_kind == LayoutDialogKind::Drums ? std::span<const char16_t* const>(drumTabs)
+                                                : m_kind == LayoutDialogKind::Drums && m_drumPage == DrumPage::Main
+                                                ? std::span<const char16_t* const>(drumTabs)
                                                 : m_kind == LayoutDialogKind::TextStyles && m_textStyle ? std::span<const char16_t* const>(textTabs)
                                                 : m_kind == LayoutDialogKind::Capo ? std::span<const char16_t* const>(capoTabs)
                                                 : m_kind == LayoutDialogKind::Elements && !m_itemChoice ? std::span<const char16_t* const>(propertyTabs)
@@ -499,11 +710,92 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         }
         break;
     }
-    case LayoutDialogKind::Drums:
+    case LayoutDialogKind::Drums: {
         if (!m_drumset) {
             break;
         }
-        if (m_tab == 0) {
+        const auto& drum = m_drumset->drum(m_drumPitch);
+        const auto choiceRow = [&](String name, int id, bool selected, SymId glyph = SymId::noSym) {
+            rows.push_back({ std::move(name), selected ? u"Selected" : u"Select", Action::LayoutPick, id, Control::Pick, !selected, glyph });
+        };
+        switch (m_drumPage) {
+        case DrumPage::Groups: {
+            mu::engraving::DrumInstrument sample;
+            sample.noteheads = drum.noteheads;
+            sample.stemDirection = drum.stemDirection;
+            for (const auto group : drumHeadGroups()) {
+                sample.notehead = group;
+                choiceRow(TConv::translatedUserName(group), static_cast<int>(group), drum.notehead == group,
+                          drumHeadSymbol(sample, NoteHeadType::HEAD_QUARTER));
+            }
+            break;
+        }
+        case DrumPage::Heads:
+            for (size_t i = 0; i < drum.noteheads.size(); ++i) {
+                const auto duration = static_cast<NoteHeadType>(i);
+                const auto symbol = drumHeadSymbol(drum, duration);
+                rows.push_back({ TConv::translatedUserName(duration), u"Choose…", Action::LayoutPick, static_cast<int>(i), Control::Pick,
+                                 true, symbol });
+            }
+            break;
+        case DrumPage::Glyphs: {
+            rows.push_back({ textLabel(DrumChoiceSearch), m_drumChoiceFilter.empty() ? String(u"Search…") : m_drumChoiceFilter,
+                             Action::LayoutText, DrumChoiceSearch });
+            const auto current = drumHeadSymbol(drum, m_drumHeadDuration);
+            for (const auto symbol : drumHeadSymbols()) {
+                const auto name = SymNames::translatedUserNameForSymId(symbol);
+                const auto code = String::fromAscii(SymNames::nameForSymId(symbol).ascii());
+                if (m_drumChoiceFilter.empty() || name.contains(m_drumChoiceFilter, CaseInsensitive)
+                    || code.contains(m_drumChoiceFilter, CaseInsensitive)) {
+                    choiceRow(name, static_cast<int>(symbol), symbol == current, symbol);
+                }
+            }
+            if (rows.size() == 1) {
+                rows.push_back({ u"No matching noteheads", {}, Action::BlockInput, 0, Control::Pick, false });
+            }
+            break;
+        }
+        case DrumPage::Variant:
+            rows.push_back({ u"Playback MIDI note", drumPitchLabel(*m_drumset, m_variant.pitch), Action::LayoutPick, VariantPitch });
+            rows.push_back({ u"Articulation", drumArticulationLabel(m_variant.articulationName), Action::LayoutPick, VariantArticulation });
+            rows.push_back({ u"Tremolo", drumTremoloLabel(m_variant.tremolo), Action::LayoutPick, VariantTremolo });
+            if (m_variantIndex) {
+                rows.push_back({ u"Delete this variant", u"Delete", Action::LayoutPick, RemoveVariant });
+            }
+            break;
+        case DrumPage::VariantPitch:
+            rows.push_back({ textLabel(DrumChoiceSearch), m_drumChoiceFilter.empty() ? String(u"Search…") : m_drumChoiceFilter,
+                             Action::LayoutText, DrumChoiceSearch });
+            for (int pitch = 0; pitch < DRUM_INSTRUMENTS; ++pitch) {
+                const auto name = drumPitchLabel(*m_drumset, pitch);
+                if (m_drumChoiceFilter.empty() || name.contains(m_drumChoiceFilter, CaseInsensitive)) {
+                    choiceRow(name, pitch, pitch == m_variant.pitch);
+                }
+            }
+            if (rows.size() == 1) {
+                rows.push_back({ u"No matching MIDI notes", {}, Action::BlockInput, 0, Control::Pick, false });
+            }
+            break;
+        case DrumPage::Articulation:
+            for (size_t index = 0; index < std::size(drumArticulations); ++index) {
+                const auto& articulation = drumArticulations[index];
+                choiceRow(articulation.label, static_cast<int>(index), m_variant.articulationName == drumArticulationKey(articulation.symbol),
+                          articulation.symbol);
+            }
+            break;
+        case DrumPage::Tremolo:
+            for (int index = static_cast<int>(TremoloType::INVALID_TREMOLO); index <= static_cast<int>(TremoloType::C64); ++index) {
+                const auto tremolo = static_cast<TremoloType>(index);
+                choiceRow(drumTremoloLabel(tremolo), index, m_variant.tremolo == tremolo);
+            }
+            break;
+        case DrumPage::Main:
+            break;
+        }
+        if (m_drumPage != DrumPage::Main) {
+            break;
+        }
+        if (m_tab == DrumSoundsTab) {
             rows.push_back({ u"Find sound or MIDI number", m_filter.empty() ? String(u"Search…") : m_filter, Action::LayoutText, DrumSearch });
             for (int pitch = 0; pitch < DRUM_INSTRUMENTS; ++pitch) {
                 const bool mapped = m_drumset->isValid(pitch);
@@ -515,19 +807,32 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     }
                 }
             }
-        } else if (m_tab == 1) {
+        } else if (m_tab == DrumSoundTab) {
             const bool mapped = m_drumset->isValid(m_drumPitch);
             toggleRow(rows, u"Assigned to drumset", mapped, Action::LayoutPick, Assigned);
             if (mapped) {
-                const auto& drum = m_drumset->drum(m_drumPitch);
                 constexpr const char16_t* stems[] { u"Auto", u"Up", u"Down" };
+                rows.push_back({ u"Notehead group", TConv::translatedUserName(drum.notehead), Action::LayoutPick, DrumHead, Control::Pick,
+                                 true, drumHeadSymbol(drum, NoteHeadType::HEAD_QUARTER) });
+                if (drum.notehead == NoteHeadGroup::HEAD_CUSTOM) {
+                    rows.push_back({ u"Custom noteheads", u"Edit…", Action::LayoutPick, DrumCustomHeads });
+                }
                 rows.push_back({ u"Name", drum.name, Action::LayoutText, DrumName });
                 rows.push_back({ u"Staff position (half steps)", String::number(drum.line), Action::LayoutAdjust, DrumLine + 1, Control::Step });
                 rows.push_back({ u"Voice", String::number(drum.voice + 1), Action::LayoutAdjust, DrumVoice + 1, Control::Step });
                 rows.push_back({ u"Stem direction", stems[std::clamp(static_cast<int>(drum.stemDirection), 0, 2)], Action::LayoutPick, DrumStem });
-                const auto name = mu::engraving::TConv::userName(drum.notehead).translated();
-                rows.push_back({ u"Notehead", name, Action::LayoutPick, DrumHead });
                 rows.push_back({ u"Keyboard shortcut", drum.shortcut.empty() ? String(u"Set…") : drum.shortcut, Action::LayoutText, DrumShortcut });
+            }
+        } else if (m_tab == DrumVariantsTab) {
+            if (m_drumset->isValid(m_drumPitch)) {
+                rows.push_back({ u"Playback variant", u"Add…", Action::LayoutPick, addVariant });
+                for (size_t i = 0; i < drum.variants.size(); ++i) {
+                    const auto& variant = drum.variants[i];
+                    rows.push_back({ drumVariantTrigger(variant), String(u"MIDI %1  ·  Edit…").arg(variant.pitch),
+                                     Action::LayoutPick, static_cast<int>(i) });
+                }
+            } else {
+                rows.push_back({ u"Assign a sound to edit its variants", {}, Action::BlockInput, 0, Control::Pick, false });
             }
         } else {
             toggleRow(rows, u"Show unassigned MIDI notes", m_showUnassignedDrums, Action::LayoutPick, ShowUnassigned);
@@ -537,6 +842,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                              Action::LayoutAdjust, DrumColumns + 1, Control::Step });
         }
         break;
+    }
     case LayoutDialogKind::Capo: {
         if (m_tab == 0) {
             constexpr const char16_t* transposeModes[] { u"Playback only", u"Standard notation", u"Tablature" };
@@ -610,8 +916,20 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         }
     } else if (m_kind == LayoutDialogKind::Staff) {
         heading += u"  ·  " + String::number(m_staff.number);
-    } else if (m_kind == LayoutDialogKind::Drums && m_tab == 1) {
-        heading += u"  ·  MIDI " + String::number(m_drumPitch);
+    } else if (m_kind == LayoutDialogKind::Drums) {
+        switch (m_drumPage) {
+        case DrumPage::Groups: heading = u"Notehead group"; break;
+        case DrumPage::Heads: heading = u"Custom noteheads"; break;
+        case DrumPage::Glyphs: heading = TConv::translatedUserName(m_drumHeadDuration) + u" notehead"; break;
+        case DrumPage::Variant: heading = u"Playback variant"; break;
+        case DrumPage::VariantPitch: heading = u"Playback MIDI note"; break;
+        case DrumPage::Articulation: heading = u"Articulation"; break;
+        case DrumPage::Tremolo: heading = u"Tremolo"; break;
+        case DrumPage::Main: break;
+        }
+        if (m_tab == DrumSoundTab || m_tab == DrumVariantsTab) {
+            heading += u"  ·  MIDI " + String::number(m_drumPitch);
+        }
     } else if (m_kind == LayoutDialogKind::TextStyles && m_textStyle && m_tab != 0) {
         const auto& styles = scoreTextStyles();
         const auto it = std::find_if(styles.begin(), styles.end(), [&](const auto& style) { return style.id == m_textStyle->id; });
@@ -648,7 +966,11 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             textButton(painter, buttons, RectF(right - 30., y, 29., rowHeight - 2.), u"+", row.action, row.id, false, row.enabled);
         } else {
             const double split = left + column * .57;
-            label(painter, area.adjusted(7., 0., split - right, 0.), row.label, 13, Color("#111132"));
+            const bool hasGlyph = row.glyph != SymId::noSym;
+            if (hasGlyph) {
+                score.paintEngravingSymbol(painter, row.glyph, RectF(left + 6., y + 4., 25., rowHeight - 10.));
+            }
+            label(painter, area.adjusted(hasGlyph ? 38. : 7., 0., split - right, 0.), row.label, 13, Color("#111132"));
             textButton(painter, buttons, RectF(split, y, right - split, rowHeight - 2.), row.value, row.action, row.id,
                        row.control == Control::Toggle && row.value == u"On", row.enabled);
             if (row.enabled) {
@@ -669,13 +991,19 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         textButton(painter, buttons, RectF(left + (lastPage > 0 ? 105. : 0.), footer + 5., 60., 29.), u"Reset", Action::LayoutReset);
     }
     const bool done = m_kind == LayoutDialogKind::Elements;
-    if (m_itemChoice) {
+    const bool inDrumSubpage = m_kind == LayoutDialogKind::Drums && m_drumPage != DrumPage::Main;
+    const bool editDrumVariant = inDrumSubpage && m_drumPage == DrumPage::Variant;
+    if (m_itemChoice || inDrumSubpage) {
         textButton(painter, buttons, RectF(right - 142., footer + 5., 67., 29.), u"Back", Action::LayoutTab, m_tab);
     } else if (!done) {
         textButton(painter, buttons, RectF(right - 142., footer + 5., 67., 29.), u"Cancel", Action::LayoutCancel);
     }
-    const bool canApply = m_kind != LayoutDialogKind::TextStyles || (m_textStyle && m_tab != 0);
-    textButton(painter, buttons, RectF(right - 70., footer + 5., 70., 29.), done ? u"Done" : u"Apply", Action::LayoutApply, 0, true, canApply);
+    const bool canApply = (m_kind != LayoutDialogKind::TextStyles || (m_textStyle && m_tab != 0)) && !inDrumSubpage;
+    if (editDrumVariant) {
+        textButton(painter, buttons, RectF(right - 70., footer + 5., 70., 29.), u"Save", Action::LayoutApply, 0, true);
+    } else if (!inDrumSubpage) {
+        textButton(painter, buttons, RectF(right - 70., footer + 5., 70., 29.), done ? u"Done" : u"Apply", Action::LayoutApply, 0, true, canApply);
+    }
     return panel;
 }
 
@@ -683,6 +1011,9 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
 {
     m_error.clear();
     if (action == Action::LayoutTab) {
+        if (goBack()) {
+            return;
+        }
         if (m_itemChoice) {
             m_itemChoice.reset();
             m_firstPage = m_propertyPage;
@@ -865,41 +1196,7 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         break;
     case LayoutDialogKind::Drums:
-        if (!m_drumset) {
-            break;
-        }
-        if (m_tab != 1) {
-            if (id == ShowUnassigned) {
-                m_showUnassignedDrums = !m_showUnassignedDrums;
-            } else if (id == DrumColumns) {
-                const auto columns = std::clamp(static_cast<int>(m_drumset->percussionPanelColumns()) + sign, 1, 16);
-                m_drumset->setPercussionPanelColumns(columns);
-            } else if (id >= 0 && id < DRUM_INSTRUMENTS) {
-                m_drumPitch = id;
-                m_tab = 1;
-                m_firstPage = 0;
-            }
-        } else if (id == Assigned) {
-            auto& drum = m_drumset->drum(m_drumPitch);
-            if (m_drumset->isValid(m_drumPitch)) {
-                drum = {};
-            } else {
-                drum = { String(u"Drum %1").arg(m_drumPitch), NoteHeadGroup::HEAD_NORMAL, 0, DirectionV::AUTO };
-            }
-        } else if (m_drumset->isValid(m_drumPitch)) {
-            auto& drum = m_drumset->drum(m_drumPitch);
-            if (id == DrumLine) {
-                drum.line = std::clamp(drum.line + sign, -127, 127);
-            } else if (id == DrumVoice) {
-                drum.voice = std::clamp(drum.voice + sign, 0, 3);
-            } else if (id == DrumStem) {
-                drum.stemDirection = static_cast<DirectionV>((static_cast<int>(drum.stemDirection) + 1) % 3);
-            } else if (id == DrumHead) {
-                const auto current = std::find(std::begin(drumHeads), std::end(drumHeads), drum.notehead);
-                const auto index = current == std::end(drumHeads) ? 0 : (current - std::begin(drumHeads) + 1) % std::size(drumHeads);
-                drum.notehead = drumHeads[index];
-            }
-        }
+        changeDrumField(id, sign);
         break;
     case LayoutDialogKind::TextStyles:
         if (!m_textStyle || m_tab == 0) {
@@ -949,6 +1246,17 @@ bool LayoutDialog::apply(ScoreSession& score)
     case LayoutDialogKind::Harp: return score.applyHarpPedals(m_harp);
     case LayoutDialogKind::Strings: return score.applyStringTuningSettings(m_strings);
     case LayoutDialogKind::Drums:
+        if (m_drumPage == DrumPage::Variant && m_drumset) {
+            if (setDrumVariant(m_drumset->drum(m_drumPitch), m_variantIndex, m_variant)) {
+                showDrumPage(DrumPage::Main);
+            } else {
+                m_error = u"A variant already uses this trigger";
+            }
+            return false;
+        }
+        if (m_drumPage != DrumPage::Main) {
+            return false;
+        }
         if (m_drumset && score.applyDrumset(*m_drumset)) {
             return true;
         }

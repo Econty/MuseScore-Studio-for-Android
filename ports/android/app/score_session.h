@@ -29,6 +29,7 @@ enum class AccidentalType : unsigned char;
 enum class SymId;
 enum class ClefType : signed char;
 enum class DynamicType : unsigned char;
+enum class TremoloType : signed char;
 }
 
 #include "score_layout.h"
@@ -181,6 +182,7 @@ public:
     void padNote(mu::engraving::Pad pad);
     void applyAccidental(mu::engraving::AccidentalType accidental);
     void applyArticulation(mu::engraving::SymId symbol);
+    void applySingleTremolo(mu::engraving::TremoloType type);
     void changeVoice(size_t voice);
     void addTie();
     void addSlur();
@@ -214,6 +216,7 @@ public:
     std::optional<StringTuningSettings> stringTuningSettings() const;
     bool applyStringTuningSettings(const StringTuningSettings& settings);
     const mu::engraving::Drumset* drumset() const;
+    void paintEngravingSymbol(draw::Painter& painter, mu::engraving::SymId symbol, const RectF& bounds) const;
     bool applyDrumset(const mu::engraving::Drumset& kit);
     ItemPropertyValue itemProperty(ItemProperty property) const;
     ItemPropertyValues itemProperties() const;

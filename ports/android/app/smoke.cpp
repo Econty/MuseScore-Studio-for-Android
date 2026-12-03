@@ -619,10 +619,30 @@ static bool testDrumsetEditing()
     drum.notehead = NoteHeadGroup::HEAD_DIAMOND;
     drum.stemDirection = DirectionV::DOWN;
     drum.voice = 1;
+    const auto startingHead = drumHeadSymbol(drum, NoteHeadType::HEAD_HALF);
+    setDrumHeadGroup(drum, NoteHeadGroup::HEAD_CUSTOM);
+    if (drumHeadSymbol(drum, NoteHeadType::HEAD_HALF) != startingHead || drumHeadSymbols().size() < 100) {
+        std::cerr << "Custom noteheads did not inherit their glyphs or the SMuFL catalog was unavailable\n";
+        return false;
+    }
+    constexpr int accentPitch = 37;
+    constexpr int rollPitch = 40;
+    constexpr int accentRollPitch = 41;
+    const std::array heads { SymId::noteheadDiamondWhole, SymId::noteheadHalf, SymId::noteheadXBlack, SymId::noteheadDoubleWhole };
+    drum.noteheads = heads;
+    if (!setDrumVariant(drum, std::nullopt, { accentPitch, TremoloType::INVALID_TREMOLO, u"accent" })
+        || !setDrumVariant(drum, std::nullopt, { 39, TremoloType::R16, {} })
+        || !setDrumVariant(drum, 1, { rollPitch, TremoloType::R16, {} })
+        || !setDrumVariant(drum, std::nullopt, { accentRollPitch, TremoloType::R16, u"accent" })
+        || setDrumVariant(drum, std::nullopt, { 42, TremoloType::R16, u"accent" })
+        || setDrumVariant(drum, std::nullopt, { 128, TremoloType::R32, {} })) {
+        std::cerr << "Variant creation, updates or validation failed\n";
+        return false;
+    }
     kit.setPercussionPanelColumns(7);
     const auto file = writeDrumset(kit);
     const auto decoded = readDrumset(file);
-    if (!decoded || writeDrumset(*decoded) != file) {
+    if (!decoded || writeDrumset(*decoded) != file || decoded->drum(snare).noteheads != heads || decoded->drum(snare).variants != drum.variants) {
         std::cerr << "Drumset DRM round-trip failed for " << file.size() << " bytes, parsed " << decoded.has_value() << '\n';
         return false;
     }
@@ -642,21 +662,77 @@ static bool testDrumsetEditing()
         return false;
     }
     score.undoRedo(false);
-    if (!score.switchPart(std::nullopt) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)
-        || !score.enterDrumShortcut(u'J')) {
+    if (!score.switchPart(std::nullopt) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    score.padNote(Pad::NOTE4);
+    if (!score.enterDrumShortcut(u'J')) {
         std::cerr << "The edited drum shortcut could not be used in the score\n";
         return false;
     }
     score.endNoteInput();
+    score.clearSelection();
+    if (!score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0) || !score.inputState()->cr()) {
+        return false;
+    }
+    auto* engraving = score.inputState()->cr()->score();
+    score.endNoteInput();
+    Note* snareNote = nullptr;
+    for (auto* s = engraving->firstMeasure()->first(SegmentType::ChordRest); s && !snareNote; s = s->next1(SegmentType::ChordRest)) {
+        for (track_idx_t track = 0; track < VOICES; ++track) {
+            auto* item = s->element(track);
+            if (item && item->isChord() && toChord(item)->upNote()->pitch() == snare) {
+                snareNote = toChord(item)->upNote();
+                break;
+            }
+        }
+    }
+    const auto exactlyOnePitch = [&](int expected) {
+        const auto events = score.noteEvents();
+        const auto onset = std::find_if(events.begin(), events.end(), [](const auto& event) { return event.velocity > 0; });
+        return onset != events.end() && onset->pitch == expected
+               && std::count_if(events.begin(), events.end(), [](const auto& event) { return event.velocity > 0; }) == 1;
+    };
+    if (!snareNote || snareNote->headGroup() != NoteHeadGroup::HEAD_CUSTOM
+        || snareNote->noteHead() != SymId::noteheadXBlack || !exactlyOnePitch(snare)) {
+        std::cerr << "The edited glyph or unmarked MIDI pitch was not used for the note\n";
+        return false;
+    }
+    engraving->select(snareNote, SelectType::SINGLE);
+    score.applyArticulation(SymId::articAccentAbove);
+    if (!exactlyOnePitch(accentPitch)) {
+        std::cerr << "An accented note did not trigger its variant\n";
+        return false;
+    }
+    score.applySingleTremolo(TremoloType::R16);
+    if (!exactlyOnePitch(accentRollPitch)) {
+        std::cerr << "A note with both markings did not trigger the combined variant\n";
+        return false;
+    }
+    score.applyArticulation(SymId::articAccentAbove);
+    if (!exactlyOnePitch(rollPitch)) {
+        std::cerr << "A tremolo did not trigger its playback variant\n";
+        return false;
+    }
+    score.applySingleTremolo(TremoloType::R16);
+    if (!exactlyOnePitch(snare)) {
+        std::cerr << "Toggling tremolo did not restore ordinary playback\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (!exactlyOnePitch(rollPitch)) {
+        std::cerr << "Undo did not restore the tremolo and its variant\n";
+        return false;
+    }
     ScoreSession reopened;
-    const auto events = score.noteEvents();
-    if (events.empty() || events.front().pitch != snare || !reopened.openScore("percussion.mscz", score.saveScore())
+    if (!reopened.openScore("percussion.mscz", score.saveScore())
+        || reopened.noteEvents().empty() || reopened.noteEvents().front().pitch != rollPitch
         || !reopened.drumset() || writeDrumset(*reopened.drumset()) != file || !reopened.switchPart(0)
         || !reopened.drumset() || writeDrumset(*reopened.drumset()) != file) {
         std::cerr << "Drum settings or the MIDI pitch changed after saving\n";
         return false;
     }
-    std::cout << "Verified drumset files, linked drum maps, keyboard input, undo and MSCZ round-trips\n";
+    std::cout << "Verified four custom drum glyphs, articulation and tremolo variants, linked parts, undo, DRM and MSCZ\n";
     return true;
 }
 

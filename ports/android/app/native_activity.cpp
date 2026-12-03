@@ -1028,7 +1028,7 @@ private:
         { u"SVG vector image (.svg)", "MuseScore score.svg", "image/svg+xml" },
     };
     using Menu = EditorMenu;
-    enum class Palette { Clefs, Keys, Time, Dynamics, Articulations };
+    enum class Palette { Clefs, Keys, Time, Dynamics, Articulations, Tremolos };
     struct ViewModeChoice {
         LayoutMode mode;
         const char16_t* name;
@@ -2028,9 +2028,10 @@ private:
         }
         painter.save();
         painter.setClipRect(m_paletteViewport);
-        constexpr const char16_t* groups[] { u"Clefs", u"Key signatures", u"Time signatures", u"Dynamics", u"Articulations" };
+        constexpr const char16_t* groups[] { u"Clefs", u"Key signatures", u"Time signatures", u"Dynamics", u"Articulations", u"Tremolos" };
         constexpr double row = 28.;
-        const int expandedRows = !m_palette ? 0 : *m_palette == Palette::Keys || *m_palette == Palette::Dynamics ? 3 : 2;
+        constexpr int paletteRows[] { 2, 3, 2, 3, 2, 3 };
+        const int expandedRows = m_palette ? paletteRows[static_cast<size_t>(*m_palette)] : 0;
         const double maxScroll = std::max(0., (std::size(groups) + expandedRows) * row - m_paletteViewport.height());
         m_paletteScroll = std::clamp(m_paletteScroll, 0., maxScroll);
         double y = m_paletteViewport.top() - m_paletteScroll;
@@ -2068,6 +2069,11 @@ private:
                           { u"Staccato", Action::Articulation, int(SymId::articStaccatoAbove) },
                           { u"Tenuto", Action::Articulation, int(SymId::articTenutoAbove) },
                           { u"Marcato", Action::Articulation, int(SymId::articMarcatoAbove) } };
+                break;
+            case Palette::Tremolos:
+                items = { { u"1 stroke", Action::Tremolo, int(TremoloType::R8) }, { u"2 strokes", Action::Tremolo, int(TremoloType::R16) },
+                          { u"3 strokes", Action::Tremolo, int(TremoloType::R32) }, { u"4 strokes", Action::Tremolo, int(TremoloType::R64) },
+                          { u"Buzz roll", Action::Tremolo, int(TremoloType::BUZZ_ROLL) } };
                 break;
             }
             const double cell = (width - 16.) / 2.;
@@ -2958,7 +2964,11 @@ private:
                 }
             }
             break;
-        case Action::LayoutCancel: m_layoutDialog.reset(); break;
+        case Action::LayoutCancel:
+            if (m_layoutDialog && !m_layoutDialog->goBack()) {
+                m_layoutDialog.reset();
+            }
+            break;
         case Action::RunLayoutCommand:
             stopAudio();
             m_score.runLayoutCommand(static_cast<LayoutCommand>(argument));
@@ -3482,6 +3492,7 @@ private:
             break;
         case Action::Accidental: stopAudio(); m_score.applyAccidental(static_cast<AccidentalType>(argument)); break;
         case Action::Articulation: stopAudio(); m_score.applyArticulation(static_cast<SymId>(argument)); break;
+        case Action::Tremolo: stopAudio(); m_score.applySingleTremolo(static_cast<TremoloType>(argument)); break;
         case Action::Voice: stopAudio(); m_score.changeVoice(static_cast<size_t>(argument)); followInput(); break;
         case Action::Tie: stopAudio(); m_score.addTie(); followInput(); break;
         case Action::Slur: stopAudio(); m_score.addSlur(); break;

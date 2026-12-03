@@ -19,6 +19,7 @@ public:
                 double offset, const ScoreSession& score);
     void change(Action action, int argument, ScoreSession& score);
     bool apply(ScoreSession& score);
+    bool goBack();
     String textLabel(size_t field) const;
     String textValue(size_t field) const;
     bool setTextValue(size_t field, const String& text, ScoreSession& score);
@@ -26,7 +27,11 @@ public:
     ByteArray exportDrumset() const;
 
 private:
+    enum class DrumPage { Main, Groups, Heads, Glyphs, Variant, VariantPitch, Articulation, Tremolo };
+
     void readElementProperties(const ScoreSession& score);
+    void showDrumPage(DrumPage page);
+    void changeDrumField(int field, int sign);
 
     LayoutDialogKind m_kind;
     PageSettings m_page;
@@ -40,6 +45,11 @@ private:
     std::unique_ptr<mu::engraving::Drumset> m_drumset;
     int m_drumPitch = 35;
     bool m_showUnassignedDrums = false;
+    DrumPage m_drumPage = DrumPage::Main;
+    mu::engraving::NoteHeadType m_drumHeadDuration = mu::engraving::NoteHeadType::HEAD_QUARTER;
+    mu::engraving::DrumInstrumentVariant m_variant;
+    std::optional<size_t> m_variantIndex;
+    String m_drumChoiceFilter;
     ItemPropertyValues m_itemProperties;
     std::optional<ItemProperty> m_itemChoice;
     int m_propertyPage = 0;
