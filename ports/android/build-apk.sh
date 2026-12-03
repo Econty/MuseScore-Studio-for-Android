@@ -36,6 +36,7 @@ mkdir -p "$apk_stage/lib/$ANDROID_ABI"
 python3 "$port_dir/stage_assets.py" "$asset_dir"
 cp "$project/_deps/openal_soft-src/COPYING" "$asset_dir/notices/OpenAL-Soft.txt"
 cp "$port_dir/../../src/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/LICENSE" "$asset_dir/notices/FluidSynth.txt"
+cp "$port_dir/../../src/framework/audio/thirdparty/flac/flac-1.4.3/COPYING.Xiph" "$asset_dir/notices/FLAC.txt"
 cp "$port_dir/../../share/sound/MS Basic_License.md" "$asset_dir/notices/MS_Basic_License.md"
 harfbuzz_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_HARFBUZZ:PATH=//p' "$project/CMakeCache.txt")
 cp "${harfbuzz_source:-$project/_deps/harfbuzz-src}/COPYING" "$asset_dir/notices/HarfBuzz.txt"

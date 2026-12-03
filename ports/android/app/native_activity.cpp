@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <cmath>
+#include <functional>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 
@@ -35,6 +38,7 @@
 #include "score_session.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
+#include "audio_export.h"
 
 namespace muse::android {
 namespace {
@@ -127,12 +131,16 @@ bool openHandbook(ANativeActivity* activity)
     return !env->ExceptionCheck();
 }
 
+jobject contentResolver(JNIEnv* env, jobject activity)
+{
+    const auto activityClass = env->GetObjectClass(activity);
+    const auto get = activityClass ? env->GetMethodID(activityClass, "getContentResolver", "()Landroid/content/ContentResolver;") : nullptr;
+    return get ? env->CallObjectMethod(activity, get) : nullptr;
+}
+
 jobject contentResolver(ANativeActivity* activity)
 {
-    auto* env = activity->env;
-    const auto activityClass = env->GetObjectClass(activity->clazz);
-    const auto get = activityClass ? env->GetMethodID(activityClass, "getContentResolver", "()Landroid/content/ContentResolver;") : nullptr;
-    return get ? env->CallObjectMethod(activity->clazz, get) : nullptr;
+    return contentResolver(activity->env, activity->clazz);
 }
 
 jobject downloadsCollection(JNIEnv* env)
@@ -324,15 +332,15 @@ ByteArray readDownloadedScore(ANativeActivity* activity, int64_t id, std::string
     return readScoreUri(env, resolver, uri, origin);
 }
 
-bool saveDownload(ANativeActivity* activity, const ByteArray& score, const char* filename, const char* contentType)
+bool writeDownload(JNIEnv* env, jobject activity, const char* filename, const char* contentType,
+                   const std::function<bool(int)>& writeFile)
 {
-    JNIEnv* env = activity->env;
     const JniFrame frame(env);
-    if (!frame.ready() || score.empty()) {
+    if (!frame.ready()) {
         return false;
     }
 
-    const auto resolver = contentResolver(activity);
+    const auto resolver = contentResolver(env, activity);
     if (!resolver || env->ExceptionCheck()) {
         return false;
     }
@@ -374,30 +382,22 @@ bool saveDownload(ANativeActivity* activity, const ByteArray& score, const char*
         return false;
     }
 
-    const jobject parcel = env->CallObjectMethod(resolver, openFile, uri, env->NewStringUTF("w"));
+    const jobject parcel = env->CallObjectMethod(resolver, openFile, uri, env->NewStringUTF("rw"));
     int fd = -1;
     if (parcel && !env->ExceptionCheck()) {
         const auto detachFd = env->GetMethodID(env->GetObjectClass(parcel), "detachFd", "()I");
         fd = env->CallIntMethod(parcel, detachFd);
     }
-    size_t written = 0;
+    bool written = false;
     if (fd >= 0 && !env->ExceptionCheck()) {
-        while (written < score.size()) {
-            const ssize_t count = ::write(fd, score.constData() + written, score.size() - written);
-            if (count < 0 && errno == EINTR) {
-                continue;
-            }
-            if (count <= 0) {
-                break;
-            }
-            written += static_cast<size_t>(count);
-        }
-        if (close(fd) != 0) {
-            written = 0;
+        try {
+            written = writeFile(fd);
+        } catch (const std::exception& error) {
+            __android_log_print(ANDROID_LOG_ERROR, logTag, "Export failed: %s", error.what());
         }
     }
-
-    if (!env->ExceptionCheck() && written == score.size()) {
+    const bool closed = fd >= 0 && close(fd) == 0;
+    if (!env->ExceptionCheck() && written && closed) {
         env->CallVoidMethod(values, clear);
         put("is_pending", "0");
         if (!env->ExceptionCheck() && env->CallIntMethod(resolver, update, uri, values, nullptr, nullptr) > 0) {
@@ -409,6 +409,24 @@ bool saveDownload(ANativeActivity* activity, const ByteArray& score, const char*
     }
     env->CallIntMethod(resolver, remove, uri, nullptr, nullptr);
     return false;
+}
+
+bool saveDownload(ANativeActivity* activity, const ByteArray& score, const char* filename, const char* contentType)
+{
+    return !score.empty() && writeDownload(activity->env, activity->clazz, filename, contentType, [&](int fd) {
+        size_t written = 0;
+        while (written < score.size()) {
+            const ssize_t count = ::write(fd, score.constData() + written, score.size() - written);
+            if (count < 0 && errno == EINTR) {
+                continue;
+            }
+            if (count <= 0) {
+                return false;
+            }
+            written += static_cast<size_t>(count);
+        }
+        return true;
+    });
 }
 
 class Surface
@@ -559,6 +577,7 @@ public:
 
     ~ScoreActivity()
     {
+        m_audioExport.reset();
         closeSoundDialog();
         m_audio.shutdown();
         if (m_audioNotification >= 0) {
@@ -649,6 +668,7 @@ public:
             return;
         }
         finishSoundDownload();
+        finishAudioExport();
         const double width = size.width() / m_density;
         const double height = size.height() / m_density;
         m_headerHeight = m_home ? toolbarBottom : partTabTop() + partTabHeight;
@@ -764,6 +784,7 @@ public:
         renderExportDialog(painter, RectF(0., 0., width, height));
         renderSaveDialog(painter, width, height);
         renderSoundDialog(painter, RectF(0., 0., width, height));
+        renderAudioExport(painter, RectF(0., 0., width, height));
         if (m_toolbarOptions) {
             m_toolbarOptionsViewport = drawNoteToolbarOptions(painter, m_buttons, RectF(0., 0., width, height),
                                                                m_toolbarItems, m_toolbarOptionsScroll, m_toolbarOptionsFocus,
@@ -813,6 +834,22 @@ private:
         double scroll = 0.;
         double startSeconds = 0.;
         bool startPaused = false;
+        std::optional<AudioExportFormat> exportFormat;
+    };
+    struct AudioExportJob {
+        enum class Status { Running, Saved, Cancelled, Failed };
+        ~AudioExportJob()
+        {
+            cancelled = true;
+            if (worker.joinable()) {
+                worker.join();
+            }
+        }
+
+        std::atomic<unsigned> progress { 0 };
+        std::atomic<Status> status { Status::Running };
+        std::atomic_bool cancelled { false };
+        std::thread worker;
     };
 
     void cancelFrame()
@@ -835,7 +872,7 @@ private:
     double partTabTop() const { return m_noteToolbarVisible ? noteToolbarBottom : toolbarBottom; }
 
     enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary };
-    enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi };
+    enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac };
     struct ExportOption {
         const char16_t* label;
         const char* filename;
@@ -846,7 +883,9 @@ private:
         { u"Compressed MusicXML (.mxl)", "MuseScore score.mxl", "application/vnd.recordare.musicxml" },
         { u"Music Encoding Initiative (.mei)", "MuseScore score.mei", "application/mei+xml" },
         { u"Timed lyrics (.lrc)", "MuseScore lyrics.lrc", "text/plain" },
-        { u"MIDI (.mid)", "MuseScore score.mid", "audio/midi" }
+        { u"MIDI (.mid)", "MuseScore score.mid", "audio/midi" },
+        { u"WAV audio (.wav)", "MuseScore audio.wav", "audio/wav" },
+        { u"FLAC audio (.flac)", "MuseScore audio.flac", "audio/flac" }
     };
     using Menu = EditorMenu;
     enum class Palette { Clefs, Keys, Time, Dynamics, Articulations };
@@ -1223,6 +1262,102 @@ private:
         }, start, paused);
     }
 
+    void startAudioExport(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan, AudioExportFormat encoding)
+    {
+        updateMixerScore(playback);
+        auto& job = m_audioExport.emplace();
+        const auto selected = encoding == AudioExportFormat::Wave ? ExportFormat::Wave : ExportFormat::Flac;
+        const auto& format = exportOptions[static_cast<size_t>(selected)];
+        const auto notify = [fd = m_audioNotification] {
+            if (fd >= 0) {
+                const uint64_t count = 1;
+                (void)::write(fd, &count, sizeof(count));
+            }
+        };
+        try {
+            job.worker = std::thread([state = &job, playback = std::move(playback), plan = std::move(plan), cache = m_soundCache,
+                                       tracks = m_mixerTracks, vm = m_activity->vm, activity = m_activity->clazz,
+                                       filename = format.filename, mime = format.mimeType, notify, encoding] {
+                JNIEnv* env = nullptr;
+                bool saved = false;
+                if (!state->cancelled && vm->AttachCurrentThread(&env, nullptr) == JNI_OK) {
+                    saved = writeDownload(env, activity, filename, mime, [&](int fd) {
+                        return writeAudio(fd, encoding, *playback, plan, cache, tracks, state->cancelled, [&](unsigned progress) {
+                            state->progress = progress;
+                            notify();
+                        });
+                    });
+                    vm->DetachCurrentThread();
+                }
+                state->status = saved ? AudioExportJob::Status::Saved
+                                : state->cancelled ? AudioExportJob::Status::Cancelled : AudioExportJob::Status::Failed;
+                notify();
+            });
+        } catch (const std::exception& error) {
+            __android_log_print(ANDROID_LOG_ERROR, logTag, "Could not start audio export: %s", error.what());
+            m_audioExport.reset();
+            m_notice = u"Could not start audio export";
+        }
+    }
+
+    void finishAudioExport()
+    {
+        if (!m_audioExport) {
+            return;
+        }
+        switch (m_audioExport->status.load()) {
+        case AudioExportJob::Status::Running:
+            return;
+        case AudioExportJob::Status::Saved:
+            m_notice = u"Audio exported to Download/MuseScore";
+            break;
+        case AudioExportJob::Status::Cancelled:
+            m_notice = u"Audio export cancelled";
+            break;
+        case AudioExportJob::Status::Failed:
+            m_notice = u"Could not export audio. Check sounds and available storage.";
+            break;
+        }
+        m_audioExport.reset();
+    }
+
+    void renderAudioExport(Painter& painter, const RectF& screen)
+    {
+        if (!m_audioExport) {
+            return;
+        }
+        const bool stopping = m_audioExport->cancelled;
+        const unsigned progress = m_audioExport->progress.load();
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({ screen, Action::BlockInput });
+        const double width = std::min(screen.width() - 24., 375.);
+        const RectF panel((screen.width() - width) / 2., (screen.height() - 126.) / 2., width, 126.);
+        painter.fillRect(panel, Color("#F5F5F6"));
+        const Color ink("#111132");
+        label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export Audio", 18, ink);
+        const String status = stopping ? String(u"Cancelling…")
+                              : progress == 0 ? String(u"Preparing sounds…") : String::number(static_cast<int>(progress)) + u"%";
+        label(painter, RectF(panel.left() + 14., panel.top() + 39., panel.width() - 28., 22.), status, 13, ink);
+        const RectF bar(panel.left() + 14., panel.top() + 61., panel.width() - 28., 5.);
+        painter.fillRect(bar, Color("#D7D7DC"));
+        painter.fillRect(RectF(bar.left(), bar.top(), bar.width() * progress / 100., bar.height()), Color("#4969C0"));
+        button(painter, RectF(panel.right() - 88., panel.bottom() - 41., 75., 30.), u"Cancel", Action::AudioExportCancel,
+               false, 0, !stopping);
+        if (m_audioNotification < 0) {
+            requestFrame();
+        }
+    }
+
+    void startPreparedAudio(PendingSounds pending)
+    {
+        if (pending.exportFormat) {
+            startAudioExport(std::move(pending.playback), std::move(pending.plan), *pending.exportFormat);
+        } else {
+            startAudio(std::move(pending.playback), std::move(pending.plan), pending.startSeconds, pending.startPaused);
+        }
+    }
+
     void updateMissingSounds(PendingSounds& pending)
     {
         pending.missing = missingSoundPacks(m_soundCache, pending.plan);
@@ -1251,22 +1386,29 @@ private:
         }
     }
 
-    void prepareAudio(double start = 0., bool paused = false)
+    void prepareAudio(double start = 0., bool paused = false,
+                      std::optional<AudioExportFormat> exportFormat = std::nullopt)
     {
         auto playback = m_score.playbackEvents();
         if (!playback || playback->events.empty()) {
+            if (exportFormat) {
+                m_notice = u"No playback events to export";
+            }
             return;
         }
-        m_transportOpen = true;
+        if (!exportFormat) {
+            m_transportOpen = true;
+        }
         PendingSounds pending;
         pending.playback = std::move(playback);
         pending.plan = planSounds(*pending.playback);
         pending.startSeconds = start;
         pending.startPaused = paused;
+        pending.exportFormat = exportFormat;
         updateMissingSounds(pending);
         m_notice.clear();
         if (pending.missing.empty()) {
-            startAudio(std::move(pending.playback), std::move(pending.plan), pending.startSeconds, pending.startPaused);
+            startPreparedAudio(std::move(pending));
         } else {
             m_pendingSounds = std::move(pending);
         }
@@ -1282,7 +1424,7 @@ private:
         if (pending.missing.empty()) {
             auto ready = std::move(pending);
             m_pendingSounds.reset();
-            startAudio(std::move(ready.playback), std::move(ready.plan), ready.startSeconds, ready.startPaused);
+            startPreparedAudio(std::move(ready));
             return;
         }
         pending.download = SoundDownload::start(m_activity->vm, m_soundCache, pending.missing, m_audioNotification);
@@ -1304,7 +1446,7 @@ private:
         }
         auto ready = std::move(*m_pendingSounds);
         m_pendingSounds.reset();
-        startAudio(std::move(ready.playback), std::move(ready.plan), ready.startSeconds, ready.startPaused);
+        startPreparedAudio(std::move(ready));
     }
 
     void renderSoundDialog(Painter& painter, const RectF& screen)
@@ -1925,6 +2067,10 @@ private:
         case ExportFormat::Mei: contents = m_score.exportMei(); break;
         case ExportFormat::Lrc: contents = m_score.exportLyrics(); break;
         case ExportFormat::Midi: contents = m_score.exportMidi(m_expandMidiRepeats); break;
+        case ExportFormat::Wave: case ExportFormat::Flac:
+            m_exportOpen = false;
+            prepareAudio(0., false, m_exportFormat == ExportFormat::Wave ? AudioExportFormat::Wave : AudioExportFormat::Flac);
+            return;
         }
         if (m_exportFormat == ExportFormat::Lrc && contents.empty()) {
             m_notice = u"No lyrics in this score or part";
@@ -2715,6 +2861,11 @@ private:
         case Action::ExportRepeats: m_expandMidiRepeats = !m_expandMidiRepeats; break;
         case Action::ExportSubmit: exportScore(); break;
         case Action::ExportCancel: m_exportOpen = false; break;
+        case Action::AudioExportCancel:
+            if (m_audioExport) {
+                m_audioExport->cancelled = true;
+            }
+            break;
         case Action::NoteInput: {
             const auto method = static_cast<NoteEntryMethod>(argument);
             if (const auto* input = m_score.inputState(); input && input->noteEntryMode() && input->noteEntryMethod() == method) {
@@ -2862,6 +3013,12 @@ private:
             }
             return true;
         }
+        if (m_audioExport) {
+            if (key == AKEYCODE_ESCAPE || key == AKEYCODE_BACK) {
+                activate(Action::AudioExportCancel);
+            }
+            return true;
+        }
         if (m_pendingSounds) {
             if (key == AKEYCODE_ESCAPE || key == AKEYCODE_BACK) {
                 activate(Action::SoundCancel);
@@ -3005,7 +3162,7 @@ private:
         const PointF point(AMotionEvent_getX(event, 0) / m_density, AMotionEvent_getY(event, 0) / m_density);
         const auto count = AMotionEvent_getPointerCount(event);
         if (action == AMOTION_EVENT_ACTION_SCROLL) {
-            if (m_exportOpen || m_viewModeMenu || m_measureEntry || m_zoomOptions || m_workspaceListOpen || m_pluginManagerOpen || m_libraryRemoving || m_downloadListOpen
+            if (m_exportOpen || m_audioExport || m_viewModeMenu || m_measureEntry || m_zoomOptions || m_workspaceListOpen || m_pluginManagerOpen || m_libraryRemoving || m_downloadListOpen
                 || m_textPurpose != TextPurpose::None) {
                 return true;
             }
@@ -3063,7 +3220,8 @@ private:
             m_pressed = point;
             m_last = point;
             m_dragging = false;
-            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen && !m_pendingSounds && !m_viewModeMenu
+            const bool clear = m_menu == Menu::None && !m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen && !m_pendingSounds
+                               && !m_audioExport && !m_viewModeMenu
                                && !m_measureEntry && !m_zoomOptions && !m_toolbarOptions && !m_workspaceListOpen && !m_pluginManagerOpen && !m_libraryRemoving && !m_downloadListOpen
                                && m_textPurpose == TextPurpose::None;
             if (clear && m_transportTrack.isValid() && m_transportTrack.contains(point)) {
@@ -3365,6 +3523,7 @@ private:
     size_t m_downloadPage = 0;
     std::vector<DownloadedScore> m_downloads;
     std::optional<PendingSounds> m_pendingSounds;
+    std::optional<AudioExportJob> m_audioExport;
     RectF m_soundTrackViewport;
     bool m_paused = true;
     std::optional<PlaybackCursor> m_playbackCursor;

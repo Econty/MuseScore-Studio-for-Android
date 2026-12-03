@@ -24,13 +24,15 @@ target_include_directories(android_score PRIVATE
 
 set(audio_dir "${MU_ROOT}/src/framework/audio")
 add_subdirectory("${audio_dir}/thirdparty/fluidsynth" fluidsynth)
+add_subdirectory("${audio_dir}/thirdparty/flac" flac)
 target_compile_definitions(fluidsynth PRIVATE WITH_FLOAT)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(fluidsynth PRIVATE $<$<CONFIG:MinSizeRel>:-O3>)
 endif()
-add_library(android_soundfont STATIC soundfont_synth.cpp sound_packs.cpp "${audio_dir}/engine/internal/codecs/vorbisdecoder.cpp")
+add_library(android_soundfont STATIC soundfont_synth.cpp sound_packs.cpp audio_export.cpp
+    "${audio_dir}/engine/internal/codecs/vorbisdecoder.cpp")
 target_include_directories(android_soundfont PRIVATE "${audio_dir}")
-target_link_libraries(android_soundfont PUBLIC fluidsynth)
+target_link_libraries(android_soundfont PUBLIC fluidsynth PRIVATE flac)
 
 if(ANDROID)
     include(android_app.cmake)
