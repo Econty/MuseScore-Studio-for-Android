@@ -84,13 +84,15 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     case EditorMenu::File:
         return {
             { u"New Score…", Action::NewScore, state.canCreateScore, u"Ctrl+N" },
+            { u"Open…", Action::OpenScore, state.canCreateScore, u"Ctrl+O" },
             { u"Open from Downloads…", Action::OpenDownloads, state.canCreateScore },
             { u"Open Recent…", Action::HomeRecent, state.canCreateScore },
             { u"Score Library…", Action::HomeLibrary, state.canCreateScore },
             { u"Save to Library", Action::LibrarySave, state.scoreOpen },
             { u"Remove from Library…", Action::LibraryRemove, state.libraryScoreOpen },
             { u"Close Score", Action::CloseScore, state.scoreOpen, u"Ctrl+W" },
-            { u"Save a Copy…", Action::Save, state.scoreOpen, u"Ctrl+S" },
+            { u"Save As…", Action::Save, state.scoreOpen, u"Ctrl+S" },
+            { u"Save a Copy…", Action::SaveCopy, state.scoreOpen },
             { u"Export…", Action::Export, state.scoreOpen },
             { u"Export Part as MSCZ…", Action::PartExport, state.partOpen },
             { u"Parts…", Action::Parts, state.scoreVisible, u"", state.parts },

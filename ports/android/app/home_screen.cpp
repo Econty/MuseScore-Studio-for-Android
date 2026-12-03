@@ -29,14 +29,14 @@ struct HelpTopic {
 };
 
 constexpr HelpTopic topics[] = {
-    { u"Open a score", { u"In Android’s Files app, select a score.", u"Choose Open with → MuseScore Studio", u"Android. It appears in Recent scores." } },
+    { u"Open a score", { u"Choose Open on Home or File → Open.", u"Select a score in Android’s file picker.", u"It appears in Recent scores." } },
     { u"Start a new score", { u"Choose New score, then add instruments", u"or start with a template. Open Amazing", u"Grace to try editing an example." } },
     { u"Enter notes", { u"Choose a duration on the toolbar.", u"Turn on note input and tap the staff.", u"With a keyboard, press N to toggle it." } },
     { u"Navigate and play", { u"Drag to move and pinch to zoom.", u"Tap Play to hear your score. Downloaded", u"sounds are available offline." } },
     { u"Select in Timeline", { u"Open View → Timeline (F12). Tap an", u"instrument cell to select its measure.", u"Turn on Range and tap both endpoints." } },
     { u"Customize the editor", { u"Editing and Review save panel layouts.", u"Use Customize Note Input Toolbar in", u"View to choose the tools in each layout." } },
     { u"Keep scores in Library", { u"Use File → Save to Library to keep a", u"local copy. Open Library on Home to", u"browse or search your saved scores." } },
-    { u"Save your work", { u"Use File → Save a Copy. The file goes", u"to Downloads/MuseScore and is also", u"available in Recent scores." } }
+    { u"Save your work", { u"Use File → Save As to choose a name", u"and location in Android’s file picker.", u"Use File → Export for other formats." } }
 };
 }
 
@@ -169,16 +169,19 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             }
         }
     } else {
-        const double cardWidth = std::min(172., (contentWidth - 8.) / 2.);
+        const double cardWidth = std::min(172., (contentWidth - 16.) / 3.);
         const RectF create(left, body + 8., cardWidth, 36.);
-        const RectF example(left + cardWidth + 8., body + 8., cardWidth, 36.);
+        const RectF open(left + cardWidth + 8., body + 8., cardWidth, 36.);
+        const RectF example(left + 2. * (cardWidth + 8.), body + 8., cardWidth, 36.);
         painter.fillRect(create, Color::WHITE);
+        painter.fillRect(open, Color::WHITE);
         painter.fillRect(example, Color::WHITE);
         textButton(painter, buttons, create, u"New score…", Action::NewScore, 0, true, scoreOperationsAvailable, false, m_viewport);
+        textButton(painter, buttons, open, u"Open…", Action::OpenScore, 0, false, scoreOperationsAvailable, false, m_viewport);
         textButton(painter, buttons, example, u"Amazing Grace", Action::Example, 0, false, scoreOperationsAvailable, false, m_viewport);
         label(painter, RectF(left, body + 48., contentWidth, 34.), u"Recent scores", 17, text);
         if (recent.empty()) {
-            label(painter, RectF(left, body + 82., contentWidth, 24.), u"Open a score from Android’s Files app.", 13, secondary);
+            label(painter, RectF(left, body + 82., contentWidth, 24.), u"Open a score with the file picker.", 13, secondary);
             label(painter, RectF(left, body + 103., contentWidth, 24.), u"Find instructions under Getting started.", 13, secondary);
         }
         for (size_t i = 0; i < recent.size(); ++i) {

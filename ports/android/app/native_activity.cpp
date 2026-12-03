@@ -22,6 +22,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 
+#include "android_documents.h"
 #include "draw/painter.h"
 #include "engraving/dom/score.h"
 
@@ -57,26 +58,6 @@ ByteArray readAsset(AAssetManager* manager, const std::string& path)
     const void* bytes = AAsset_getBuffer(asset.get());
     return bytes ? ByteArray(static_cast<const uint8_t*>(bytes), static_cast<size_t>(AAsset_getLength64(asset.get()))) : ByteArray();
 }
-
-class JniFrame
-{
-public:
-    explicit JniFrame(JNIEnv* environment) : m_env(environment), m_ready(m_env->PushLocalFrame(24) == 0) {}
-    ~JniFrame()
-    {
-        if (m_env->ExceptionCheck()) {
-            m_env->ExceptionClear();
-        }
-        if (m_ready) {
-            m_env->PopLocalFrame(nullptr);
-        }
-    }
-    bool ready() const { return m_ready; }
-
-private:
-    JNIEnv* m_env;
-    bool m_ready;
-};
 
 char32_t unicodeKey(ANativeActivity* activity, AInputEvent* event)
 {
@@ -132,16 +113,9 @@ bool openHandbook(ANativeActivity* activity)
     return !env->ExceptionCheck();
 }
 
-jobject contentResolver(JNIEnv* env, jobject activity)
-{
-    const auto activityClass = env->GetObjectClass(activity);
-    const auto get = activityClass ? env->GetMethodID(activityClass, "getContentResolver", "()Landroid/content/ContentResolver;") : nullptr;
-    return get ? env->CallObjectMethod(activity, get) : nullptr;
-}
-
 jobject contentResolver(ANativeActivity* activity)
 {
-    return contentResolver(activity->env, activity->clazz);
+    return muse::android::contentResolver(activity->env, activity->clazz);
 }
 
 jobject downloadsCollection(JNIEnv* env)
@@ -157,15 +131,8 @@ ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& 
     if (!resolver || !uri || env->ExceptionCheck()) {
         return {};
     }
-    const auto openFile = env->GetMethodID(env->GetObjectClass(resolver), "openFileDescriptor",
-                                           "(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;");
-    const jobject parcel = env->CallObjectMethod(resolver, openFile, uri, env->NewStringUTF("r"));
-    if (!parcel || env->ExceptionCheck()) {
-        return {};
-    }
-    const auto detachFd = env->GetMethodID(env->GetObjectClass(parcel), "detachFd", "()I");
-    const int fd = env->CallIntMethod(parcel, detachFd);
-    if (fd < 0 || env->ExceptionCheck()) {
+    const int fd = openDocumentFd(env, resolver, uri, "r");
+    if (fd < 0) {
         return {};
     }
 
@@ -333,127 +300,6 @@ ByteArray readDownloadedScore(ANativeActivity* activity, int64_t id, std::string
     return readScoreUri(env, resolver, uri, origin);
 }
 
-bool writeDownload(JNIEnv* env, jobject activity, const char* filename, const char* contentType,
-                   const std::function<bool(int)>& writeFile)
-{
-    const JniFrame frame(env);
-    if (!frame.ready()) {
-        return false;
-    }
-
-    const auto resolver = contentResolver(env, activity);
-    if (!resolver || env->ExceptionCheck()) {
-        return false;
-    }
-    const auto collection = downloadsCollection(env);
-    if (!collection || env->ExceptionCheck()) {
-        return false;
-    }
-
-    const auto valuesClass = env->FindClass("android/content/ContentValues");
-    const auto constructor = env->GetMethodID(valuesClass, "<init>", "()V");
-    const auto putString = env->GetMethodID(valuesClass, "put", "(Ljava/lang/String;Ljava/lang/String;)V");
-    const auto clear = env->GetMethodID(valuesClass, "clear", "()V");
-    const jobject values = env->NewObject(valuesClass, constructor);
-    auto put = [&](const char* key, const char* value) {
-        const jstring keyString = env->NewStringUTF(key);
-        const jstring valString = env->NewStringUTF(value);
-        env->CallVoidMethod(values, putString, keyString, valString);
-        env->DeleteLocalRef(keyString);
-        env->DeleteLocalRef(valString);
-    };
-    put("_display_name", filename);
-    put("mime_type", contentType);
-    put("relative_path", "Download/MuseScore/");
-    put("is_pending", "1");
-    if (env->ExceptionCheck()) {
-        return false;
-    }
-
-    const auto resolverClass = env->GetObjectClass(resolver);
-    const auto insert = env->GetMethodID(resolverClass, "insert",
-                                         "(Landroid/net/Uri;Landroid/content/ContentValues;)Landroid/net/Uri;");
-    const auto remove = env->GetMethodID(resolverClass, "delete", "(Landroid/net/Uri;Ljava/lang/String;[Ljava/lang/String;)I");
-    const auto update = env->GetMethodID(resolverClass, "update",
-                                         "(Landroid/net/Uri;Landroid/content/ContentValues;Ljava/lang/String;[Ljava/lang/String;)I");
-    const auto openFile = env->GetMethodID(resolverClass, "openFileDescriptor",
-                                           "(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;");
-    const jobject uri = env->CallObjectMethod(resolver, insert, collection, values);
-    if (!uri || env->ExceptionCheck()) {
-        return false;
-    }
-
-    const jobject parcel = env->CallObjectMethod(resolver, openFile, uri, env->NewStringUTF("rw"));
-    int fd = -1;
-    if (parcel && !env->ExceptionCheck()) {
-        const auto detachFd = env->GetMethodID(env->GetObjectClass(parcel), "detachFd", "()I");
-        fd = env->CallIntMethod(parcel, detachFd);
-    }
-    bool written = false;
-    if (fd >= 0 && !env->ExceptionCheck()) {
-        try {
-            written = writeFile(fd);
-        } catch (const std::exception& error) {
-            __android_log_print(ANDROID_LOG_ERROR, logTag, "Export failed: %s", error.what());
-        }
-    }
-    const bool closed = fd >= 0 && close(fd) == 0;
-    if (!env->ExceptionCheck() && written && closed) {
-        env->CallVoidMethod(values, clear);
-        put("is_pending", "0");
-        if (!env->ExceptionCheck() && env->CallIntMethod(resolver, update, uri, values, nullptr, nullptr) > 0) {
-            return true;
-        }
-    }
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-    }
-    env->CallIntMethod(resolver, remove, uri, nullptr, nullptr);
-    return false;
-}
-
-bool writeToFd(int fd, const uint8_t* bytes, size_t size)
-{
-    while (size != 0) {
-        const ssize_t count = ::write(fd, bytes, size);
-        if (count < 0 && errno == EINTR) {
-            continue;
-        }
-        if (count <= 0) {
-            return false;
-        }
-        bytes += count;
-        size -= count;
-    }
-    return true;
-}
-
-bool saveDownload(ANativeActivity* activity, const ByteArray& score, const char* filename, const char* contentType)
-{
-    return !score.empty() && writeDownload(activity->env, activity->clazz, filename, contentType, [&](int fd) {
-        return writeToFd(fd, score.constData(), score.size());
-    });
-}
-
-bool savePdfDownload(ANativeActivity* activity, int source, const char* filename, const char* contentType)
-{
-    return ::lseek(source, 0, SEEK_SET) == 0 && writeDownload(activity->env, activity->clazz, filename, contentType, [&](int fd) {
-        std::array<uint8_t, 64 * 1024> block;
-        for (;;) {
-            const ssize_t count = ::read(source, block.data(), block.size());
-            if (count == 0) {
-                return true;
-            }
-            if (count < 0 && errno == EINTR) {
-                continue;
-            }
-            if (count < 0 || !writeToFd(fd, block.data(), static_cast<size_t>(count))) {
-                return false;
-            }
-        }
-    });
-}
-
 class Surface
 {
 public:
@@ -602,7 +448,16 @@ public:
 
     ~ScoreActivity()
     {
+        if (m_audioExport) {
+            m_audioExport->stopAndJoin();
+            if (m_audioExport->status != AudioExportJob::Status::Saved) {
+                discardOutput(m_audioExport->destination);
+            }
+        }
         m_audioExport.reset();
+        if (m_pageExport) {
+            discardOutput(m_pageExport->destination);
+        }
         closeSoundDialog();
         m_audio.shutdown();
         if (m_audioNotification >= 0) {
@@ -665,6 +520,51 @@ public:
     {
         m_paused = false;
         render();
+    }
+
+    void onFileResult(int requestCode, int resultCode, jobject data)
+    {
+        if (!m_filePicker || static_cast<int>(*m_filePicker) != requestCode) {
+            return;
+        }
+        const auto request = *m_filePicker;
+        m_filePicker.reset();
+        if (resultCode != -1) { // Activity.RESULT_OK
+            requestFrame();
+            return;
+        }
+        auto uri = documentResultUri(m_activity->env, data);
+        if (uri.empty()) {
+            m_notice = u"Android did not return a document";
+            requestFrame();
+            return;
+        }
+        if (request == FileRequest::Open) {
+            openPickedScore(uri);
+            requestFrame();
+            return;
+        }
+        DocumentDestination destination { std::move(uri), request == FileRequest::ExportFolder };
+        switch (request) {
+        case FileRequest::Save:
+        case FileRequest::SaveCopy:
+        case FileRequest::SaveBeforeSwitch:
+            if (saveScoreTo(destination, request == FileRequest::SaveCopy) && request == FileRequest::SaveBeforeSwitch) {
+                finishDocumentDialog(false);
+            }
+            break;
+        case FileRequest::Part:
+            m_notice = saveDocument(m_activity, destination, m_score.exportPart(), scoreMime)
+                       ? u"Part exported" : u"Could not export the part";
+            break;
+        case FileRequest::ExportFile:
+        case FileRequest::ExportFolder:
+            exportScore(std::move(destination));
+            break;
+        case FileRequest::Open:
+            break;
+        }
+        requestFrame();
     }
 
     void requestFrame()
@@ -851,6 +751,8 @@ private:
     // Choreographer owns the request until its callback runs. Detach when the window disappears.
     struct FrameRequest { ScoreActivity* activity; };
     struct MixerFader { RectF bounds; size_t track; };
+    enum class FileRequest { Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder };
+    static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct PendingSounds {
         std::shared_ptr<const ScorePlayback> playback;
         SoundPlan plan;
@@ -862,10 +764,12 @@ private:
         double startSeconds = 0.;
         bool startPaused = false;
         std::optional<AudioExportFormat> exportFormat;
+        DocumentDestination destination;
     };
     struct AudioExportJob {
         enum class Status { Running, Saved, Cancelled, Failed };
-        ~AudioExportJob()
+        ~AudioExportJob() { stopAndJoin(); }
+        void stopAndJoin()
         {
             cancelled = true;
             if (worker.joinable()) {
@@ -877,6 +781,7 @@ private:
         std::atomic<Status> status { Status::Running };
         std::atomic_bool cancelled { false };
         std::thread worker;
+        DocumentDestination destination;
     };
 
     void cancelFrame()
@@ -918,6 +823,7 @@ private:
         bool transparent = false;
         int fd = -1;
         std::unique_ptr<PdfWriter> pdf;
+        DocumentDestination destination;
     };
     struct ExportOption {
         const char16_t* label;
@@ -1335,13 +1241,12 @@ private:
         }, start, paused);
     }
 
-    void startAudioExport(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan, AudioExportFormat encoding)
+    void startAudioExport(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan, AudioExportFormat encoding,
+                          DocumentDestination destination)
     {
         updateMixerScore(playback);
         auto& job = m_audioExport.emplace();
-        constexpr std::array formats { ExportFormat::Wave, ExportFormat::Flac, ExportFormat::Mp3, ExportFormat::Ogg };
-        const auto selected = formats[static_cast<size_t>(encoding)];
-        const auto& format = exportOptions[static_cast<size_t>(selected)];
+        job.destination = std::move(destination);
         const auto notify = [fd = m_audioNotification] {
             if (fd >= 0) {
                 const uint64_t count = 1;
@@ -1351,17 +1256,24 @@ private:
         try {
             job.worker = std::thread([state = &job, playback = std::move(playback), plan = std::move(plan), cache = m_soundCache,
                                        tracks = m_mixerTracks, vm = m_activity->vm, activity = m_activity->clazz,
-                                       filename = format.filename, mime = format.mimeType, notify, encoding] {
-                JNIEnv* env = nullptr;
+                                       directory = std::string(m_activity->internalDataPath), notify, encoding] {
                 bool saved = false;
-                if (!state->cancelled && vm->AttachCurrentThread(&env, nullptr) == JNI_OK) {
-                    saved = writeDownload(env, activity, filename, mime, [&](int fd) {
-                        return writeAudio(fd, encoding, *playback, plan, cache, tracks, state->cancelled, [&](unsigned progress) {
+                const int fd = createTemporaryDocument(directory);
+                if (fd >= 0) {
+                    try {
+                        const bool encoded = writeAudio(fd, encoding, *playback, plan, cache, tracks, state->cancelled, [&](unsigned progress) {
                             state->progress = progress;
                             notify();
                         });
-                    });
-                    vm->DetachCurrentThread();
+                        JNIEnv* env = nullptr;
+                        if (encoded && !state->cancelled && vm->AttachCurrentThread(&env, nullptr) == JNI_OK) {
+                            saved = copyDocument(env, activity, state->destination, fd, &state->cancelled);
+                            vm->DetachCurrentThread();
+                        }
+                    } catch (const std::exception& error) {
+                        __android_log_print(ANDROID_LOG_ERROR, logTag, "Audio export failed: %s", error.what());
+                    }
+                    ::close(fd);
                 }
                 state->status = saved ? AudioExportJob::Status::Saved
                                 : state->cancelled ? AudioExportJob::Status::Cancelled : AudioExportJob::Status::Failed;
@@ -1369,6 +1281,7 @@ private:
             });
         } catch (const std::exception& error) {
             __android_log_print(ANDROID_LOG_ERROR, logTag, "Could not start audio export: %s", error.what());
+            discardOutput(job.destination);
             m_audioExport.reset();
             m_notice = u"Could not start audio export";
         }
@@ -1383,12 +1296,14 @@ private:
         case AudioExportJob::Status::Running:
             return;
         case AudioExportJob::Status::Saved:
-            m_notice = u"Audio exported to Download/MuseScore";
+            m_notice = u"Audio exported";
             break;
         case AudioExportJob::Status::Cancelled:
+            discardOutput(m_audioExport->destination);
             m_notice = u"Audio export cancelled";
             break;
         case AudioExportJob::Status::Failed:
+            discardOutput(m_audioExport->destination);
             m_notice = u"Could not export audio. Check sounds and available storage.";
             break;
         }
@@ -1426,7 +1341,8 @@ private:
     void startPreparedAudio(PendingSounds pending)
     {
         if (pending.exportFormat) {
-            startAudioExport(std::move(pending.playback), std::move(pending.plan), *pending.exportFormat);
+            startAudioExport(std::move(pending.playback), std::move(pending.plan), *pending.exportFormat,
+                             std::move(pending.destination));
         } else {
             startAudio(std::move(pending.playback), std::move(pending.plan), pending.startSeconds, pending.startPaused);
         }
@@ -1460,12 +1376,13 @@ private:
         }
     }
 
-    void prepareAudio(double start = 0., bool paused = false,
-                      std::optional<AudioExportFormat> exportFormat = std::nullopt)
+    void prepareAudio(double start = 0., bool paused = false, std::optional<AudioExportFormat> exportFormat = std::nullopt,
+                      DocumentDestination destination = {})
     {
         auto playback = m_score.playbackEvents();
         if (!playback || playback->events.empty()) {
             if (exportFormat) {
+                discardOutput(destination);
                 m_notice = u"No playback events to export";
             }
             return;
@@ -1479,6 +1396,7 @@ private:
         pending.startSeconds = start;
         pending.startPaused = paused;
         pending.exportFormat = exportFormat;
+        pending.destination = std::move(destination);
         updateMissingSounds(pending);
         m_notice.clear();
         if (pending.missing.empty()) {
@@ -1506,8 +1424,11 @@ private:
 
     void closeSoundDialog()
     {
-        if (m_pendingSounds && m_pendingSounds->download) {
-            m_pendingSounds->download->cancel();
+        if (m_pendingSounds) {
+            if (m_pendingSounds->download) {
+                m_pendingSounds->download->cancel();
+            }
+            discardOutput(m_pendingSounds->destination);
         }
         m_pendingSounds.reset();
     }
@@ -2095,18 +2016,66 @@ private:
         clampPan();
     }
 
-    bool saveCopy()
+    void discardOutput(const DocumentDestination& destination)
+    {
+        discardDocument(m_activity->env, m_activity->clazz, destination);
+    }
+
+    bool requestFile(FileRequest request, DocumentPicker picker, const char* mime = nullptr, std::u16string_view title = {})
+    {
+        if (m_filePicker) {
+            return false;
+        }
+        m_filePicker = request;
+        if (!showDocumentPicker(m_activity, picker, static_cast<int>(request), mime, title)) {
+            m_filePicker.reset();
+            m_notice = u"Android’s file picker is unavailable";
+            return false;
+        }
+        return true;
+    }
+
+    void openPickedScore(const std::string& uriText)
+    {
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto uri = frame.ready() ? parseDocumentUri(env, uriText) : nullptr;
+        const auto resolver = uri && !env->ExceptionCheck() ? contentResolver(m_activity) : nullptr;
+        std::string origin;
+        auto contents = readScoreUri(env, resolver, uri, origin);
+        if (contents.empty()) {
+            m_notice = u"Could not read the selected score";
+            return;
+        }
+        m_recentDocument = RecentDocument { { std::move(origin), {} }, std::move(contents) };
+        if (m_score.hasUnsavedChanges()) {
+            m_pendingDocument = Action::OpenScore;
+        } else {
+            openDocument(Action::OpenScore);
+        }
+    }
+
+    void chooseSaveLocation(FileRequest request)
+    {
+        if (m_score.pageCount()) {
+            stopAudio();
+            requestFile(request, DocumentPicker::Create, scoreMime, request == FileRequest::SaveCopy
+                        ? u"MuseScore score copy.mscz" : u"MuseScore score.mscz");
+        }
+    }
+
+    bool saveScoreTo(const DocumentDestination& destination, bool copy)
     {
         const ByteArray archive = m_score.saveScore();
-        const bool saved = saveDownload(m_activity, archive, "MuseScore score.mscz", "application/vnd.musescore.mscz");
+        const bool saved = saveDocument(m_activity, destination, archive, scoreMime);
         if (saved) {
-            m_score.markSaved(archive);
-            const auto id = m_recentScores.remember(archive, m_score.title(), m_recentId);
-            if (!id.empty()) {
+            const auto id = m_recentScores.remember(archive, m_score.title(), RecentScores::importedId(destination.uri));
+            if (!copy) {
+                m_score.markSaved(archive);
                 m_recentId = id;
             }
         }
-        m_notice = saved ? u"Saved in Download/MuseScore" : u"Could not save the score";
+        m_notice = saved ? (copy ? u"Saved a copy" : u"Score saved") : u"Could not save the score";
         return saved;
     }
 
@@ -2130,7 +2099,19 @@ private:
         return true;
     }
 
-    void exportScore()
+    void chooseExportDestination()
+    {
+        stopAudio();
+        m_exportOpen = false;
+        if ((m_exportFormat == ExportFormat::Png || m_exportFormat == ExportFormat::Svg) && m_exportImagesAllPages) {
+            requestFile(FileRequest::ExportFolder, DocumentPicker::Folder);
+            return;
+        }
+        const auto& option = exportOptions[static_cast<size_t>(m_exportFormat)];
+        requestFile(FileRequest::ExportFile, DocumentPicker::Create, option.mimeType, String::fromUtf8(option.filename).toStdU16String());
+    }
+
+    void exportScore(DocumentDestination destination)
     {
         stopAudio();
         const auto& option = exportOptions[static_cast<size_t>(m_exportFormat)];
@@ -2145,25 +2126,25 @@ private:
             constexpr std::array formats { AudioExportFormat::Wave, AudioExportFormat::Flac, AudioExportFormat::Mp3, AudioExportFormat::Ogg };
             const auto format = formats[static_cast<size_t>(m_exportFormat) - static_cast<size_t>(ExportFormat::Wave)];
             m_exportOpen = false;
-            prepareAudio(0., false, format);
+            prepareAudio(0., false, format, std::move(destination));
             return;
         }
         case ExportFormat::Pdf: case ExportFormat::Png: case ExportFormat::Svg:
             m_exportOpen = false;
-            startPageExport();
+            startPageExport(std::move(destination));
             return;
         }
         if (m_exportFormat == ExportFormat::Lrc && contents.empty()) {
+            discardOutput(destination);
             m_notice = u"No lyrics in this score or part";
             m_exportOpen = false;
             return;
         }
-        m_notice = saveDownload(m_activity, contents, option.filename, option.mimeType)
-                   ? u"Exported to Download/MuseScore" : u"Could not export the score";
+        m_notice = saveDocument(m_activity, destination, contents, option.mimeType) ? u"Score exported" : u"Could not export the score";
         m_exportOpen = false;
     }
 
-    void startPageExport()
+    void startPageExport(DocumentDestination destination)
     {
         auto& job = m_pageExport.emplace();
         job.format = m_exportFormat;
@@ -2171,16 +2152,15 @@ private:
         job.previousPage = m_page;
         job.dpi = m_exportDpi;
         job.transparent = m_exportTransparent;
+        job.destination = std::move(destination);
         const bool pdf = job.format == ExportFormat::Pdf;
         if (pdf) {
             // The document stays private until its page index and every page have been written.
-            std::string path = std::string(m_activity->internalDataPath) + "/pdf-export-XXXXXX";
-            job.fd = mkstemp(path.data());
+            job.fd = createTemporaryDocument(m_activity->internalDataPath);
             if (job.fd < 0) {
                 finishPageExport(u"Could not create the PDF. Check available storage.");
                 return;
             }
-            unlink(path.c_str());
             job.pdf = std::make_unique<PdfWriter>(job.fd);
         }
         m_score.setLayoutMode(LayoutMode::PAGE);
@@ -2196,9 +2176,12 @@ private:
         m_notice.clear();
     }
 
-    void finishPageExport(const String& message)
+    void finishPageExport(const String& message, bool saved = false)
     {
         if (m_pageExport) {
+            if (!saved) {
+                discardOutput(m_pageExport->destination);
+            }
             m_score.setLayoutMode(m_pageExport->previousLayout);
             m_page = m_pageExport->previousPage;
             m_pageExport.reset();
@@ -2228,14 +2211,14 @@ private:
                                       : encodePng(ScorePageCache::capturePrintedPage(m_provider, m_score, job.next, job.dpi,
                                                                                    job.transparent), job.dpi);
                 const std::string name = "MuseScore page " + std::to_string(job.next + 1) + (svg ? ".svg" : ".png");
-                saved = saveDownload(m_activity, contents, name.c_str(), option.mimeType);
+                saved = saveDocument(m_activity, job.destination, contents, option.mimeType, name.c_str());
             }
             if (saved && ++job.next == job.end) {
                 if (job.pdf) {
-                    saved = job.pdf->finish() && savePdfDownload(m_activity, job.fd, option.filename, option.mimeType);
+                    saved = job.pdf->finish() && copyDocument(m_activity->env, m_activity->clazz, job.destination, job.fd);
                 }
                 if (saved) {
-                    finishPageExport(u"Exported to Download/MuseScore");
+                    finishPageExport(u"Pages exported", true);
                     return;
                 }
             }
@@ -2306,14 +2289,15 @@ private:
             return;
         }
         Ret opened;
-        if (action == Action::RecentScore || action == Action::LibraryScore || action == Action::DownloadScore) {
+        const bool externalFile = action == Action::OpenScore || action == Action::DownloadScore;
+        if (action == Action::RecentScore || action == Action::LibraryScore || externalFile) {
             if (!m_recentDocument) {
                 return;
             }
             auto document = std::move(*m_recentDocument);
             m_recentDocument.reset();
             opened = m_score.openSharedScore(document.contents);
-            if (opened && action == Action::DownloadScore) {
+            if (opened && externalFile) {
                 m_libraryId.clear();
                 m_recentId = m_recentScores.remember(document.contents, m_score.title(), document.entry.id);
             } else if (opened && action == Action::LibraryScore) {
@@ -2337,7 +2321,7 @@ private:
         }
         report(opened);
         if (opened) {
-            if (action != Action::RecentScore && action != Action::LibraryScore && action != Action::DownloadScore) {
+            if (action != Action::RecentScore && action != Action::LibraryScore && !externalFile) {
                 m_recentId.clear();
                 m_libraryId.clear();
             }
@@ -2611,11 +2595,16 @@ private:
 
     void finishDocumentDialog(bool save)
     {
-        if (m_pendingDocument && (!save || saveCopy())) {
-            const Action pending = *m_pendingDocument;
-            m_pendingDocument.reset();
-            openDocument(pending);
+        if (!m_pendingDocument) {
+            return;
         }
+        if (save) {
+            chooseSaveLocation(FileRequest::SaveBeforeSwitch);
+            return;
+        }
+        const Action pending = *m_pendingDocument;
+        m_pendingDocument.reset();
+        openDocument(pending);
     }
 
     void activate(Action action, int argument = 0)
@@ -2749,8 +2738,10 @@ private:
         }
         case Action::PartExport:
             m_partsOpen = false;
-            m_notice = saveDownload(m_activity, m_score.exportPart(), "MuseScore part.mscz", "application/vnd.musescore.mscz")
-                       ? u"Part exported to Download/MuseScore" : u"Could not export the part";
+            if (m_score.activePart()) {
+                stopAudio();
+                requestFile(FileRequest::Part, DocumentPicker::Create, scoreMime, u"MuseScore part.mscz");
+            }
             break;
         case Action::Palettes: m_dock = m_dock == Dock::Palettes ? Dock::Hidden : Dock::Palettes; break;
         case Action::Pages:
@@ -2833,6 +2824,12 @@ private:
                 m_pendingDocument = action;
             } else {
                 openDocument(action);
+            }
+            break;
+        case Action::OpenScore:
+            if (m_initError) {
+                stopAudio();
+                requestFile(FileRequest::Open, DocumentPicker::Open);
             }
             break;
         case Action::OpenDownloads:
@@ -3038,7 +3035,8 @@ private:
             followInput();
             break;
         }
-        case Action::Save: saveCopy(); break;
+        case Action::Save: chooseSaveLocation(FileRequest::Save); break;
+        case Action::SaveCopy: chooseSaveLocation(FileRequest::SaveCopy); break;
         case Action::Export: m_exportOpen = m_score.pageCount() > 0; break;
         case Action::ExportFormat:
             if (static_cast<size_t>(argument) < std::size(exportOptions)) {
@@ -3055,7 +3053,7 @@ private:
             break;
         case Action::ExportDpi: m_exportDpi = m_exportDpi == 300 ? 150 : 300; break;
         case Action::ExportTransparency: m_exportTransparent = !m_exportTransparent; break;
-        case Action::ExportSubmit: exportScore(); break;
+        case Action::ExportSubmit: chooseExportDestination(); break;
         case Action::ExportCancel: m_exportOpen = false; break;
         case Action::PageExportCancel: finishPageExport(u"Page export cancelled"); break;
         case Action::AudioExportCancel:
@@ -3122,6 +3120,9 @@ private:
 
     bool handleKey(AInputEvent* event)
     {
+        if (m_filePicker) {
+            return true;
+        }
         if (AKeyEvent_getAction(event) != AKEY_EVENT_ACTION_DOWN) {
             return false;
         }
@@ -3271,6 +3272,7 @@ private:
         if (ctrl) {
             switch (key) {
             case AKEYCODE_N: activate(Action::NewScore); return true;
+            case AKEYCODE_O: activate(Action::OpenScore); return true;
             case AKEYCODE_F:
                 if (!m_home) {
                     activate(Action::GoToMeasure);
@@ -3355,6 +3357,9 @@ private:
 
     bool handleMotion(AInputEvent* event)
     {
+        if (m_filePicker) {
+            return true;
+        }
         const int action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
         const PointF point(AMotionEvent_getX(event, 0) / m_density, AMotionEvent_getY(event, 0) / m_density);
         const auto count = AMotionEvent_getPointerCount(event);
@@ -3714,6 +3719,7 @@ private:
         ByteArray contents;
     };
     std::optional<RecentDocument> m_recentDocument;
+    std::optional<FileRequest> m_filePicker;
     std::string m_recentId;
     std::string m_libraryId;
     bool m_libraryRemoving = false;
@@ -3832,6 +3838,35 @@ ScoreActivity& scoreActivity(ANativeActivity* activity)
 {
     return *static_cast<ScoreActivity*>(activity->instance);
 }
+
+void JNICALL onFileResult(JNIEnv*, jobject, jlong handle, jint requestCode, jint resultCode, jobject data)
+{
+    if (handle != 0) {
+        reinterpret_cast<ScoreActivity*>(handle)->onFileResult(requestCode, resultCode, data);
+    }
+}
+
+void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
+{
+    auto* env = activity->env;
+    const JniFrame frame(env);
+    const auto type = frame.ready() ? env->GetObjectClass(activity->clazz) : nullptr;
+    const auto field = type ? env->GetFieldID(type, "nativeHandle", "J") : nullptr;
+    if (!field) {
+        return;
+    }
+    if (controller) {
+        const JNINativeMethod method {
+            const_cast<char*>("onFileResult"), const_cast<char*>("(JIILandroid/content/Intent;)V"),
+            reinterpret_cast<void*>(onFileResult),
+        };
+        if (env->RegisterNatives(type, &method, 1) != JNI_OK) {
+            __android_log_print(ANDROID_LOG_ERROR, logTag, "Could not register Android file picker callbacks");
+            return;
+        }
+    }
+    env->SetLongField(activity->clazz, field, reinterpret_cast<jlong>(controller));
+}
 }
 }
 
@@ -3839,8 +3874,12 @@ extern "C" __attribute__((visibility("default"))) void ANativeActivity_onCreate(
 {
     using namespace muse::android;
     activity->instance = new ScoreActivity(activity);
+    setFileActivityHandle(activity, &scoreActivity(activity));
     auto* callbacks = activity->callbacks;
-    callbacks->onDestroy = [](ANativeActivity* current) { delete &scoreActivity(current); };
+    callbacks->onDestroy = [](ANativeActivity* current) {
+        setFileActivityHandle(current, nullptr);
+        delete &scoreActivity(current);
+    };
     callbacks->onPause = [](ANativeActivity* current) { scoreActivity(current).pause(); };
     callbacks->onResume = [](ANativeActivity* current) { scoreActivity(current).resume(); };
     callbacks->onNativeWindowCreated = [](ANativeActivity* current, ANativeWindow* window) { scoreActivity(current).createWindow(window); };

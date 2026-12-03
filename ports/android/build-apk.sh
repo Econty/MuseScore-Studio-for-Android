@@ -8,6 +8,7 @@ port_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 : "${ANDROID_BUILD_TOOLS_DIR:=$ANDROID_SDK_ROOT/build-tools/35.0.0}"
 : "${ANDROID_PORT_BUILD_DIR:=$port_dir/build}"
 : "${ANDROID_ABI:=arm64-v8a}"
+: "${JAVAC:=javac}"
 mkdir -p "$ANDROID_PORT_BUILD_DIR"
 build_dir=$(cd -- "$ANDROID_PORT_BUILD_DIR" && pwd)
 build_tools=$ANDROID_BUILD_TOOLS_DIR
@@ -18,12 +19,16 @@ version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$port_dir/Android
 apk="$build_dir/MuseScore-Android-$version-$ANDROID_ABI.apk"
 
 for required in "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" "$build_tools/aapt2" "$build_tools/zipalign" \
-    "$build_tools/apksigner" "$ANDROID_SDK_ROOT/platforms/android-35/android.jar"; do
+    "$build_tools/apksigner" "$build_tools/d8" "$ANDROID_SDK_ROOT/platforms/android-35/android.jar"; do
     if [[ ! -r $required ]]; then
         printf 'Missing Android SDK component %s\n' "$required" >&2
         exit 1
     fi
 done
+if ! command -v "$JAVAC" >/dev/null; then
+    printf 'Missing Java compiler %s\n' "$JAVAC" >&2
+    exit 1
+fi
 
 cmake -S "$port_dir" -B "$project" -G Ninja \
     -DCMAKE_BUILD_TYPE=MinSizeRel \
@@ -52,11 +57,18 @@ for host_dir in "$ndk_bin"/*; do
     fi
 done
 
-"$build_tools/aapt2" link -I "$ANDROID_SDK_ROOT/platforms/android-35/android.jar" \
+android_jar="$ANDROID_SDK_ROOT/platforms/android-35/android.jar"
+activity_class="org/musescore/studio/androidport/FileActivity"
+mkdir -p "$apk_stage/classes"
+"$JAVAC" -source 8 -target 8 -encoding UTF-8 -proc:none -bootclasspath "$android_jar" \
+    -d "$apk_stage/classes" "$port_dir/java/$activity_class.java"
+"$build_tools/d8" --min-api 30 --lib "$android_jar" --output "$apk_stage" "$apk_stage/classes/$activity_class.class"
+"$build_tools/aapt2" link -I "$android_jar" \
     --manifest "$port_dir/AndroidManifest.xml" --debug-mode -A "$asset_dir" -o "$apk_stage/unsigned.apk"
 (
     cd -- "$apk_stage"
     zip -q -0 unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"
+    zip -q unsigned.apk classes.dex
 )
 "$build_tools/zipalign" -P 16 -f 4 "$apk_stage/unsigned.apk" "$apk_stage/aligned.apk"
 
