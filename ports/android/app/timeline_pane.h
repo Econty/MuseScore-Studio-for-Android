@@ -105,7 +105,7 @@ public:
             return;
         }
         const double trackWidth = std::min(panel.width() * .30, 155.);
-        const double headerHeight = std::min(panel.height(), headingHeight);
+        const double headerHeight = std::min(headingHeight, std::ceil(panel.height() * .70));
         const double gridLeft = panel.left() + trackWidth;
         m_gridWidth = panel.width() - trackWidth;
         m_rowsHeight = panel.height() - headerHeight;

@@ -59,6 +59,16 @@ static const IFontFace* findSubtitutionFont(char32_t ch, const std::vector<IFont
     return founded;
 }
 
+const IFontFace* FontsEngine::RequireFace::faceForGlyph(char32_t glyph) const
+{
+    if (!subtitutionFaces.empty() && !face->glyphIndex(glyph)) {
+        if (const IFontFace* fallback = findSubtitutionFont(glyph, subtitutionFaces)) {
+            return fallback;
+        }
+    }
+    return face;
+}
+
 bool FontsEngine::RequireFace::isSymbolMode() const
 {
     return face ? face->isSymbolMode() : false;
@@ -166,8 +176,8 @@ double FontsEngine::horizontalAdvance(const Font& f, const char32_t& ch) const
         return 0.0;
     }
 
-    glyph_idx_t glyphIdx = rf->face->glyphIndex(ch);
-    return from_f26d6(rf->face->glyphAdvance(glyphIdx)) * rf->pixelScale();
+    const auto* face = rf->faceForGlyph(ch);
+    return from_f26d6(face->glyphAdvance(face->glyphIndex(ch))) * rf->pixelScale();
 }
 
 double FontsEngine::horizontalAdvance(const Font& f, const std::u32string& text) const
@@ -181,10 +191,11 @@ double FontsEngine::horizontalAdvance(const Font& f, const std::u32string& text)
         return 0.0;
     }
 
-    std::vector<GlyphPos> glyphs = rf->face->glyphs(&text[0], (int)text.size());
     f26dot6_t advance = 0;
-    for (const GlyphPos& g : glyphs) {
-        advance += g.x_advance;
+    for (const TextBlock& block : splitTextByFontFaces(rf, { text.data(), static_cast<int>(text.size()) })) {
+        for (const GlyphPos& glyph : block.face->glyphs(block.text, block.lenght)) {
+            advance += glyph.x_advance;
+        }
     }
 
     return from_f26d6(advance) * rf->pixelScale();
@@ -197,8 +208,8 @@ RectF FontsEngine::boundingRect(const Font& f, const char32_t& ch) const
         return RectF();
     }
 
-    glyph_idx_t glyphIdx = rf->face->glyphIndex(ch);
-    return fromFBBox(rf->face->glyphBbox(glyphIdx), rf->pixelScale());
+    const auto* face = rf->faceForGlyph(ch);
+    return fromFBBox(face->glyphBbox(face->glyphIndex(ch)), rf->pixelScale());
 }
 
 RectF FontsEngine::boundingRect(const Font& f, const std::u32string& text) const
@@ -224,20 +235,12 @@ RectF FontsEngine::boundingRect(const Font& f, const std::u32string& text) const
 
         std::vector<TextBlock> fontFaceBlocks = splitTextByFontFaces(rf, l);
         for (const TextBlock& ffBlock : fontFaceBlocks) {
-            const IFontFace* fontFace = nullptr;
-            if (rf->face->glyphIndex(*ffBlock.text) != 0) {
-                fontFace = rf->face;
-            } else {
-                fontFace = findSubtitutionFont(*ffBlock.text, rf->subtitutionFaces);
-            }
-            if (!fontFace) {
-                continue;
-            }
+            const IFontFace* fontFace = ffBlock.face;
 
             std::vector<GlyphPos> glyphs = fontFace->glyphs(ffBlock.text, ffBlock.lenght);
 
             for (const GlyphPos& g : glyphs) {
-                FBBox bbox = rf->face->glyphBbox(g.idx);
+                FBBox bbox = fontFace->glyphBbox(g.idx);
                 if (isFirstInLine) {
                     lineRect = bbox;
                     isFirstInLine = false;
@@ -286,22 +289,14 @@ RectF FontsEngine::tightBoundingRect(const Font& f, const std::u32string& text) 
 
         std::vector<TextBlock> fontFaceBlocks = splitTextByFontFaces(rf, l);
 
-        GlyphPos lastGlyph;
+        f26dot6_t trailingSpace = 0;
         for (const TextBlock& ffBlock : fontFaceBlocks) {
-            const IFontFace* fontFace = nullptr;
-            if (rf->face->glyphIndex(*ffBlock.text) != 0) {
-                fontFace = rf->face;
-            } else {
-                fontFace = findSubtitutionFont(*ffBlock.text, rf->subtitutionFaces);
-            }
-            if (!fontFace) {
-                continue;
-            }
+            const IFontFace* fontFace = ffBlock.face;
 
             std::vector<GlyphPos> glyphs = fontFace->glyphs(ffBlock.text, ffBlock.lenght);
 
             for (const GlyphPos& g : glyphs) {
-                FBBox bbox = rf->face->glyphBbox(g.idx);
+                FBBox bbox = fontFace->glyphBbox(g.idx);
                 if (isFirstInLine) {
                     lineRect = bbox;
                     isFirstInLine = false;
@@ -313,11 +308,13 @@ RectF FontsEngine::tightBoundingRect(const Font& f, const std::u32string& text) 
                 }
                 advance += g.x_advance;
             }
-            lastGlyph = glyphs.back();
+            if (!glyphs.empty()) {
+                const GlyphPos& last = glyphs.back();
+                trailingSpace = last.x_advance - fontFace->glyphBbox(last.idx).width();
+            }
         }
 
-        advance -= (lastGlyph.x_advance - rf->face->glyphBbox(lastGlyph.idx).width());
-        lineRect.setWidth(advance);
+        lineRect.setWidth(advance - trailingSpace);
 
         if (isFirstLine) {
             rect = lineRect;
@@ -426,15 +423,7 @@ std::vector<GlyphImage> FontsEngine::render(const Font& f, const std::u32string&
 
         std::vector<TextBlock> fontFaceBlocks = splitTextByFontFaces(rf, l);
         for (const TextBlock& ffBlock : fontFaceBlocks) {
-            const IFontFace* fontFace = nullptr;
-            if (rf->face->glyphIndex(*ffBlock.text) != 0) {
-                fontFace = rf->face;
-            } else {
-                fontFace = findSubtitutionFont(*ffBlock.text, rf->subtitutionFaces);
-            }
-            if (!fontFace) {
-                continue;
-            }
+            const IFontFace* fontFace = ffBlock.face;
 
             std::vector<GlyphPos> glyphs = fontFace->glyphs(ffBlock.text, ffBlock.lenght);
 
@@ -477,13 +466,7 @@ void FontsEngine::forEachPositionedGlyph(const Font& f, const std::u32string& te
     for (const TextBlock& line : splitTextByLines(text)) {
         double advance = 0;
         for (const TextBlock& block : splitTextByFontFaces(required, line)) {
-            const IFontFace* face = required->face;
-            if (!face->glyphIndex(*block.text)) {
-                const IFontFace* substitute = findSubtitutionFont(*block.text, required->subtitutionFaces);
-                if (substitute) {
-                    face = substitute;
-                }
-            }
+            const IFontFace* face = block.face;
             for (const GlyphPos& glyph : face->glyphs(block.text, block.lenght)) {
                 emit(*face, glyph.idx, PointF(advance + from_f26d6(glyph.xOffset) * scale,
                                              baseline - from_f26d6(glyph.yOffset) * scale), scale);
@@ -604,9 +587,12 @@ FontsEngine::RequireFace* FontsEngine::fontFace(const Font& f, bool isSymbolMode
 
     newFont->face = face;
 
-    IFontFace* subtitutionFace = nullptr;
     auto subtitutionFontDataKeys = fontsDatabase()->substitutionFonts(requireKey.type);
     for (const FontDataKey& dataKey : subtitutionFontDataKeys) {
+        if (dataKey == actualDataKey) {
+            continue;
+        }
+        IFontFace* subtitutionFace = nullptr;
         for (IFontFace* ff : m_loadedFaces) {
             if (ff->key().dataKey == dataKey && ff->isSymbolMode() == isSymbolMode) {
                 subtitutionFace = ff;
@@ -667,40 +653,13 @@ std::vector<FontsEngine::TextBlock> FontsEngine::splitTextByLines(const std::u32
 
 std::vector<FontsEngine::TextBlock> FontsEngine::splitTextByFontFaces(const RequireFace* rf, const TextBlock& text) const
 {
-    std::vector<TextBlock> textBlocks;
-
-    TextBlock txtBlock;
-    const IFontFace* current = rf->face;
-    for (int i = 0; i < text.lenght; ++i) {
-        if (!txtBlock.text) {
-            txtBlock.text = &text.text[i];
+    std::vector<TextBlock> blocks;
+    for (int index = 0; index < text.lenght; ++index) {
+        const IFontFace* face = rf->faceForGlyph(text.text[index]);
+        if (blocks.empty() || blocks.back().face != face) {
+            blocks.push_back({ text.text + index, 0, face });
         }
-
-        if (rf->face->glyphIndex(text.text[i]) != 0) {
-            if (current->key() != rf->face->key()) {
-                current = rf->face;
-                textBlocks.push_back(txtBlock);
-                txtBlock.text = &text.text[i];
-                txtBlock.lenght = 0;
-            }
-        } else if (rf->face->glyphIndex(text.text[i]) == 0) {
-            auto newSubFace = findSubtitutionFont(text.text[i], rf->subtitutionFaces);
-            if (newSubFace && newSubFace->key() != current->key() && txtBlock.lenght != 0) {
-                current = newSubFace;
-                textBlocks.push_back(txtBlock);
-                txtBlock.text = &text.text[i];
-                txtBlock.lenght = 0;
-            }
-        }
-
-        ++txtBlock.lenght;
-
-        if (i == (text.lenght - 1)) {
-            textBlocks.push_back(txtBlock);
-            txtBlock.text = nullptr;
-            txtBlock.lenght = 0;
-        }
+        ++blocks.back().lenght;
     }
-
-    return textBlocks;
+    return blocks;
 }

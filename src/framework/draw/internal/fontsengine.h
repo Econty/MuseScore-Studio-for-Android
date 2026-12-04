@@ -80,6 +80,7 @@ private:
     struct TextBlock {
         const char32_t* text = nullptr;
         int lenght = 0;
+        const IFontFace* face = nullptr;
     };
 
     struct RequireFace {
@@ -89,6 +90,7 @@ private:
 
         bool isSymbolMode() const;
         double pixelScale() const;
+        const IFontFace* faceForGlyph(char32_t glyph) const;
     };
 
     IFontFace* createFontFace(const io::path_t& path) const;

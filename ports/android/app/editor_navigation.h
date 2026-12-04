@@ -147,23 +147,24 @@ inline void renderMeasureDialog(draw::Painter& painter, std::vector<EditorButton
                u"Go", Action::MeasureGo, 0, true, found);
 }
 
-inline void renderZoomDialog(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen)
+inline void renderZoomDialog(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                             const RectF& panel)
 {
     using namespace draw;
-    const double width = std::min(310., screen.width() - 24.);
-    constexpr double height = 150.;
-    const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
+    const double width = panel.width();
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::ZoomCancel });
+    buttons.push_back({ panel, Action::BlockInput });
     painter.fillRect(panel, Color("#F5F5F6"));
-    label(painter, RectF(panel.left() + 12., panel.top() + 4., width - 24., 28.), u"Zoom", 17, Color("#111132"));
+    label(painter, RectF(panel.left() + 12., panel.top() + 11., width - 24., 28.), u"Zoom", 17, Color("#111132"));
     constexpr const char16_t* labels[] { u"Page width", u"Whole page", u"50%", u"100%", u"150%", u"200%" };
     constexpr int presets[] { 0, -1, 50, 100, 150, 200 };
     const double cell = (width - 30.) / 2.;
+    const double rowHeight = std::max(1., (panel.height() - 57.) / 3.);
     for (size_t index = 0; index < std::size(labels); ++index) {
         textButton(painter, buttons, RectF(panel.left() + 12. + (index % 2) * (cell + 6.),
-                                          panel.top() + 38. + (index / 2) * 34., cell, 30.),
+                                          panel.top() + 40. + (index / 2) * rowHeight, cell, rowHeight - 2.),
                    labels[index], Action::ZoomPreset, presets[index]);
     }
 }

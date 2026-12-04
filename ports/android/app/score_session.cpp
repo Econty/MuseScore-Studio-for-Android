@@ -142,6 +142,8 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
     auto fonts = ioc->resolve<draw::IFontsDatabase>("android");
     fonts->addFont(draw::FontDataKey(u"MusescoreIcon"), ":/fonts/MusescoreIcon.ttf");
     fonts->setDefaultFont(draw::Font::Type::Icon, draw::FontDataKey(u"MusescoreIcon"));
+    fonts->addFallbackFont(draw::Font::Type::Text, draw::FontDataKey(u"FreeSerif"));
+    fonts->addFallbackFont(draw::Font::Type::Text, draw::FontDataKey(u"FreeSans"));
     engine.engraving.onInit(IApplication::RunMode::GuiApp);
     loadInstrumentTemplates(":/engraving/instruments/instruments.xml");
     return make_ok();

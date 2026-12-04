@@ -19,6 +19,31 @@ const Color quiet("#536073");
 const Color canvas("#F5F5F6");
 const Color rule("#DDE1E8");
 const Color blue("#365DB6");
+constexpr BottomPanelHeights minimumHeights { 49., 62., 39. };
+
+double bottomPanelBudget(double workHeight)
+{
+    return std::max(0., workHeight - std::min(92., workHeight * .31));
+}
+
+BottomPanelHeights visibleMinimums(double budget, const BottomPanelHeights& panels)
+{
+    BottomPanelHeights minimums {};
+    double total = 0.;
+    for (size_t index = 0; index < panels.size(); ++index) {
+        if (panels[index] > 0.) {
+            minimums[index] = minimumHeights[index];
+            total += minimums[index];
+        }
+    }
+    const double limit = budget * .85;
+    if (total > limit) {
+        for (double& minimum : minimums) {
+            minimum *= limit / total;
+        }
+    }
+    return minimums;
+}
 
 void rounded(Painter& painter, const RectF& rect, double radius, const Color& color)
 {
@@ -115,6 +140,88 @@ bool isWindowSwipe(const PointF& delta, SwipeDirection direction, double thresho
     return travel >= threshold && travel > std::abs(delta.x()) * 1.25;
 }
 
+RectF drawPanelCloseGrip(Painter& painter, const RectF& panel, double displacement)
+{
+    const double height = std::min(panel.height(), panelGripHeight);
+    const double width = std::min(panel.width() * .55, 76.);
+    const RectF hit(panel.center().x() - width / 2., panel.top(), width, height);
+    const double travel = std::min(displacement * .14, 4.);
+    const double pillWidth = std::min(34., width);
+    rounded(painter, RectF(hit.center().x() - pillWidth / 2., hit.center().y() - 2. + travel, pillWidth, 4.),
+            2., displacement > 0. ? blue : Color("#858EA3"));
+    return hit;
+}
+
+RectF drawPanelResizeGrip(Painter& painter, const RectF& panel, PanelResize edge)
+{
+    const Color grip("#758196");
+    if (edge == PanelResize::Corner) {
+        const RectF hit(panel.right() - 19., panel.bottom() - 19., 19., 19.);
+        painter.save();
+        painter.setPen(Pen(grip, 1.5));
+        for (const double length : { 10., 5. }) {
+            painter.drawLine(PointF(panel.right() - length - 3., panel.bottom() - 3.),
+                             PointF(panel.right() - 3., panel.bottom() - length - 3.));
+        }
+        painter.restore();
+        return hit;
+    }
+    if (edge == PanelResize::Left || edge == PanelResize::Right) {
+        const double x = edge == PanelResize::Left ? panel.left() : panel.right();
+        const double y = panel.center().y();
+        rounded(painter, RectF(x - 1.5, y - 15., 3., 30.), 1.5, grip);
+        return RectF(x - 8., y - 25., 16., 50.);
+    }
+    const double x = panel.right() - 40.;
+    const double y = panel.top() + panelGripHeight / 2.;
+    for (const double offset : { -2.5, 2.5 }) {
+        rounded(painter, RectF(x - 13., y + offset - 1., 26., 2.), 1., grip);
+    }
+    return RectF(x - 28., y - panelGripHeight / 2., 56., panelGripHeight);
+}
+
+BottomPanelHeights fitBottomPanels(double workHeight, BottomPanelHeights wanted)
+{
+    const double budget = bottomPanelBudget(workHeight);
+    const auto minimums = visibleMinimums(budget, wanted);
+    double minimumTotal = 0., extra = 0.;
+    for (size_t index = 0; index < wanted.size(); ++index) {
+        wanted[index] = std::max(wanted[index], minimums[index]);
+        minimumTotal += minimums[index];
+        extra += wanted[index] - minimums[index];
+    }
+    const double remaining = std::max(0., budget - minimumTotal);
+    if (extra > remaining) {
+        for (size_t index = 0; index < wanted.size(); ++index) {
+            wanted[index] = minimums[index] + (wanted[index] - minimums[index]) * remaining / extra;
+        }
+    }
+    return wanted;
+}
+
+BottomPanelHeights resizeBottomPanel(double workHeight, BottomPanelHeights current, BottomPanel panel, double height)
+{
+    const double budget = bottomPanelBudget(workHeight);
+    const auto minimums = visibleMinimums(budget, current);
+    double siblingMinimum = 0., siblingExtra = 0.;
+    for (size_t index = 0; index < current.size(); ++index) {
+        if (index != panel) {
+            siblingMinimum += minimums[index];
+            siblingExtra += std::max(0., current[index] - minimums[index]);
+        }
+    }
+    current[panel] = std::clamp(height, minimums[panel], std::max(minimums[panel], budget - siblingMinimum));
+    const double remaining = std::max(0., budget - current[panel] - siblingMinimum);
+    if (siblingExtra > remaining) {
+        for (size_t index = 0; index < current.size(); ++index) {
+            if (index != panel) {
+                current[index] = minimums[index] + (current[index] - minimums[index]) * remaining / siblingExtra;
+            }
+        }
+    }
+    return current;
+}
+
 RectF drawSheetHandle(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, Action close)
 {
     const RectF hit(panel.center().x() - 37., panel.top(), 74., 29.);
@@ -187,9 +294,9 @@ SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& butto
 
 SheetControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
-                                 double& scroll, double& panelScroll, double offset, bool windowGestures)
+                                 double& scroll, double& panelScroll, double offset, bool windowGestures, const SizeF& size)
 {
-    const RectF panel = openSheet(painter, buttons, screen, 590., 274., offset, u"Windows & Tabs", Action::WindowOverviewClose);
+    const RectF panel = openSheet(painter, buttons, screen, size.width(), size.height(), offset, u"Windows & Tabs", Action::WindowOverviewClose);
     const double split = panel.left() + panel.width() * .56;
     const double footerTop = panel.bottom() - 43.;
     const double left = panel.left() + 12.;
@@ -205,6 +312,7 @@ SheetControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& bu
     textButton(painter, buttons, RectF(left, y, tabsWidth, 32.), title.empty() ? String(u"Full score") : title,
                Action::WindowPartOpen, -1, false, true, true);
     SheetControls controls;
+    controls.bounds = panel;
     const double scrollTop = y + 37.;
     const double scrollBottom = footerTop - 6.;
     controls.scrollArea = RectF(left, scrollTop, tabsWidth, std::max(0., scrollBottom - scrollTop));
@@ -260,7 +368,7 @@ SheetControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& bu
     }
     painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);
     textButton(painter, buttons, RectF(panel.left() + 11., footerTop + 6., 114., 31.), u"Close score…", Action::WindowScoreClose);
-    textButton(painter, buttons, RectF(panel.right() - 79., footerTop + 6., 68., 31.), u"Done", Action::WindowOverviewClose, 0, true);
+    textButton(painter, buttons, RectF(panel.right() - 90., footerTop + 6., 68., 31.), u"Done", Action::WindowOverviewClose, 0, true);
     if (windowGestures) {
         controls.handle = drawSheetHandle(painter, buttons, panel, Action::WindowOverviewClose);
     }

@@ -184,18 +184,16 @@ int adjacentNoteToolbarItem(int index, int direction)
     return index;
 }
 
-RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel,
                              uint64_t visible, double& scroll, int focused, bool revealFocus)
 {
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
-    const double width = std::min(470., screen.width() - 16.);
-    const double height = std::min(385., screen.height() - 16.);
-    const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
+    const double width = panel.width();
     painter.fillRect(panel, Color("#F5F5F6"));
-    label(painter, RectF(panel.left() + 12., panel.top() + 4., width - 24., 30.), u"Customize note input toolbar", 17, Color("#111132"));
-    const RectF list = panel.adjusted(7., 40., -7., -44.);
+    label(painter, RectF(panel.left() + 12., panel.top() + 11., width - 24., 30.), u"Customize note input toolbar", 17, Color("#111132"));
+    const RectF list = panel.adjusted(7., 45., -7., -44.);
     if (list.isValid()) {
         constexpr double rowHeight = 34.;
         const int columns = width >= 320. ? 2 : 1;
@@ -234,7 +232,7 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
     }
     textButton(painter, buttons, RectF(panel.left() + 8., panel.bottom() - 36., 95., 30.), u"Reset",
                Action::ToolbarDefaults);
-    textButton(painter, buttons, RectF(panel.right() - 82., panel.bottom() - 36., 74., 30.), u"Done",
+    textButton(painter, buttons, RectF(panel.right() - 94., panel.bottom() - 36., 74., 30.), u"Done",
                Action::ToolbarClose, 0, true);
     return list;
 }

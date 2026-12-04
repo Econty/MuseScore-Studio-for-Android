@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -14,7 +15,12 @@ struct FloatingDock {
     bool visible = false;
     double x = .5;
     double y = .5;
+    double width = 0.;
+    double height = 0.;
 };
+
+enum BottomPanel { TimelinePanel, MixerPanel, PlaybackPanel, BottomPanelCount };
+using BottomPanelHeights = std::array<double, BottomPanelCount>;
 
 struct WorkspaceLayout {
     Dock dock = Dock::Palettes;
@@ -28,6 +34,9 @@ struct WorkspaceLayout {
     uint64_t toolbarItems = ~uint64_t{0};
     FloatingDock sidebarFloat;
     FloatingDock propertiesFloat;
+    bool playback = false;
+    double noteToolbarHeight = 56.;
+    BottomPanelHeights bottomHeights { 0., 183., 51. };
 };
 
 WorkspaceLayout defaultWorkspace(WorkspaceProfile profile);

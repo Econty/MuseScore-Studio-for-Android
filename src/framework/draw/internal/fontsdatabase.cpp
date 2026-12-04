@@ -103,6 +103,11 @@ std::vector<FontDataKey> FontsDatabase::substitutionFonts(Font::Type type) const
     return null;
 }
 
+void FontsDatabase::addFallbackFont(Font::Type type, const FontDataKey& key)
+{
+    m_substitutions[type].push_back(key);
+}
+
 FontData FontsDatabase::fontData(const FontDataKey& requireKey, Font::Type type) const
 {
     FontDataKey key = actualFont(requireKey, type);
@@ -182,6 +187,6 @@ void FontsDatabase::addAdditionalFonts(const io::path_t& path)
 
         FontDataKey fontDataKey(family, bold, italic);
         addFont(fontDataKey, absolutePath + file);
-        m_substitutions[Font::Type::Text].push_back(fontDataKey);
+        addFallbackFont(Font::Type::Text, fontDataKey);
     }
 }

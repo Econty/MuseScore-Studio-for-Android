@@ -17,6 +17,7 @@ namespace {
 constexpr char formatV1[] = "musescore-android-layouts-v1";
 constexpr char formatV2[] = "musescore-android-layouts-v2";
 constexpr char formatV3[] = "musescore-android-layouts-v3";
+constexpr char formatV4[] = "musescore-android-layouts-v4";
 constexpr std::array builtInNames { "Editing", "Review" };
 
 bool validName(const std::string& name)
@@ -25,9 +26,15 @@ bool validName(const std::string& name)
            && name.find('\0') == std::string::npos;
 }
 
+bool validDimension(double value)
+{
+    return value >= 0. && value <= 4096.;
+}
+
 bool validFloatingDock(const FloatingDock& dock)
 {
-    return dock.x >= 0. && dock.x <= 1. && dock.y >= 0. && dock.y <= 1.;
+    return dock.x >= 0. && dock.x <= 1. && dock.y >= 0. && dock.y <= 1.
+           && validDimension(dock.width) && validDimension(dock.height);
 }
 
 bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
@@ -42,10 +49,20 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
         input >> layout.sidebarFloat.visible >> layout.sidebarFloat.x >> layout.sidebarFloat.y
               >> layout.propertiesFloat.visible >> layout.propertiesFloat.x >> layout.propertiesFloat.y;
     }
+    if (version >= 4) {
+        input >> layout.sidebarFloat.width >> layout.sidebarFloat.height
+              >> layout.propertiesFloat.width >> layout.propertiesFloat.height
+              >> layout.playback >> layout.noteToolbarHeight;
+        for (double& height : layout.bottomHeights) {
+            input >> height;
+        }
+    }
     if (!input || dock < static_cast<int>(Dock::Hidden) || dock > static_cast<int>(Dock::Instruments)
         || !std::isfinite(layout.sidebarFraction) || layout.sidebarFraction < .16 || layout.sidebarFraction > .40
         || !std::isfinite(layout.propertiesFraction) || layout.propertiesFraction < .16 || layout.propertiesFraction > .35
-        || !validFloatingDock(layout.sidebarFloat) || !validFloatingDock(layout.propertiesFloat)) {
+        || !validFloatingDock(layout.sidebarFloat) || !validFloatingDock(layout.propertiesFloat)
+        || layout.noteToolbarHeight < 39. || layout.noteToolbarHeight > 100.
+        || !std::all_of(layout.bottomHeights.begin(), layout.bottomHeights.end(), validDimension)) {
         return false;
     }
     layout.dock = static_cast<Dock>(dock);
@@ -80,15 +97,15 @@ WorkspaceLayouts::WorkspaceLayouts(std::filesystem::path file)
     if (!(input >> format >> selected)) {
         return;
     }
-    const int version = format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
+    const int version = format == formatV4 ? 4 : format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
     size_t count = builtInCount;
-    if (!version || (version == 3 && !(input >> count)) || count < builtInCount || count > maxCount || selected >= count) {
+    if (!version || (version >= 3 && !(input >> count)) || count < builtInCount || count > maxCount || selected >= count) {
         return;
     }
     std::vector<Entry> restored;
     for (size_t index = 0; index < count; ++index) {
         Entry entry;
-        if (version == 3) {
+        if (version >= 3) {
             if (!(input >> std::quoted(entry.name)) || !validName(entry.name)
                 || (index < builtInCount && entry.name != builtInNames[index])
                 || std::any_of(restored.begin(), restored.end(), [&](const Entry& other) { return other.name == entry.name; })) {
@@ -154,14 +171,21 @@ bool WorkspaceLayouts::save() const
 {
     std::ostringstream output;
     output.imbue(std::locale::classic());
-    output << formatV3 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
+    output << formatV4 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
     for (const auto& entry : m_entries) {
         const auto& layout = entry.layout;
         output << std::quoted(entry.name) << ' ' << static_cast<int>(layout.dock) << ' ' << layout.properties << ' ' << layout.mixer << ' '
                << layout.timeline << ' ' << layout.swapped << ' ' << layout.noteToolbar << ' '
                << layout.sidebarFraction << ' ' << layout.propertiesFraction << ' ' << layout.toolbarItems << ' '
                << layout.sidebarFloat.visible << ' ' << layout.sidebarFloat.x << ' ' << layout.sidebarFloat.y << ' '
-               << layout.propertiesFloat.visible << ' ' << layout.propertiesFloat.x << ' ' << layout.propertiesFloat.y << '\n';
+               << layout.propertiesFloat.visible << ' ' << layout.propertiesFloat.x << ' ' << layout.propertiesFloat.y << ' '
+               << layout.sidebarFloat.width << ' ' << layout.sidebarFloat.height << ' '
+               << layout.propertiesFloat.width << ' ' << layout.propertiesFloat.height << ' '
+               << layout.playback << ' ' << layout.noteToolbarHeight;
+        for (double height : layout.bottomHeights) {
+            output << ' ' << height;
+        }
+        output << '\n';
     }
     const auto contents = output.str();
     std::string temporary = m_file.string() + ".XXXXXX";

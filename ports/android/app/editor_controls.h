@@ -60,7 +60,7 @@ inline constexpr uint64_t defaultNoteToolbar = ~uint64_t{0};
 double noteInputToolbarWidth(uint64_t visible = defaultNoteToolbar);
 uint64_t toggleNoteToolbarItem(uint64_t visible, int index);
 int adjacentNoteToolbarItem(int index, int direction);
-RectF drawNoteToolbarOptions(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+RectF drawNoteToolbarOptions(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel,
                              uint64_t visible, double& scroll, int focused, bool revealFocus);
 void drawNoteInputToolbar(draw::Painter& painter, std::vector<EditorButton>& buttons,
                           const ScoreSession& score, const RectF& bounds, double scroll, uint64_t visible = defaultNoteToolbar);

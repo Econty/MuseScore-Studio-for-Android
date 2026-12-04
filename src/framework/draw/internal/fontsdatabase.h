@@ -36,6 +36,7 @@ public:
     void insertSubstitution(const String& f1, const String& substituteName) override;
 
     int addFont(const FontDataKey& key, const io::path_t& path) override;
+    void addFallbackFont(Font::Type type, const FontDataKey& key) override;
 
     FontDataKey actualFont(const FontDataKey& requireKey, Font::Type type) const override;
     std::vector<FontDataKey> substitutionFonts(Font::Type type) const override;
