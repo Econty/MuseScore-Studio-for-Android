@@ -21,6 +21,8 @@ enum class Action {
     ScoreUtility, ExchangeVoices,
     PluginManager, PluginToggleColorNotes, PluginColorNotes,
     OpenDownloads, DownloadScore, DownloadListClose,
+    EditPanel, EditPanelClose, EditPanelPage, SelectMode, SelectSimilar, SelectionFilterToggle, SelectionFilterReset,
+    RehearsalFind, RehearsalJump, HistoryJump, ShortcutPick, ShortcutReset, CopyLyrics,
     CloseScore, SelectAll, SelectSection, ClearSelection, Copy, Cut, Paste, Handbook,
     Preferences, PreferencesPage, PreferencesReset, PreferencesDone, PreferencesCancel, ToggleWindowGestures,
     WindowOverview, WindowOverviewClose, WindowScoreClose, WindowSidebar, WindowPartOpen, PartTabClose,

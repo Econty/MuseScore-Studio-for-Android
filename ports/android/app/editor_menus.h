@@ -31,6 +31,8 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 45., 'H' }
 });
 
+enum class EditPanel { Context, Filter, Rehearsal, History, Shortcuts };
+
 struct EditorMenuState {
     bool canCreateScore = false;
     bool scoreOpen = false;
@@ -78,7 +80,7 @@ struct EditorMenuChoice {
     const char16_t* title;
     Action action;
     bool enabled = true;
-    const char16_t* shortcut = u"";
+    String shortcut {};
     bool checked = false;
     int argument = 0;
 };
@@ -111,16 +113,22 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Undo", Action::Undo, state.scoreVisible && state.canUndo, u"Ctrl+Z" },
             { u"Redo", Action::Redo, state.scoreVisible && state.canRedo, u"Ctrl+Shift+Z" },
+            { u"Undo History…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::History) },
             { u"Cut", Action::Cut, selection, u"Ctrl+X" },
             { u"Copy", Action::Copy, selection, u"Ctrl+C" },
             { u"Paste", Action::Paste, selection && state.hasClipboard, u"Ctrl+V" },
             { u"Paste at Half Duration", Action::Paste, selection && state.hasClipboard, u"", false, -1 },
             { u"Paste at Double Duration", Action::Paste, selection && state.hasClipboard, u"", false, 1 },
+            { u"Selection Actions…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Context) },
+            { u"Selection Filter…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Filter) },
+            { u"Copy Lyrics", Action::CopyLyrics, state.scoreVisible },
             { u"Select All", Action::SelectAll, state.scoreVisible, u"Ctrl+A" },
             { u"Select Section", Action::SelectSection, state.scoreVisible && state.canSelectSection },
             { u"Clear Selection", Action::ClearSelection, selection },
             { u"Delete", Action::Delete, selection, u"Delete" },
             { u"Go to Measure…", Action::GoToMeasure, state.scoreVisible, u"Ctrl+F" },
+            { u"Go to Rehearsal Mark…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Rehearsal) },
+            { u"Keyboard Shortcuts…", Action::EditPanel, true, u"", false, static_cast<int>(EditPanel::Shortcuts) },
             { u"Preferences…", Action::Preferences, true, u"Ctrl+," },
         };
     case EditorMenu::View:
@@ -258,7 +266,7 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
             label(painter, RectF(row.left(), y, 21., row.height()), u"✓", 13, Color("#111132"), AlignCenter);
         }
         const Color ink(choice.enabled ? "#111132" : "#868796");
-        const bool hasShortcut = *choice.shortcut != u'\0';
+        const bool hasShortcut = !choice.shortcut.empty();
         label(painter, row.adjusted(23., 0., hasShortcut ? -82. : -5., 0.), choice.title, 13, ink);
         if (hasShortcut) {
             label(painter, RectF(row.right() - 80., y, 75., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);

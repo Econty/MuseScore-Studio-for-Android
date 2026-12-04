@@ -17,6 +17,7 @@ namespace muse::draw {
 class Painter;
 }
 namespace mu::engraving {
+class EngravingItem;
 class Excerpt;
 class MasterScore;
 class Score;
@@ -42,6 +43,18 @@ namespace muse::android {
 using AssetReader = std::function<ByteArray(const std::string&)>;
 
 Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPath);
+
+enum class SelectionMode { Single, Add, Range, Context };
+struct SelectionFilterOption {
+    String label;
+    bool included;
+};
+
+struct RehearsalLocation {
+    String label;
+    size_t measure;
+    int number;
+};
 
 enum class ScoreTemplate { TrebleClef, Piano };
 
@@ -150,10 +163,25 @@ public:
     std::optional<PlaybackCursor> playbackCursor(double seconds) const;
     std::optional<double> selectionPlaybackSeconds() const;
     String playbackBeat(int tick) const;
-    bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false);
+    bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false,
+                    SelectionMode mode = SelectionMode::Single);
+    bool selectSimilar(bool sameStaff);
+    std::vector<SelectionFilterOption> selectionFilters() const;
+    void toggleSelectionFilter(size_t index);
+    void resetSelectionFilters();
+    std::vector<RehearsalLocation> rehearsalLocations() const;
+    std::optional<MeasureLocation> moveSelection(int direction, bool extend);
+    std::vector<PointF> selectionGrips(size_t page) const;
+    RectF draggableSelection(size_t page) const;
+    bool dragSelection(size_t page, const PointF& origin, const PointF& delta, std::optional<size_t> grip);
+    String lyricsText() const;
     bool hasSelectedNote() const;
     void transposeSelectedNote(bool up);
     void undoRedo(bool undo);
+    size_t historySize() const;
+    size_t historyIndex() const;
+    String historyLabel(size_t index) const;
+    void goToHistory(size_t index);
     bool canUndo() const;
     bool canRedo() const;
     bool hasUnsavedChanges() const;
@@ -165,6 +193,9 @@ public:
     void clearSelection();
     bool copySelection();
     bool cutSelection();
+    const std::string& clipboardMime() const { return m_clipboardType; }
+    const ByteArray& clipboardBytes() const { return m_clipboardContents; }
+    bool setClipboard(std::string mime, ByteArray bytes);
     bool hasClipboard() const { return !m_clipboardContents.empty(); }
     bool pasteSelection(int durationPower = 0);
     bool colorNotesByPitch();
@@ -243,6 +274,7 @@ private:
     void applyNewScoreMetadata(const ScoreMetadata& info);
     void applyMetadata(const ScoreMetadata& info, bool newScore);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
+    mu::engraving::EngravingItem* selectedItemOnPage(size_t page) const;
     void edit(const char* label, const std::function<void()>& operation);
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;

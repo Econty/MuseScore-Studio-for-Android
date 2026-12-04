@@ -2,6 +2,7 @@
 add_library(android_score STATIC
     score_session.cpp
     score_editor.cpp
+    score_selection.cpp
     score_navigation.cpp
     score_instruments.cpp
     score_metadata.cpp

@@ -2,7 +2,11 @@
 package org.musescore.studio.androidport;
 
 import android.app.NativeActivity;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
 import android.content.Intent;
+import java.nio.charset.StandardCharsets;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -109,6 +113,53 @@ public final class FileActivity extends NativeActivity {
         }
         ((ViewGroup) editor.getParent()).removeView(editor);
         getWindow().setSoftInputMode(previousSoftInputMode);
+    }
+
+    // Keep Binder transactions comfortably below Android's shared 1 MiB buffer.
+    private static final int MAX_CLIPBOARD_BYTES = 320 * 1024;
+    private static final String[] SCORE_CLIP_TYPES = {
+        "application/musescore/stafflist", "application/musescore/symbollist", "application/musescore/symbol"
+    };
+
+    private boolean writeClipboard(String mime, byte[] bytes) {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        if (clipboard == null || bytes.length == 0 || bytes.length > MAX_CLIPBOARD_BYTES) {
+            return false;
+        }
+        String text = new String(bytes, StandardCharsets.UTF_8);
+        if (mime.equals(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("MuseScore lyrics", text));
+        } else {
+            clipboard.setPrimaryClip(new ClipData("MuseScore selection", new String[] { mime }, new ClipData.Item(text)));
+        }
+        return true;
+    }
+
+    private int scoreClipType() {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        ClipDescription description = clipboard == null ? null : clipboard.getPrimaryClipDescription();
+        if (description != null) {
+            for (int i = 0; i < SCORE_CLIP_TYPES.length; ++i) {
+                if (description.hasMimeType(SCORE_CLIP_TYPES[i])) {
+                    return i + 1;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private byte[] readScoreClipboard(String expectedMime) {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        ClipData data = clipboard == null ? null : clipboard.getPrimaryClip();
+        if (data == null || data.getItemCount() != 1 || !data.getDescription().hasMimeType(expectedMime)) {
+            return null;
+        }
+        CharSequence text = data.getItemAt(0).getText();
+        if (text == null || text.length() > MAX_CLIPBOARD_BYTES) {
+            return null;
+        }
+        byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
+        return bytes.length <= MAX_CLIPBOARD_BYTES ? bytes : null;
     }
 
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);

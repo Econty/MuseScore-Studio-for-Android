@@ -528,28 +528,6 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
     return m_playbackEvents;
 }
 
-bool ScoreSession::selectItem(size_t page, const PointF& position, double radius, bool notesOnly)
-{
-    if (page >= pageCount()) {
-        return false;
-    }
-    const RectF area(position.x() - radius, position.y() - radius, 2. * radius, 2. * radius);
-    EngravingItem* nearest = nullptr;
-    double nearestDistance = std::numeric_limits<double>::infinity();
-    for (EngravingItem* item : m_score->pages().at(page)->items(area)) {
-        if (item->visible() && item->selectable() && (!notesOnly || item->isNote())) {
-            const double distance = item->pageBoundingRect().distanceTo(position);
-            if (distance < nearestDistance) {
-                nearest = item;
-                nearestDistance = distance;
-            }
-        }
-    }
-    m_score->select(nearest, SelectType::SINGLE);
-    ++m_paintRevision;
-    return nearest != nullptr;
-}
-
 bool ScoreSession::hasSelectedNote() const
 {
     return m_score && !m_score->selection().uniqueNotes().empty();

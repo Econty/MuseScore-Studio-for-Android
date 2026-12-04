@@ -31,6 +31,7 @@
 #include "editor_navigation.h"
 #include "timeline_pane.h"
 #include "editor_menus.h"
+#include "editor_shortcuts.h"
 #include "layout_dialog.h"
 #include "catalog_picker.h"
 
@@ -400,12 +401,14 @@ public:
         m_scoreLibrary(activity->internalDataPath, RecentScores::Storage::Library),
         m_workspaces(std::filesystem::path(activity->internalDataPath) / "workspaces.cfg"),
         m_interfacePreferencesPath(std::filesystem::path(activity->internalDataPath) / "interface.cfg"),
+        m_shortcutPath(std::filesystem::path(activity->internalDataPath) / "editor-shortcuts.cfg"),
         m_colorNotesDisabledPath(std::filesystem::path(activity->internalDataPath) / "color-notes.disabled")
     {
         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
         m_preferences = loadInterfacePreferences(m_interfacePreferencesPath);
+        m_shortcuts = readEditorShortcuts(m_shortcutPath);
         m_density = m_systemDensity * m_preferences.scale / 100.;
         m_looper = ALooper_forThread();
         if (m_looper) {
@@ -517,6 +520,7 @@ public:
     void pause()
     {
         m_paused = true;
+        m_scoreDrag.reset();
         closeAndroidKeyboard();
         m_adjustInterfaceScale = false;
         m_partTabDrag.reset();
@@ -864,11 +868,15 @@ public:
         }
         if (m_textPurpose != TextPurpose::None) {
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
+                                 : m_textPurpose == TextPurpose::Rehearsal ? u"Find rehearsal mark"
                                  : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
                                  : m_textPurpose == TextPurpose::NewWorkspace ? u"New workspace" : u"Rename workspace";
             m_textEntry.paint(painter, m_buttons, RectF(0., 0., width, height), title,
                               m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive);
+        }
+        if (m_editPanel && m_textPurpose == TextPurpose::None) {
+            renderEditPanel(painter, screen);
         }
         if (m_windowOverview) {
             renderWindowOverview(painter, RectF(0., 0., width, height));
@@ -892,6 +900,19 @@ public:
 private:
     // Choreographer owns the request until its callback runs. Detach when the window disappears.
     struct FrameRequest { ScoreActivity* activity; };
+    struct ScoreDrag {
+        PointF origin;
+        PointF delta;
+        RectF bounds;
+        std::optional<size_t> grip;
+    };
+    struct EditPanelRow {
+        String title;
+        Action action;
+        int argument = 0;
+        bool checked = false;
+        bool enabled = true;
+    };
     struct MixerFader { RectF bounds; size_t track; };
     struct SheetHandle { RectF bounds; Action close; };
     struct SheetDrag { Action close; double displacement = 0.; };
@@ -1146,7 +1167,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Metadata, Layout };
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     struct PageExportJob {
         ~PageExportJob()
@@ -1335,7 +1356,7 @@ private:
 
     std::vector<EditorMenuChoice> currentMenuChoices() const
     {
-        return editorMenuChoices(m_menu, {
+        auto choices = editorMenuChoices(m_menu, {
             .canCreateScore = bool(m_initError),
             .scoreOpen = m_score.pageCount() != 0,
             .libraryScoreOpen = !m_libraryId.empty(),
@@ -1344,7 +1365,7 @@ private:
             .canUndo = m_score.canUndo(),
             .canRedo = m_score.canRedo(),
             .hasSelection = m_score.hasSelection(),
-            .hasClipboard = m_score.hasClipboard(),
+            .hasClipboard = m_menu == Menu::Edit && canPasteClipboard(),
             .canSelectSection = m_score.canSelectSection(),
             .hasSelectedNote = m_score.hasSelectedNote(),
             .canAddInstruments = m_score.canEditInstruments(),
@@ -1377,6 +1398,15 @@ private:
             .floatProperties = m_propertiesFloat.visible,
             .colorNotesEnabled = m_colorNotesEnabled,
         });
+        for (auto& choice : choices) {
+            const auto shortcut = std::find_if(m_shortcuts.begin(), m_shortcuts.end(), [&](const auto& entry) {
+                return entry.action == choice.action && entry.argument == choice.argument;
+            });
+            if (shortcut != m_shortcuts.end()) {
+                choice.shortcut = keyChordLabel(shortcut->chord);
+            }
+        }
+        return choices;
     }
 
     void renderMenu(Painter& painter, double width, double height)
@@ -2501,6 +2531,23 @@ private:
         }
     }
 
+    void beginScoreDrag(const PointF& point)
+    {
+        const double scale = pageScale();
+        const PointF origin = (point - m_pageOffset) * (1. / scale);
+        const auto grips = m_score.selectionGrips(m_page);
+        const auto hit = std::min_element(grips.begin(), grips.end(), [&](const PointF& lhs, const PointF& rhs) {
+            return std::hypot(lhs.x() - origin.x(), lhs.y() - origin.y()) < std::hypot(rhs.x() - origin.x(), rhs.y() - origin.y());
+        });
+        if (hit != grips.end() && std::hypot(hit->x() - origin.x(), hit->y() - origin.y()) <= 12. / scale) {
+            const double half = 4. / scale;
+            const RectF bounds(hit->x() - half, hit->y() - half, 2. * half, 2. * half);
+            m_scoreDrag = ScoreDrag { origin, {}, bounds, static_cast<size_t>(hit - grips.begin()) };
+        } else if (const auto bounds = m_score.draggableSelection(m_page); bounds.isValid() && bounds.padded(4. / scale).contains(origin)) {
+            m_scoreDrag = ScoreDrag { origin, {}, bounds, std::nullopt };
+        }
+    }
+
     void renderScore(Painter& painter, const RectF& visible, bool cached)
     {
         if (!m_score.pageCount()) {
@@ -2533,6 +2580,15 @@ private:
             painter.fillRect(cursor->rect, color);
             color.setAlpha(170);
             painter.fillRect(RectF(cursor->rect.left(), cursor->rect.top(), 1.5 / scale, cursor->rect.height()), color);
+        }
+        if (m_selectionMode == SelectionMode::Single && !(m_score.inputState() && m_score.inputState()->noteEntryMode())) {
+            for (const auto& point : m_score.selectionGrips(m_page)) {
+                const double size = 7. / scale;
+                painter.fillRect(RectF(point.x() - size / 2., point.y() - size / 2., size, size), Color("#0065BF"));
+            }
+        }
+        if (m_scoreDrag && m_dragging) {
+            painter.fillRect(m_scoreDrag->bounds.translated(m_scoreDrag->delta), Color(41, 99, 189, 100));
         }
         painter.restore();
     }
@@ -3103,6 +3159,10 @@ private:
             saveWorkspace();
             break;
         }
+        case TextPurpose::Rehearsal:
+            m_rehearsalQuery = value;
+            m_editPage = 0;
+            break;
         case TextPurpose::SearchLibrary:
             m_homeScreen.setLibraryQuery(value);
             break;
@@ -3169,6 +3229,185 @@ private:
         m_followInput = true;
     }
 
+    // The clipboard descriptor is safe to inspect when building menus. Read the payload only on Paste.
+    static constexpr const char* scoreClipboardTypes[] { mimeStaffListFormat, mimeSymbolListFormat, mimeSymbolFormat };
+    static constexpr size_t maxClipboardBytes = 320 * 1024;
+
+    int systemScoreClipboardType() const
+    {
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto method = type ? env->GetMethodID(type, "scoreClipType", "()I") : nullptr;
+        const int result = method ? env->CallIntMethod(m_activity->clazz, method) : 0;
+        return !env->ExceptionCheck() && result > 0 && size_t(result) <= std::size(scoreClipboardTypes) ? result : 0;
+    }
+
+    bool canPasteClipboard() const
+    {
+        return m_privateClipboard || systemScoreClipboardType() != 0;
+    }
+
+    bool writeSystemClipboard(const std::string& mime, const ByteArray& content)
+    {
+        if (content.empty() || content.size() > maxClipboardBytes) {
+            return false;
+        }
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto method = type ? env->GetMethodID(type, "writeClipboard", "(Ljava/lang/String;[B)Z") : nullptr;
+        const auto format = method ? env->NewStringUTF(mime.c_str()) : nullptr;
+        const auto bytes = format ? env->NewByteArray(static_cast<jsize>(content.size())) : nullptr;
+        if (!bytes || env->ExceptionCheck()) {
+            return false;
+        }
+        env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(content.size()), reinterpret_cast<const jbyte*>(content.constData()));
+        return !env->ExceptionCheck() && env->CallBooleanMethod(m_activity->clazz, method, format, bytes) && !env->ExceptionCheck();
+    }
+
+    bool readSystemClipboard()
+    {
+        if (m_privateClipboard) {
+            return m_score.hasClipboard();
+        }
+        const int position = systemScoreClipboardType();
+        if (!position) {
+            return false;
+        }
+        const auto* mime = scoreClipboardTypes[position - 1];
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto method = type ? env->GetMethodID(type, "readScoreClipboard", "(Ljava/lang/String;)[B") : nullptr;
+        const auto format = method ? env->NewStringUTF(mime) : nullptr;
+        const auto bytes = format ? static_cast<jbyteArray>(env->CallObjectMethod(m_activity->clazz, method, format)) : nullptr;
+        if (!bytes || env->ExceptionCheck()) {
+            return false;
+        }
+        const auto size = env->GetArrayLength(bytes);
+        if (size <= 0 || size_t(size) > maxClipboardBytes) {
+            return false;
+        }
+        ByteArray content(static_cast<size_t>(size));
+        env->GetByteArrayRegion(bytes, 0, size, reinterpret_cast<jbyte*>(content.data()));
+        if (!env->ExceptionCheck() && m_score.setClipboard(mime, std::move(content))) {
+            m_privateClipboard = false;
+            return true;
+        }
+        return false;
+    }
+
+    void renderEditPanel(Painter& painter, const RectF& screen)
+    {
+        std::vector<EditPanelRow> rows;
+        String title;
+        switch (*m_editPanel) {
+        case EditPanel::Context:
+            title = u"Selection Actions";
+            rows = {
+                { u"Single selection", Action::SelectMode, int(SelectionMode::Single), m_selectionMode == SelectionMode::Single },
+                { u"Add or remove items", Action::SelectMode, int(SelectionMode::Add), m_selectionMode == SelectionMode::Add },
+                { u"Range of measures and staves", Action::SelectMode, int(SelectionMode::Range), m_selectionMode == SelectionMode::Range },
+                { u"Select All", Action::SelectAll },
+                { u"Select Section", Action::SelectSection, 0, false, m_score.canSelectSection() },
+                { u"Select Similar", Action::SelectSimilar, 0, false, m_score.hasSelection() },
+                { u"Select Similar on This Staff", Action::SelectSimilar, 1, false, m_score.hasSelection() },
+                { u"Selection Filter…", Action::EditPanel, int(EditPanel::Filter) },
+                { u"Cut", Action::Cut, 0, false, m_score.hasSelection() },
+                { u"Copy", Action::Copy, 0, false, m_score.hasSelection() },
+                { u"Paste", Action::Paste, 0, false, m_score.hasSelection() && canPasteClipboard() },
+                { u"Paste at Half Duration", Action::Paste, -1, false, m_score.hasSelection() && canPasteClipboard() },
+                { u"Paste at Double Duration", Action::Paste, 1, false, m_score.hasSelection() && canPasteClipboard() },
+                { u"Delete", Action::Delete, 0, false, m_score.hasSelection() },
+                { u"Clear Selection", Action::ClearSelection, 0, false, m_score.hasSelection() },
+            };
+            break;
+        case EditPanel::Filter: {
+            title = u"Selection Filter";
+            const auto filters = m_score.selectionFilters();
+            for (size_t index = 0; index < filters.size(); ++index) {
+                rows.push_back({ filters[index].label, Action::SelectionFilterToggle, int(index), filters[index].included });
+            }
+            break;
+        }
+        case EditPanel::Rehearsal:
+            title = u"Go to Rehearsal Mark";
+            for (const auto& item : m_score.rehearsalLocations()) {
+                if (m_rehearsalQuery.empty() || item.label.contains(m_rehearsalQuery, CaseInsensitive)) {
+                    rows.push_back({ item.label + u"  ·  " + String::number(item.number), Action::RehearsalJump, int(item.measure) });
+                }
+            }
+            break;
+        case EditPanel::History:
+            title = u"Undo History";
+            break;
+        case EditPanel::Shortcuts:
+            title = m_shortcutError && m_shortcutCapture ? String(u"Choose an unused Ctrl shortcut")
+                    : m_shortcutCapture ? String(u"Press Ctrl or Ctrl+Shift with a letter") : String(u"Keyboard Shortcuts");
+            for (size_t index = 0; index < m_shortcuts.size(); ++index) {
+                const auto& binding = m_shortcuts[index];
+                rows.push_back({ String(binding.name) + u"  ·  " + keyChordLabel(binding.chord),
+                                 Action::ShortcutPick, int(index), m_shortcutCapture == index });
+            }
+            break;
+        }
+
+        constexpr Action close = Action::EditPanelClose;
+        const double width = std::min(430., screen.width() - 16.);
+        const double height = std::min(365., screen.height() - 18.);
+        const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + sheetOffset(close), width, height);
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({ screen, close });
+        m_buttons.push_back({ panel, Action::BlockInput });
+        painter.fillRect(panel, Color("#F5F5F6"));
+        label(painter, RectF(panel.left() + 10., panel.top() + 13., width - 20., 26.), title, 16, Color("#111132"));
+
+        constexpr double rowHeight = 29.;
+        m_editList = panel.adjusted(8., 40., -8., -38.);
+        const size_t perPage = std::max(1, static_cast<int>((height - 78.) / rowHeight));
+        const bool history = *m_editPanel == EditPanel::History;
+        const size_t count = history ? m_score.historySize() + 1 : rows.size();
+        m_editPage = std::min(m_editPage, count ? (count - 1) / perPage : size_t(0));
+        const size_t first = m_editPage * perPage;
+        if (history) {
+            for (size_t row = first; row < std::min(count, first + perPage); ++row) {
+                const size_t index = count - row - 1;
+                rows.push_back({ m_score.historyLabel(index), Action::HistoryJump, int(index), index == m_score.historyIndex() });
+            }
+        }
+        if (!count) {
+            label(painter, panel.adjusted(10., 42., -10., -42.), u"No rehearsal marks", 13, Color("#536073"), AlignCenter);
+        }
+        for (size_t index = first; index < std::min(count, first + perPage); ++index) {
+            const auto& row = rows[history ? index - first : index];
+            const RectF bounds(panel.left() + 8., panel.top() + 40. + rowHeight * (index - first), width - 16., rowHeight);
+            button(painter, bounds, row.title, row.action, row.checked, row.argument, row.enabled, true);
+        }
+        const double y = panel.bottom() - 34.;
+        button(painter, RectF(panel.left() + 7., y, 53., 29.), u"Prev", Action::EditPanelPage, false, -1, first > 0);
+        button(painter, RectF(panel.left() + 63., y, 53., 29.), u"Next", Action::EditPanelPage, false, 1, first + perPage < count);
+        if (*m_editPanel == EditPanel::Rehearsal) {
+            button(painter, RectF(panel.right() - 150., y, 78., 29.), u"Find…", Action::RehearsalFind);
+        } else if (*m_editPanel == EditPanel::Filter || *m_editPanel == EditPanel::Shortcuts) {
+            button(painter, RectF(panel.right() - 134., y, 64., 29.), u"Reset",
+                   *m_editPanel == EditPanel::Filter ? Action::SelectionFilterReset : Action::ShortcutReset);
+        }
+        button(painter, RectF(panel.right() - 65., y, 58., 29.), u"Done", close);
+        addSheetHandle(painter, panel, close);
+    }
+
+    void navigateSelection(int direction, bool extend)
+    {
+        if (const auto location = m_score.moveSelection(direction, extend)) {
+            const RectF focus(location->center.x() - 8., location->center.y() - 8., 16., 16.);
+            revealCursor(location->page, focus);
+            m_timelineAnchor.reset();
+            requestFrame();
+        }
+    }
+
     void resetPartView()
     {
         m_timeline.reset();
@@ -3216,6 +3455,9 @@ private:
             return;
         }
         m_menu = Menu::None;
+        if (m_editPanel == EditPanel::Context && action != Action::EditPanelPage) {
+            m_editPanel.reset();
+        }
         switch (action) {
         case Action::Menu: break;
         case Action::Home: case Action::HomeRecent: case Action::HomeHelp: case Action::HomeLibrary:
@@ -3348,16 +3590,93 @@ private:
             m_score.clearSelection();
             m_timelineAnchor.reset();
             break;
-        case Action::Copy:
-            m_notice = m_score.copySelection() ? u"Selection copied" : u"Could not copy the selection";
+        case Action::EditPanel:
+            if (argument >= int(EditPanel::Context) && argument <= int(EditPanel::Shortcuts)) {
+                m_editPanel = static_cast<EditPanel>(argument);
+                m_editPage = 0;
+                m_rehearsalQuery.clear();
+                m_shortcutCapture.reset();
+            }
             break;
-        case Action::Cut:
+        case Action::EditPanelClose: m_editPanel.reset(); m_shortcutCapture.reset(); break;
+        case Action::EditPanelPage:
+            if (argument > 0) {
+                ++m_editPage;
+            } else if (m_editPage > 0) {
+                --m_editPage;
+            }
+            break;
+        case Action::SelectMode:
+            if (argument >= int(SelectionMode::Single) && argument <= int(SelectionMode::Range)) {
+                m_selectionMode = static_cast<SelectionMode>(argument);
+                m_score.endNoteInput();
+                if (m_selectionMode == SelectionMode::Range) {
+                    m_score.clearSelection();
+                }
+                m_notice = m_selectionMode == SelectionMode::Range ? String(u"Tap the first and last measures")
+                           : m_selectionMode == SelectionMode::Add ? String(u"Tap items to add or remove them") : String();
+                m_timelineAnchor.reset();
+            }
+            break;
+        case Action::SelectSimilar:
+            m_notice = m_score.selectSimilar(argument != 0) ? String() : String(u"Select one item first");
+            break;
+        case Action::SelectionFilterToggle: m_score.toggleSelectionFilter(static_cast<size_t>(argument)); break;
+        case Action::SelectionFilterReset: m_score.resetSelectionFilters(); break;
+        case Action::RehearsalFind: openTextEntry(TextPurpose::Rehearsal, m_rehearsalQuery); break;
+        case Action::RehearsalJump:
+            if (argument >= 0) {
+                jumpToMeasure(static_cast<size_t>(argument));
+            }
+            m_editPanel.reset();
+            break;
+        case Action::HistoryJump:
             stopAudio();
-            m_notice = m_score.cutSelection() ? u"Selection cut" : u"Could not cut the selection";
+            m_score.endNoteInput();
+            m_score.goToHistory(static_cast<size_t>(argument));
+            m_timelineAnchor.reset();
             break;
+        case Action::ShortcutPick:
+            if (argument >= 0 && static_cast<size_t>(argument) < m_shortcuts.size()) {
+                m_shortcutCapture = static_cast<size_t>(argument);
+                m_shortcutError = false;
+            }
+            break;
+        case Action::ShortcutReset:
+            if (saveEditorShortcuts(m_shortcutPath, defaultEditorShortcuts)) {
+                m_shortcuts = defaultEditorShortcuts;
+                m_shortcutCapture.reset();
+            }
+            break;
+        case Action::Copy: case Action::Cut: {
+            if (action == Action::Cut) {
+                stopAudio();
+            }
+            const bool success = action == Action::Cut ? m_score.cutSelection() : m_score.copySelection();
+            if (success) {
+                m_privateClipboard = !writeSystemClipboard(m_score.clipboardMime(), m_score.clipboardBytes());
+                m_notice = m_privateClipboard ? u"Selection copied inside MuseScore" : u"Selection copied to Android clipboard";
+            } else {
+                m_notice = u"Could not copy the selection";
+            }
+            break;
+        }
+        case Action::CopyLyrics: {
+            const auto lyrics = m_score.lyricsText();
+            if (lyrics.empty()) {
+                m_notice = u"No lyrics in the score";
+            } else if (writeSystemClipboard("text/plain", lyrics.toUtf8())) {
+                m_privateClipboard = false;
+                m_notice = u"Lyrics copied to Android clipboard";
+            } else {
+                m_notice = u"Could not copy lyrics";
+            }
+            break;
+        }
         case Action::Paste:
             stopAudio();
-            m_notice = m_score.pasteSelection(argument) ? String() : String(u"Could not paste at the selected position");
+            m_notice = readSystemClipboard() && m_score.pasteSelection(argument)
+                       ? String() : String(u"Could not paste at the selected position");
             followInput();
             break;
         case Action::NewScore:
@@ -3850,6 +4169,7 @@ private:
             { m_preferencesOpen, Action::PreferencesDone },
             { m_windowOverview, Action::WindowOverviewClose },
             { m_textPurpose != TextPurpose::None, Action::TextCancel },
+            { m_editPanel.has_value(), Action::EditPanelClose },
             { m_layoutDialog.has_value(), Action::LayoutCancel },
             { m_projectMetadata.has_value(), Action::ProjectPropertiesCancel },
             { m_workspaceListOpen, Action::WorkspaceListClose },
@@ -3918,6 +4238,27 @@ private:
             }
             stopAudio();
             requestFrame();
+            return true;
+        }
+        if (m_editPanel && m_textPurpose == TextPurpose::None) {
+            if (m_shortcutCapture) {
+                if (key >= AKEYCODE_A && key <= AKEYCODE_Z) {
+                    auto updated = m_shortcuts;
+                    const bool assigned = assignEditorShortcut(updated, *m_shortcutCapture, { key, AKeyEvent_getMetaState(event) & editorModifierMask });
+                    if (assigned && saveEditorShortcuts(m_shortcutPath, updated)) {
+                        m_shortcuts = updated;
+                        m_shortcutCapture.reset();
+                    } else {
+                        m_notice = u"Shortcut is reserved, in use, or could not be saved";
+                        m_shortcutError = true;
+                    }
+                    requestFrame();
+                }
+            } else if (key == AKEYCODE_PAGE_UP || key == AKEYCODE_PAGE_DOWN || key == AKEYCODE_DPAD_UP || key == AKEYCODE_DPAD_DOWN) {
+                activate(Action::EditPanelPage, key == AKEYCODE_PAGE_UP || key == AKEYCODE_DPAD_UP ? -1 : 1);
+            } else if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
+                activate(Action::EditPanelClose);
+            }
             return true;
         }
         if (m_preferencesOpen) {
@@ -4049,25 +4390,28 @@ private:
         if (m_partsOpen) {
             return true;
         }
+        if (!m_home) {
+            const KeyChord chord { key, modifiers & editorModifierMask };
+            const auto mapped = std::find_if(m_shortcuts.begin(), m_shortcuts.end(), [&](const auto& binding) {
+                return binding.chord == chord;
+            });
+            if (mapped != m_shortcuts.end()) {
+                activate(mapped->action, mapped->argument);
+                return true;
+            }
+            if ((key == AKEYCODE_F10 && shift) || key == AKEYCODE_MENU) {
+                activate(Action::EditPanel, int(EditPanel::Context));
+                return true;
+            }
+        }
         if (ctrl) {
             switch (key) {
             case AKEYCODE_N: activate(Action::NewScore); return true;
             case AKEYCODE_O: activate(Action::OpenScore); return true;
             case AKEYCODE_COMMA: activate(Action::Preferences); return true;
-            case AKEYCODE_F:
-                if (!m_home) {
-                    activate(Action::GoToMeasure);
-                    return true;
-                }
-                break;
             case AKEYCODE_S: activate(Action::Save); return true;
             case AKEYCODE_SPACE: if (!m_home) { activate(Action::PlaybackStop); return true; } break;
             case AKEYCODE_W: activate(Action::CloseScore); return true;
-            case AKEYCODE_A: if (!m_home) { activate(Action::SelectAll); return true; } break;
-            case AKEYCODE_C: if (!m_home) { activate(Action::Copy); return true; } break;
-            case AKEYCODE_X: if (!m_home) { activate(Action::Cut); return true; } break;
-            case AKEYCODE_V: if (!m_home) { activate(Action::Paste); return true; } break;
-            case AKEYCODE_Z: activate(shift ? Action::Redo : Action::Undo); return true;
             case AKEYCODE_Y: activate(Action::Redo); return true;
             case AKEYCODE_B: activate(Action::AppendMeasure); return true;
             case AKEYCODE_3: activate(Action::Triplet); return true;
@@ -4134,8 +4478,10 @@ private:
         case AKEYCODE_F12: activate(Action::Timeline); return true;
         case AKEYCODE_F7: activate(Action::Instruments); return true;
         case AKEYCODE_I: activate(Action::AddInstruments); return true;
-        case AKEYCODE_DPAD_LEFT: case AKEYCODE_PAGE_UP: activate(Action::Previous); return true;
-        case AKEYCODE_DPAD_RIGHT: case AKEYCODE_PAGE_DOWN: activate(Action::Next); return true;
+        case AKEYCODE_DPAD_LEFT: navigateSelection(-1, shift); return true;
+        case AKEYCODE_DPAD_RIGHT: navigateSelection(1, shift); return true;
+        case AKEYCODE_PAGE_UP: activate(Action::Previous); return true;
+        case AKEYCODE_PAGE_DOWN: activate(Action::Next); return true;
         case AKEYCODE_PLUS: case AKEYCODE_EQUALS: activate(Action::Enlarge); return true;
         case AKEYCODE_MINUS: activate(Action::Shrink); return true;
         default: return false;
@@ -4183,6 +4529,13 @@ private:
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_SCROLL) {
+            if (m_editPanel && dismissAction() == Action::EditPanelClose) {
+                const auto wheel = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0);
+                if (wheel != 0.) {
+                    activate(Action::EditPanelPage, wheel < 0. ? 1 : -1);
+                }
+                return true;
+            }
             if (m_preferencesOpen || m_windowOverview) {
                 scrollWindowOverview(point, -AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0) * 38.);
                 return true;
@@ -4247,6 +4600,8 @@ private:
             m_last = point;
             m_dragging = false;
             m_partTabDrag.reset();
+            m_scoreDrag.reset();
+            m_secondaryPointer = (AMotionEvent_getButtonState(event) & AMOTION_EVENT_BUTTON_SECONDARY) != 0;
             if (m_preferencesOpen && m_interfaceSlider.isValid() && m_interfaceSlider.padded(7.).contains(point)) {
                 m_adjustInterfaceScale = true;
                 setInterfaceScale(interfaceScaleAt(m_interfaceSlider, point.x()));
@@ -4288,6 +4643,11 @@ private:
             m_scrollingNavigator = clear && !overProperties && m_dock == Dock::Pages && m_pageNavigator.contains(point);
             m_scrollingTimeline = clear && m_timelineViewport.isValid() && m_timelineViewport.contains(point);
             m_scrolling = clear && !overProperties && !overSidebar && m_canvas.contains(point);
+            const bool entering = m_score.inputState() && m_score.inputState()->noteEntryMode();
+            if (m_scrolling && !m_secondaryPointer && !entering && m_selectionMode == SelectionMode::Single
+                && !(AMotionEvent_getMetaState(event) & (AMETA_SHIFT_ON | AMETA_CTRL_ON))) {
+                beginScoreDrag(point);
+            }
             m_scrollingHome = clear && m_home;
             m_scrollingToolbar = clear && m_noteToolbar.contains(point);
             m_scrollingPartTabs = clear && m_partTabs.contains(point);
@@ -4301,6 +4661,33 @@ private:
             }
             m_scrollingPalette = clear && !overProperties && m_paletteViewport.contains(point);
             return true;
+        }
+        if (m_scoreDrag) {
+            if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
+                const PointF delta = point - m_pressed;
+                if (std::hypot(delta.x(), delta.y()) >= 5. || m_dragging) {
+                    m_dragging = true;
+                    m_scoreDrag->delta = delta * (1. / pageScale());
+                    requestFrame();
+                }
+                return true;
+            }
+            if (action == AMOTION_EVENT_ACTION_UP) {
+                const auto drag = *std::exchange(m_scoreDrag, std::nullopt);
+                if (m_dragging) {
+                    stopAudio();
+                    m_score.dragSelection(m_page, drag.origin, (point - m_pressed) * (1. / pageScale()), drag.grip);
+                    m_scrolling = false;
+                    requestFrame();
+                    return true;
+                }
+            } else if (action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                m_scoreDrag.reset();
+                if (action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                    m_dragging = true;
+                }
+                requestFrame();
+            }
         }
         if (m_draggingSeek) {
             if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
@@ -4383,6 +4770,19 @@ private:
                 return true;
             }
             if (m_partTabDrag->axis != PartTabDrag::Axis::Scroll) {
+                return true;
+            }
+        }
+        if (m_editPanel && m_textPurpose == TextPurpose::None && m_editList.contains(m_pressed)) {
+            const auto delta = point - m_pressed;
+            if (action == AMOTION_EVENT_ACTION_MOVE && std::abs(delta.y()) > 12.) {
+                m_dragging = true;
+                return true;
+            }
+            if (action == AMOTION_EVENT_ACTION_UP && m_dragging) {
+                if (std::abs(delta.y()) > 35.) {
+                    activate(Action::EditPanelPage, delta.y() < 0. ? 1 : -1);
+                }
                 return true;
             }
         }
@@ -4513,14 +4913,22 @@ private:
                 } else if (m_canvas.contains(point) && m_score.pageCount()) {
                     const double scale = pageScale();
                     const PointF local = (point - m_pageOffset) * (1. / scale);
-                    if (const auto* input = m_score.inputState(); input && input->noteEntryMode()) {
+                    const int modifiers = AMotionEvent_getMetaState(event);
+                    const bool context = m_secondaryPointer || (m_scrolling &&
+                        AMotionEvent_getEventTime(event) - AMotionEvent_getDownTime(event) >= 500000000);
+                    if (context && m_scrolling) {
+                        m_score.selectItem(m_page, local, 8. / scale, false, SelectionMode::Context);
+                        activate(Action::EditPanel, int(EditPanel::Context));
+                    } else if (const auto* input = m_score.inputState(); input && input->noteEntryMode()) {
                         stopAudio();
                         const bool addToChord = (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0;
                         if (m_score.putNote(m_page, local, addToChord)) {
                             followInput();
                         }
                     } else {
-                        m_score.selectItem(m_page, local, 8. / scale);
+                        const auto mode = (modifiers & AMETA_SHIFT_ON) ? SelectionMode::Range
+                                          : (modifiers & AMETA_CTRL_ON) ? SelectionMode::Add : m_selectionMode;
+                        m_score.selectItem(m_page, local, 8. / scale, false, mode);
                         m_timelineAnchor.reset();
                     }
                     requestFrame();
@@ -4572,6 +4980,18 @@ private:
     RecentScores m_scoreLibrary;
     WorkspaceLayouts m_workspaces;
     const std::filesystem::path m_interfacePreferencesPath;
+    const std::filesystem::path m_shortcutPath;
+    EditorShortcuts m_shortcuts = defaultEditorShortcuts;
+    std::optional<size_t> m_shortcutCapture;
+    bool m_shortcutError = false;
+    bool m_privateClipboard = false;
+    SelectionMode m_selectionMode = SelectionMode::Single;
+    std::optional<ScoreDrag> m_scoreDrag;
+    bool m_secondaryPointer = false;
+    std::optional<EditPanel> m_editPanel;
+    String m_rehearsalQuery;
+    size_t m_editPage = 0;
+    RectF m_editList;
     const std::filesystem::path m_colorNotesDisabledPath;
     InterfacePreferences m_preferences;
     InterfacePreferences m_originalPreferences;

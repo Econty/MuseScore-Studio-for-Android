@@ -172,6 +172,113 @@ static bool testClipboardAndColorNotes()
     return score.pageCount() == 0 && score.hasClipboard();
 }
 
+static bool testSelectionAndEditHistory()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto expect = [](bool ok, const char* step) {
+        if (!ok) {
+            std::cerr << "Selection regression: " << step << '\n';
+        }
+        return ok;
+    };
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::Piano) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    score.padNote(Pad::NOTE4);
+    score.enterNote(0, false, 0);
+    score.enterNote(2, false, 0);
+    score.endNoteInput();
+    score.clearSelection();
+    const auto firstBar = score.moveSelection(1, false);
+    if (!expect(firstBar && score.hasSelectedNote(), "select note")) {
+        return false;
+    }
+    const auto original = score.noteEvents();
+    const size_t history = score.historyIndex();
+    const auto selected = score.draggableSelection(firstBar->page);
+    if (!expect(selected.isValid(), "note has draggable bounds")
+        || !expect(score.dragSelection(firstBar->page, selected.center(), PointF(0., -65.), {}), "drag note")) {
+        return false;
+    }
+    const auto pitchesMatch = [](const auto& left, const auto& right) {
+        return std::equal(left.begin(), left.end(), right.begin(), right.end(),
+                          [](const auto& lhs, const auto& rhs) { return lhs.pitch == rhs.pitch; });
+    };
+    if (!expect(!original.empty() && !pitchesMatch(score.noteEvents(), original), "change pitch by dragging")) {
+        return false;
+    }
+    score.goToHistory(history);
+    if (!expect(score.historyIndex() == history && pitchesMatch(score.noteEvents(), original)
+                && !score.historyLabel(history).empty() && score.canRedo(), "jump back in history")) {
+        return false;
+    }
+    score.goToHistory(history + 1);
+    if (!expect(score.historyIndex() == history + 1, "jump forward in history")) {
+        return false;
+    }
+    score.goToHistory(history);
+    score.clearSelection();
+    const auto first = score.moveSelection(1, false);
+    const RectF firstNote = first ? score.draggableSelection(first->page) : RectF();
+    const auto second = score.moveSelection(1, false);
+    if (!expect(first && second && first->center != second->center, "keyboard navigation")) {
+        return false;
+    }
+    if (!expect(firstNote.isValid() && score.selectItem(first->page, firstNote.center(), 6., true, SelectionMode::Add)
+                && score.hasSelectedNote(), "add a note")) {
+        return false;
+    }
+    score.clearSelection();
+    const auto secondBar = score.measureLocation(1);
+    if (!expect(secondBar && score.selectItem(first->page, firstNote.center(), 4., false, SelectionMode::Range)
+                && score.selectItem(secondBar->page, secondBar->center, 4., false, SelectionMode::Range)
+                && score.timelineSelection() && score.timelineSelection()->lastTick > 1920, "extend score range")) {
+        return false;
+    }
+    score.selectSection();
+    if (!expect(score.timelineSelection() && score.timelineSelection()->endStaff == 2, "expand to section and both staves")) {
+        return false;
+    }
+    score.selectAll();
+    if (!expect(score.timelineSelection() && score.timelineSelection()->endStaff == 2, "select all staves")) {
+        return false;
+    }
+    score.toggleSelectionFilter(0);
+    if (!expect(!score.selectionFilters().front().included, "exclude voice one")) {
+        return false;
+    }
+    score.resetSelectionFilters();
+    if (!expect(score.selectionFilters().front().included, "reset selection filter")) {
+        return false;
+    }
+
+    const TimelineCell source { 0, 0 };
+    const TimelineCell destination { 1, 0 };
+    ScoreSession target;
+    if (!expect(target.newScore(ScoreTemplate::Piano) && score.selectTimelineRange(source, source)
+                && score.copySelection() && !target.setClipboard("text/plain", ByteArray("other"))
+                && target.setClipboard(score.clipboardMime(), score.clipboardBytes()), "transfer score fragment")) {
+        return false;
+    }
+    for (int scale : { -1, 1 }) {
+        if (!expect(target.selectTimelineRange(destination, destination) && target.pasteSelection(scale)
+                    && target.noteEvents().size() == original.size(), "paste at half or double duration")) {
+            return false;
+        }
+        const auto notes = target.noteEvents();
+        const double duration = notes[1].seconds - notes[0].seconds;
+        const double expected = (original[1].seconds - original[0].seconds) * (scale < 0 ? .5 : 2.);
+        if (!expect(std::abs(duration - expected) < .06, "scale pasted note length")) {
+            return false;
+        }
+        target.undoRedo(true);
+    }
+    std::cout << "Verified score range and multi-selection, note dragging, history, filters and fragment duration scaling\n";
+    return true;
+}
+
 static bool testScoreSetup()
 {
     using namespace android;
@@ -1081,6 +1188,14 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "Timeline metadata missing or incorrect\n";
         return false;
     }
+    const auto rehearsals = score.rehearsalLocations();
+    if (rehearsals.size() != 1 || rehearsals.front().label != u"A" || rehearsals.front().measure != 0
+        || rehearsals.front().number != 1 || !score.lyricsText().contains(u"Весна")
+        || !score.moveSelection(1, false) || !score.selectSimilar(true) || !score.hasSelectedNote()) {
+        std::cerr << "Could not locate rehearsal marks, extract lyrics or select similar notes\n";
+        return false;
+    }
+    score.clearSelection();
     if (!score.startNoteInput(mu::engraving::NoteEntryMethod::BY_NOTE_NAME, 0) || !score.timelineSelection()
         || timeline.measureAtTick(score.timelineSelection()->firstTick) != 0) {
         std::cerr << "Timeline did not follow the selected note\n";
@@ -1335,7 +1450,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup()
+    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector()) {

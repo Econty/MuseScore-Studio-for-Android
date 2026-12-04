@@ -158,12 +158,19 @@ void ScoreSession::selectAll()
 
 bool ScoreSession::canSelectSection() const
 {
-    return m_score && m_score->selection().isRange() && m_score->selection().startSegment();
+    return m_score && (m_score->selection().startSegment() || m_score->selection().cr());
 }
 
 void ScoreSession::selectSection()
 {
     if (canSelectSection() && !m_score->selection().isLocked()) {
+        if (!m_score->selection().isRange()) {
+            auto* item = m_score->selection().cr();
+            if (!item || !item->measure()) {
+                return;
+            }
+            m_score->select(item->measure(), SelectType::SINGLE, item->staffIdx());
+        }
         m_score->cmdSelectSection();
         m_score->selection().updateSelectedElements();
         ++m_paintRevision;
@@ -194,6 +201,16 @@ bool ScoreSession::copySelection()
     }
     m_clipboardContents = std::move(contents);
     m_clipboardType = std::move(type);
+    return true;
+}
+
+bool ScoreSession::setClipboard(std::string mime, ByteArray bytes)
+{
+    if (bytes.empty() || (mime != mimeSymbolFormat && mime != mimeSymbolListFormat && mime != mimeStaffListFormat)) {
+        return false;
+    }
+    m_clipboardType = std::move(mime);
+    m_clipboardContents = std::move(bytes);
     return true;
 }
 
