@@ -2905,6 +2905,10 @@ void TWrite::write(const StaffType* item, XmlWriter& xml, WriteContext& ctx)
     if (!item->xmlName().isEmpty()) {
         xml.tag("name", item->xmlName());
     }
+    const StaffType* preset = item->xmlName().isEmpty() ? nullptr : StaffType::presetFromXmlName(item->xmlName());
+    if (!item->name().isEmpty() && (!preset || item->name() != preset->name())) {
+        xml.tag("displayName", item->name());
+    }
     if (item->lines() != 5) {
         xml.tag("lines", item->lines());
     }

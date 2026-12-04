@@ -346,10 +346,12 @@ ChangeMStaffProperties::ChangeMStaffProperties(Measure* m, staff_idx_t i, bool v
 
 void ChangeMStaffProperties::flip(EditData*)
 {
-    bool v = measure->visible(staffIdx);
-    bool s = measure->stemless(staffIdx);
+    const auto* staff = measure->mstaves().at(staffIdx);
+    bool v = staff->visible();
+    bool s = staff->stemless();
     measure->setStaffVisible(staffIdx, visible);
     measure->setStaffStemless(staffIdx, stemless);
+    measure->triggerLayout(staffIdx);
     visible = v;
     stemless = s;
 }

@@ -205,8 +205,9 @@ public:
     bool canRunLayoutCommand(LayoutCommand command) const;
     bool runLayoutCommand(LayoutCommand command);
     bool setMeasuresPerSystem(int interval);
-    std::optional<MeasureSettings> measureSettings() const;
+    std::optional<MeasureSettings> measureSettings(std::optional<int> startTick = std::nullopt) const;
     bool applyMeasureSettings(const MeasureSettings& settings);
+    std::optional<MeasureSettings> selectAdjacentMeasure(int startTick, int direction);
     std::optional<StaffSettings> staffSettings() const;
     bool applyStaffSettings(const StaffSettings& settings);
     std::optional<CapoSettings> capoSettings() const;

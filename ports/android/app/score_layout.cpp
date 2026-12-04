@@ -414,25 +414,70 @@ bool ScoreSession::setMeasuresPerSystem(int interval)
     return true;
 }
 
-std::optional<MeasureSettings> ScoreSession::measureSettings() const
+bool validMeasureLength(int numerator, int denominator)
 {
-    const Measure* measure = selectedMeasure(m_score);
-    if (!measure || !canChangeLayout()) {
+    return numerator >= 1 && numerator <= 10000 && denominator >= 1 && denominator <= 128
+           && (denominator & (denominator - 1)) == 0;
+}
+
+std::optional<MeasureSettings> ScoreSession::measureSettings(std::optional<int> startTick) const
+{
+    if (!canChangeLayout() || (startTick && *startTick < 0)) {
         return std::nullopt;
     }
-    return MeasureSettings { measure->no() + 1, measure->userStretch(), measure->repeatCount(),
-                            static_cast<MeasureNumber>(measure->getProperty(Pid::MEASURE_NUMBER_MODE).toInt()),
-                            measure->repeatEnd(), measure->getProperty(Pid::BREAK_MMR).toBool(), measure->irregular() };
+    const auto* measure = startTick ? m_score->tick2measure(Fraction::fromTicks(*startTick)) : selectedMeasure(m_score);
+    if (!measure || (startTick && measure->tick().ticks() != *startTick)) {
+        return std::nullopt;
+    }
+    MeasureSettings settings;
+    settings.startTick = measure->tick().ticks();
+    settings.number = measure->no() + 1;
+    settings.stretch = measure->userStretch();
+    settings.repeatCount = measure->repeatCount();
+    settings.numbering = static_cast<MeasureNumber>(measure->measureNumberMode());
+    settings.repeatEnd = measure->repeatEnd();
+    settings.breakMultiRest = measure->breakMultiMeasureRest();
+    settings.excludeFromNumbering = measure->irregular();
+    settings.actualNumerator = measure->ticks().numerator();
+    settings.actualDenominator = measure->ticks().denominator();
+    settings.nominalNumerator = measure->timesig().numerator();
+    settings.nominalDenominator = measure->timesig().denominator();
+    settings.numberOffset = measure->noOffset();
+    settings.hasPrevious = measure->prevMeasure();
+    settings.hasNext = measure->nextMeasure();
+    settings.staves.reserve(measure->mstaves().size());
+    for (size_t index = 0; index < measure->mstaves().size(); ++index) {
+        const auto* staff = measure->mstaves()[index];
+        settings.staves.push_back({ staff->visible(), staff->stemless(), static_cast<SettingOverride>(measure->hideStaffIfEmpty(index)) });
+    }
+    return settings;
 }
 
 bool ScoreSession::applyMeasureSettings(const MeasureSettings& settings)
 {
-    if (!canChangeLayout() || !std::isfinite(settings.stretch) || settings.stretch < 0. || settings.stretch > 20.
-        || settings.repeatCount < 2 || settings.repeatCount > 99) {
+    const auto previous = measureSettings(settings.startTick);
+    if (!previous || settings.staves.size() != previous->staves.size()
+        || !std::isfinite(settings.stretch) || settings.stretch < 0. || settings.stretch > 20.
+        || (previous->repeatEnd && settings.repeatCount != previous->repeatCount && (settings.repeatCount < 2 || settings.repeatCount > 99))
+        || (settings.numberOffset != previous->numberOffset && (settings.numberOffset < -9999 || settings.numberOffset > 9999))
+        || settings.numbering < MeasureNumber::Auto || settings.numbering > MeasureNumber::Hide) {
         return false;
     }
-    auto* measure = selectedMeasure(m_score);
-    if (!measure) {
+    auto* measure = m_score->tick2measure(Fraction::fromTicks(settings.startTick));
+    const bool durationEdited = settings.actualNumerator != previous->actualNumerator || settings.actualDenominator != previous->actualDenominator;
+    if (durationEdited && !validMeasureLength(settings.actualNumerator, settings.actualDenominator)) {
+        return false;
+    }
+    const Fraction length(settings.actualNumerator, settings.actualDenominator);
+    bool visibilityChanged = false;
+    for (size_t i = 0; i < settings.staves.size(); ++i) {
+        const auto& staff = settings.staves[i];
+        if (staff.hideWhenEmpty < SettingOverride::Auto || staff.hideWhenEmpty > SettingOverride::Off) {
+            return false;
+        }
+        visibilityChanged |= staff.visible != previous->staves[i].visible;
+    }
+    if (visibilityChanged && std::none_of(settings.staves.begin(), settings.staves.end(), [](const auto& staff) { return staff.visible; })) {
         return false;
     }
     const auto change = [&](Pid pid, const PropertyValue& value) {
@@ -441,55 +486,236 @@ bool ScoreSession::applyMeasureSettings(const MeasureSettings& settings)
         }
     };
     edit("Measure properties", [&] {
+        for (size_t i = 0; i < settings.staves.size(); ++i) {
+            const auto& staff = settings.staves[i];
+            const auto& old = previous->staves[i];
+            if (staff.visible != old.visible || staff.stemless != old.stemless) {
+                m_score->undo(new ChangeMStaffProperties(measure, i, staff.visible, staff.stemless));
+            }
+            if (staff.hideWhenEmpty != old.hideWhenEmpty) {
+                m_score->undo(new ChangeMStaffHideIfEmpty(measure, i, static_cast<AutoOnOff>(staff.hideWhenEmpty)));
+            }
+        }
         change(Pid::USER_STRETCH, settings.stretch);
         if (measure->repeatEnd()) {
             change(Pid::REPEAT_COUNT, settings.repeatCount);
         }
         change(Pid::MEASURE_NUMBER_MODE, static_cast<int>(settings.numbering));
+        change(Pid::NO_OFFSET, settings.numberOffset);
         change(Pid::BREAK_MMR, settings.breakMultiRest);
         change(Pid::IRREGULAR, settings.excludeFromNumbering);
+        if (durationEdited && length != measure->ticks()) {
+            measure->adjustToLen(length);
+            m_score->select(measure, SelectType::SINGLE);
+        }
     });
     return true;
 }
 
+std::optional<MeasureSettings> ScoreSession::selectAdjacentMeasure(int startTick, int direction)
+{
+    if (!canChangeLayout() || m_score->selection().isLocked() || startTick < 0 || !direction) {
+        return std::nullopt;
+    }
+    const auto* measure = m_score->tick2measure(Fraction::fromTicks(startTick));
+    if (!measure || measure->tick().ticks() != startTick) {
+        return std::nullopt;
+    }
+    auto* adjacent = direction < 0 ? measure->prevMeasure() : measure->nextMeasure();
+    if (!adjacent) {
+        return std::nullopt;
+    }
+    m_score->select(adjacent, SelectType::SINGLE);
+    ++m_paintRevision;
+    return measureSettings(adjacent->tick().ticks());
+}
+
+std::vector<String> tablatureFontNames(bool duration)
+{
+    return StaffType::tabFontNames(duration);
+}
+
 std::optional<StaffSettings> ScoreSession::staffSettings() const
 {
-    auto* staff = selectedStaff(m_score);
+    const auto* staff = selectedStaff(m_score);
     if (!staff || !canChangeLayout()) {
         return std::nullopt;
     }
     const auto* type = staff->staffType(Fraction(0, 1));
-    return StaffSettings { static_cast<int>(staff->idx()) + 1, type->userMag() * 100., staff->userDist().val(),
-                           type->isSmall(), type->invisible(), staff->barLineSpan() != 0, type->lines(), type->lineDistance().val() };
+    StaffSettings settings;
+    settings.number = static_cast<int>(staff->idx()) + 1;
+    settings.scale = type->userMag() * 100.;
+    settings.extraDistance = staff->userDist().val();
+    settings.small = type->isSmall();
+    settings.invisible = type->invisible();
+    settings.spanBarlines = staff->barLineSpan() != 0;
+    settings.lines = type->lines();
+    settings.lineDistance = type->lineDistance().val();
+    settings.showClef = type->genClef();
+    settings.showTime = type->genTimesig();
+    settings.showKey = type->genKeysig();
+    settings.showBarlines = type->showBarlines();
+    settings.showLedgerLines = type->showLedgerLines();
+    settings.stemless = type->stemless();
+    settings.hideInitialBarline = staff->hideSystemBarLine();
+    settings.cutaway = staff->cutaway();
+    settings.reflectTransposition = staff->reflectTranspositionInLinkedTab();
+    settings.mergeRests = static_cast<SettingOverride>(staff->mergeMatchingRests());
+    if (type->group() == StaffGroup::STANDARD) {
+        settings.noteHeadScheme = static_cast<int>(type->noteHeadScheme());
+    }
+    settings.barlineFrom = staff->barLineFrom();
+    settings.barlineTo = staff->barLineTo();
+    const auto* preset = type->xmlName().isEmpty() ? nullptr : StaffType::presetFromXmlName(type->xmlName());
+    settings.typeName = type->name().isEmpty() && preset ? preset->name() : type->name();
+    settings.lineColor = String::fromStdString(type->color().toString());
+    if (type->isTabStaff()) {
+        auto& tab = settings.tablature.emplace();
+        tab.noteValues = type->genDurations() ? TabNoteValues::Symbols : type->stemless() ? TabNoteValues::None : TabNoteValues::Stems;
+        tab.halfNoteStyle = static_cast<int>(type->minimStyle());
+        tab.repeatSymbols = static_cast<int>(type->symRepeat());
+        tab.useNumbers = type->useNumbers();
+        tab.onLines = type->onLines();
+        tab.linesThrough = type->linesThrough();
+        tab.upsideDown = type->upsideDown();
+        tab.showRests = type->showRests();
+        tab.showFingerings = type->showTabFingering();
+        tab.showTiedNotes = type->showBackTied();
+        tab.stemsDown = type->stemsDown();
+        tab.stemsThrough = type->stemThrough();
+        tab.fretTextStyle = type->fretUseTextStyle();
+        tab.fretPreset = type->fretPresetIdx();
+        tab.fretFontSize = type->fretFontSize();
+        tab.fretOffset = type->fretFontUserY();
+        tab.durationFont = type->durationFontName();
+        tab.durationFontSize = type->durationFontSize();
+        tab.durationOffset = type->durationFontUserY();
+    }
+    return settings;
 }
 
 bool ScoreSession::applyStaffSettings(const StaffSettings& settings)
 {
     auto* staff = selectedStaff(m_score);
-    if (!staff || !canChangeLayout() || !std::isfinite(settings.scale) || !std::isfinite(settings.extraDistance)
-        || settings.lines < 1 || settings.lines > 12 || !std::isfinite(settings.lineDistance)
-        || settings.lineDistance < .25 || settings.lineDistance > 4.
-        || settings.scale < 25. || settings.scale > 250. || settings.extraDistance < 0. || settings.extraDistance > 30.) {
+    if (!staff || !canChangeLayout()) {
         return false;
     }
     const auto previous = staffSettings();
+    const auto inRange = [](double current, double old, double min, double max) {
+        return current == old || (std::isfinite(current) && current >= min && current <= max);
+    };
+    if (!inRange(settings.scale, previous->scale, 25., 250.) || !inRange(settings.extraDistance, previous->extraDistance, 0., 30.)
+        || !inRange(settings.lines, previous->lines, 1, 12) || !inRange(settings.lineDistance, previous->lineDistance, .25, 4.)
+        || !inRange(settings.barlineFrom, previous->barlineFrom, -32, 32) || !inRange(settings.barlineTo, previous->barlineTo, -32, 32)
+        || settings.mergeRests < SettingOverride::Auto || settings.mergeRests > SettingOverride::Off
+        || settings.typeName.size() > 160 || settings.noteHeadScheme.has_value() != previous->noteHeadScheme.has_value()
+        || (settings.noteHeadScheme && (*settings.noteHeadScheme < int(NoteHeadScheme::HEAD_AUTO)
+                                        || *settings.noteHeadScheme >= int(NoteHeadScheme::HEAD_SCHEMES)))
+        || settings.tablature.has_value() != previous->tablature.has_value()) {
+        return false;
+    }
+    const auto color = Color::fromString(settings.lineColor);
+    if (!color.isValid()) {
+        return false;
+    }
+
+    const auto* oldType = staff->staffType(Fraction(0, 1));
+    StaffType type = *oldType;
+    if (settings.typeName != previous->typeName) {
+        type.setName(settings.typeName);
+    }
+    type.setColor(color);
+    type.setUserMag(settings.scale / 100.);
+    type.setSmall(settings.small);
+    type.setInvisible(settings.invisible);
+    type.setLines(settings.lines);
+    type.setLineDistance(Spatium(settings.lineDistance));
+    type.setGenClef(settings.showClef);
+    type.setGenTimesig(settings.showTime);
+    type.setShowBarlines(settings.showBarlines);
+    if (!type.isTabStaff()) {
+        type.setGenKeysig(settings.showKey);
+        type.setShowLedgerLines(settings.showLedgerLines);
+        type.setStemless(settings.stemless);
+        if (settings.noteHeadScheme) {
+            type.setNoteHeadScheme(static_cast<NoteHeadScheme>(*settings.noteHeadScheme));
+        }
+    } else if (settings.tablature != previous->tablature) {
+        const auto& tab = *settings.tablature;
+        const auto& old = *previous->tablature;
+        const auto fretFonts = tablatureFontNames(false);
+        const auto durationFonts = tablatureFontNames(true);
+        if (tab.noteValues < TabNoteValues::None || tab.noteValues > TabNoteValues::Stems
+            || tab.halfNoteStyle < 0 || tab.halfNoteStyle > 2 || tab.repeatSymbols < 0 || tab.repeatSymbols > 3
+            || (tab.fretPreset != old.fretPreset && tab.fretPreset >= fretFonts.size())
+            || (tab.durationFont != old.durationFont && std::find(durationFonts.begin(), durationFonts.end(), tab.durationFont) == durationFonts.end())
+            || !inRange(tab.fretFontSize, old.fretFontSize, 3., 48.) || !inRange(tab.fretOffset, old.fretOffset, -8., 8.)
+            || !inRange(tab.durationFontSize, old.durationFontSize, 3., 48.) || !inRange(tab.durationOffset, old.durationOffset, -8., 8.)
+            || ((tab.stemsThrough != old.stemsThrough || tab.halfNoteStyle != old.halfNoteStyle)
+                && tab.stemsThrough && tab.halfNoteStyle == static_cast<int>(TablatureMinimStyle::SHORTER))) {
+            return false;
+        }
+        type.setGenKeysig(false);
+        if (tab.noteValues != old.noteValues) {
+            type.setGenDurations(tab.noteValues == TabNoteValues::Symbols);
+            type.setStemless(tab.noteValues != TabNoteValues::Stems);
+        }
+        type.setMinimStyle(static_cast<TablatureMinimStyle>(tab.halfNoteStyle));
+        type.setSymbolRepeat(static_cast<TablatureSymbolRepeat>(tab.repeatSymbols));
+        type.setLinesThrough(tab.linesThrough);
+        type.setUpsideDown(tab.upsideDown);
+        type.setShowRests(tab.showRests);
+        type.setShowTabFingering(tab.showFingerings);
+        type.setShowBackTied(tab.showTiedNotes);
+        type.setStemsDown(tab.stemsDown);
+        type.setStemsThrough(tab.stemsThrough);
+        if (tab.durationFont != old.durationFont) {
+            type.setDurationFontName(tab.durationFont);
+        }
+        if (tab.onLines != old.onLines) {
+            type.setOnLines(tab.onLines);
+        }
+        if (tab.useNumbers != old.useNumbers) {
+            type.setUseNumbers(tab.useNumbers);
+        }
+        if (tab.durationFont != old.durationFont || tab.durationFontSize != old.durationFontSize) {
+            type.setDurationFontSize(tab.durationFontSize);
+        }
+        type.setDurationFontUserY(tab.durationOffset);
+        if (tab.fretTextStyle != old.fretTextStyle) {
+            type.setFretUseTextStyle(tab.fretTextStyle);
+            if (tab.fretTextStyle) {
+                type.setFretTextStyle(type.fretTextStyle());
+            }
+        }
+        if (!tab.fretTextStyle) {
+            if (tab.fretTextStyle != old.fretTextStyle || tab.fretPreset != old.fretPreset) {
+                type.setFretPresetIdx(tab.fretPreset);
+            }
+            type.setFretFontSize(tab.fretFontSize);
+            type.setFretFontUserY(tab.fretOffset);
+        }
+    }
+
+    const auto change = [&](Pid pid, const PropertyValue& value) {
+        if (staff->getProperty(pid) != value) {
+            staff->undoChangeProperty(pid, value);
+        }
+    };
     edit("Staff properties", [&] {
-        if (settings.small != previous->small || settings.invisible != previous->invisible || settings.scale != previous->scale
-            || settings.lines != previous->lines || settings.lineDistance != previous->lineDistance) {
-            StaffType type = *staff->staffType(Fraction(0, 1));
-            type.setSmall(settings.small);
-            type.setInvisible(settings.invisible);
-            type.setUserMag(settings.scale / 100.);
-            type.setLines(settings.lines);
-            type.setLineDistance(Spatium(settings.lineDistance));
+        if (type != *oldType) {
             m_score->undo(new ChangeStaffType(staff, type));
         }
-        if (settings.extraDistance != previous->extraDistance) {
-            staff->undoChangeProperty(Pid::STAFF_USERDIST, Spatium(settings.extraDistance));
-        }
+        change(Pid::STAFF_USERDIST, Spatium(settings.extraDistance));
         if (settings.spanBarlines != previous->spanBarlines) {
-            staff->undoChangeProperty(Pid::STAFF_BARLINE_SPAN, int(settings.spanBarlines));
+            change(Pid::STAFF_BARLINE_SPAN, int(settings.spanBarlines));
         }
+        change(Pid::STAFF_BARLINE_SPAN_FROM, settings.barlineFrom);
+        change(Pid::STAFF_BARLINE_SPAN_TO, settings.barlineTo);
+        change(Pid::STAFF_HIDE_SYSTEM_BARLINE, settings.hideInitialBarline);
+        change(Pid::STAFF_CUTAWAY, settings.cutaway);
+        change(Pid::STAFF_MERGE_MATCHING_RESTS, static_cast<int>(settings.mergeRests));
+        change(Pid::STAFF_REFLECT_TRANSPOSITION, settings.reflectTransposition);
     });
     return true;
 }

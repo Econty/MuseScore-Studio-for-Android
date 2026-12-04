@@ -32,12 +32,14 @@ private:
     void readElementProperties(const ScoreSession& score);
     void showDrumPage(DrumPage page);
     void changeDrumField(int field, int sign);
+    void changeTablatureField(int field, int sign);
 
     LayoutDialogKind m_kind;
     PageSettings m_page;
     StyleSettings m_style;
     std::optional<TextStyleSettings> m_textStyle;
     MeasureSettings m_measure;
+    size_t m_measureStaff = 0;
     StaffSettings m_staff;
     CapoSettings m_capo;
     std::array<int, 7> m_harp;

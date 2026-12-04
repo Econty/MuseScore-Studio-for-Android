@@ -26,6 +26,59 @@ enum DrumField {
     ShowUnassigned = DRUM_INSTRUMENTS, Assigned, DrumName, DrumShortcut, DrumLine, DrumVoice, DrumStem, DrumHead, DrumColumns,
     DrumSearch, DrumChoiceSearch, DrumCustomHeads, VariantPitch, VariantArticulation, VariantTremolo, RemoveVariant
 };
+enum MeasureField {
+    AdjacentMeasure, MeasureLength, MeasureOffset, MeasureStretch, MeasureRepeatCount, MeasureNumbering, MeasureIrregular, MeasureBreak,
+    MeasureStaff, MeasureStaffVisible, MeasureStaffStemless, MeasureStaffHideEmpty
+};
+enum StaffField {
+    StaffScale, StaffDistance, StaffLines, StaffLineSpacing, StaffSmall, StaffInvisible, StaffSpan, StaffBarlineFrom, StaffBarlineTo,
+    StaffName, StaffColor, StaffClef, StaffTime, StaffKey, StaffBarlines, StaffLedgerLines, StaffStemless, StaffSystemBarline,
+    StaffCutaway, StaffMergeRests, StaffReflectTransposition, StaffHeadScheme, TabDurationMode, TabNumbers, TabOnLines,
+    TabThroughLines, TabReverse, TabRests, TabFingerings, TabTied, TabStemsDown, TabStemsThrough, TabMinim, TabRepeat,
+    TabDurationFont, TabDurationSize, TabDurationOffset, TabFretStyle, TabFretPreset, TabFretSize, TabFretOffset
+};
+constexpr const char16_t* settingOverrides[] { u"Auto", u"On", u"Off" };
+constexpr const char16_t* tabDurationModes[] { u"None", u"Symbols", u"Stems" };
+constexpr const char16_t* tabMinimStyles[] { u"None", u"Short stem", u"Slashed stem" };
+constexpr const char16_t* tabRepeatModes[] { u"Never", u"New system", u"New measure", u"Always" };
+
+constexpr struct StaffToggle {
+    StaffField field;
+    const char16_t* label;
+    bool StaffSettings::* member;
+    int tab;
+    bool standardOnly = false;
+} staffToggles[] {
+    { StaffSmall, u"Small staff", &StaffSettings::small, 0 },
+    { StaffInvisible, u"Hide staff lines", &StaffSettings::invisible, 0 },
+    { StaffClef, u"Show clef", &StaffSettings::showClef, 1 },
+    { StaffTime, u"Show time signature", &StaffSettings::showTime, 1 },
+    { StaffKey, u"Show key signature", &StaffSettings::showKey, 1, true },
+    { StaffBarlines, u"Show barlines", &StaffSettings::showBarlines, 1 },
+    { StaffLedgerLines, u"Show ledger lines", &StaffSettings::showLedgerLines, 1, true },
+    { StaffStemless, u"Stemless", &StaffSettings::stemless, 1, true },
+    { StaffSpan, u"Extend barlines to next staff", &StaffSettings::spanBarlines, 1 },
+    { StaffSystemBarline, u"Hide initial system barline", &StaffSettings::hideInitialBarline, 1 },
+    { StaffCutaway, u"Hide empty measures", &StaffSettings::cutaway, 1 },
+    { StaffReflectTransposition, u"Reflect transposition in linked tab", &StaffSettings::reflectTransposition, 1 }
+};
+constexpr struct TablatureToggle {
+    StaffField field;
+    const char16_t* label;
+    bool TablatureSettings::* member;
+    bool stemsOnly = false;
+} tabToggles[] {
+    { TabNumbers, u"Use numbers for frets", &TablatureSettings::useNumbers },
+    { TabOnLines, u"Place frets on lines", &TablatureSettings::onLines },
+    { TabThroughLines, u"Draw lines through frets", &TablatureSettings::linesThrough },
+    { TabReverse, u"Reverse string order", &TablatureSettings::upsideDown },
+    { TabRests, u"Show rests", &TablatureSettings::showRests },
+    { TabFingerings, u"Show fingerings", &TablatureSettings::showFingerings },
+    { TabTied, u"Show tied fret marks", &TablatureSettings::showTiedNotes },
+    { TabStemsDown, u"Stems below staff", &TablatureSettings::stemsDown, true },
+    { TabStemsThrough, u"Stems through staff", &TablatureSettings::stemsThrough, true },
+    { TabFretStyle, u"Use score text style for frets", &TablatureSettings::fretTextStyle },
+};
 constexpr int addVariant = -1;
 constexpr size_t textStyleSearch = static_cast<size_t>(TextStyleField::Count);
 
@@ -245,6 +298,20 @@ void LayoutDialog::readElementProperties(const ScoreSession& score)
 
 String LayoutDialog::textLabel(size_t field) const
 {
+    if (m_kind == LayoutDialogKind::Measure) {
+        switch (field) {
+        case MeasureLength: return u"Actual duration (e.g. 3/4)";
+        case MeasureOffset: return u"Measure number offset";
+        default: return {};
+        }
+    }
+    if (m_kind == LayoutDialogKind::Staff) {
+        switch (field) {
+        case StaffName: return u"Staff type name";
+        case StaffColor: return u"Staff line color (hex)";
+        default: return {};
+        }
+    }
     if (m_kind == LayoutDialogKind::Elements && field < m_itemProperties.size() && m_itemProperties[field].supported) {
         const auto& spec = itemPropertySpec(static_cast<ItemProperty>(field));
         return spec.control == ItemPropertyControl::Text ? String(spec.label) : String();
@@ -282,6 +349,13 @@ String LayoutDialog::textLabel(size_t field) const
 
 String LayoutDialog::textValue(size_t field) const
 {
+    if (m_kind == LayoutDialogKind::Measure) {
+        return field == MeasureLength ? String(u"%1/%2").arg(m_measure.actualNumerator, m_measure.actualDenominator)
+                                      : String::number(m_measure.numberOffset);
+    }
+    if (m_kind == LayoutDialogKind::Staff) {
+        return field == StaffName ? m_staff.typeName : m_staff.lineColor;
+    }
     if (m_kind == LayoutDialogKind::Elements) {
         const auto& item = m_itemProperties[field];
         return item.mixed ? String() : item.text;
@@ -310,6 +384,50 @@ bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession&
 {
     if (textLabel(field).empty()) {
         return false;
+    }
+    if (m_kind == LayoutDialogKind::Measure) {
+        const auto text = value.trimmed();
+        bool ok = false;
+        if (field == MeasureLength) {
+            const auto parts = text.split(u'/');
+            if (parts.size() != 2) {
+                return false;
+            }
+            bool denominatorOk = false;
+            const int numerator = parts[0].trimmed().toInt(&ok);
+            const int denominator = parts[1].trimmed().toInt(&denominatorOk);
+            if (!ok || !denominatorOk || !validMeasureLength(numerator, denominator)) {
+                return false;
+            }
+            m_measure.actualNumerator = numerator;
+            m_measure.actualDenominator = denominator;
+        } else {
+            const int number = text.toInt(&ok);
+            if (!ok || number < -9999 || number > 9999) {
+                return false;
+            }
+            m_measure.numberOffset = number;
+        }
+        return true;
+    }
+    if (m_kind == LayoutDialogKind::Staff) {
+        auto text = value.trimmed();
+        if (field == StaffName) {
+            if (text.size() > 160) {
+                return false;
+            }
+            m_staff.typeName = text;
+        } else {
+            if (!text.empty() && text[0] != u'#') {
+                text.prepend(u'#');
+            }
+            const auto color = Color::fromString(text);
+            if (!color.isValid()) {
+                return false;
+            }
+            m_staff.lineColor = String::fromStdString(color.toString());
+        }
+        return true;
     }
     if (m_kind == LayoutDialogKind::Elements) {
         if (!score.changeItemPropertyText(static_cast<ItemProperty>(field), value)) {
@@ -536,6 +654,49 @@ void LayoutDialog::changeDrumField(int field, int sign)
     }
 }
 
+void LayoutDialog::changeTablatureField(int field, int sign)
+{
+    auto& tab = *m_staff.tablature;
+    const auto toggle = std::find_if(std::begin(tabToggles), std::end(tabToggles), [field](const auto& item) { return item.field == field; });
+    if (toggle != std::end(tabToggles)) {
+        tab.*(toggle->member) = !(tab.*(toggle->member));
+        if (field == TabStemsThrough && tab.stemsThrough && tab.halfNoteStyle == 1) {
+            tab.halfNoteStyle = 2;
+        }
+        return;
+    }
+    switch (field) {
+    case TabDurationMode: tab.noteValues = static_cast<TabNoteValues>((int(tab.noteValues) + 1) % 3); break;
+    case TabMinim:
+        tab.halfNoteStyle = (tab.halfNoteStyle + 1) % 3;
+        if (tab.stemsThrough && tab.halfNoteStyle == 1) {
+            tab.halfNoteStyle = 2;
+        }
+        break;
+    case TabRepeat: tab.repeatSymbols = (tab.repeatSymbols + 1) % 4; break;
+    case TabDurationFont: {
+        const auto fonts = tablatureFontNames(true);
+        if (!fonts.empty()) {
+            const auto it = std::find(fonts.begin(), fonts.end(), tab.durationFont);
+            tab.durationFont = it == fonts.end() ? fonts.front() : fonts[(it - fonts.begin() + 1) % fonts.size()];
+        }
+        break;
+    }
+    case TabFretPreset: {
+        const auto fonts = tablatureFontNames(false);
+        if (!fonts.empty()) {
+            tab.fretPreset = (tab.fretPreset + 1) % fonts.size();
+        }
+        break;
+    }
+    case TabDurationSize: tab.durationFontSize = std::clamp(tab.durationFontSize + .5 * sign, 3., 48.); break;
+    case TabDurationOffset: tab.durationOffset = std::clamp(tab.durationOffset + .25 * sign, -8., 8.); break;
+    case TabFretSize: tab.fretFontSize = std::clamp(tab.fretFontSize + .5 * sign, 3., 48.); break;
+    case TabFretOffset: tab.fretOffset = std::clamp(tab.fretOffset + .25 * sign, -8., 8.); break;
+    default: break;
+    }
+}
+
 RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                           double offset, const ScoreSession& score)
 {
@@ -544,6 +705,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     const std::array<const char16_t*, 4> drumTabs { u"Sounds", u"Sound", u"Variants", u"Kit" };
     const std::array<const char16_t*, 4> textTabs { u"Styles", u"Font", u"Placement", u"Frame" };
     const std::array<const char16_t*, 2> capoTabs { u"General", u"Strings" };
+    const std::array<const char16_t*, 2> measureTabs { u"Measure", u"Staves" };
+    const std::array<const char16_t*, 4> staffTabs { u"Staff", u"Notation", u"Tablature", u"Tab fonts" };
     const std::array<const char16_t*, 4> propertyTabs { u"General", u"Notation", u"Text", u"Playback" };
     std::array<bool, propertyTabs.size()> propertyTabsEnabled {};
     const std::span<const char16_t* const> tabs = m_kind == LayoutDialogKind::Page ? std::span<const char16_t* const>(pageTabs)
@@ -552,6 +715,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                                                 ? std::span<const char16_t* const>(drumTabs)
                                                 : m_kind == LayoutDialogKind::TextStyles && m_textStyle ? std::span<const char16_t* const>(textTabs)
                                                 : m_kind == LayoutDialogKind::Capo ? std::span<const char16_t* const>(capoTabs)
+                                                : m_kind == LayoutDialogKind::Measure ? std::span<const char16_t* const>(measureTabs)
+                                                : m_kind == LayoutDialogKind::Staff ? std::span<const char16_t* const>(staffTabs).first(m_staff.tablature ? 4 : 2)
                                                 : m_kind == LayoutDialogKind::Elements && !m_itemChoice ? std::span<const char16_t* const>(propertyTabs)
                                                 : std::span<const char16_t* const>();
     std::vector<Row> rows;
@@ -592,12 +757,31 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         break;
     }
     case LayoutDialogKind::Measure:
-        rows.push_back({ u"Layout stretch", number(m_measure.stretch), Action::LayoutAdjust, 1, Control::Step });
-        rows.push_back({ u"Measure number", measureNumbers[static_cast<size_t>(m_measure.numbering)], Action::LayoutPick, 0 });
-        toggleRow(rows, u"Exclude from numbering", m_measure.excludeFromNumbering, Action::LayoutPick, 1);
-        toggleRow(rows, u"Break multi-measure rest", m_measure.breakMultiRest, Action::LayoutPick, 2);
-        if (m_measure.repeatEnd) {
-            rows.push_back({ u"Repeat count", String::number(m_measure.repeatCount), Action::LayoutAdjust, 2, Control::Step });
+        if (m_tab == 0) {
+            rows.push_back({ u"Adjacent measure", String::number(m_measure.number), Action::LayoutAdjust, AdjacentMeasure + 1, Control::Step,
+                             m_measure.hasPrevious || m_measure.hasNext });
+            rows.push_back({ u"Nominal time signature", String(u"%1/%2").arg(m_measure.nominalNumerator, m_measure.nominalDenominator),
+                             Action::BlockInput, 0, Control::Pick, false });
+            rows.push_back({ u"Actual duration", textValue(MeasureLength), Action::LayoutText, MeasureLength });
+            rows.push_back({ u"Measure number offset", textValue(MeasureOffset), Action::LayoutText, MeasureOffset });
+            rows.push_back({ u"Layout stretch", number(m_measure.stretch), Action::LayoutAdjust, MeasureStretch + 1, Control::Step });
+            rows.push_back({ u"Measure number", measureNumbers[static_cast<size_t>(m_measure.numbering)], Action::LayoutPick, MeasureNumbering });
+            toggleRow(rows, u"Exclude from numbering", m_measure.excludeFromNumbering, Action::LayoutPick, MeasureIrregular);
+            toggleRow(rows, u"Break multi-measure rest", m_measure.breakMultiRest, Action::LayoutPick, MeasureBreak);
+            if (m_measure.repeatEnd) {
+                rows.push_back({ u"Repeat count", String::number(m_measure.repeatCount), Action::LayoutAdjust, MeasureRepeatCount + 1,
+                                 Control::Step });
+            }
+        } else if (m_measureStaff < m_measure.staves.size()) {
+            const auto& staff = m_measure.staves[m_measureStaff];
+            const auto visibleCount = std::count_if(m_measure.staves.begin(), m_measure.staves.end(), [](const auto& item) { return item.visible; });
+            rows.push_back({ u"Staff", String(u"%1 / %2").arg(m_measureStaff + 1, m_measure.staves.size()), Action::LayoutAdjust,
+                             MeasureStaff + 1, Control::Step, m_measure.staves.size() > 1 });
+            rows.push_back({ u"Visible in this measure", onOff(staff.visible), Action::LayoutPick, MeasureStaffVisible, Control::Toggle,
+                             !staff.visible || visibleCount > 1 });
+            toggleRow(rows, u"Stemless in this measure", staff.stemless, Action::LayoutPick, MeasureStaffStemless);
+            rows.push_back({ u"Hide staff if empty", settingOverrides[static_cast<size_t>(staff.hideWhenEmpty)], Action::LayoutPick,
+                             MeasureStaffHideEmpty });
         }
         break;
     case LayoutDialogKind::Elements: {
@@ -683,13 +867,59 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         toggleRow(rows, u"Allow double sharps / flats", m_transpose.doubleAccidentals, Action::LayoutPick, 4);
         break;
     case LayoutDialogKind::Staff:
-        rows.push_back({ u"Scale (%)", number(m_staff.scale), Action::LayoutAdjust, 1, Control::Step });
-        rows.push_back({ u"Extra distance (sp)", number(m_staff.extraDistance), Action::LayoutAdjust, 2, Control::Step });
-        rows.push_back({ u"Staff lines", String::number(m_staff.lines), Action::LayoutAdjust, 3, Control::Step });
-        rows.push_back({ u"Line spacing (sp)", number(m_staff.lineDistance), Action::LayoutAdjust, 4, Control::Step });
-        toggleRow(rows, u"Small staff", m_staff.small, Action::LayoutPick, 0);
-        toggleRow(rows, u"Hide staff lines", m_staff.invisible, Action::LayoutPick, 1);
-        toggleRow(rows, u"Extend barlines to next staff", m_staff.spanBarlines, Action::LayoutPick, 2);
+        for (const auto& field : staffToggles) {
+            if (field.tab == m_tab && (!field.standardOnly || !m_staff.tablature)) {
+                toggleRow(rows, field.label, m_staff.*(field.member), Action::LayoutPick, field.field);
+            }
+        }
+        if (m_tab == 0) {
+            rows.push_back({ u"Staff type name", m_staff.typeName.empty() ? String(u"Edit…") : m_staff.typeName, Action::LayoutText, StaffName });
+            rows.push_back({ u"Staff line color", m_staff.lineColor, Action::LayoutText, StaffColor });
+            rows.push_back({ u"Scale (%)", number(m_staff.scale), Action::LayoutAdjust, StaffScale + 1, Control::Step });
+            rows.push_back({ u"Extra distance (sp)", number(m_staff.extraDistance), Action::LayoutAdjust, StaffDistance + 1, Control::Step });
+            rows.push_back({ u"Staff lines", String::number(m_staff.lines), Action::LayoutAdjust, StaffLines + 1, Control::Step });
+            rows.push_back({ u"Line spacing (sp)", number(m_staff.lineDistance), Action::LayoutAdjust, StaffLineSpacing + 1, Control::Step });
+        } else if (m_tab == 1) {
+            rows.push_back({ u"Barline start (half spaces)", String::number(m_staff.barlineFrom), Action::LayoutAdjust,
+                             StaffBarlineFrom + 1, Control::Step });
+            rows.push_back({ u"Barline end (half spaces)", String::number(m_staff.barlineTo), Action::LayoutAdjust,
+                             StaffBarlineTo + 1, Control::Step });
+            rows.push_back({ u"Merge matching rests", settingOverrides[static_cast<size_t>(m_staff.mergeRests)], Action::LayoutPick, StaffMergeRests });
+            if (m_staff.noteHeadScheme) {
+                rows.push_back({ u"Notehead system", TConv::translatedUserName(static_cast<mu::engraving::NoteHeadScheme>(*m_staff.noteHeadScheme)),
+                                 Action::LayoutPick, StaffHeadScheme });
+            }
+        } else if (m_staff.tablature) {
+            const auto& tab = *m_staff.tablature;
+            if (m_tab == 2) {
+                rows.push_back({ u"Note values", tabDurationModes[static_cast<size_t>(tab.noteValues)], Action::LayoutPick, TabDurationMode });
+                for (const auto& field : tabToggles) {
+                    if (field.field != TabFretStyle && (!field.stemsOnly || tab.noteValues == TabNoteValues::Stems)) {
+                        toggleRow(rows, field.label, tab.*(field.member), Action::LayoutPick, field.field);
+                    }
+                }
+                if (tab.noteValues == TabNoteValues::Stems) {
+                    rows.push_back({ u"Half notes", tabMinimStyles[static_cast<size_t>(tab.halfNoteStyle)], Action::LayoutPick, TabMinim });
+                } else if (tab.noteValues == TabNoteValues::Symbols) {
+                    rows.push_back({ u"Repeat duration symbols", tabRepeatModes[static_cast<size_t>(tab.repeatSymbols)], Action::LayoutPick,
+                                     TabRepeat });
+                }
+            } else {
+                const auto fonts = tablatureFontNames(false);
+                toggleRow(rows, u"Use score text style for frets", tab.fretTextStyle, Action::LayoutPick, TabFretStyle);
+                if (!tab.fretTextStyle && !fonts.empty()) {
+                    rows.push_back({ u"Fret font", fonts[std::min(tab.fretPreset, fonts.size() - 1)], Action::LayoutPick, TabFretPreset });
+                    rows.push_back({ u"Fret font size (pt)", number(tab.fretFontSize), Action::LayoutAdjust, TabFretSize + 1, Control::Step });
+                    rows.push_back({ u"Fret vertical offset (sp)", number(tab.fretOffset), Action::LayoutAdjust, TabFretOffset + 1, Control::Step });
+                }
+                if (tab.noteValues == TabNoteValues::Symbols) {
+                    rows.push_back({ u"Duration symbol font", tab.durationFont, Action::LayoutPick, TabDurationFont });
+                    rows.push_back({ u"Duration font size (pt)", number(tab.durationFontSize), Action::LayoutAdjust, TabDurationSize + 1, Control::Step });
+                    rows.push_back({ u"Duration vertical offset (sp)", number(tab.durationOffset), Action::LayoutAdjust, TabDurationOffset + 1,
+                                     Control::Step });
+                }
+            }
+        }
         break;
     case LayoutDialogKind::Harp: {
         constexpr const char16_t* pedalNames[] { u"D", u"C", u"B", u"E", u"F", u"G", u"A" };
@@ -1077,18 +1307,37 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         break;
     }
     case LayoutDialogKind::Measure:
-        if (adjust) {
-            if (id == 0) {
-                m_measure.stretch = std::clamp(m_measure.stretch + .1 * sign, 0., 20.);
-            } else {
-                m_measure.repeatCount = std::clamp(m_measure.repeatCount + sign, 2, 99);
+        switch (id) {
+        case AdjacentMeasure:
+            if ((sign < 0 && m_measure.hasPrevious) || (sign > 0 && m_measure.hasNext)) {
+                if (!apply(score)) {
+                    break;
+                }
+                if (auto measure = score.selectAdjacentMeasure(m_measure.startTick, sign)) {
+                    m_measure = std::move(*measure);
+                    m_measureStaff = 0;
+                    m_firstPage = 0;
+                }
             }
-        } else if (id == 0) {
+            break;
+        case MeasureStretch: m_measure.stretch = std::clamp(m_measure.stretch + .1 * sign, 0., 20.); break;
+        case MeasureRepeatCount: m_measure.repeatCount = std::clamp(m_measure.repeatCount + sign, 2, 99); break;
+        case MeasureNumbering:
             m_measure.numbering = static_cast<MeasureNumber>((static_cast<int>(m_measure.numbering) + 1) % 3);
-        } else if (id == 1) {
-            m_measure.excludeFromNumbering = !m_measure.excludeFromNumbering;
-        } else {
-            m_measure.breakMultiRest = !m_measure.breakMultiRest;
+            break;
+        case MeasureIrregular: m_measure.excludeFromNumbering = !m_measure.excludeFromNumbering; break;
+        case MeasureBreak: m_measure.breakMultiRest = !m_measure.breakMultiRest; break;
+        case MeasureStaff:
+            m_measureStaff = static_cast<size_t>(std::clamp(static_cast<int>(m_measureStaff) + sign, 0, int(m_measure.staves.size()) - 1));
+            break;
+        case MeasureStaffVisible: m_measure.staves[m_measureStaff].visible = !m_measure.staves[m_measureStaff].visible; break;
+        case MeasureStaffStemless: m_measure.staves[m_measureStaff].stemless = !m_measure.staves[m_measureStaff].stemless; break;
+        case MeasureStaffHideEmpty: {
+            auto& mode = m_measure.staves[m_measureStaff].hideWhenEmpty;
+            mode = static_cast<SettingOverride>((static_cast<int>(mode) + 1) % 3);
+            break;
+        }
+        default: break;
         }
         break;
     case LayoutDialogKind::Elements: {
@@ -1145,25 +1394,33 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
             m_transpose.doubleAccidentals = !m_transpose.doubleAccidentals;
         }
         break;
-    case LayoutDialogKind::Staff:
-        if (adjust) {
-            if (id == 0) {
-                m_staff.scale = std::clamp(m_staff.scale + 5 * sign, 25., 250.);
-            } else if (id == 1) {
-                m_staff.extraDistance = std::clamp(m_staff.extraDistance + .5 * sign, 0., 30.);
-            } else if (id == 2) {
-                m_staff.lines = std::clamp(m_staff.lines + sign, 1, 12);
-            } else {
-                m_staff.lineDistance = std::clamp(m_staff.lineDistance + .1 * sign, .25, 4.);
+    case LayoutDialogKind::Staff: {
+        const auto toggle = std::find_if(std::begin(staffToggles), std::end(staffToggles), [id](const auto& field) { return field.field == id; });
+        if (toggle != std::end(staffToggles)) {
+            m_staff.*(toggle->member) = !(m_staff.*(toggle->member));
+            break;
+        }
+        switch (id) {
+        case StaffScale: m_staff.scale = std::clamp(m_staff.scale + 5 * sign, 25., 250.); break;
+        case StaffDistance: m_staff.extraDistance = std::clamp(m_staff.extraDistance + .5 * sign, 0., 30.); break;
+        case StaffLines: m_staff.lines = std::clamp(m_staff.lines + sign, 1, 12); break;
+        case StaffLineSpacing: m_staff.lineDistance = std::clamp(m_staff.lineDistance + .1 * sign, .25, 4.); break;
+        case StaffBarlineFrom: m_staff.barlineFrom = std::clamp(m_staff.barlineFrom + sign, -32, 32); break;
+        case StaffBarlineTo: m_staff.barlineTo = std::clamp(m_staff.barlineTo + sign, -32, 32); break;
+        case StaffMergeRests: m_staff.mergeRests = static_cast<SettingOverride>((int(m_staff.mergeRests) + 1) % 3); break;
+        case StaffHeadScheme:
+            if (m_staff.noteHeadScheme && ++*m_staff.noteHeadScheme >= static_cast<int>(mu::engraving::NoteHeadScheme::HEAD_SCHEMES)) {
+                m_staff.noteHeadScheme = -1;
             }
-        } else if (id == 0) {
-            m_staff.small = !m_staff.small;
-        } else if (id == 1) {
-            m_staff.invisible = !m_staff.invisible;
-        } else {
-            m_staff.spanBarlines = !m_staff.spanBarlines;
+            break;
+        default:
+            if (m_staff.tablature) {
+                changeTablatureField(id, sign);
+            }
+            break;
         }
         break;
+    }
     case LayoutDialogKind::Capo:
         if (adjust) {
             m_capo.fret = std::clamp(m_capo.fret + sign, 0, 24);
@@ -1238,10 +1495,20 @@ bool LayoutDialog::apply(ScoreSession& score)
         }
         m_error = u"Check spacing and font sizes";
         return false;
-    case LayoutDialogKind::Measure: return score.applyMeasureSettings(m_measure);
+    case LayoutDialogKind::Measure:
+        if (score.applyMeasureSettings(m_measure)) {
+            return true;
+        }
+        m_error = u"Check the duration and staff visibility";
+        return false;
     case LayoutDialogKind::Elements: return true;
     case LayoutDialogKind::Systems: return score.setMeasuresPerSystem(m_measuresPerSystem);
-    case LayoutDialogKind::Staff: return score.applyStaffSettings(m_staff);
+    case LayoutDialogKind::Staff:
+        if (score.applyStaffSettings(m_staff)) {
+            return true;
+        }
+        m_error = u"Check the staff settings";
+        return false;
     case LayoutDialogKind::Capo: return score.applyCapoSettings(m_capo);
     case LayoutDialogKind::Harp: return score.applyHarpPedals(m_harp);
     case LayoutDialogKind::Strings: return score.applyStringTuningSettings(m_strings);

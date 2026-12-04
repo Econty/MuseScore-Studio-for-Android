@@ -17,6 +17,7 @@
 #include "engraving/dom/note.h"
 #include "engraving/dom/score.h"
 #include "engraving/dom/segment.h"
+#include "engraving/dom/stafftype.h"
 #include "engraving/infrastructure/mscreader.h"
 
 #include "score_session.h"
@@ -439,6 +440,170 @@ static bool testLayoutEditing()
         return false;
     }
     std::cout << "Verified page format, styles, score layout, staff and measure properties, element offsets and transposition\n";
+    return true;
+}
+
+static bool testMeasureAndStaffProperties()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto select = [](ScoreSession& score, size_t index = 0) {
+        return score.selectTimelineRange({ index, 0 }, { index, 0 });
+    };
+
+    ScoreSession piano;
+    if (!piano.newScore(ScoreTemplate::Piano) || !piano.createParts() || !select(piano, 1) || !piano.measureSettings()) {
+        return false;
+    }
+    const auto original = *piano.measureSettings();
+    if (original.staves.size() != 2 || !original.hasPrevious || !original.hasNext) {
+        return false;
+    }
+    auto pickup = original;
+    pickup.actualNumerator = 3;
+    pickup.actualDenominator = 8;
+    pickup.numberOffset = 2;
+    pickup.staves[0].stemless = true;
+    pickup.staves[0].hideWhenEmpty = SettingOverride::Off;
+    pickup.staves[1].visible = false;
+    auto invalid = pickup;
+    invalid.actualDenominator = 6;
+    if (piano.applyMeasureSettings(invalid)) {
+        return false;
+    }
+    invalid = pickup;
+    invalid.staves[0].visible = false;
+    if (piano.applyMeasureSettings(invalid) || !piano.applyMeasureSettings(pickup) || !select(piano, 1)) {
+        std::cerr << "Measure duration or staff flags failed validation or apply\n";
+        return false;
+    }
+    const auto edited = *piano.measureSettings();
+    const auto next = piano.selectAdjacentMeasure(edited.startTick, 1);
+    const auto back = next ? piano.selectAdjacentMeasure(next->startTick, -1) : std::nullopt;
+    if (edited.actualNumerator != 3 || edited.actualDenominator != 8 || edited.nominalNumerator != original.nominalNumerator
+        || edited.nominalDenominator != original.nominalDenominator || edited.numberOffset != 2 || edited.staves != pickup.staves
+        || !next || next->actualDenominator != original.actualDenominator || back != edited) {
+        std::cerr << "Actual duration, nominal meter, numbering, staves or measure navigation failed\n";
+        return false;
+    }
+    piano.undoRedo(true);
+    if (!select(piano, 1) || piano.measureSettings() != original) {
+        std::cerr << "Measure duration and staff flags did not undo together\n";
+        return false;
+    }
+    piano.undoRedo(false);
+    if (!piano.switchPart(0) || !select(piano) || !piano.measureSettings()) {
+        std::cerr << "Could not navigate to the physical measure in the linked part\n";
+        return false;
+    }
+    const auto linkedMeasure = piano.selectAdjacentMeasure(piano.measureSettings()->startTick, 1);
+    if (!linkedMeasure || linkedMeasure->actualDenominator != 8 || !piano.switchPart(std::nullopt)) {
+        std::cerr << "Actual duration did not reach the linked part\n";
+        if (linkedMeasure) {
+            std::cerr << "Linked measure " << linkedMeasure->number << ": "
+                      << linkedMeasure->actualNumerator << '/' << linkedMeasure->actualDenominator << '\n';
+        }
+        return false;
+    }
+    ScoreSession reopened;
+    if (!reopened.openScore("measure.mscz", piano.saveScore()) || !select(reopened, 1) || reopened.measureSettings() != edited) {
+        std::cerr << "Measure properties did not round-trip in MSCZ\n";
+        return false;
+    }
+
+    ScoreSession staffScore;
+    if (!staffScore.newScore(ScoreTemplate::TrebleClef) || !select(staffScore) || !staffScore.staffSettings()) {
+        return false;
+    }
+    const auto baseStaff = *staffScore.staffSettings();
+    auto staff = baseStaff;
+    staff.typeName = u"Контрольный стан";
+    staff.lineColor = u"#356A89";
+    staff.showClef = false;
+    staff.showTime = false;
+    staff.showLedgerLines = false;
+    staff.stemless = true;
+    staff.cutaway = true;
+    staff.hideInitialBarline = true;
+    staff.mergeRests = SettingOverride::On;
+    staff.noteHeadScheme = static_cast<int>(NoteHeadScheme::HEAD_PITCHNAME);
+    if (!staffScore.applyStaffSettings(staff) || staffScore.staffSettings() != staff) {
+        std::cerr << "Staff type and notation options failed to apply\n";
+        return false;
+    }
+    auto local = *staffScore.measureSettings();
+    local.staves[0].stemless = true;
+    if (!staffScore.applyMeasureSettings(local)) {
+        return false;
+    }
+    staffScore.undoRedo(true);
+    if (!select(staffScore) || staffScore.measureSettings()->staves[0].stemless || !staffScore.measureSettings()->staves[0].visible) {
+        std::cerr << "Undo confused inherited staff appearance with local measure flags\n";
+        return false;
+    }
+    staffScore.undoRedo(true);
+    if (!select(staffScore) || staffScore.staffSettings() != baseStaff) {
+        return false;
+    }
+    staffScore.undoRedo(false);
+    if (!reopened.openScore("staff.mscz", staffScore.saveScore()) || !select(reopened) || reopened.staffSettings() != staff) {
+        std::cerr << "Staff style or display flags did not round-trip in MSCZ\n";
+        return false;
+    }
+
+    const ByteArray tabScore(R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.60">
+  <Score>
+    <Part>
+      <Staff><StaffType group="tablature"><name>tab6StrSimple</name><lines>6</lines><stemless>1</stemless></StaffType></Staff>
+      <trackName>Classical Guitar</trackName>
+      <Instrument id="classical-guitar">
+        <trackName>Classical Guitar</trackName>
+        <StringData><frets>19</frets><string>40</string><string>45</string><string>50</string><string>55</string><string>59</string><string>64</string></StringData>
+        <Channel><program value="24"/></Channel>
+      </Instrument>
+    </Part>
+    <Staff id="1"><Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure></Staff>
+  </Score>
+</museScore>)xml");
+    ScoreSession guitar;
+    if (!guitar.openScore("tab.mscx", tabScore) || !select(guitar) || !guitar.staffSettings() || !guitar.staffSettings()->tablature) {
+        std::cerr << "Could not open the tablature settings fixture\n";
+        return false;
+    }
+    const auto originalTab = *guitar.staffSettings()->tablature;
+    auto tabStaff = *guitar.staffSettings();
+    auto& tab = *tabStaff.tablature;
+    tab.noteValues = TabNoteValues::Symbols;
+    tab.repeatSymbols = static_cast<int>(TablatureSymbolRepeat::MEASURE);
+    tab.useNumbers = false;
+    tab.onLines = false;
+    tab.upsideDown = true;
+    tab.showRests = true;
+    tab.showFingerings = true;
+    tab.fretTextStyle = false;
+    const auto fretFonts = tablatureFontNames(false);
+    const auto durationFonts = tablatureFontNames(true);
+    if (fretFonts.size() < 2 || durationFonts.size() < 2) {
+        return false;
+    }
+    tab.fretPreset = 1;
+    tab.fretFontSize = 12.;
+    tab.fretOffset = .5;
+    tab.durationFont = durationFonts[1];
+    tab.durationFontSize = 17.;
+    tab.durationOffset = -.25;
+    if (!guitar.applyStaffSettings(tabStaff) || guitar.staffSettings()->tablature != tab
+        || !reopened.openScore("tab-edited.mscz", guitar.saveScore()) || !select(reopened)
+        || reopened.staffSettings()->tablature != tab) {
+        std::cerr << "Tablature notation or fonts failed to apply or survive MSCZ\n";
+        return false;
+    }
+    guitar.undoRedo(true);
+    if (!select(guitar) || guitar.staffSettings()->tablature != originalTab) {
+        return false;
+    }
+    std::cout << "Verified measure duration, numbering, local staff flags, linked parts, staff appearance and tablature fonts\n";
     return true;
 }
 
@@ -1170,7 +1335,8 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup() || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
+    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testClipboardAndColorNotes() || !testScoreSetup()
+        || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector()) {
         return 1;

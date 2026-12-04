@@ -57,7 +57,17 @@ enum class LayoutCommand {
 };
 
 enum class MeasureNumber { Auto, Show, Hide };
+enum class SettingOverride { Auto, On, Off };
+struct MeasureStaffSettings {
+    bool visible = true;
+    bool stemless = false;
+    SettingOverride hideWhenEmpty = SettingOverride::Auto;
+
+    bool operator==(const MeasureStaffSettings&) const = default;
+};
+
 struct MeasureSettings {
+    int startTick = -1;
     int number = 1;
     double stretch = 1.;
     int repeatCount = 2;
@@ -65,8 +75,41 @@ struct MeasureSettings {
     bool repeatEnd = false;
     bool breakMultiRest = false;
     bool excludeFromNumbering = false;
+    int actualNumerator = 4;
+    int actualDenominator = 4;
+    int nominalNumerator = 4;
+    int nominalDenominator = 4;
+    int numberOffset = 0;
+    bool hasPrevious = false;
+    bool hasNext = false;
+    std::vector<MeasureStaffSettings> staves;
 
     bool operator==(const MeasureSettings&) const = default;
+};
+
+enum class TabNoteValues { None, Symbols, Stems };
+struct TablatureSettings {
+    TabNoteValues noteValues = TabNoteValues::None;
+    int halfNoteStyle = 0;
+    int repeatSymbols = 0;
+    bool useNumbers = true;
+    bool onLines = true;
+    bool linesThrough = false;
+    bool upsideDown = false;
+    bool showRests = true;
+    bool showFingerings = false;
+    bool showTiedNotes = true;
+    bool stemsDown = true;
+    bool stemsThrough = false;
+    bool fretTextStyle = true;
+    size_t fretPreset = 0;
+    double fretFontSize = 10.;
+    double fretOffset = 0.;
+    String durationFont;
+    double durationFontSize = 10.;
+    double durationOffset = 0.;
+
+    bool operator==(const TablatureSettings&) const = default;
 };
 
 struct StaffSettings {
@@ -78,7 +121,28 @@ struct StaffSettings {
     bool spanBarlines = false;
     int lines = 5;
     double lineDistance = 1.;
+    bool showClef = true;
+    bool showTime = true;
+    bool showKey = true;
+    bool showBarlines = true;
+    bool showLedgerLines = true;
+    bool stemless = false;
+    bool hideInitialBarline = false;
+    bool cutaway = false;
+    bool reflectTransposition = true;
+    SettingOverride mergeRests = SettingOverride::Auto;
+    std::optional<int> noteHeadScheme;
+    int barlineFrom = 0;
+    int barlineTo = 0;
+    String typeName;
+    String lineColor;
+    std::optional<TablatureSettings> tablature;
+
+    bool operator==(const StaffSettings&) const = default;
 };
+
+bool validMeasureLength(int numerator, int denominator);
+std::vector<String> tablatureFontNames(bool duration);
 
 struct CapoSettings {
     int fret = 1;
