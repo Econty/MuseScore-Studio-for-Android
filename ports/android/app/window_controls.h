@@ -5,7 +5,6 @@
 #include <span>
 
 #include "editor_controls.h"
-#include "workspace_layout.h"
 
 namespace muse::android {
 inline constexpr int defaultInterfaceScale = 90;
@@ -27,12 +26,7 @@ int interfaceScaleAt(const RectF& track, double x);
 enum class SwipeDirection { Up, Down };
 bool isWindowSwipe(const PointF& delta, SwipeDirection direction, double threshold = 43.);
 
-inline constexpr double panelGripHeight = 16.;
-enum class PanelResize { Left, Right, Top, Corner };
-RectF drawPanelCloseGrip(draw::Painter& painter, const RectF& panel, double displacement = 0.);
-RectF drawPanelResizeGrip(draw::Painter& painter, const RectF& panel, PanelResize edge);
-BottomPanelHeights fitBottomPanels(double workHeight, BottomPanelHeights wanted);
-BottomPanelHeights resizeBottomPanel(double workHeight, BottomPanelHeights current, BottomPanel panel, double height);
+RectF drawResizeCorner(draw::Painter& painter, const RectF& panel, bool dotted = false);
 
 enum class PreferencesTab { Appearance, Windows };
 struct SheetControls {
@@ -53,6 +47,7 @@ struct WindowPanel {
     const char16_t* title;
     Action toggle;
     bool visible;
+    int argument = 0;
 };
 
 RectF drawSheetHandle(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, Action close);

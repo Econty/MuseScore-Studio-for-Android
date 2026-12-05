@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <optional>
+#include <vector>
+
+#include "draw/types/geometry.h"
+#include "panel_placement.h"
+
+namespace muse::android {
+struct PanelFrame {
+    Panel panel;
+    RectF bounds;
+    PointF offset;
+    double scale;
+    double opacity;
+    bool interactive;
+    bool active;
+    bool raised;
+    double blur = 0.;
+};
+
+class PanelDeck
+{
+public:
+    static constexpr double header = 48.;
+    static constexpr double gripHeight = 22.;
+    static constexpr double gripWidth = 96.;
+
+    void restore(const PanelPlacements& layout);
+    const PanelPlacements& layout() const { return m_layout; }
+    void setStage(const RectF& stage);
+    void setReducedMotion(bool reduced) { m_reducedMotion = reduced; }
+    bool reducedMotion() const { return m_reducedMotion; }
+    void setOpen(Panel panel, bool open, double now);
+    bool isOpen(Panel panel) const { return m_layout[panelIndex(panel)].open; }
+    void detach(Panel panel, double now);
+    void swapSideEdges(double now);
+    bool focusNext(bool backwards, double now);
+    bool nudge(const PointF& movement, double now);
+
+    std::vector<PanelFrame> frames(double now) const;
+    std::optional<Panel> hit(const PointF& point) const;
+    RectF grip(Panel panel) const;
+    RectF resizeGrip(Panel panel) const;
+    bool covered(Panel panel) const;
+    bool animating(double now) const;
+
+    enum class Mode { Raise, Body, Move, Resize, Pinch, Held };
+    Mode begin(Panel panel, const PointF& point, bool touch, double now);
+    void beginPinch(const PointF& a, const PointF& b);
+    void update(const PointF& point, double now);
+    void pinch(const PointF& a, const PointF& b);
+    void hold();
+    void finish(const PointF& point, double now, bool cancelled);
+    void cancel();
+    std::optional<Mode> mode() const { return m_input ? std::optional(m_input->mode) : std::nullopt; }
+    bool moved() const { return m_input && m_input->moved; }
+    DockEdge candidate() const { return m_input ? m_input->candidate : DockEdge::None; }
+    std::optional<Panel> active() const { return m_active; }
+    std::optional<Panel> inputPanel() const { return m_input ? std::optional(m_input->panel) : std::nullopt; }
+    void advance(double now);
+
+private:
+    enum class Animation { None, Opening, Closing, Settle, Detach, Surface, Yield };
+    struct Window {
+        RectF bounds;
+        RectF target;
+        RectF origin;
+        Animation animation = Animation::None;
+        double start = 0.;
+        PointF yield;
+        double lastTap = -1000.;
+        PointF tapPoint;
+        bool tapTouch = false;
+    };
+    struct Input {
+        Panel panel;
+        Mode mode;
+        RectF startBounds;
+        PointF start;
+        PointF previousA;
+        PointF previousB;
+        PointF motionA;
+        PointF motionB;
+        double distance = 0.;
+        double startTime;
+        bool touch;
+        bool moved = false;
+        DockEdge candidate = DockEdge::None;
+        DockEdge detachedFrom = DockEdge::None;
+    };
+    static double duration(Animation animation);
+    void raise(Panel panel, double now);
+    void remember(Panel panel);
+    RectF clampRect(const RectF& rect) const;
+    RectF snap(const RectF& rect, DockEdge edge) const;
+    RectF resize(const RectF& rect, double left, double right, double top, double bottom) const;
+    double edgeGap(const RectF& rect, DockEdge edge) const;
+    RectF initialBounds(Panel panel) const;
+    void animate(Panel panel, Animation animation, double now);
+
+    PanelPlacements m_layout {};
+    std::array<Window, panelIndex(Panel::Count)> m_windows {};
+    RectF m_stage;
+    size_t m_layer = 0;
+    std::optional<Panel> m_active;
+    std::optional<Input> m_input;
+    double m_lastFrame = 0.;
+    bool m_reducedMotion = false;
+};
+}

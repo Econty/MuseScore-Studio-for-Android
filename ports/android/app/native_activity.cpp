@@ -3,6 +3,7 @@
 #include <array>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <functional>
 #include <thread>
@@ -24,6 +25,8 @@
 
 #include "android_documents.h"
 #include "draw/painter.h"
+#include "draw/types/pixmap.h"
+#include "engraving/dom/drumset.h"
 #include "engraving/dom/score.h"
 
 #include "editor_controls.h"
@@ -44,6 +47,7 @@
 #include "sound_download.h"
 #include "audio_export.h"
 #include "window_controls.h"
+#include "panel_deck.h"
 
 namespace muse::android {
 namespace {
@@ -51,6 +55,17 @@ using namespace draw;
 using namespace mu::engraving;
 using Icon = ui::IconCode::Code;
 constexpr auto logTag = "MuseScoreAndroid";
+
+constexpr std::array<const char16_t*, panelIndex(Panel::Count)> panelTitles {
+    u"Palettes", u"Instruments", u"Navigator", u"Properties", u"Layout", u"Selection Filter", u"History",
+    u"Mixer", u"Timeline", u"Piano Keyboard", u"Drumset Tools", u"Percussion", u"Playback Controls", u"Note Input Toolbar", u"Extensions Toolbar",
+};
+
+double windowClock()
+{
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 
 ByteArray readAsset(AAssetManager* manager, const std::string& path)
 {
@@ -425,6 +440,11 @@ public:
             }
         }
         registerImageProvider();
+    }
+
+    void initializeScore()
+    {
+        auto* activity = m_activity;
         m_initError = initializeEngraving([manager = activity->assetManager](const std::string& path) {
             return readAsset(manager, path);
         }, activity->internalDataPath);
@@ -444,7 +464,7 @@ public:
             if (opened) {
                 m_recentId = m_recentScores.remember(bytes, m_score.title(), origin);
                 m_home = false;
-                if (m_mixerOpen) {
+                if (panelOpen(Panel::Mixer)) {
                     updateMixerScore(m_score.playbackEvents());
                 }
             } else {
@@ -485,7 +505,7 @@ public:
             __android_log_print(ANDROID_LOG_ERROR, logTag, "EGL setup failed");
             return;
         }
-        m_provider = std::make_shared<GlesPainter>();
+        m_provider = std::make_shared<GlesPainter>(m_launchFinished && bool(m_initError));
         render();
     }
 
@@ -496,6 +516,9 @@ public:
             m_surface.makeCurrent();
             m_pageCache.release();
             m_pageNavigator.release();
+            for (auto& image : m_closingPanels) {
+                releasePanelImage(image);
+            }
             m_provider.reset();
         }
         m_surface.close();
@@ -525,10 +548,8 @@ public:
         m_adjustInterfaceScale = false;
         m_partTabDrag.reset();
         m_sheetDrag.reset();
-        if (m_panelDrag && m_panelDrag->resizing) {
-            restorePanelSize(m_panelDrag->previous);
-        }
-        m_panelDrag.reset();
+        m_deck.cancel();
+        m_scrollFling.reset();
         cancelViewSheetResize();
         cancelFrame();
         stopAudio();
@@ -537,6 +558,16 @@ public:
     void resume()
     {
         m_paused = false;
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto reduced = type ? env->GetMethodID(type, "reduceWindowMotion", "()Z") : nullptr;
+        if (reduced) {
+            const bool enabled = env->CallBooleanMethod(m_activity->clazz, reduced);
+            if (!env->ExceptionCheck()) {
+                m_deck.setReducedMotion(enabled);
+            }
+        }
         render();
     }
 
@@ -654,10 +685,54 @@ public:
         }
     }
 
+    bool paintStartup(const Size& size)
+    {
+        if (m_launchFinished) {
+            return false;
+        }
+        const double now = windowClock();
+        if (!m_introStarted) {
+            m_introStarted = now;
+            m_splash = Pixmap(readAsset(m_activity->assetManager, "branding/desktop_loading_screen.png"), Size(1200, 570));
+        } else if (!m_engravingStarted) {
+            m_engravingStarted = true;
+            initializeScore();
+            if (m_initError) {
+                m_provider->loadFonts();
+            }
+            m_introReady = windowClock();
+        } else if (now >= std::max(*m_introStarted + 480., m_introReady + 120.)) {
+            m_splash = {};
+            m_launchFinished = true;
+            return false;
+        }
+        m_provider->startFrame(size.width(), size.height(), Color("#00081C"));
+        Painter painter(m_provider, "MuseScore desktop loading screen");
+        const double scale = std::min(size.width() / 800., size.height() / 380.);
+        painter.translate((size.width() - 800. * scale) / 2., (size.height() - 380. * scale) / 2.);
+        painter.scale(scale, scale);
+        painter.save();
+        painter.scale(2. / 3., 2. / 3.);
+        painter.drawPixmap(PointF(), m_splash);
+        painter.restore();
+        if (m_engravingStarted && m_initError) {
+            label(painter, RectF(500., 314., 252., 16.), u"www.musescore.org", 13, Color("#F1F1EE"), AlignRight | AlignVCenter);
+            label(painter, RectF(500., 293., 252., 16.), String::fromStdString("Version " MUSESCORE_DESKTOP_VERSION),
+                  13, Color("#19F3FF"), AlignRight | AlignVCenter);
+        }
+        painter.endDraw();
+        m_surface.swap();
+        requestFrame();
+        return true;
+    }
+
     void render()
     {
         const Size size = m_surface.size();
         if (!m_provider || !m_provider->ready() || size.width() <= 0 || size.height() <= 0 || !m_surface.makeCurrent()) {
+            return;
+        }
+        if (paintStartup(size)) {
             return;
         }
         finishSoundDownload();
@@ -665,71 +740,55 @@ public:
         advancePageExport();
         const double width = size.width() / m_density;
         const double height = size.height() / m_density;
-        const double editorHeight = height - toolbarBottom - partTabHeight - footerHeight;
-        m_visibleNoteToolbarHeight = std::min(m_noteToolbarHeight, std::max(39., editorHeight * .36));
-        m_headerHeight = m_home ? toolbarBottom : partTabTop() + partTabHeight;
-        m_panelControls.clear();
+        m_headerHeight = m_home ? toolbarBottom : toolbarBottom + partTabHeight;
         m_viewSheetControls.clear();
         m_noteToolbar = {};
         m_paletteViewport = {};
+        m_instrumentViewport = {};
         m_partTabs = {};
         m_partViewport = {};
         m_sheetHandle.reset();
         m_interfaceSlider = {};
         m_windowPartsViewport = {};
         m_windowPanelsViewport = {};
-        const double sidebar = m_dock == Dock::Hidden ? 0. : std::min(360., width * m_leftDockFraction);
-        const double properties = m_properties ? std::min(360., width * m_rightDockFraction) : 0.;
-        const auto playback = !m_home && m_transportOpen ? m_score.playbackEvents() : nullptr;
         m_transportTrack = {};
-        m_workHeight = std::max(0., height - m_headerHeight - footerHeight);
-        if (m_timelineOpen && !m_home) {
-            m_timeline.update(m_score);
-        }
-        const double automaticTimeline = m_timeline.requestedHeight(m_workHeight) + panelGripHeight;
-        m_bottomHeights = fitBottomPanels(m_workHeight, {
-            m_timelineOpen && !m_home ? (m_preferredBottomHeights[TimelinePanel] > 0.
-                                         ? m_preferredBottomHeights[TimelinePanel] : automaticTimeline) : 0.,
-            m_mixerOpen && m_mixerScore && !m_home ? m_preferredBottomHeights[MixerPanel] : 0.,
-            playback ? m_preferredBottomHeights[PlaybackPanel] : 0.,
-        });
-        const auto [timelineHeight, mixerHeight, transport] = m_bottomHeights;
-        const RectF timelinePanel(0., height - footerHeight - transport - mixerHeight - timelineHeight, width, timelineHeight);
-        m_timelineViewport = panelBody(timelinePanel);
+        m_timelineViewport = {};
         m_mixerFaders.clear();
-        const double dockHeight = std::max(0., m_workHeight - transport - mixerHeight - timelineHeight);
-        m_dockArea = m_home ? RectF() : RectF(0., m_headerHeight, width, dockHeight);
-        m_floatingSidebarPanel = sidebar > 0. ? floatingDockBounds(m_sidebarFloat, sidebar) : RectF();
-        m_floatingPropertiesPanel = properties > 0. ? floatingDockBounds(m_propertiesFloat, properties) : RectF();
-        const double sidebarReserved = m_floatingSidebarPanel.isValid() ? 0. : sidebar;
-        const double propertiesReserved = m_floatingPropertiesPanel.isValid() ? 0. : properties;
-        m_canvas = m_home ? RectF() : RectF(m_docksSwapped ? propertiesReserved : sidebarReserved, m_headerHeight,
-                                          std::max(0., width - sidebarReserved - propertiesReserved), dockHeight);
+        m_panelBodies.fill({});
+        const double now = windowClock();
+        m_canvas = m_home ? RectF() : RectF(0., m_headerHeight, width, std::max(0., height - m_headerHeight - footerHeight));
+        if (!m_home) {
+            m_deck.setStage(m_canvas);
+            m_deck.advance(now);
+            advancePanelScroll(now);
+        }
+        const auto playback = !m_home && panelOpen(Panel::Playback) ? m_score.playbackEvents() : nullptr;
         auto position = m_seekPreview ? m_seekPreview : m_audio.positionSeconds();
         if (!position && playback && playback == m_cuedPlayback) {
             position = m_cuedPosition;
         }
         m_playbackCursor = position && !m_home ? m_score.playbackCursor(*position) : std::nullopt;
-        if (m_timelineOpen && !m_home) {
+        if (panelOpen(Panel::Timeline) && !m_home) {
+            m_timeline.update(m_score);
             m_timeline.sync(m_score.timelineSelection(), m_playbackCursor ? std::optional(m_playbackCursor->tick) : std::nullopt,
-                            (m_followPlayback || m_seekPreview.has_value()) && !m_scrollingTimeline && !m_scrolling);
+                            (m_followPlayback || m_seekPreview.has_value()) && m_scrollPanel != Panel::Timeline && !m_scrolling);
         }
         const RectF visible = prepareScoreViewport();
         const bool pageCached = visible.isValid()
                                 && m_pageCache.prepare(m_provider, m_score, m_page, visible, pageScale() * m_density, m_pinching);
 
-        const RectF sidebarDock(m_docksSwapped ? width - sidebar : 0., m_headerHeight, sidebar, dockHeight);
-        const RectF propertiesDock(m_docksSwapped ? 0. : width - properties, m_headerHeight, properties, dockHeight);
-        const RectF sidebarPanel = m_floatingSidebarPanel.isValid()
-                                   ? m_floatingSidebarPanel.adjusted(1., floatHandleHeight, -1., -1.) : panelBody(sidebarDock);
-        const RectF propertiesPanel = m_floatingPropertiesPanel.isValid()
-                                      ? m_floatingPropertiesPanel.adjusted(1., floatHandleHeight, -1., -1.) : panelBody(propertiesDock);
-        if (!m_home && m_dock == Dock::Pages) {
-            m_pageNavigator.prepare(m_provider, m_score, sidebarPanel, m_density);
+        const auto frames = m_home ? std::vector<PanelFrame>() : m_deck.frames(now);
+        const auto navigator = std::find_if(frames.begin(), frames.end(), [](const PanelFrame& frame) { return frame.panel == Panel::Navigator; });
+        if (navigator != frames.end()) {
+            m_pageNavigator.prepare(m_provider, m_score, panelContent(navigator->bounds), m_density);
         } else {
             m_pageNavigator.release();
         }
 
+        preparePanelImages(frames, playback, position.value_or(0.));
+        m_transportTrack = {};
+        m_timelineViewport = {};
+        m_mixerFaders.clear();
         m_provider->startFrame(size.width(), size.height(), Color("#E6E9ED"));
         m_buttons.clear();
         Painter painter(m_provider, "MuseScore Studio Android");
@@ -739,74 +798,7 @@ public:
                                m_recentScores.entries(), m_scoreLibrary.entries(), bool(m_initError), m_notice.empty() ? m_error : m_notice);
         } else {
             renderScore(painter, visible, pageCached);
-            const auto paintSidebar = [&]() {
-                if (m_floatingSidebarPanel.isValid()) {
-                    const String title = m_dock == Dock::Pages ? u"Navigator" : m_dock == Dock::Instruments ? u"Instruments" : u"Palettes";
-                    drawFloatingDockFrame(painter, m_floatingSidebarPanel, title, Action::WindowSidebar);
-                }
-                if (m_dock == Dock::Pages) {
-                    m_pageNavigator.paint(painter, *m_provider, m_buttons, sidebarPanel, m_page);
-                } else if (m_dock != Dock::Hidden && sidebarPanel.isValid()) {
-                    const size_t firstButton = m_buttons.size();
-                    painter.save();
-                    painter.translate(sidebarPanel.left(), 0.);
-                    const RectF local(0., sidebarPanel.top(), sidebarPanel.width(), sidebarPanel.height());
-                    if (m_dock == Dock::Palettes) {
-                        renderPalettes(painter, local);
-                    } else {
-                        renderInstruments(painter, local);
-                    }
-                    painter.restore();
-                    if (m_paletteViewport.isValid()) {
-                        m_paletteViewport.translate(sidebarPanel.left(), 0.);
-                    }
-                    for (size_t i = firstButton; i < m_buttons.size(); ++i) {
-                        m_buttons[i].bounds.translate(sidebarPanel.left(), 0.);
-                    }
-                }
-                if (sidebar > 0.) {
-                    drawDockControls(painter, sidebarDock, m_floatingSidebarPanel, Action::WindowSidebar, m_docksSwapped);
-                }
-            };
-            const auto paintProperties = [&]() {
-                if (m_properties && propertiesPanel.isValid()) {
-                    if (m_floatingPropertiesPanel.isValid()) {
-                        drawFloatingDockFrame(painter, m_floatingPropertiesPanel, u"Properties", Action::Properties);
-                    }
-                    renderProperties(painter, propertiesPanel);
-                }
-                if (properties > 0.) {
-                    drawDockControls(painter, propertiesDock, m_floatingPropertiesPanel, Action::Properties, !m_docksSwapped);
-                }
-            };
-            if (!m_floatingSidebarPanel.isValid()) {
-                paintSidebar();
-            }
-            if (!m_floatingPropertiesPanel.isValid()) {
-                paintProperties();
-            }
-            if (m_floatingSidebarPanel.isValid()) {
-                paintSidebar();
-            }
-            if (m_floatingPropertiesPanel.isValid()) {
-                paintProperties();
-            }
-            m_timeline.paint(painter, m_buttons, m_timelineViewport);
-            drawPanelControls(painter, timelinePanel, Action::Timeline, PanelResize::Top, TimelinePanel);
-            if (mixerHeight > 0.) {
-                const RectF panel(0., height - footerHeight - transport - mixerHeight, width, mixerHeight);
-                if (const auto body = panelBody(panel); body.isValid()) {
-                    renderMixer(painter, body);
-                }
-                drawPanelControls(painter, panel, Action::Mixer, PanelResize::Top, MixerPanel);
-            }
-            if (transport > 0.) {
-                const RectF panel(0., height - footerHeight - transport, width, transport);
-                if (const auto body = panelBody(panel); body.isValid()) {
-                    renderTransport(painter, body, playback->durationSeconds, position.value_or(0.));
-                }
-                drawPanelControls(painter, panel, Action::PlaybackControls, PanelResize::Top, PlaybackPanel);
-            }
+            renderPanelDeck(painter, frames, playback, position.value_or(0.));
             renderFooter(painter, width, height);
         }
         renderHeader(painter, width);
@@ -895,6 +887,9 @@ public:
         if (!m_surface.swap()) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
         }
+        if (!m_home && (m_deck.animating(now) || m_scrollFling)) {
+            requestFrame();
+        }
     }
 
 private:
@@ -916,20 +911,14 @@ private:
     struct MixerFader { RectF bounds; size_t track; };
     struct SheetHandle { RectF bounds; Action close; };
     struct SheetDrag { Action close; double displacement = 0.; };
-    struct PanelControls {
-        Action close;
-        RectF panel;
-        PanelResize edge;
-        RectF closeGrip;
-        RectF resizeGrip;
-        std::optional<BottomPanel> bottomPanel;
+    struct PanelImage {
+        GLuint texture = 0;
+        bool attempted = false;
     };
-    struct PanelDrag {
-        PanelControls controls;
-        bool resizing;
-        WorkspaceLayout previous;
-        BottomPanelHeights bottomHeights;
-        double swipe = 0.;
+    struct PanelFling {
+        Panel panel;
+        PointF speed;
+        double time;
     };
     struct ViewSheetControls {
         Action close;
@@ -996,9 +985,9 @@ private:
     static constexpr double partTabHeight = 27.;
     static constexpr double footerHeight = 33.;
     static constexpr double pageMargin = 20.;
-    static constexpr double floatHandleHeight = 27. + panelGripHeight;
 
-    double partTabTop() const { return toolbarBottom + (m_noteToolbarVisible ? m_visibleNoteToolbarHeight : 0.); }
+
+    double partTabTop() const { return toolbarBottom; }
 
     void setInterfaceScale(int percent)
     {
@@ -1065,7 +1054,7 @@ private:
 
     void addViewSheetResize(Painter& painter, const RectF& screen, const RectF& panel, Action close, const SizeF& minimum)
     {
-        const auto grip = drawPanelResizeGrip(painter, panel, PanelResize::Corner).intersected(screen);
+        const auto grip = drawResizeCorner(painter, panel).intersected(screen);
         m_viewSheetControls.push_back({ close, panel, grip, minimum, viewSheetMaximum(screen) });
     }
 
@@ -1135,14 +1124,10 @@ private:
         for (size_t i = 0; i < names.size(); ++i) {
             parts.push_back({ names[i], m_score.isPartTabOpen(i), active == i });
         }
-        const WindowPanel panels[] {
-            { u"Sidebar", Action::WindowSidebar, m_dock != Dock::Hidden },
-            { u"Properties", Action::Properties, m_properties },
-            { u"Mixer", Action::Mixer, m_mixerOpen },
-            { u"Timeline", Action::Timeline, m_timelineOpen },
-            { u"Playback controls", Action::PlaybackControls, m_transportOpen },
-            { u"Note input toolbar", Action::ShowNoteToolbar, m_noteToolbarVisible },
-        };
+        std::array<WindowPanel, panelIndex(Panel::Count)> panels {};
+        for (size_t i = 0; i < panels.size(); ++i) {
+            panels[i] = { panelTitles[i], Action::PanelToggle, panelOpen(static_cast<Panel>(i)), int(i) };
+        }
         constexpr Action close = Action::WindowOverviewClose;
         const SizeF minimum(290., 179.);
         const auto panel = viewSheetBounds(screen, close, SizeF(590., 274.), minimum);
@@ -1275,8 +1260,8 @@ private:
         tool(painter, RectF(left, menuHeight + 4, 31, 29), Icon::NEW_FILE, Action::NewScore, false, bool(m_initError));
         tool(painter, RectF(left + 34, menuHeight + 4, 31, 29), Icon::SAVE, Action::Save, false, m_score.pageCount());
         if (width >= 490.) {
-            button(painter, RectF(left + 72, menuHeight + 4, 70, 29), u"Palettes", Action::Palettes, m_dock == Dock::Palettes);
-            button(painter, RectF(left + 146, menuHeight + 4, 82, 29), u"Properties", Action::Properties, m_properties);
+            button(painter, RectF(left + 72, menuHeight + 4, 70, 29), u"Palettes", Action::Palettes, panelOpen(Panel::Palettes));
+            button(painter, RectF(left + 146, menuHeight + 4, 82, 29), u"Properties", Action::Properties, panelOpen(Panel::Properties));
         }
         const double right = width - 8.;
         if (width >= 548.) {
@@ -1284,7 +1269,7 @@ private:
                  m_windowOverview, m_score.pageCount());
         }
         if (width >= 511.) {
-            tool(painter, RectF(right - 136, menuHeight + 4, 31, 29), Icon::MIXER, Action::Mixer, m_mixerOpen, m_score.pageCount());
+            tool(painter, RectF(right - 136, menuHeight + 4, 31, 29), Icon::MIXER, Action::Mixer, panelOpen(Panel::Mixer), m_score.pageCount());
         }
         tool(painter, RectF(right - 102, menuHeight + 4, 31, 29), m_audio.playing() ? Icon::PAUSE : Icon::PLAY,
              Action::Play, m_audio.playing(), m_score.pageCount());
@@ -1292,13 +1277,6 @@ private:
         tool(painter, RectF(right - 34, menuHeight + 4, 31, 29), Icon::REDO, Action::Redo, false, m_score.canRedo());
         painter.fillRect(RectF(0, toolbarBottom - 1., width, 1.), Color("#CED1D4"));
 
-        if (m_noteToolbarVisible) {
-            const RectF panel(0., toolbarBottom, width, m_visibleNoteToolbarHeight);
-            m_noteToolbar = panelBody(panel);
-            m_toolbarScroll = std::clamp(m_toolbarScroll, 0., std::max(0., noteInputToolbarWidth(m_toolbarItems) - width));
-            drawNoteInputToolbar(painter, m_buttons, m_score, m_noteToolbar, m_toolbarScroll, m_toolbarItems);
-            drawPanelControls(painter, panel, Action::ShowNoteToolbar, PanelResize::Top);
-        }
         renderPartTabs(painter, width);
         painter.fillRect(RectF(0, m_headerHeight - 1., width, 1.), Color("#CED1D4"));
     }
@@ -1380,22 +1358,23 @@ private:
             .hasCapo = !m_home && m_menu == Menu::Format && m_score.capoSettings().has_value(),
             .canLockSystems = !m_home && m_score.canRunLayoutCommand(LayoutCommand::LockAllSystems),
             .parts = m_partsOpen,
-            .instruments = m_dock == Dock::Instruments,
-            .palettes = m_dock == Dock::Palettes,
-            .properties = m_properties,
-            .mixer = m_mixerOpen,
-            .navigator = m_dock == Dock::Pages,
-            .timeline = m_timelineOpen,
+            .panels = m_deck.layout(),
+            .instruments = panelOpen(Panel::Instruments),
+            .palettes = panelOpen(Panel::Palettes),
+            .properties = panelOpen(Panel::Properties),
+            .mixer = panelOpen(Panel::Mixer),
+            .navigator = panelOpen(Panel::Navigator),
+            .timeline = panelOpen(Panel::Timeline),
             .playing = m_audio.playing(),
             .playbackActive = m_audio.active(),
-            .transport = m_transportOpen,
+            .transport = panelOpen(Panel::Playback),
             .followPlayback = m_followPlayback,
             .showInvisible = m_score.showsInvisible(),
             .showUnprintable = m_score.showsUnprintable(),
-            .noteToolbar = m_noteToolbarVisible,
+            .noteToolbar = panelOpen(Panel::NoteInput),
             .workspace = m_workspaces.active(),
-            .floatSidebar = m_sidebarFloat.visible,
-            .floatProperties = m_propertiesFloat.visible,
+            .floatSidebar = m_deck.layout()[panelIndex(Panel::Palettes)].edge == DockEdge::None,
+            .floatProperties = m_deck.layout()[panelIndex(Panel::Properties)].edge == DockEdge::None,
             .colorNotesEnabled = m_colorNotesEnabled,
         });
         for (auto& choice : choices) {
@@ -1790,7 +1769,7 @@ private:
             return;
         }
         if (!exportFormat) {
-            m_transportOpen = true;
+            setPanelOpen(Panel::Playback, true);
         }
         PendingSounds pending;
         pending.playback = std::move(playback);
@@ -1954,8 +1933,8 @@ private:
         painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), Color("#CED1D4"));
         const double buttonHeight = std::min(29., panel.height());
         const double buttonTop = panel.center().y() - buttonHeight / 2.;
-        tool(painter, RectF(5., buttonTop, 38., buttonHeight), m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play);
-        tool(painter, RectF(47., buttonTop, 38., buttonHeight), Icon::STOP, Action::PlaybackStop);
+        tool(painter, RectF(panel.left() + 5., buttonTop, 38., buttonHeight), m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play);
+        tool(painter, RectF(panel.left() + 47., buttonTop, 38., buttonHeight), Icon::STOP, Action::PlaybackStop);
         const bool details = panel.width() >= 445.;
         String status = transportTime(std::min(position, duration)) + u" / " + transportTime(duration);
         if (details && m_playbackCursor) {
@@ -1964,7 +1943,7 @@ private:
         const double statusWidth = details ? 141. : 102.;
         label(painter, RectF(panel.right() - statusWidth, panel.top(), statusWidth - 4., panel.height()),
               status, 12, Color("#111132"), AlignCenter);
-        m_transportTrack = RectF(97., panel.top() + 4., panel.width() - 109. - statusWidth, panel.height() - 8.);
+        m_transportTrack = RectF(panel.left() + 97., panel.top() + 4., panel.width() - 109. - statusWidth, panel.height() - 8.);
         if (m_transportTrack.isValid() && duration > 0.) {
             const double progress = std::clamp(position / duration, 0., 1.);
             const auto left = m_transportTrack.left();
@@ -2030,7 +2009,7 @@ private:
     void renderMixer(Painter& painter, const RectF& panel)
     {
         painter.fillRect(panel, Color("#F5F5F6"));
-        painter.fillRect(RectF(0., panel.top(), panel.width(), 1.), Color("#CED1D4"));
+        painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), Color("#CED1D4"));
         const bool compact = panel.height() < 79.;
         const double stripWidth = compact ? 155. : 103.;
         const double arrowsWidth = 63.;
@@ -2042,7 +2021,7 @@ private:
         const double arrowHeight = std::min(23., panel.height());
         const double arrowTop = compact ? panel.center().y() - arrowHeight / 2. : panel.top() + 1.;
         if (!compact) {
-            label(painter, RectF(10., panel.top(), 75., 25.), u"Mixer", 14, Color("#111132"));
+            label(painter, RectF(panel.left() + 10., panel.top(), 75., 25.), u"Mixer", 14, Color("#111132"));
         }
         iconButton(painter, m_buttons, RectF(panel.right() - 62., arrowTop, 28., arrowHeight), Icon::CHEVRON_LEFT,
                    Action::MixerScroll, -1, false, m_mixerFirst != 0, panel);
@@ -2118,193 +2097,441 @@ private:
         }
     }
 
-    RectF floatingDockBounds(const FloatingDock& dock, double preferredWidth) const
-    {
-        if (!dock.visible || !m_dockArea.isValid() || m_dockArea.height() < floatHandleHeight + 12.) {
-            return {};
-        }
-        const double width = std::min(m_dockArea.width(), std::max(122., dock.width > 0. ? dock.width : preferredWidth));
-        const double preferredHeight = dock.height > 0. ? dock.height : std::min(360., m_dockArea.height() * .85);
-        const double height = std::min(m_dockArea.height(), std::max(72., preferredHeight));
-        return RectF(m_dockArea.left() + (m_dockArea.width() - width) * dock.x,
-                     m_dockArea.top() + (m_dockArea.height() - height) * dock.y, width, height);
-    }
+    bool panelOpen(Panel panel) const { return m_deck.isOpen(panel); }
 
-    RectF floatingDockHideButton(const RectF& bounds) const
+    void setPanelOpen(Panel panel, bool open)
     {
-        return RectF(bounds.right() - 52., bounds.top() + panelGripHeight, 51., floatHandleHeight - panelGripHeight);
-    }
-
-    void drawFloatingDockFrame(Painter& painter, const RectF& bounds, const String& title, Action close)
-    {
-        painter.fillRect(bounds, Color("#758196"));
-        const RectF handle = bounds.adjusted(1., panelGripHeight, -1., floatHandleHeight - bounds.height());
-        painter.fillRect(handle, Color("#DAE6F4"));
-        label(painter, handle.adjusted(8., 0., -54., 0.), title, 12, Color("#111132"));
-        m_buttons.push_back({ bounds, Action::BlockInput });
-        button(painter, floatingDockHideButton(bounds), u"Hide", close);
-    }
-
-    bool beginFloatingDrag(const PointF& position)
-    {
-        for (const bool properties : { true, false }) {
-            const auto& bounds = properties ? m_floatingPropertiesPanel : m_floatingSidebarPanel;
-            if (!bounds.isValid() || !bounds.contains(position)) {
-                continue;
+        const bool changed = panelOpen(panel) != open;
+        m_deck.setOpen(panel, open, windowClock());
+        if (panel == Panel::Mixer && changed) {
+            m_activeFader.reset();
+            if (open) {
+                updateMixerScore(m_score.playbackEvents());
             }
-            if (position.y() < bounds.top() + floatHandleHeight && !floatingDockHideButton(bounds).contains(position)) {
-                m_floatDragProperties = properties;
-                m_floatDragOffset = position - bounds.topLeft();
-            }
-            return m_floatDragProperties.has_value();
+        } else if (panel == Panel::Navigator && open && changed) {
+            m_pageNavigator.reveal(m_page);
+        } else if (panel == Panel::Timeline && changed) {
+            m_timelineAnchor.reset();
         }
-        return false;
-    }
-
-    void moveFloatingDock(const PointF& position)
-    {
-        const bool properties = *m_floatDragProperties;
-        const auto& bounds = properties ? m_floatingPropertiesPanel : m_floatingSidebarPanel;
-        auto& dock = properties ? m_propertiesFloat : m_sidebarFloat;
-        const auto origin = position - m_floatDragOffset - m_dockArea.topLeft();
-        const double maxX = m_dockArea.width() - bounds.width();
-        const double maxY = m_dockArea.height() - bounds.height();
-        if (maxX > 0.) {
-            dock.x = std::clamp(origin.x() / maxX, 0., 1.);
-        }
-        if (maxY > 0.) {
-            dock.y = std::clamp(origin.y() / maxY, 0., 1.);
+        if (changed) {
+            requestFrame();
         }
     }
 
-    static RectF panelBody(const RectF& panel)
+    void togglePanel(Panel panel)
     {
-        return panel.adjusted(0., std::min(panelGripHeight, panel.height()), 0., 0.);
+        setPanelOpen(panel, !panelOpen(panel));
     }
 
-    void drawPanelControls(Painter& painter, const RectF& panel, Action close, PanelResize edge,
-                           std::optional<BottomPanel> bottomPanel = std::nullopt)
+    static RectF panelContent(const RectF& window)
     {
-        if (!panel.isValid()) {
+        return window.adjusted(5., PanelDeck::header, -5., -7.);
+    }
+
+    static void fillRounded(Painter& painter, const RectF& bounds, double radius, const Color& color)
+    {
+        PainterPath shape;
+        shape.addRoundedRect(bounds, radius, radius);
+        painter.fillPath(shape, Brush(color));
+    }
+
+    void drawDockCue(Painter& painter, const PanelFrame& frame)
+    {
+        const auto edge = m_deck.candidate();
+        if (edge == DockEdge::None || m_deck.inputPanel() != frame.panel) {
             return;
         }
-        const double stripHeight = std::min(panelGripHeight, panel.height());
-        painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), stripHeight), Color("#E9EDF3"));
-        painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), Color("#CED1D4"));
-        const double swipe = m_panelDrag && m_panelDrag->controls.close == close ? m_panelDrag->swipe : 0.;
-        const RectF handle = m_preferences.windowGestures ? drawPanelCloseGrip(painter, panel, swipe) : RectF();
-        const RectF resize = drawPanelResizeGrip(painter, panel, edge);
-        m_panelControls.push_back({ close, panel, edge, handle, resize.intersected(RectF(0., panel.top(), m_dockArea.width(), panel.height())),
-                                    bottomPanel });
-    }
-
-    void drawDockControls(Painter& painter, const RectF& dock, const RectF& floating, Action close, bool rightSide)
-    {
-        if (floating.isValid()) {
-            drawPanelControls(painter, floating, close, PanelResize::Corner);
+        const bool vertical = edge == DockEdge::Left || edge == DockEdge::Right;
+        const double extent = std::min(164., vertical ? frame.bounds.height() : frame.bounds.width());
+        RectF line;
+        String caption;
+        if (vertical) {
+            const double y = std::clamp(frame.bounds.center().y() - extent / 2., m_canvas.top(), m_canvas.bottom() - extent);
+            line = RectF(edge == DockEdge::Left ? m_canvas.left() : m_canvas.right() - 3., y, 3., extent);
+            caption = edge == DockEdge::Left ? u"Dock left" : u"Dock right";
         } else {
-            drawPanelControls(painter, dock, close, rightSide ? PanelResize::Left : PanelResize::Right);
+            const double x = std::clamp(frame.bounds.center().x() - extent / 2., m_canvas.left(), m_canvas.right() - extent);
+            line = RectF(x, edge == DockEdge::Top ? m_canvas.top() : m_canvas.bottom() - 3., extent, 3.);
+            caption = edge == DockEdge::Top ? u"Dock top" : u"Dock bottom";
+        }
+        fillRounded(painter, line, 1.5, Color("#754FE7"));
+        const double x = std::clamp(line.center().x() - 44., m_canvas.left() + 5., std::max(m_canvas.left() + 5., m_canvas.right() - 93.));
+        const double y = std::clamp(line.center().y() - 11., m_canvas.top() + 5., std::max(m_canvas.top() + 5., m_canvas.bottom() - 27.));
+        const RectF labelBox(x, y, 88., 22.);
+        fillRounded(painter, labelBox, 7., Color("#5431BE"));
+        label(painter, labelBox, caption, 11, Color::WHITE, AlignCenter);
+    }
+
+    static void releasePanelImage(PanelImage& image)
+    {
+        if (image.texture) {
+            glDeleteTextures(1, &image.texture);
+        }
+        image = {};
+    }
+
+    void preparePanelImages(const std::vector<PanelFrame>& frames, const std::shared_ptr<const ScorePlayback>& playback, double position)
+    {
+        std::array<bool, panelIndex(Panel::Count)> closing {};
+        for (const auto& frame : frames) {
+            if (frame.interactive) {
+                continue;
+            }
+            const auto index = panelIndex(frame.panel);
+            closing[index] = true;
+            auto& image = m_closingPanels[index];
+            const RectF body = panelContent(frame.bounds);
+            if (image.attempted || !body.isValid()) {
+                continue;
+            }
+            image.attempted = true;
+            const double scale = std::min({ m_density, 1200. / body.width(), 1200. / body.height() });
+            const int width = static_cast<int>(std::ceil(body.width() * scale));
+            const int height = static_cast<int>(std::ceil(body.height() * scale));
+            GLuint framebuffer = 0, stencil = 0, texture = 0;
+            GLint previous = 0;
+            glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previous);
+            glGenFramebuffers(1, &framebuffer);
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glGenTextures(1, &texture);
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+            glGenRenderbuffers(1, &stencil);
+            glBindRenderbuffer(GL_RENDERBUFFER, stencil);
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, width, height);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, stencil);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+                m_provider->startFrame(width, height, Color("#FBFAFF"));
+                Painter painter(m_provider, "Closing panel");
+                painter.scale(scale, scale);
+                painter.translate(-body.topLeft());
+                painter.setClipRect(body);
+                paintPanelContent(painter, frame.panel, body, playback, position);
+                painter.endDraw();
+                image.texture = texture;
+            } else {
+                glDeleteTextures(1, &texture);
+            }
+            glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(previous));
+            glDeleteRenderbuffers(1, &stencil);
+            glDeleteFramebuffers(1, &framebuffer);
+        }
+        for (size_t i = 0; i < closing.size(); ++i) {
+            if (!closing[i]) {
+                releasePanelImage(m_closingPanels[i]);
+            }
         }
     }
 
-    bool beginPanelDrag(const PointF& point)
+    void renderPanelDeck(Painter& painter, const std::vector<PanelFrame>& frames,
+                         const std::shared_ptr<const ScorePlayback>& playback, double position)
     {
-        for (auto it = m_panelControls.rbegin(); it != m_panelControls.rend(); ++it) {
-            const bool resizing = it->resizeGrip.isValid() && it->resizeGrip.contains(point);
-            if (resizing || (it->closeGrip.isValid() && it->closeGrip.contains(point))) {
-                m_panelDrag = PanelDrag { *it, resizing, workspaceLayout(), m_bottomHeights };
-                return true;
+        for (const auto& frame : frames) {
+            const RectF panel = frame.bounds;
+            if (frame.opacity < .01 || !panelContent(panel).isValid()) {
+                continue;
             }
-            if (it->panel.contains(point) && it->edge == PanelResize::Corner) {
-                break;
+            const auto index = panelIndex(frame.panel);
+            const PointF pivot(panel.center().x(), panel.top() + PanelDeck::gripHeight / 2.);
+            const PointF shift = frame.offset + pivot * (1. - frame.scale);
+            painter.save();
+            painter.setClipRect(m_canvas);
+            painter.translate(shift);
+            painter.scale(frame.scale, frame.scale);
+            m_provider->setOpacity(frame.opacity);
+            for (int depth = 4; depth > 0; --depth) {
+                const double blur = depth * (frame.raised ? 3. : 2.);
+                fillRounded(painter, panel.padded(blur).translated(0., frame.raised ? 10. : 5.), 13. + blur,
+                            Color(51, 32, 101, frame.raised ? 18 : 9));
             }
-        }
-        return false;
-    }
+            fillRounded(painter, panel, 13., frame.active ? Color("#AE98EC") : Color("#D6C9F1"));
+            fillRounded(painter, panel.adjusted(1., 1., -1., -1.), 12., Color("#FBFAFF"));
 
-    void resizeEditorPanel(const PanelDrag& drag, const PointF& delta)
-    {
-        const auto& control = drag.controls;
-        const RectF& panel = control.panel;
-        if (control.bottomPanel) {
-            const auto index = *control.bottomPanel;
-            const auto resized = resizeBottomPanel(m_workHeight, drag.bottomHeights, index, panel.height() - delta.y());
-            for (size_t i = 0; i < resized.size(); ++i) {
-                if (resized[i] > 0. && (i == index || resized[i] != drag.bottomHeights[i])) {
-                    m_preferredBottomHeights[i] = resized[i];
-                } else {
-                    m_preferredBottomHeights[i] = drag.previous.bottomHeights[i];
+            const size_t before = m_buttons.size();
+            m_buttons.push_back({ panel, Action::BlockInput });
+            const RectF handle = m_deck.grip(frame.panel);
+            const auto edge = m_deck.layout()[index].edge;
+            const double pill = frame.raised && m_deck.mode() == PanelDeck::Mode::Move ? 53. : 42.;
+            const auto gripColor = frame.raised || edge != DockEdge::None ? Color("#6543DC")
+                                   : frame.active ? Color("#8B71DF") : Color("#B7A8DA");
+            fillRounded(painter, RectF(handle.center().x() - pill / 2., handle.top() + 8., pill, 5.), 2.5, gripColor);
+            const double titleWidth = std::max(0., panel.width() - (edge == DockEdge::None ? 17. : 67.));
+            label(painter, RectF(panel.left() + 11., panel.top() + 21., titleWidth, 23.), panelTitles[index],
+                  14, Color("#33244F"));
+            if (edge != DockEdge::None) {
+                label(painter, RectF(panel.right() - 66., panel.top() + 21., 55., 22.), u"Docked", 10,
+                      Color("#665D7C"), AlignVCenter | AlignRight);
+            }
+            painter.fillRect(RectF(panel.left() + 2., panel.top() + PanelDeck::header - 1., panel.width() - 4., 1.), Color("#EEE9F6"));
+            const auto content = panelContent(panel);
+            m_panelBodies[index] = content;
+            painter.save();
+            painter.setClipRect(content);
+            if (!frame.interactive && m_closingPanels[index].texture) {
+                m_provider->drawPanelTexture(content, m_closingPanels[index].texture, frame.blur);
+            } else {
+                paintPanelContent(painter, frame.panel, content, playback, position);
+            }
+            painter.restore();
+            drawResizeCorner(painter, panel, true);
+            painter.restore();
+            if (!frame.interactive) {
+                m_buttons.resize(before);
+                m_panelBodies[index] = {};
+            } else {
+                for (size_t i = before + 1; i < m_buttons.size(); ++i) {
+                    m_buttons[i].bounds = m_buttons[i].bounds.intersected(content);
+                }
+                for (size_t i = before; i < m_buttons.size(); ++i) {
+                    const auto hit = m_buttons[i].bounds;
+                    if (hit.isValid()) {
+                        m_buttons[i].bounds = RectF(hit.topLeft() * frame.scale + shift,
+                                                    SizeF(hit.width() * frame.scale, hit.height() * frame.scale)).intersected(m_canvas);
+                    }
                 }
             }
-        } else if (control.close == Action::ShowNoteToolbar) {
-            m_noteToolbarHeight = std::clamp(panel.height() + delta.y(), 39., 100.);
-        } else if (control.edge == PanelResize::Corner) {
-            auto& dock = control.close == Action::Properties ? m_propertiesFloat : m_sidebarFloat;
-            const double availableWidth = m_dockArea.right() - panel.left();
-            const double availableHeight = m_dockArea.bottom() - panel.top();
-            dock.width = std::clamp(panel.width() + delta.x(), std::min(122., availableWidth), std::min(4096., availableWidth));
-            dock.height = std::clamp(panel.height() + delta.y(), std::min(72., availableHeight), std::min(4096., availableHeight));
-            const double freeWidth = m_dockArea.width() - dock.width;
-            const double freeHeight = m_dockArea.height() - dock.height;
-            dock.x = freeWidth > 0. ? std::clamp((panel.left() - m_dockArea.left()) / freeWidth, 0., 1.) : 0.;
-            dock.y = freeHeight > 0. ? std::clamp((panel.top() - m_dockArea.top()) / freeHeight, 0., 1.) : 0.;
-        } else {
-            const bool properties = control.close == Action::Properties;
-            const double movement = control.edge == PanelResize::Right ? delta.x() : -delta.x();
-            double& fraction = properties ? m_rightDockFraction : m_leftDockFraction;
-            const double width = std::max(1., m_dockArea.width());
-            const double limit = std::min(properties ? .35 : .40, std::max(.16, 360. / width));
-            fraction = std::clamp((panel.width() + movement) / width, .16, limit);
+            drawDockCue(painter, frame);
         }
     }
 
-    void restorePanelSize(const WorkspaceLayout& saved)
+    void paintPanelContent(Painter& painter, Panel panel, const RectF& bounds,
+                           const std::shared_ptr<const ScorePlayback>& playback, double position)
     {
-        m_leftDockFraction = saved.sidebarFraction;
-        m_rightDockFraction = saved.propertiesFraction;
-        m_sidebarFloat = saved.sidebarFloat;
-        m_propertiesFloat = saved.propertiesFloat;
-        m_noteToolbarHeight = saved.noteToolbarHeight;
-        m_preferredBottomHeights = saved.bottomHeights;
+        switch (panel) {
+        case Panel::Palettes:
+        case Panel::Instruments: {
+            const size_t first = m_buttons.size();
+            painter.save();
+            painter.translate(bounds.left(), 0.);
+            const RectF local(0., bounds.top(), bounds.width(), bounds.height());
+            if (panel == Panel::Palettes) {
+                renderPalettes(painter, local);
+                if (m_paletteViewport.isValid()) {
+                    m_paletteViewport.translate(bounds.left(), 0.);
+                }
+            } else {
+                renderInstruments(painter, local);
+                if (m_instrumentViewport.isValid()) {
+                    m_instrumentViewport.translate(bounds.left(), 0.);
+                }
+            }
+            painter.restore();
+            for (size_t i = first; i < m_buttons.size(); ++i) {
+                m_buttons[i].bounds.translate(bounds.left(), 0.);
+            }
+            break;
+        }
+        case Panel::Navigator:
+            m_pageNavigator.paint(painter, *m_provider, m_buttons, bounds, m_page);
+            break;
+        case Panel::Properties:
+            renderProperties(painter, bounds);
+            break;
+        case Panel::Mixer:
+            if (m_mixerScore) {
+                renderMixer(painter, bounds);
+            }
+            break;
+        case Panel::Timeline:
+            m_timelineViewport = bounds;
+            m_timeline.paint(painter, m_buttons, bounds);
+            break;
+        case Panel::Playback: {
+            const auto events = playback ? playback : m_score.playbackEvents();
+            renderTransport(painter, bounds, events ? events->durationSeconds : 0., position);
+            break;
+        }
+        case Panel::NoteInput: {
+            const double barHeight = std::min(40., bounds.height());
+            m_noteToolbar = RectF(bounds.left(), bounds.center().y() - barHeight / 2., bounds.width(), barHeight);
+            m_toolbarScroll = std::clamp(m_toolbarScroll, 0., std::max(0., noteInputToolbarWidth(m_toolbarItems) - bounds.width()));
+            drawNoteInputToolbar(painter, m_buttons, m_score, m_noteToolbar, m_toolbarScroll, m_toolbarItems);
+            break;
+        }
+        case Panel::Layout: {
+            const EditPanelRow entries[] {
+                { u"Page Settings…", Action::LayoutDialog, int(LayoutDialogKind::Page) },
+                { u"Style…", Action::LayoutDialog, int(LayoutDialogKind::Style) },
+                { u"System Layout…", Action::LayoutDialog, int(LayoutDialogKind::Systems) },
+                { u"Measure Properties…", Action::LayoutDialog, int(LayoutDialogKind::Measure), false, m_score.measureSettings().has_value() },
+                { u"Staff Properties…", Action::LayoutDialog, int(LayoutDialogKind::Staff), false, m_score.staffSettings().has_value() },
+                { u"Text Styles…", Action::LayoutDialog, int(LayoutDialogKind::TextStyles) },
+            };
+            paintScrollablePanel(painter, panel, bounds, entries);
+            break;
+        }
+        case Panel::SelectionFilter: {
+            const auto filters = m_score.selectionFilters();
+            std::vector<EditPanelRow> rows;
+            rows.reserve(filters.size() + 1);
+            rows.push_back({ u"Reset filters", Action::SelectionFilterReset });
+            for (size_t i = 0; i < filters.size(); ++i) {
+                rows.push_back({ filters[i].label, Action::SelectionFilterToggle, int(i), filters[i].included });
+            }
+            paintScrollablePanel(painter, panel, bounds, rows);
+            break;
+        }
+        case Panel::History: {
+            const size_t count = m_score.historySize() + 1;
+            const auto current = m_score.historyIndex();
+            std::vector<EditPanelRow> rows;
+            const auto range = panelRows(panel, bounds, count);
+            for (size_t i = range.first; i < range.second; ++i) {
+                const size_t edit = count - i - 1;
+                rows.push_back({ m_score.historyLabel(edit), Action::HistoryJump, int(edit), edit == current });
+            }
+            paintPanelRows(painter, panel, bounds, rows, range.first);
+            break;
+        }
+        case Panel::Piano:
+            paintPianoPanel(painter, bounds);
+            break;
+        case Panel::Drumset: {
+            const EditPanelRow rows[] {
+                { u"Edit Drumset…", Action::LayoutDialog, int(LayoutDialogKind::Drums), false, m_score.drumset() != nullptr },
+                { u"Open Percussion", Action::PanelToggle, int(Panel::Percussion), panelOpen(Panel::Percussion) },
+                { u"Enter Rest", Action::Pad, int(Pad::REST), false, m_score.drumset() != nullptr },
+            };
+            paintScrollablePanel(painter, panel, bounds, rows);
+            break;
+        }
+        case Panel::Percussion:
+            paintPercussionPanel(painter, bounds);
+            break;
+        case Panel::Extensions: {
+            const EditPanelRow rows[] {
+                { u"Color Notes", Action::PluginColorNotes, 0, false, m_colorNotesEnabled },
+                { u"Manage Extensions…", Action::PluginManager },
+            };
+            paintScrollablePanel(painter, panel, bounds, rows);
+            break;
+        }
+        case Panel::Count:
+            break;
+        }
     }
 
-    bool handlePanelDrag(int action, const PointF& point)
+    std::pair<size_t, size_t> panelRows(Panel panel, const RectF& bounds, size_t count)
     {
-        if (!m_panelDrag) {
+        constexpr double height = 29.;
+        auto& scroll = m_panelScroll[panelIndex(panel)];
+        scroll = std::clamp(scroll, 0., std::max(0., count * height - bounds.height()));
+        const size_t first = static_cast<size_t>(scroll / height);
+        return { first, std::min(count, static_cast<size_t>(std::ceil((scroll + bounds.height()) / height))) };
+    }
+
+    void paintPanelRows(Painter& painter, Panel panel, const RectF& bounds, std::span<const EditPanelRow> rows, size_t first)
+    {
+        constexpr double height = 29.;
+        for (size_t i = 0; i < rows.size(); ++i) {
+            const auto& row = rows[i];
+            button(painter, RectF(bounds.left() + 2., bounds.top() + height * (i + first) - m_panelScroll[panelIndex(panel)],
+                                  bounds.width() - 5., height - 1.),
+                   row.title, row.action, row.checked, row.argument, row.enabled, true, bounds);
+        }
+    }
+
+    void paintScrollablePanel(Painter& painter, Panel panel, const RectF& bounds, std::span<const EditPanelRow> rows)
+    {
+        const auto [first, last] = panelRows(panel, bounds, rows.size());
+        paintPanelRows(painter, panel, bounds, rows.subspan(first, last - first), first);
+    }
+
+    void paintPianoPanel(Painter& painter, const RectF& bounds)
+    {
+        const double controls = bounds.top() + 2.;
+        button(painter, RectF(bounds.left() + 3., controls, 39., 24.), u"−", Action::PianoOctave, false, -1, m_pianoOctave > 0);
+        button(painter, RectF(bounds.right() - 43., controls, 39., 24.), u"+", Action::PianoOctave, false, 1, m_pianoOctave < 8);
+        label(painter, RectF(bounds.left() + 45., controls, bounds.width() - 90., 24.),
+              String(u"Octave ") + String::number(m_pianoOctave), 12, Color("#33244F"), AlignCenter);
+        const double y = bounds.top() + 30.;
+        const double height = std::max(0., bounds.bottom() - y);
+        const double width = bounds.width() / 7.;
+        const int root = 12 * (m_pianoOctave + 1);
+        constexpr int pitches[] { 0, 2, 4, 5, 7, 9, 11 };
+        for (int i = 0; i < 7; ++i) {
+            const RectF key(bounds.left() + i * width, y, width - 1., height);
+            painter.fillRect(key, Color("#F0EBFA"));
+            m_buttons.push_back({ key, Action::PianoKey, root + pitches[i] });
+        }
+        for (int i : { 0, 1, 3, 4, 5 }) {
+            const RectF key(bounds.left() + (i + .70) * width, y, width * .58, height * .60);
+            painter.fillRect(key, Color("#30274A"));
+            m_buttons.push_back({ key, Action::PianoKey, root + pitches[i] + 1 });
+        }
+    }
+
+    void paintPercussionPanel(Painter& painter, const RectF& bounds)
+    {
+        const auto* kit = m_score.drumset();
+        if (!kit) {
+            label(painter, bounds, u"Select a percussion staff", 13, Color("#665D7C"), AlignCenter);
+            return;
+        }
+        std::vector<EditPanelRow> rows;
+        for (int pitch = 0; pitch < 128; ++pitch) {
+            if (kit->isValid(pitch)) {
+                rows.push_back({ kit->name(pitch), Action::PercussionPad, pitch });
+            }
+        }
+        paintScrollablePanel(painter, Panel::Percussion, bounds, rows);
+    }
+
+    void scrollPanel(Panel panel, const PointF& delta)
+    {
+        switch (panel) {
+        case Panel::Navigator: m_pageNavigator.scroll(delta.y()); break;
+        case Panel::Timeline: m_timeline.scroll(delta.x(), delta.y()); break;
+        case Panel::Palettes: m_paletteScroll += delta.y(); break;
+        case Panel::Instruments: m_instrumentScroll += delta.y(); break;
+        case Panel::NoteInput: m_toolbarScroll += delta.x(); break;
+        case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Layout:
+        case Panel::Drumset: case Panel::Extensions:
+            m_panelScroll[panelIndex(panel)] += delta.y();
+            break;
+        default:
+            break;
+        }
+    }
+
+    bool panelCanScroll(Panel panel, const PointF& point) const
+    {
+        switch (panel) {
+        case Panel::Palettes: return m_paletteViewport.contains(point);
+        case Panel::Instruments: return m_instrumentViewport.contains(point);
+        case Panel::Timeline: return m_timelineViewport.contains(point);
+        case Panel::Navigator: return m_pageNavigator.contains(point);
+        case Panel::NoteInput: return m_noteToolbar.contains(point);
+        case Panel::Layout: case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Drumset: case Panel::Extensions:
+            return m_panelBodies[panelIndex(panel)].contains(point);
+        default:
             return false;
         }
-        auto& drag = *m_panelDrag;
-        const PointF delta = point - m_pressed;
-        if (action == AMOTION_EVENT_ACTION_MOVE) {
-            if (drag.resizing && (m_dragging || std::hypot(delta.x(), delta.y()) >= 3.)) {
-                m_dragging = true;
-                resizeEditorPanel(drag, delta);
-            } else if (!drag.resizing) {
-                drag.swipe = isWindowSwipe(delta, SwipeDirection::Down, 4.) ? delta.y() : 0.;
-            }
-            requestFrame();
-        } else if (action == AMOTION_EVENT_ACTION_UP) {
-            if (drag.resizing && (m_dragging || std::hypot(delta.x(), delta.y()) >= 3.)) {
-                resizeEditorPanel(drag, delta);
-                saveWorkspace();
-            }
-            const Action close = drag.controls.close;
-            const bool dismiss = !drag.resizing && isWindowSwipe(delta, SwipeDirection::Down);
-            m_panelDrag.reset();
-            if (dismiss) {
-                activate(close);
-            } else {
-                requestFrame();
-            }
-        } else if (action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-            if (drag.resizing) {
-                restorePanelSize(drag.previous);
-            }
-            m_panelDrag.reset();
-            m_dragging = true;
-            requestFrame();
+    }
+
+    void advancePanelScroll(double now)
+    {
+        if (!m_scrollFling) {
+            return;
         }
-        return true;
+        auto& fling = *m_scrollFling;
+        if (!panelOpen(fling.panel) || m_deck.covered(fling.panel)) {
+            m_scrollFling.reset();
+            return;
+        }
+        const double elapsed = std::clamp(now - fling.time, 0., 32.);
+        fling.time = now;
+        fling.speed = fling.speed * std::exp(-elapsed / 105.);
+        if (std::hypot(fling.speed.x(), fling.speed.y()) < .035) {
+            m_scrollFling.reset();
+            return;
+        }
+        scrollPanel(fling.panel, fling.speed * elapsed);
     }
 
     void renderInstruments(Painter& painter, const RectF& panel)
@@ -2334,20 +2561,20 @@ private:
         tool(painter, RectF(3. * cell, controls, cell, 28.), Icon::DELETE_TANK, Action::InstrumentRemove, false,
              editable && parts.size() > 1);
 
-        m_paletteViewport = panel.adjusted(2., 61., -2., 0.);
-        if (m_paletteViewport.isValid()) {
+        m_instrumentViewport = panel.adjusted(2., 61., -2., 0.);
+        if (m_instrumentViewport.isValid()) {
             constexpr double rowHeight = 31.;
-            const double maximum = std::max(0., parts.size() * rowHeight - m_paletteViewport.height());
+            const double maximum = std::max(0., parts.size() * rowHeight - m_instrumentViewport.height());
             m_instrumentScroll = std::clamp(m_instrumentScroll, 0., maximum);
-            painter.setClipRect(m_paletteViewport);
+            painter.setClipRect(m_instrumentViewport);
             for (size_t index = static_cast<size_t>(m_instrumentScroll / rowHeight); index < parts.size(); ++index) {
-                const double y = m_paletteViewport.top() + index * rowHeight - m_instrumentScroll;
-                if (y >= m_paletteViewport.bottom()) {
+                const double y = m_instrumentViewport.top() + index * rowHeight - m_instrumentScroll;
+                if (y >= m_instrumentViewport.bottom()) {
                     break;
                 }
                 const String name = parts[index].visible ? parts[index].name : parts[index].name + u" (hidden)";
                 button(painter, RectF(2., y, width - 4., rowHeight), name, Action::InstrumentSelect, index == m_instrumentIndex,
-                       static_cast<int>(index), true, true, m_paletteViewport);
+                       static_cast<int>(index), true, true, m_instrumentViewport);
             }
         }
         painter.restore();
@@ -2481,7 +2708,7 @@ private:
             return;
         }
         m_page = page;
-        if (m_dock == Dock::Pages) {
+        if (panelOpen(Panel::Navigator)) {
             m_pageNavigator.reveal(page);
         }
         const double scale = pageScale();
@@ -2858,7 +3085,7 @@ private:
         m_mixerFirst = 0;
         m_mixerTracks.clear();
         m_mixerSettings.clear();
-        updateMixerScore(m_mixerOpen ? m_score.playbackEvents() : nullptr);
+        updateMixerScore(panelOpen(Panel::Mixer) ? m_score.playbackEvents() : nullptr);
         m_instrumentIndex = 0;
         m_instrumentScroll = 0.;
     }
@@ -3184,34 +3411,24 @@ private:
 
     WorkspaceLayout workspaceLayout() const
     {
-        return { m_dock, m_properties, m_mixerOpen, m_timelineOpen, m_docksSwapped, m_noteToolbarVisible,
-                 m_leftDockFraction, m_rightDockFraction, m_toolbarItems, m_sidebarFloat, m_propertiesFloat,
-                 m_transportOpen, m_noteToolbarHeight, m_preferredBottomHeights };
+        WorkspaceLayout layout = m_workspaces.current();
+        layout.toolbarItems = m_toolbarItems;
+        layout.panels = m_deck.layout();
+        return layout;
     }
 
     void applyWorkspace(const WorkspaceLayout& layout)
     {
-        m_dock = layout.dock;
-        m_properties = layout.properties;
-        m_mixerOpen = layout.mixer;
-        m_timelineOpen = layout.timeline;
-        m_docksSwapped = layout.swapped;
-        m_noteToolbarVisible = layout.noteToolbar;
+        m_deck.restore(layout.panels.value_or(migratePanelPlacements(layout)));
         m_toolbarItems = layout.toolbarItems;
-        m_leftDockFraction = layout.sidebarFraction;
-        m_rightDockFraction = layout.propertiesFraction;
-        m_sidebarFloat = layout.sidebarFloat;
-        m_propertiesFloat = layout.propertiesFloat;
-        m_transportOpen = layout.playback;
-        m_noteToolbarHeight = layout.noteToolbarHeight;
-        m_preferredBottomHeights = layout.bottomHeights;
         m_toolbarScroll = m_paletteScroll = m_instrumentScroll = 0.;
+        m_panelScroll.fill(0.);
         m_timeline.reset();
         m_timelineAnchor.reset();
-        if (m_dock == Dock::Pages) {
+        if (panelOpen(Panel::Navigator)) {
             m_pageNavigator.reveal(m_page);
         }
-        if (m_mixerOpen && m_score.pageCount()) {
+        if (panelOpen(Panel::Mixer) && m_score.pageCount()) {
             updateMixerScore(m_score.playbackEvents());
         }
     }
@@ -3313,7 +3530,7 @@ private:
                 { u"Select Section", Action::SelectSection, 0, false, m_score.canSelectSection() },
                 { u"Select Similar", Action::SelectSimilar, 0, false, m_score.hasSelection() },
                 { u"Select Similar on This Staff", Action::SelectSimilar, 1, false, m_score.hasSelection() },
-                { u"Selection Filter…", Action::EditPanel, int(EditPanel::Filter) },
+                { u"Selection Filter…", Action::PanelToggle, int(Panel::SelectionFilter) },
                 { u"Cut", Action::Cut, 0, false, m_score.hasSelection() },
                 { u"Copy", Action::Copy, 0, false, m_score.hasSelection() },
                 { u"Paste", Action::Paste, 0, false, m_score.hasSelection() && canPasteClipboard() },
@@ -3323,14 +3540,6 @@ private:
                 { u"Clear Selection", Action::ClearSelection, 0, false, m_score.hasSelection() },
             };
             break;
-        case EditPanel::Filter: {
-            title = u"Selection Filter";
-            const auto filters = m_score.selectionFilters();
-            for (size_t index = 0; index < filters.size(); ++index) {
-                rows.push_back({ filters[index].label, Action::SelectionFilterToggle, int(index), filters[index].included });
-            }
-            break;
-        }
         case EditPanel::Rehearsal:
             title = u"Go to Rehearsal Mark";
             for (const auto& item : m_score.rehearsalLocations()) {
@@ -3338,9 +3547,6 @@ private:
                     rows.push_back({ item.label + u"  ·  " + String::number(item.number), Action::RehearsalJump, int(item.measure) });
                 }
             }
-            break;
-        case EditPanel::History:
-            title = u"Undo History";
             break;
         case EditPanel::Shortcuts:
             title = m_shortcutError && m_shortcutCapture ? String(u"Choose an unused Ctrl shortcut")
@@ -3367,21 +3573,14 @@ private:
         constexpr double rowHeight = 29.;
         m_editList = panel.adjusted(8., 40., -8., -38.);
         const size_t perPage = std::max(1, static_cast<int>((height - 78.) / rowHeight));
-        const bool history = *m_editPanel == EditPanel::History;
-        const size_t count = history ? m_score.historySize() + 1 : rows.size();
+        const size_t count = rows.size();
         m_editPage = std::min(m_editPage, count ? (count - 1) / perPage : size_t(0));
         const size_t first = m_editPage * perPage;
-        if (history) {
-            for (size_t row = first; row < std::min(count, first + perPage); ++row) {
-                const size_t index = count - row - 1;
-                rows.push_back({ m_score.historyLabel(index), Action::HistoryJump, int(index), index == m_score.historyIndex() });
-            }
-        }
         if (!count) {
             label(painter, panel.adjusted(10., 42., -10., -42.), u"No rehearsal marks", 13, Color("#536073"), AlignCenter);
         }
         for (size_t index = first; index < std::min(count, first + perPage); ++index) {
-            const auto& row = rows[history ? index - first : index];
+            const auto& row = rows[index];
             const RectF bounds(panel.left() + 8., panel.top() + 40. + rowHeight * (index - first), width - 16., rowHeight);
             button(painter, bounds, row.title, row.action, row.checked, row.argument, row.enabled, true);
         }
@@ -3390,9 +3589,8 @@ private:
         button(painter, RectF(panel.left() + 63., y, 53., 29.), u"Next", Action::EditPanelPage, false, 1, first + perPage < count);
         if (*m_editPanel == EditPanel::Rehearsal) {
             button(painter, RectF(panel.right() - 150., y, 78., 29.), u"Find…", Action::RehearsalFind);
-        } else if (*m_editPanel == EditPanel::Filter || *m_editPanel == EditPanel::Shortcuts) {
-            button(painter, RectF(panel.right() - 134., y, 64., 29.), u"Reset",
-                   *m_editPanel == EditPanel::Filter ? Action::SelectionFilterReset : Action::ShortcutReset);
+        } else if (*m_editPanel == EditPanel::Shortcuts) {
+            button(painter, RectF(panel.right() - 134., y, 64., 29.), u"Reset", Action::ShortcutReset);
         }
         button(painter, RectF(panel.right() - 65., y, 58., 29.), u"Done", close);
         addSheetHandle(painter, panel, close);
@@ -3421,7 +3619,7 @@ private:
         m_instrumentIndex = 0;
         m_instrumentScroll = 0.;
         m_mixerFirst = 0;
-        if (m_mixerOpen) {
+        if (panelOpen(Panel::Mixer)) {
             updateMixerScore(m_score.playbackEvents());
         }
     }
@@ -3711,13 +3909,20 @@ private:
             m_windowOverview = false;
             activate(Action::CloseScore);
             return;
-        case Action::WindowSidebar:
-            if (m_dock == Dock::Hidden) {
-                m_dock = m_lastSidebar;
-            } else {
-                m_lastSidebar = m_dock;
-                m_dock = Dock::Hidden;
+        case Action::WindowSidebar: togglePanel(Panel::Palettes); break;
+        case Action::PanelToggle:
+            if (argument >= 0 && size_t(argument) < panelIndex(Panel::Count)) {
+                const auto panel = static_cast<Panel>(argument);
+                togglePanel(panel);
             }
+            break;
+        case Action::PianoOctave:
+            m_pianoOctave = std::clamp(m_pianoOctave + argument, 0, 8);
+            break;
+        case Action::PianoKey: case Action::PercussionPad:
+            stopAudio();
+            m_score.enterPanelPitch(argument, m_page, action == Action::PercussionPad);
+            followInput();
             break;
         case Action::Parts:
             m_partsOpen = m_score.pageCount() > 0;
@@ -3785,14 +3990,9 @@ private:
                 requestFile(FileRequest::Part, DocumentPicker::Create, scoreMime, u"MuseScore part.mscz");
             }
             break;
-        case Action::Palettes: m_dock = m_dock == Dock::Palettes ? Dock::Hidden : Dock::Palettes; break;
-        case Action::Pages:
-            m_dock = m_dock == Dock::Pages ? Dock::Hidden : Dock::Pages;
-            if (m_dock == Dock::Pages) {
-                m_pageNavigator.reveal(m_page);
-            }
-            break;
-        case Action::Instruments: m_dock = m_dock == Dock::Instruments ? Dock::Hidden : Dock::Instruments; break;
+        case Action::Palettes: togglePanel(Panel::Palettes); break;
+        case Action::Pages: togglePanel(Panel::Navigator); break;
+        case Action::Instruments: togglePanel(Panel::Instruments); break;
         case Action::AddInstruments:
             if (m_score.canEditInstruments()) {
                 m_catalog.open(CatalogPicker::Mode::AddInstruments);
@@ -3810,20 +4010,14 @@ private:
                 } else if (change == InstrumentEdit::MoveDown) {
                     ++m_instrumentIndex;
                 }
-                if (m_mixerOpen) {
+                if (panelOpen(Panel::Mixer)) {
                     updateMixerScore(m_score.playbackEvents());
                 }
             }
             break;
         }
-        case Action::Properties: m_properties = !m_properties; break;
-        case Action::Mixer:
-            m_activeFader.reset();
-            m_mixerOpen = !m_mixerOpen;
-            if (m_mixerOpen) {
-                updateMixerScore(m_score.playbackEvents());
-            }
-            break;
+        case Action::Properties: togglePanel(Panel::Properties); break;
+        case Action::Mixer: togglePanel(Panel::Mixer); break;
         case Action::MixerMute:
         case Action::MixerSolo: {
             if (static_cast<size_t>(argument) >= m_mixerTracks.size()) {
@@ -3851,7 +4045,7 @@ private:
                 stopAudio();
                 if (m_score.addInstruments(m_catalog.instruments())) {
                     m_catalog.close();
-                    if (m_mixerOpen) {
+                    if (panelOpen(Panel::Mixer)) {
                         updateMixerScore(m_score.playbackEvents());
                     }
                 }
@@ -3932,7 +4126,7 @@ private:
             m_pendingDocument.reset();
             m_recentDocument.reset();
             break;
-        case Action::PlaybackControls: m_transportOpen = !m_transportOpen; break;
+        case Action::PlaybackControls: togglePanel(Panel::Playback); break;
         case Action::PlaybackFollow: m_followPlayback = !m_followPlayback; break;
         case Action::PlaybackStop: stopAudio(); break;
         case Action::PlayFromSelection:
@@ -4020,18 +4214,19 @@ private:
         case Action::TextCancel: closeTextEntry(); break;
         case Action::TextConfirm: confirmTextEntry(); break;
         case Action::FloatSidebar:
-            m_sidebarFloat.visible = !m_sidebarFloat.visible;
-            if (m_dock == Dock::Hidden) {
-                m_dock = Dock::Palettes;
-            }
+            setPanelOpen(Panel::Palettes, true);
+            m_deck.detach(Panel::Palettes, windowClock());
             break;
-        case Action::FloatProperties: m_propertiesFloat.visible = !m_propertiesFloat.visible; break;
+        case Action::FloatProperties:
+            setPanelOpen(Panel::Properties, true);
+            m_deck.detach(Panel::Properties, windowClock());
+            break;
         case Action::ResetWorkspace:
             applyWorkspace(defaultWorkspace(m_workspaces.active() == static_cast<size_t>(WorkspaceProfile::Review)
                                             ? WorkspaceProfile::Review : WorkspaceProfile::Editing));
             break;
-        case Action::SwapDocks: m_docksSwapped = !m_docksSwapped; break;
-        case Action::ShowNoteToolbar: m_noteToolbarVisible = !m_noteToolbarVisible; break;
+        case Action::SwapDocks: m_deck.swapSideEdges(windowClock()); break;
+        case Action::ShowNoteToolbar: togglePanel(Panel::NoteInput); break;
         case Action::CustomizeToolbar:
             m_toolbarOptions = m_score.pageCount() > 0;
             m_toolbarOptionsScroll = 0.;
@@ -4046,7 +4241,7 @@ private:
         case Action::ShowInvisible: m_score.toggleShowInvisible(); break;
         case Action::ShowUnprintable: m_score.toggleShowUnprintable(); break;
         case Action::Timeline:
-            m_timelineOpen = m_score.pageCount() > 0 && !m_timelineOpen;
+            togglePanel(Panel::Timeline);
             break;
         case Action::TimelineMetadata:
             m_timeline.toggleMarks();
@@ -4068,12 +4263,12 @@ private:
             break;
         case Action::Undo: case Action::Redo: {
             stopAudio();
-            const auto parts = m_mixerOpen ? m_score.scoreInstruments() : std::vector<ScoreInstrument>();
+            const auto parts = panelOpen(Panel::Mixer) ? m_score.scoreInstruments() : std::vector<ScoreInstrument>();
             const auto currentPart = m_score.activePart();
             m_score.undoRedo(action == Action::Undo);
             if (currentPart != m_score.activePart()) {
                 resetPartView();
-            } else if (m_mixerOpen && parts != m_score.scoreInstruments()) {
+            } else if (panelOpen(Panel::Mixer) && parts != m_score.scoreInstruments()) {
                 updateMixerScore(m_score.playbackEvents());
             }
             followInput();
@@ -4153,7 +4348,7 @@ private:
         }
         switch (action) {
         case Action::Workspace: case Action::ResetWorkspace: case Action::SwapDocks: case Action::ShowNoteToolbar:
-        case Action::FloatSidebar: case Action::FloatProperties:
+        case Action::FloatSidebar: case Action::FloatProperties: case Action::PanelToggle:
         case Action::Palettes: case Action::Pages: case Action::Instruments: case Action::Properties: case Action::WindowSidebar:
         case Action::Mixer: case Action::Timeline: case Action::PlaybackControls: case Action::ToolbarToggle: case Action::ToolbarDefaults:
             saveWorkspace();
@@ -4199,6 +4394,9 @@ private:
 
     bool handleKey(AInputEvent* event)
     {
+        if (!m_launchFinished) {
+            return false;
+        }
         if (m_filePicker) {
             return true;
         }
@@ -4390,6 +4588,30 @@ private:
         if (m_partsOpen) {
             return true;
         }
+        if (!m_home && ctrl && key == AKEYCODE_TAB && m_deck.focusNext(shift, windowClock())) {
+            saveWorkspace();
+            requestFrame();
+            return true;
+        }
+        if (!m_home && (modifiers & AMETA_ALT_ON) && m_deck.active()) {
+            PointF delta;
+            switch (key) {
+            case AKEYCODE_DPAD_LEFT: delta.setX(-12.); break;
+            case AKEYCODE_DPAD_RIGHT: delta.setX(12.); break;
+            case AKEYCODE_DPAD_UP: delta.setY(-12.); break;
+            case AKEYCODE_DPAD_DOWN: delta.setY(12.); break;
+            case AKEYCODE_ENTER: case AKEYCODE_NUMPAD_ENTER:
+                setPanelOpen(*m_deck.active(), false);
+                saveWorkspace();
+                return true;
+            default: break;
+            }
+            if (!delta.isNull() && m_deck.nudge(delta, windowClock())) {
+                saveWorkspace();
+                requestFrame();
+                return true;
+            }
+        }
         if (!m_home) {
             const KeyChord chord { key, modifiers & editorModifierMask };
             const auto mapped = std::find_if(m_shortcuts.begin(), m_shortcuts.end(), [&](const auto& binding) {
@@ -4488,8 +4710,86 @@ private:
         }
     }
 
+    bool handleDeckMotion(AInputEvent* event, int action, const PointF& point, size_t count, double density)
+    {
+        const auto mode = m_deck.mode();
+        if (!mode || action == AMOTION_EVENT_ACTION_DOWN || action == AMOTION_EVENT_ACTION_SCROLL) {
+            return false;
+        }
+        const double now = windowClock();
+        const auto second = [&] {
+            return PointF(AMotionEvent_getX(event, 1) / density, AMotionEvent_getY(event, 1) / density);
+        };
+        if (action == AMOTION_EVENT_ACTION_POINTER_DOWN && count == 2 && m_deckTouch) {
+            m_scrollPanel.reset();
+            m_draggingSeek = false;
+            m_seekPreview.reset();
+            m_activeFader.reset();
+            m_deck.beginPinch(point, second());
+            m_dragging = true;
+            requestFrame();
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_MOVE) {
+            if (*mode == PanelDeck::Mode::Pinch && count == 2) {
+                m_deck.pinch(point, second());
+            } else if (*mode != PanelDeck::Mode::Body) {
+                m_deck.update(point, now);
+            } else if (!m_draggingSeek && !m_activeFader) {
+                m_deck.update(point, now);
+                if (m_scrollPanel && m_deck.moved()) {
+                    auto delta = m_last - point;
+                    if (*m_scrollPanel == Panel::NoteInput) {
+                        delta.setY(0.);
+                    } else if (*m_scrollPanel != Panel::Timeline) {
+                        delta.setX(0.);
+                    }
+                    const double elapsed = std::max(8., now - m_scrollSample);
+                    m_scrollSpeed = m_scrollSpeed * .35 + delta * (.65 / elapsed);
+                    m_scrollSample = now;
+                    m_last = point;
+                    scrollPanel(*m_scrollPanel, delta);
+                }
+            } else {
+                return false;
+            }
+            requestFrame();
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_POINTER_UP) {
+            if (*mode == PanelDeck::Mode::Pinch && count == 2) {
+                m_deck.pinch(point, second());
+                m_deck.hold();
+                requestFrame();
+            }
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
+            const bool cancelled = action == AMOTION_EVENT_ACTION_CANCEL;
+            const bool moved = m_deck.moved();
+            const auto owner = *m_deck.inputPanel();
+            const bool wasOpen = panelOpen(owner);
+            if (!cancelled && !m_deck.reducedMotion() && *mode == PanelDeck::Mode::Body && m_scrollPanel && moved && now - m_scrollSample < 70.
+                && std::hypot(m_scrollSpeed.x(), m_scrollSpeed.y()) > .08) {
+                m_scrollFling = PanelFling { *m_scrollPanel, PointF(std::clamp(m_scrollSpeed.x(), -2.4, 2.4),
+                                                                 std::clamp(m_scrollSpeed.y(), -2.4, 2.4)), now };
+            }
+            m_scrollPanel.reset();
+            m_deck.finish(point, now, cancelled);
+            if (!cancelled && (m_deckLayerChanged || (moved && *mode != PanelDeck::Mode::Body) || wasOpen != panelOpen(owner))) {
+                saveWorkspace();
+            }
+            requestFrame();
+            return *mode != PanelDeck::Mode::Body || moved;
+        }
+        return false;
+    }
+
     bool handleMotion(AInputEvent* event)
     {
+        if (!m_launchFinished) {
+            return true;
+        }
         if (m_filePicker) {
             return true;
         }
@@ -4507,7 +4807,7 @@ private:
             }
             return true;
         }
-        if (handlePanelDrag(action, point) || handleViewSheetResize(action, point)) {
+        if (handleDeckMotion(event, action, point, count, density) || handleViewSheetResize(action, point)) {
             return true;
         }
         if (m_sheetDrag) {
@@ -4569,20 +4869,19 @@ private:
                 }
             } else if (m_home && m_menu == Menu::None) {
                 m_homeScreen.scroll(point, -wheel * 38.);
-            } else if (m_timelineViewport.isValid() && m_timelineViewport.contains(point)) {
-                const double horizontal = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_HSCROLL, 0);
-                const bool shift = (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0;
-                m_timeline.scroll(-(horizontal + (shift ? wheel : 0.)) * 38., shift ? 0. : -wheel * 28.);
-            } else if (m_floatingPropertiesPanel.isValid() && m_floatingPropertiesPanel.contains(point)) {
-                return true;
-            } else if (m_dock == Dock::Pages && m_pageNavigator.contains(point)) {
-                m_pageNavigator.scroll(-wheel * 54.);
+            } else if (const auto panel = m_deck.hit(point); !m_home && panel) {
+                m_scrollFling.reset();
+                if (panelCanScroll(*panel, point)) {
+                    const double horizontal = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_HSCROLL, 0);
+                    const bool shift = (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0;
+                    if (*panel == Panel::NoteInput) {
+                        scrollPanel(*panel, PointF(-(horizontal == 0. ? wheel : horizontal) * 38., 0.));
+                    } else {
+                        scrollPanel(*panel, PointF(-(horizontal + (shift ? wheel : 0.)) * 38., shift ? 0. : -wheel * 32.));
+                    }
+                }
             } else if (m_partTabs.contains(point)) {
                 m_partTabScroll -= wheel * 90.;
-            } else if (m_paletteViewport.contains(point)) {
-                (m_dock == Dock::Instruments ? m_instrumentScroll : m_paletteScroll) -= wheel * 38.;
-            } else if (m_noteToolbar.contains(point)) {
-                m_toolbarScroll -= wheel * 38.;
             } else {
                 const double horizontal = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_HSCROLL, 0);
                 const auto mode = m_score.layoutMode();
@@ -4616,40 +4915,44 @@ private:
                 return true;
             }
             const bool clear = !dismiss;
-            if (clear && !m_home && beginPanelDrag(point)) {
-                return true;
-            }
-            if (clear && m_transportTrack.isValid() && m_transportTrack.contains(point)) {
-                m_draggingSeek = true;
-                previewSeek(point);
-                requestFrame();
-                return true;
-            }
-            const bool overProperties = m_floatingPropertiesPanel.isValid() && m_floatingPropertiesPanel.contains(point);
-            const bool overSidebar = m_floatingSidebarPanel.isValid() && m_floatingSidebarPanel.contains(point);
-            if (clear && beginFloatingDrag(point)) {
-                return true;
-            }
-            if (clear && !overProperties && !overSidebar) {
-                const auto fader = std::find_if(m_mixerFaders.begin(), m_mixerFaders.end(), [&](const MixerFader& entry) {
-                    return entry.bounds.contains(point);
-                });
-                if (fader != m_mixerFaders.end()) {
-                    m_activeFader = *fader;
-                    setMixerVolume(*fader, point.y());
+            m_scrollPanel.reset();
+            if (clear && !m_home) {
+                if (const auto panel = m_deck.hit(point)) {
+                    m_scrollFling.reset();
+                    m_scrollSpeed = {};
+                    m_scrollSample = windowClock();
+                    m_deckTouch = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_FINGER;
+                    m_deckLayerChanged = m_deck.active() != panel;
+                    const auto mode = m_deck.begin(*panel, point, m_deckTouch, m_scrollSample);
+                    m_scrolling = false;
+                    if (mode == PanelDeck::Mode::Body) {
+                        if (panelCanScroll(*panel, point)) {
+                            m_scrollPanel = panel;
+                        }
+                        if (*panel == Panel::Playback && m_transportTrack.isValid() && m_transportTrack.contains(point)) {
+                            m_draggingSeek = true;
+                            previewSeek(point);
+                        } else if (*panel == Panel::Mixer) {
+                            const auto fader = std::find_if(m_mixerFaders.begin(), m_mixerFaders.end(), [&](const MixerFader& entry) {
+                                return entry.bounds.contains(point);
+                            });
+                            if (fader != m_mixerFaders.end()) {
+                                m_activeFader = *fader;
+                                setMixerVolume(*fader, point.y());
+                            }
+                        }
+                    }
+                    requestFrame();
                     return true;
                 }
             }
-            m_scrollingNavigator = clear && !overProperties && m_dock == Dock::Pages && m_pageNavigator.contains(point);
-            m_scrollingTimeline = clear && m_timelineViewport.isValid() && m_timelineViewport.contains(point);
-            m_scrolling = clear && !overProperties && !overSidebar && m_canvas.contains(point);
+            m_scrolling = clear && m_canvas.contains(point);
             const bool entering = m_score.inputState() && m_score.inputState()->noteEntryMode();
             if (m_scrolling && !m_secondaryPointer && !entering && m_selectionMode == SelectionMode::Single
                 && !(AMotionEvent_getMetaState(event) & (AMETA_SHIFT_ON | AMETA_CTRL_ON))) {
                 beginScoreDrag(point);
             }
             m_scrollingHome = clear && m_home;
-            m_scrollingToolbar = clear && m_noteToolbar.contains(point);
             m_scrollingPartTabs = clear && m_partTabs.contains(point);
             if (m_scrollingPartTabs && m_preferences.windowGestures) {
                 const auto tab = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const EditorButton& entry) {
@@ -4659,7 +4962,6 @@ private:
                     m_partTabDrag = PartTabDrag { tab->argument };
                 }
             }
-            m_scrollingPalette = clear && !overProperties && m_paletteViewport.contains(point);
             return true;
         }
         if (m_scoreDrag) {
@@ -4704,17 +5006,6 @@ private:
             }
             return true;
         }
-        if (m_floatDragProperties) {
-            if (action == AMOTION_EVENT_ACTION_MOVE) {
-                moveFloatingDock(point);
-                requestFrame();
-            } else if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
-                m_floatDragProperties.reset();
-                saveWorkspace();
-                requestFrame();
-            }
-            return true;
-        }
         if (m_activeFader) {
             if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
                 setMixerVolume(*m_activeFader, point.y());
@@ -4741,11 +5032,7 @@ private:
             }
             m_scrolling = false;
             m_scrollingHome = false;
-            m_scrollingToolbar = false;
             m_scrollingPartTabs = false;
-            m_scrollingPalette = false;
-            m_scrollingNavigator = false;
-            m_scrollingTimeline = false;
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_MOVE && (m_preferencesOpen || m_windowOverview)) {
@@ -4805,19 +5092,7 @@ private:
             m_last = point;
             return true;
         }
-        if (action == AMOTION_EVENT_ACTION_MOVE && (m_scrollingNavigator || m_scrollingTimeline)) {
-            m_dragging |= std::hypot(point.x() - m_pressed.x(), point.y() - m_pressed.y()) > 4.;
-            if (m_dragging) {
-                if (m_scrollingNavigator) {
-                    m_pageNavigator.scroll(m_last.y() - point.y());
-                } else {
-                    m_timeline.scroll(m_last.x() - point.x(), m_last.y() - point.y());
-                }
-                requestFrame();
-            }
-            m_last = point;
-            return true;
-        }
+
         if (action == AMOTION_EVENT_ACTION_MOVE && m_pendingSounds) {
             m_dragging |= std::abs(point.y() - m_pressed.y()) > 4.;
             if (m_dragging && m_soundTrackViewport.contains(m_pressed)) {
@@ -4852,19 +5127,13 @@ private:
             m_last = point;
             return true;
         }
-        if (action == AMOTION_EVENT_ACTION_MOVE && (m_scrollingToolbar || m_scrollingPalette || m_scrollingPartTabs)) {
-            m_dragging |= std::hypot(point.x() - m_pressed.x(), point.y() - m_pressed.y()) > 4.;
+        if (action == AMOTION_EVENT_ACTION_MOVE && m_scrollingPartTabs) {
+            m_dragging |= std::abs(point.x() - m_pressed.x()) > 3.;
             if (m_dragging) {
-                if (m_scrollingToolbar) {
-                    m_toolbarScroll += m_last.x() - point.x();
-                } else if (m_scrollingPartTabs) {
-                    m_partTabScroll += m_last.x() - point.x();
-                } else {
-                    (m_dock == Dock::Instruments ? m_instrumentScroll : m_paletteScroll) += m_last.y() - point.y();
-                }
-                m_last = point;
-                requestFrame();
+                m_partTabScroll += m_last.x() - point.x();
             }
+            m_last = point;
+            requestFrame();
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_MOVE && m_scrolling) {
@@ -4937,11 +5206,7 @@ private:
             m_pinching = false;
             m_scrolling = false;
             m_scrollingHome = false;
-            m_scrollingToolbar = false;
             m_scrollingPartTabs = false;
-            m_scrollingPalette = false;
-            m_scrollingNavigator = false;
-            m_scrollingTimeline = false;
             return true;
         }
         return action == AMOTION_EVENT_ACTION_POINTER_DOWN;
@@ -4972,6 +5237,23 @@ private:
     Surface m_surface;
     std::shared_ptr<GlesPainter> m_provider;
     ScorePageCache m_pageCache;
+    PanelDeck m_deck;
+    std::array<PanelImage, panelIndex(Panel::Count)> m_closingPanels {};
+    bool m_deckTouch = false;
+    bool m_deckLayerChanged = false;
+    std::array<RectF, panelIndex(Panel::Count)> m_panelBodies {};
+    std::array<double, panelIndex(Panel::Count)> m_panelScroll {};
+    std::optional<Panel> m_scrollPanel;
+    std::optional<PanelFling> m_scrollFling;
+    PointF m_scrollSpeed;
+    double m_scrollSample = 0.;
+    RectF m_instrumentViewport;
+    int m_pianoOctave = 4;
+    bool m_launchFinished = false;
+    bool m_engravingStarted = false;
+    std::optional<double> m_introStarted;
+    double m_introReady = 0.;
+    Pixmap m_splash;
     FrameRequest* m_pendingFrame = nullptr;
     const std::filesystem::path m_soundCache;
     OpenAlPlayback m_audio;
@@ -5003,8 +5285,6 @@ private:
     std::optional<SheetHandle> m_sheetHandle;
     std::optional<SheetDrag> m_sheetDrag;
     std::optional<PartTabDrag> m_partTabDrag;
-    std::vector<PanelControls> m_panelControls;
-    std::optional<PanelDrag> m_panelDrag;
     std::vector<ViewSheetControls> m_viewSheetControls;
     std::optional<ViewSheetDrag> m_viewSheetDrag;
     std::unordered_map<Action, SizeF> m_viewSheetSizes;
@@ -5014,7 +5294,6 @@ private:
     double m_windowPanelScroll = 0.;
     RectF m_windowPartsViewport;
     RectF m_windowPanelsViewport;
-    Dock m_lastSidebar = Dock::Palettes;
     bool m_colorNotesEnabled = true;
     bool m_pluginManagerOpen = false;
     size_t m_workspacePage = 0;
@@ -5046,7 +5325,6 @@ private:
     bool m_paused = true;
     std::optional<PlaybackCursor> m_playbackCursor;
     RectF m_transportTrack;
-    bool m_transportOpen = false;
     bool m_followPlayback = true;
     bool m_draggingSeek = false;
     std::optional<double> m_seekPreview;
@@ -5078,7 +5356,6 @@ private:
     std::vector<MixerFader> m_mixerFaders;
     std::optional<MixerFader> m_activeFader;
     size_t m_mixerFirst = 0;
-    bool m_mixerOpen = false;
     Ret m_initError;
     String m_error;
     String m_notice;
@@ -5087,31 +5364,12 @@ private:
     TimelinePane m_timeline;
     std::optional<TimelineCell> m_timelineAnchor;
     RectF m_timelineViewport;
-    RectF m_dockArea;
-    RectF m_floatingSidebarPanel;
-    RectF m_floatingPropertiesPanel;
-    std::optional<bool> m_floatDragProperties;
-    PointF m_floatDragOffset;
-    double m_leftDockFraction = .245;
-    double m_rightDockFraction = .25;
-    bool m_docksSwapped = false;
-    FloatingDock m_sidebarFloat;
-    FloatingDock m_propertiesFloat;
-    bool m_noteToolbarVisible = true;
-    double m_noteToolbarHeight = 56.;
-    double m_visibleNoteToolbarHeight = 56.;
-    BottomPanelHeights m_preferredBottomHeights = WorkspaceLayout().bottomHeights;
-    BottomPanelHeights m_bottomHeights {};
-    double m_workHeight = 0.;
     uint64_t m_toolbarItems = defaultNoteToolbar;
     bool m_toolbarOptions = false;
     bool m_revealToolbarOption = false;
     int m_toolbarOptionsFocus = -1;
     double m_toolbarOptionsScroll = 0.;
     RectF m_toolbarOptionsViewport;
-    bool m_timelineOpen = false;
-    bool m_scrollingTimeline = false;
-    bool m_scrollingNavigator = false;
     bool m_zoomOptions = false;
     std::optional<size_t> m_measureEntry;
     std::vector<EditorButton> m_buttons;
@@ -5130,7 +5388,6 @@ private:
     double m_toolbarScroll = 0.;
     double m_paletteScroll = 0.;
     double m_menuX = 0.;
-    Dock m_dock = Dock::Palettes;
     std::optional<Palette> m_palette = Palette::Clefs;
     Menu m_menu = Menu::None;
     RectF m_menuViewport;
@@ -5140,10 +5397,7 @@ private:
     bool m_home = true;
     bool m_scrollingHome = false;
     bool m_followInput = false;
-    bool m_scrollingToolbar = false;
     bool m_scrollingPartTabs = false;
-    bool m_scrollingPalette = false;
-    bool m_properties = false;
     bool m_scrolling = false;
     bool m_dragging = false;
     bool m_pinching = false;

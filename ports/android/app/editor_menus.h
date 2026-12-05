@@ -31,7 +31,7 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 45., 'H' }
 });
 
-enum class EditPanel { Context, Filter, Rehearsal, History, Shortcuts };
+enum class EditPanel { Context, Rehearsal, Shortcuts };
 
 struct EditorMenuState {
     bool canCreateScore = false;
@@ -57,6 +57,7 @@ struct EditorMenuState {
     bool hasCapo = false;
     bool canLockSystems = false;
     bool parts = false;
+    PanelPlacements panels;
     bool instruments = false;
     bool palettes = false;
     bool properties = false;
@@ -113,14 +114,14 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Undo", Action::Undo, state.scoreVisible && state.canUndo, u"Ctrl+Z" },
             { u"Redo", Action::Redo, state.scoreVisible && state.canRedo, u"Ctrl+Shift+Z" },
-            { u"Undo History…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::History) },
+            { u"Undo History…", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::History)].open, int(Panel::History) },
             { u"Cut", Action::Cut, selection, u"Ctrl+X" },
             { u"Copy", Action::Copy, selection, u"Ctrl+C" },
             { u"Paste", Action::Paste, selection && state.hasClipboard, u"Ctrl+V" },
             { u"Paste at Half Duration", Action::Paste, selection && state.hasClipboard, u"", false, -1 },
             { u"Paste at Double Duration", Action::Paste, selection && state.hasClipboard, u"", false, 1 },
             { u"Selection Actions…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Context) },
-            { u"Selection Filter…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Filter) },
+            { u"Selection Filter…", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::SelectionFilter)].open, int(Panel::SelectionFilter) },
             { u"Copy Lyrics", Action::CopyLyrics, state.scoreVisible },
             { u"Select All", Action::SelectAll, state.scoreVisible, u"Ctrl+A" },
             { u"Select Section", Action::SelectSection, state.scoreVisible && state.canSelectSection },
@@ -138,6 +139,12 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Instruments", Action::Instruments, state.scoreVisible, u"F7", state.instruments },
             { u"Properties", Action::Properties, state.scoreVisible, u"", state.properties },
             { u"Navigator", Action::Pages, state.scoreVisible, u"", state.navigator },
+            { u"Layout", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Layout)].open, int(Panel::Layout) },
+            { u"Selection Filter", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::SelectionFilter)].open, int(Panel::SelectionFilter) },
+            { u"History", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::History)].open, int(Panel::History) },
+            { u"Piano Keyboard", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Piano)].open, int(Panel::Piano) },
+            { u"Drumset Tools", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Drumset)].open, int(Panel::Drumset) },
+            { u"Percussion", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Percussion)].open, int(Panel::Percussion) },
             { u"Timeline", Action::Timeline, state.scoreVisible, u"F12", state.timeline },
             { u"Mixer", Action::Mixer, state.scoreVisible, u"F10", state.mixer },
             { u"Playback Controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport },
@@ -147,6 +154,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Show Invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },
             { u"Show Unprintable", Action::ShowUnprintable, state.scoreVisible, u"", state.showUnprintable },
             { u"Note Input Toolbar", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
+            { u"Extensions Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Extensions)].open, int(Panel::Extensions) },
             { u"Customize Note Input Toolbar…", Action::CustomizeToolbar, state.scoreVisible },
             { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
             { u"Workspace: Editing", Action::Workspace, state.scoreVisible, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Editing),
@@ -154,8 +162,8 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Workspace: Review", Action::Workspace, state.scoreVisible, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Review),
               static_cast<int>(WorkspaceProfile::Review) },
             { u"Workspaces…", Action::WorkspaceList, state.scoreVisible },
-            { u"Float Navigator / Palettes / Instruments", Action::FloatSidebar, state.scoreVisible, u"", state.floatSidebar },
-            { u"Float Properties", Action::FloatProperties, state.scoreVisible && state.properties, u"", state.floatProperties },
+            { u"Detach Palettes", Action::FloatSidebar, state.scoreVisible, u"", state.floatSidebar },
+            { u"Detach Properties", Action::FloatProperties, state.scoreVisible && state.properties, u"", state.floatProperties },
             { u"Restore Default Layout", Action::ResetWorkspace, state.scoreVisible },
         };
     case EditorMenu::Add:

@@ -13,6 +13,7 @@ class ScoreSession;
 enum class Action {
     Menu, Home, Score, NewTreble, NewPiano, Example, OpenScore, Save, SaveCopy, Export, ExportFormat, ExportRepeats, ExportSubmit, ExportCancel, ConfirmSave,
     AudioExportCancel, PageExportCancel, ExportPageScope, ExportDpi, ExportTransparency, Discard, Cancel,
+    PanelToggle, PianoOctave, PianoKey, PercussionPad,
     Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
     GoToMeasure, MeasureDigit, MeasureErase, MeasureGo, MeasureCancel,

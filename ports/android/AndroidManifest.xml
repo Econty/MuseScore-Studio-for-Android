@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.musescore.studio.androidport"
-    android:versionCode="20261221"
-    android:versionName="v2026.12.21">
+    android:versionCode="20261222"
+    android:versionName="v2026.12.22">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <application android:allowBackup="false" android:extractNativeLibs="false"
-        android:label="MuseScore Studio Android" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        android:label="MuseScore Studio Android" android:icon="@drawable/musescore_icon"
+        android:theme="@style/MuseScoreWindow">
         <activity android:name=".FileActivity" android:exported="true"
             android:screenOrientation="landscape" android:launchMode="standard" android:enableOnBackInvokedCallback="false"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize">

@@ -207,6 +207,7 @@ public:
     void endNoteInput();
     std::optional<NoteInputCursor> noteInputCursor() const;
     Ret putNote(size_t page, const PointF& position, bool addToChord = false);
+    void enterPanelPitch(int pitch, size_t page, bool percussion);
     void enterNote(int note, bool addToChord, size_t page);
     bool enterDrumShortcut(char16_t key);
     void enterRest(size_t page);

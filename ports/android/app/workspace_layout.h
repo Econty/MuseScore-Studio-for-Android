@@ -4,7 +4,10 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
+
+#include "panel_placement.h"
 #include <vector>
 
 namespace muse::android {
@@ -37,9 +40,11 @@ struct WorkspaceLayout {
     bool playback = false;
     double noteToolbarHeight = 56.;
     BottomPanelHeights bottomHeights { 0., 183., 51. };
+    std::optional<PanelPlacements> panels;
 };
 
 WorkspaceLayout defaultWorkspace(WorkspaceProfile profile);
+PanelPlacements migratePanelPlacements(const WorkspaceLayout& layout);
 
 class WorkspaceLayouts
 {

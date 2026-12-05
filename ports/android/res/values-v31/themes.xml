@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MuseScoreWindow" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#00081C</item>
+        <item name="android:windowSplashScreenBackground">#00081C</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/musescore_icon</item>
+        <item name="android:colorAccent">#0065BF</item>
+    </style>
+</resources>

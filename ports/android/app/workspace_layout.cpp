@@ -17,6 +17,7 @@ namespace {
 constexpr char formatV1[] = "musescore-android-layouts-v1";
 constexpr char formatV2[] = "musescore-android-layouts-v2";
 constexpr char formatV3[] = "musescore-android-layouts-v3";
+constexpr char formatV5[] = "musescore-android-layouts-v5";
 constexpr char formatV4[] = "musescore-android-layouts-v4";
 constexpr std::array builtInNames { "Editing", "Review" };
 
@@ -28,7 +29,7 @@ bool validName(const std::string& name)
 
 bool validDimension(double value)
 {
-    return value >= 0. && value <= 4096.;
+    return value >= 0. && value <= 16384.;
 }
 
 bool validFloatingDock(const FloatingDock& dock)
@@ -65,6 +66,20 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
         || !std::all_of(layout.bottomHeights.begin(), layout.bottomHeights.end(), validDimension)) {
         return false;
     }
+    if (version >= 5) {
+        PanelPlacements panels {};
+        for (auto& panel : panels) {
+            int edge = 0;
+            if (!(input >> panel.open >> edge >> panel.x >> panel.y >> panel.width >> panel.height >> panel.layer)
+                || edge < 0 || edge > int(DockEdge::Bottom) || !(panel.x >= 0. && panel.x <= 1.)
+                || !(panel.y >= 0. && panel.y <= 1.) || !validDimension(panel.width) || !validDimension(panel.height)
+                || panel.layer > 1000000) {
+                return false;
+            }
+            panel.edge = static_cast<DockEdge>(edge);
+        }
+        layout.panels = panels;
+    }
     layout.dock = static_cast<Dock>(dock);
     return true;
 }
@@ -81,13 +96,44 @@ WorkspaceLayout defaultWorkspace(WorkspaceProfile profile)
     return layout;
 }
 
+PanelPlacements migratePanelPlacements(const WorkspaceLayout& layout)
+{
+    PanelPlacements panels {};
+    const auto set = [&](Panel panel, bool open, DockEdge edge, double x, double y, double width, double height) {
+        panels[panelIndex(panel)] = { open, edge, x, y, width, height, panelIndex(panel) + 1 };
+    };
+    const auto left = layout.swapped ? DockEdge::Right : DockEdge::Left;
+    const auto right = layout.swapped ? DockEdge::Left : DockEdge::Right;
+    const auto side = [&](Panel panel, bool open, const FloatingDock& old, DockEdge edge, double width) {
+        set(panel, open, old.visible ? DockEdge::None : edge, old.visible ? old.x : .5, old.visible ? old.y : 1.,
+            old.width > 0. ? old.width : width, old.height);
+    };
+    const double width = std::clamp(layout.sidebarFraction * 960., 202., 360.);
+    side(Panel::Palettes, layout.dock == Dock::Palettes, layout.sidebarFloat, left, width);
+    side(Panel::Instruments, layout.dock == Dock::Instruments, layout.sidebarFloat, left, width);
+    side(Panel::Navigator, layout.dock == Dock::Pages, layout.sidebarFloat, left, width);
+    side(Panel::Properties, layout.properties, layout.propertiesFloat, right, layout.propertiesFraction * 960.);
+    set(Panel::Layout, false, DockEdge::None, .70, .28, 0., 0.);
+    set(Panel::SelectionFilter, false, DockEdge::None, .75, .38, 0., 0.);
+    set(Panel::History, false, DockEdge::None, .80, .55, 0., 0.);
+    set(Panel::Mixer, layout.mixer, DockEdge::Bottom, .65, 1., 0., layout.bottomHeights[MixerPanel]);
+    set(Panel::Timeline, layout.timeline, DockEdge::Bottom, .35, 1., 0., layout.bottomHeights[TimelinePanel]);
+    set(Panel::Piano, false, DockEdge::Bottom, .50, 1., 0., 0.);
+    set(Panel::Drumset, false, DockEdge::None, .45, .35, 0., 0.);
+    set(Panel::Percussion, false, DockEdge::Bottom, .65, 1., 0., 0.);
+    set(Panel::Playback, layout.playback, DockEdge::Bottom, .5, 1., 0., std::max(98., layout.bottomHeights[PlaybackPanel]));
+    set(Panel::NoteInput, layout.noteToolbar, DockEdge::Top, .5, 0., 0., std::max(100., layout.noteToolbarHeight + 48.));
+    set(Panel::Extensions, false, DockEdge::Top, .80, 0., 0., 0.);
+    return panels;
+}
+
 WorkspaceLayouts::WorkspaceLayouts(std::filesystem::path file)
     : m_file(std::move(file)), m_entries { { builtInNames[0], defaultWorkspace(WorkspaceProfile::Editing) },
                                            { builtInNames[1], defaultWorkspace(WorkspaceProfile::Review) } }
 {
     std::error_code error;
     const auto bytes = std::filesystem::file_size(m_file, error);
-    if (error || bytes > 32 * 1024) {
+    if (error || bytes > 128 * 1024) {
         return;
     }
     std::ifstream input(m_file);
@@ -97,7 +143,7 @@ WorkspaceLayouts::WorkspaceLayouts(std::filesystem::path file)
     if (!(input >> format >> selected)) {
         return;
     }
-    const int version = format == formatV4 ? 4 : format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
+    const int version = format == formatV5 ? 5 : format == formatV4 ? 4 : format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
     size_t count = builtInCount;
     if (!version || (version >= 3 && !(input >> count)) || count < builtInCount || count > maxCount || selected >= count) {
         return;
@@ -171,7 +217,7 @@ bool WorkspaceLayouts::save() const
 {
     std::ostringstream output;
     output.imbue(std::locale::classic());
-    output << formatV4 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
+    output << formatV5 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
     for (const auto& entry : m_entries) {
         const auto& layout = entry.layout;
         output << std::quoted(entry.name) << ' ' << static_cast<int>(layout.dock) << ' ' << layout.properties << ' ' << layout.mixer << ' '
@@ -184,6 +230,11 @@ bool WorkspaceLayouts::save() const
                << layout.playback << ' ' << layout.noteToolbarHeight;
         for (double height : layout.bottomHeights) {
             output << ' ' << height;
+        }
+        const auto panels = layout.panels.value_or(migratePanelPlacements(layout));
+        for (const auto& panel : panels) {
+            output << ' ' << panel.open << ' ' << static_cast<int>(panel.edge) << ' ' << panel.x << ' ' << panel.y
+                   << ' ' << panel.width << ' ' << panel.height << ' ' << panel.layer;
         }
         output << '\n';
     }

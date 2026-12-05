@@ -547,6 +547,37 @@ void ScoreSession::enterNote(int note, bool addToChord, size_t page)
     edit(addToChord ? "Add note to chord" : "Enter note", [&] { m_score->cmdAddPitch(params, addToChord, false); });
 }
 
+void ScoreSession::enterPanelPitch(int pitch, size_t page, bool percussion)
+{
+    if (!m_score || m_score->readOnly() || pitch < 0 || pitch > 127
+        || (!m_score->noteEntryMode() && !startNoteInput(NoteEntryMethod::BY_NOTE_NAME, page))) {
+        return;
+    }
+    auto& input = m_score->inputState();
+    if (!input.isValid()) {
+        return;
+    }
+    const auto* drums = input.drumset();
+    if (percussion != (drums != nullptr) || (drums && !drums->isValid(pitch))) {
+        return;
+    }
+    if (drums) {
+        input.setDrumNote(pitch);
+        input.setVoice(drums->voice(pitch));
+    }
+    NoteVal value = m_score->noteVal(pitch, input.staffIdx(), !percussion);
+    if (drums) {
+        value.headGroup = drums->noteHead(pitch);
+    }
+    if (input.usingNoteEntryMethod(NoteEntryMethod::BY_DURATION)) {
+        input.setNotes({ value });
+        input.setRest(false);
+        ++m_paintRevision;
+        return;
+    }
+    edit(percussion ? "Enter percussion note" : "Enter piano note", [&] { m_score->addPitch(value, false); });
+}
+
 void ScoreSession::enterRest(size_t page)
 {
     if (!m_score || m_score->readOnly() || (!m_score->noteEntryMode() && !startNoteInput(NoteEntryMethod::BY_NOTE_NAME, page))) {

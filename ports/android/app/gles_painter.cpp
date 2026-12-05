@@ -90,10 +90,22 @@ GLuint makeProgram()
         varying lowp vec4 tint;
         varying mediump float sampleMode;
         uniform sampler2D image;
+        uniform vec2 blurStep;
         void main() {
             vec4 value = tint;
             if (sampleMode > 0.5 && sampleMode < 1.5) {
                 value.a *= texture2D(image, uv).a;
+            } else if (sampleMode >= 2.5) {
+                vec4 center = texture2D(image, uv) * 4.0;
+                vec4 sides = texture2D(image, uv + vec2(blurStep.x, 0.0))
+                    + texture2D(image, uv - vec2(blurStep.x, 0.0))
+                    + texture2D(image, uv + vec2(0.0, blurStep.y))
+                    + texture2D(image, uv - vec2(0.0, blurStep.y));
+                vec4 corners = texture2D(image, uv + blurStep) + texture2D(image, uv - blurStep)
+                    + texture2D(image, uv + vec2(blurStep.x, -blurStep.y))
+                    + texture2D(image, uv + vec2(-blurStep.x, blurStep.y));
+                vec4 filtered = (center + 2.0 * sides + corners) / 16.0;
+                value *= vec4(filtered.rgb / max(filtered.a, 0.001), filtered.a);
             } else if (sampleMode >= 1.5) {
                 value *= texture2D(image, uv);
             }
@@ -132,16 +144,25 @@ void registerImageProvider()
     (void)registered;
 }
 
-GlesPainter::GlesPainter()
-    : m_fonts(modularity::globalIoc()->resolve<IFontsEngine>("android")), m_program(makeProgram())
+GlesPainter::GlesPainter(bool withFonts)
+    : m_program(makeProgram())
 {
+    if (withFonts) {
+        loadFonts();
+    }
     if (m_program) {
         glUseProgram(m_program);
         glUniform1i(glGetUniformLocation(m_program, "image"), 0);
+        m_blurStep = glGetUniformLocation(m_program, "blurStep");
         glGenBuffers(1, &m_vertexBuffer);
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &m_textureLimit);
         m_batch.reserve(8192);
     }
+}
+
+void GlesPainter::loadFonts()
+{
+    m_fonts = modularity::globalIoc()->resolve<IFontsEngine>("android");
 }
 
 GlesPainter::~GlesPainter()
@@ -237,7 +258,7 @@ void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const 
         m_batchTexture = textureId;
     }
     const std::array<GLubyte, 4> tint { static_cast<GLubyte>(color.red()), static_cast<GLubyte>(color.green()),
-                                     static_cast<GLubyte>(color.blue()), static_cast<GLubyte>(color.alpha()) };
+                                     static_cast<GLubyte>(color.blue()), static_cast<GLubyte>(color.alpha() * m_state.opacity) };
     auto append = [&](Vertex value) {
         value.color = tint;
         value.mode = static_cast<GLfloat>(mode);
@@ -279,6 +300,22 @@ bool GlesPainter::endTarget(bool)
 void GlesPainter::drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv)
 {
     blit(bounds, Color::WHITE, texture, 2, uv);
+}
+
+void GlesPainter::drawPanelTexture(const RectF& bounds, GLuint texture, double blur)
+{
+    if (!bounds.isValid() || !texture) {
+        return;
+    }
+    const RectF uv(0., 1., 1., -1.);
+    if (blur <= 0.) {
+        drawPageTexture(bounds, texture, uv);
+        return;
+    }
+    flush();
+    glUniform2f(m_blurStep, blur / bounds.width(), blur / bounds.height());
+    blit(bounds, Color::WHITE, texture, 3, uv);
+    flush();
 }
 
 void GlesPainter::blit(const RectF& rect, const Color& color, GLuint textureId, int mode, const RectF& uv)
@@ -570,6 +607,9 @@ GlesPainter::GlyphTexture GlesPainter::glyphTexture(const GlyphBitmap& glyph)
 
 void GlesPainter::text(const Font& font, const PointF& position, const std::u32string& value)
 {
+    if (!m_fonts) {
+        return;
+    }
     const auto glyphs = m_fonts->renderBitmaps(font, value);
     paintGlyphs(glyphs, position);
 }
@@ -593,6 +633,9 @@ void GlesPainter::drawText(const PointF& point, const String& value)
 
 void GlesPainter::drawText(const RectF& rect, int flags, const String& value)
 {
+    if (!m_fonts) {
+        return;
+    }
     const auto unicode = value.toStdU32String();
     const double advance = m_fonts->horizontalAdvance(font(), unicode);
     const double ascent = m_fonts->ascent(font());
@@ -628,6 +671,9 @@ void GlesPainter::drawTextWorkaround(const Font& font, const PointF& position, c
 
 void GlesPainter::drawSymbol(const PointF& point, char32_t code)
 {
+    if (!m_fonts) {
+        return;
+    }
     text(font(), point, std::u32string(1, code));
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.musescore.studio.androidport;
 
+import android.animation.ValueAnimator;
 import android.app.NativeActivity;
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -160,6 +161,10 @@ public final class FileActivity extends NativeActivity {
         }
         byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
         return bytes.length <= MAX_CLIPBOARD_BYTES ? bytes : null;
+    }
+
+    private boolean reduceWindowMotion() {
+        return !ValueAnimator.areAnimatorsEnabled();
     }
 
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);

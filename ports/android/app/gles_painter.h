@@ -16,11 +16,14 @@ void registerImageProvider();
 class GlesPainter final : public draw::IPaintProvider
 {
 public:
-    GlesPainter();
+    explicit GlesPainter(bool loadFonts = true);
+    void loadFonts();
     ~GlesPainter() override;
+    void setOpacity(double opacity) { m_state.opacity = opacity; }
     bool ready() const { return m_program != 0; }
     void startFrame(int width, int height, const draw::Color& background);
     void drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv);
+    void drawPanelTexture(const RectF& bounds, GLuint texture, double blur);
 
     bool isActive() const override { return m_active; }
     void beginTarget(const std::string&) override { m_active = true; }
@@ -77,6 +80,7 @@ private:
         RectF viewport;
         RectF clip;
         std::vector<RectF> mask;
+        double opacity = 1.;
         bool clipping = false;
         bool clipDefined = false;
     };
@@ -128,6 +132,7 @@ private:
     std::vector<Vertex> m_batch;
     GLuint m_batchTexture = 0;
     GLuint m_program = 0;
+    GLint m_blurStep = -1;
     GLuint m_vertexBuffer = 0;
     GLint m_textureLimit = 0;
     int m_width = 1;
