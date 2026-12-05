@@ -46,6 +46,7 @@
 #include "score_page_cache.h"
 #include "sound_download.h"
 #include "audio_export.h"
+#include "dialog_window.h"
 #include "window_controls.h"
 #include "panel_deck.h"
 #include "window_theme.h"
@@ -513,6 +514,7 @@ public:
     void releaseWindow()
     {
         cancelFrame();
+        m_introStarted.reset();
         if (m_provider) {
             m_surface.makeCurrent();
             m_pageCache.release();
@@ -548,10 +550,9 @@ public:
         closeAndroidKeyboard();
         m_adjustInterfaceScale = false;
         m_partTabDrag.reset();
-        m_sheetDrag.reset();
+        cancelDialogInput();
         m_deck.cancel();
         m_scrollFling.reset();
-        cancelViewSheetResize();
         cancelFrame();
         stopAudio();
     }
@@ -686,30 +687,42 @@ public:
         }
     }
 
+    bool launchArtworkVisible() const
+    {
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto check = type ? env->GetMethodID(type, "launchArtworkVisible", "()Z") : nullptr;
+        return check && env->CallBooleanMethod(m_activity->clazz, check);
+    }
+
     bool paintStartup(const Size& size)
     {
         if (m_launchFinished) {
             return false;
         }
         const double now = windowClock();
-        if (!m_introStarted) {
-            m_introStarted = now;
-            m_splash = Pixmap(readAsset(m_activity->assetManager, "branding/desktop_loading_screen.png"), Size(1200, 570));
-        } else if (!m_engravingStarted) {
+        const bool visible = launchArtworkVisible();
+        if (!visible) {
+            m_introStarted.reset();
+        }
+        if (m_introStarted && !m_engravingStarted) {
             m_engravingStarted = true;
             initializeScore();
             if (m_initError) {
                 m_provider->loadFonts();
             }
             m_introReady = windowClock();
-        } else if (now >= std::max(*m_introStarted + 480., m_introReady + 120.)) {
+        } else if (m_introStarted && now >= std::max(*m_introStarted + 1600., m_introReady + 160.)) {
             m_splash = {};
             m_launchFinished = true;
             return false;
         }
-        m_provider->startFrame(size.width(), size.height(), windowTheme::background);
+        if (m_splash.isNull()) {
+            m_splash = Pixmap(readAsset(m_activity->assetManager, "branding/desktop_loading_screen.png"), Size(1200, 570));
+        }
+        m_provider->startFrame(size.width(), size.height(), Color("#00081C"));
         Painter painter(m_provider, "MuseScore desktop loading screen");
-        // The complete desktop composition is visible before loading the engraving fonts.
         const double margin = std::min(24. * m_systemDensity, std::min(size.width(), size.height()) * .06);
         const double scale = std::min({ (size.width() - margin * 2.) / 1200.,
                                         (size.height() - margin * 2.) / 570., m_systemDensity / 1.5 });
@@ -717,7 +730,9 @@ public:
         painter.scale(scale, scale);
         painter.drawPixmap(PointF(), m_splash);
         painter.endDraw();
-        m_surface.swap();
+        if (m_surface.swap() && visible && !m_introStarted) {
+            m_introStarted = windowClock();
+        }
         requestFrame();
         return true;
     }
@@ -737,13 +752,12 @@ public:
         const double width = size.width() / m_density;
         const double height = size.height() / m_density;
         m_headerHeight = m_home ? toolbarBottom : toolbarBottom + partTabHeight;
-        m_viewSheetControls.clear();
+        m_drawnDialog.reset();
         m_noteToolbar = {};
         m_paletteViewport = {};
         m_instrumentViewport = {};
         m_partTabs = {};
         m_partViewport = {};
-        m_sheetHandle.reset();
         m_interfaceSlider = {};
         m_windowPartsViewport = {};
         m_windowPanelsViewport = {};
@@ -797,40 +811,43 @@ public:
             renderPanelDeck(painter, frames, playback, position.value_or(0.));
             renderFooter(painter, width, height);
         }
+        const RectF screen(0., 0., width, height);
         renderHeader(painter, width);
         renderMenu(painter, width, height);
         renderViewModeMenu(painter, width, height);
         renderPartsDialog(painter, RectF(0., 0., width, height));
         if (m_catalog.isOpen()) {
             const Action close = m_catalog.editingDetails() ? Action::CatalogDetailsBack : Action::CatalogCancel;
-            const RectF panel = m_catalog.paint(painter, m_buttons, RectF(0., 0., width, height),
-                                               sheetOffset(close));
-            addSheetHandle(painter, panel, close);
+            const auto panel = m_catalog.editingDetails()
+                               ? dialogBounds(screen, close, { 650., 294. }, { 320., 207. })
+                               : dialogBounds(screen, close, SizeF(screen.width() - 24., screen.height() - 18.), { 440., 239. });
+            m_catalog.paint(painter, m_buttons, screen, panel);
+
         }
         renderExportDialog(painter, RectF(0., 0., width, height));
         renderSaveDialog(painter, width, height);
         renderSoundDialog(painter, RectF(0., 0., width, height));
         renderAudioExport(painter, RectF(0., 0., width, height));
         renderPageExport(painter, RectF(0., 0., width, height));
-        const RectF screen(0., 0., width, height);
         if (m_toolbarOptions) {
             constexpr Action close = Action::ToolbarClose;
             const SizeF minimum(215., 142.);
-            const auto panel = viewSheetBounds(screen, close, SizeF(470., 385.), minimum);
+            const auto panel = dialogBounds(screen, close, SizeF(470., 385.), minimum);
             m_toolbarOptionsViewport = drawNoteToolbarOptions(painter, m_buttons, screen, panel,
                                                                m_toolbarItems, m_toolbarOptionsScroll, m_toolbarOptionsFocus,
                                                                std::exchange(m_revealToolbarOption, false));
-            addViewSheetControls(painter, screen, panel, close, minimum);
+
         }
         if (m_measureEntry) {
-            renderMeasureDialog(painter, m_buttons, screen, *m_measureEntry,
+            const auto panel = dialogBounds(screen, Action::MeasureCancel, { 320., 252. }, { 230., 200. });
+            renderMeasureDialog(painter, m_buttons, screen, panel, *m_measureEntry,
                                 *m_measureEntry > 0 && m_score.measureIndexForNumber(static_cast<int>(*m_measureEntry)).has_value());
         } else if (m_zoomOptions) {
             constexpr Action close = Action::ZoomCancel;
             const SizeF minimum(196., 125.);
-            const auto panel = viewSheetBounds(screen, close, SizeF(310., 160.), minimum);
+            const auto panel = dialogBounds(screen, close, SizeF(310., 160.), minimum);
             renderZoomDialog(painter, m_buttons, screen, panel);
-            addViewSheetControls(painter, screen, panel, close, minimum);
+
         }
         if (m_downloadListOpen) {
             renderDownloadList(painter, RectF(0., 0., width, height));
@@ -845,14 +862,14 @@ public:
             renderWorkspaceList(painter, RectF(0., 0., width, height));
         }
         if (m_projectMetadata) {
-            const RectF panel = drawScoreMetadata(painter, m_buttons, RectF(0., 0., width, height), *m_projectMetadata,
-                                                  false, sheetOffset(Action::ProjectPropertiesCancel));
-            addSheetHandle(painter, panel, Action::ProjectPropertiesCancel);
+            const auto panel = dialogBounds(screen, Action::ProjectPropertiesCancel, { 650., 294. }, { 320., 207. });
+            drawScoreMetadata(painter, m_buttons, screen, *m_projectMetadata, false, panel);
+
         }
         if (m_layoutDialog) {
-            const RectF panel = m_layoutDialog->paint(painter, m_buttons, RectF(0., 0., width, height),
-                                                      sheetOffset(Action::LayoutCancel), m_score);
-            addSheetHandle(painter, panel, Action::LayoutCancel);
+            const auto panel = dialogBounds(screen, Action::LayoutCancel, { 552., 394. }, { 370., 215. });
+            m_layoutDialog->paint(painter, m_buttons, screen, panel, m_score);
+
         }
         if (m_textPurpose != TextPurpose::None) {
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
@@ -860,7 +877,10 @@ public:
                                  : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
                                  : m_textPurpose == TextPurpose::NewWorkspace ? u"New workspace" : u"Rename workspace";
-            m_textEntry.paint(painter, m_buttons, RectF(0., 0., width, height), title,
+            const auto panel = m_imeActive
+                               ? dialogBounds(screen, Action::TextCancel, { 532., 105. }, { 275., 89. }, true)
+                               : dialogBounds(screen, Action::TextCancel, { 532., 270. }, { 282., 185. });
+            m_textEntry.paint(painter, m_buttons, screen, panel, title,
                               m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive);
         }
         if (m_editPanel && m_textPurpose == TextPurpose::None) {
@@ -873,17 +893,25 @@ public:
             painter.save();
             const double scale = m_preferencesDensity / m_density;
             painter.scale(scale, scale);
-            const auto interaction = drawPreferences(painter, m_buttons, RectF(0., 0., width / scale, height / scale),
-                                                     m_preferencesTab, m_preferences, sheetOffset(Action::PreferencesDone));
+            const RectF preferencesScreen(0., 0., width / scale, height / scale);
+            const auto panel = dialogBounds(preferencesScreen, Action::PreferencesDone, { 548., 228. }, { 305., 185. });
+            m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesTab, m_preferences);
+            if (const auto* window = activeDialog()) {
+                drawDockCue(painter, window->stage(), window->bounds(), window->candidate());
+            }
             painter.restore();
-            m_interfaceSlider = interaction.slider;
-            rememberSheet(interaction.handle, Action::PreferencesDone);
+
+
+        }
+        const auto* dialog = activeDialog();
+        if (!m_preferencesOpen && dialog) {
+            drawDockCue(painter, dialog->stage(), dialog->bounds(), dialog->candidate());
         }
         painter.endDraw();
         if (!m_surface.swap()) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
         }
-        if (!m_home && (m_deck.animating(now) || m_scrollFling)) {
+        if ((!m_home && (m_deck.animating(now) || m_scrollFling)) || (dialog && dialog->animating(now))) {
             requestFrame();
         }
     }
@@ -905,8 +933,6 @@ private:
         bool enabled = true;
     };
     struct MixerFader { RectF bounds; size_t track; };
-    struct SheetHandle { RectF bounds; Action close; };
-    struct SheetDrag { Action close; double displacement = 0.; };
     struct PanelImage {
         GLuint texture = 0;
         bool attempted = false;
@@ -915,18 +941,6 @@ private:
         Panel panel;
         PointF speed;
         double time;
-    };
-    struct ViewSheetControls {
-        Action close;
-        RectF bounds;
-        RectF limits;
-        SizeF minimum;
-        SizeF maximum;
-    };
-    struct ViewSheetDrag {
-        ViewSheetControls controls;
-        RectF previous;
-        WindowEdges edges;
     };
     struct PartTabDrag {
         enum class Axis { Undecided, Scroll, Close, Ignore };
@@ -1012,111 +1026,99 @@ private:
         m_preferencesOpen = false;
     }
 
-    double sheetOffset(Action close) const
+    Action dialogKey(Action close) const
     {
-        return m_sheetDrag && m_sheetDrag->close == close ? m_sheetDrag->displacement : 0.;
+        return close == Action::TextCancel && m_imeActive ? Action::TextAppKeyboard : close;
     }
 
-    void rememberSheet(const RectF& handle, Action close)
+    DialogWindow* activeDialog()
     {
-        m_sheetHandle.reset();
-        if (handle.isValid()) {
-            m_sheetHandle = SheetHandle { handle, close };
-        }
-    }
-
-    void addSheetHandle(Painter& painter, const RectF& panel, Action close)
-    {
-        rememberSheet(m_preferences.windowGestures ? drawSheetHandle(painter, m_buttons, panel, close) : RectF(), close);
-    }
-
-    static SizeF viewSheetMaximum(const RectF& screen)
-    {
-        return { std::max(1., std::min(960., screen.width() - 18.)), std::max(1., screen.height() - 18.) };
-    }
-
-    static SizeF clampViewSheet(const SizeF& size, const SizeF& minimum, const SizeF& maximum)
-    {
-        return { std::clamp(size.width(), std::min(minimum.width(), maximum.width()), maximum.width()),
-                 std::clamp(size.height(), std::min(minimum.height(), maximum.height()), maximum.height()) };
-    }
-
-    RectF viewSheetBounds(const RectF& screen, Action close, const SizeF& preferred, const SizeF& minimum) const
-    {
-        const auto saved = m_viewSheetPositions.find(close);
-        const bool positioned = saved != m_viewSheetPositions.end();
-        const SizeF size = clampViewSheet(positioned ? saved->second.size() : preferred, minimum, viewSheetMaximum(screen));
-        const auto area = screen.adjusted(9., 9., -9., -9.);
-        const double x = positioned ? std::clamp(saved->second.x(), area.left(), std::max(area.left(), area.right() - size.width()))
-                                    : screen.center().x() - size.width() / 2.;
-        const double y = positioned ? std::clamp(saved->second.y(), area.top(), std::max(area.top(), area.bottom() - size.height()))
-                                    : screen.center().y() - size.height() / 2.;
-        return RectF(x, y + sheetOffset(close), size.width(), size.height());
-    }
-
-    void addViewSheetResize(const RectF& screen, const RectF& panel, Action close, const SizeF& minimum)
-    {
-        m_viewSheetControls.push_back({ close, panel, screen.adjusted(9., 9., -9., -9.), minimum, viewSheetMaximum(screen) });
-    }
-
-    void addViewSheetControls(Painter& painter, const RectF& screen, const RectF& panel, Action close, const SizeF& minimum)
-    {
-        addSheetHandle(painter, panel, close);
-        addViewSheetResize(screen, panel, close, minimum);
-    }
-
-    bool beginViewSheetResize(const PointF& point, std::optional<Action> dismiss)
-    {
-        for (const auto& controls : m_viewSheetControls) {
-            if (dismiss != controls.close) {
-                continue;
+        const auto close = dismissAction();
+        if (close && close == m_drawnDialog) {
+            const auto window = m_dialogs.find(dialogKey(*close));
+            if (window != m_dialogs.end()) {
+                return &window->second;
             }
-            if (const auto edges = windowEdgesAt(controls.bounds, point)) {
-                const auto previous = m_viewSheetPositions.find(controls.close);
-                const RectF bounds = previous == m_viewSheetPositions.end() ? RectF() : previous->second;
-                m_viewSheetDrag = ViewSheetDrag { controls, bounds, edges };
+        }
+        return nullptr;
+    }
+
+    RectF dialogBounds(const RectF& screen, Action close, const SizeF& preferred, const SizeF& minimum,
+                       bool alignTop = false)
+    {
+        if (dismissAction() == close) {
+            m_drawnDialog = close;
+        }
+        auto& window = m_dialogs.try_emplace(dialogKey(close), minimum).first->second;
+        const double margin = std::min(9., std::min(screen.width(), screen.height()) / 4.);
+        const auto stage = screen.adjusted(margin, margin, -margin, -margin);
+        return window.layout(stage, preferred, windowClock(), m_deck.reducedMotion(), alignTop);
+    }
+
+    void cancelDialogInput()
+    {
+        if (m_dialogInput) {
+            m_dialogInput->second->cancel();
+        }
+        m_dialogInput.reset();
+        m_ignoreDialogRelease = false;
+    }
+
+    bool handleDialogMotion(AInputEvent* event, int action, const PointF& point, size_t count, double density)
+    {
+        if (m_ignoreDialogRelease) {
+            if (action == AMOTION_EVENT_ACTION_DOWN || action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
+                m_ignoreDialogRelease = false;
+            }
+            if (action != AMOTION_EVENT_ACTION_DOWN) {
                 return true;
             }
         }
-        return false;
-    }
-
-    void cancelViewSheetResize()
-    {
-        if (m_viewSheetDrag) {
-            const auto& drag = *m_viewSheetDrag;
-            if (drag.previous.isValid()) {
-                m_viewSheetPositions[drag.controls.close] = drag.previous;
-            } else {
-                m_viewSheetPositions.erase(drag.controls.close);
-            }
-            m_viewSheetDrag.reset();
-        }
-    }
-
-    bool handleViewSheetResize(int action, const PointF& point)
-    {
-        if (!m_viewSheetDrag) {
+        if (!m_dialogInput) {
             return false;
         }
-        const auto& controls = m_viewSheetDrag->controls;
-        if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
-            const auto delta = point - m_pressed;
-            if (m_dragging || std::hypot(delta.x(), delta.y()) >= 3.) {
-                m_viewSheetPositions[controls.close] = resizeWindowFromEdges(controls.bounds, controls.limits, controls.minimum,
-                                                                              controls.maximum, m_viewSheetDrag->edges, delta);
-                m_dragging = true;
-            }
-            if (action == AMOTION_EVENT_ACTION_UP) {
-                m_viewSheetDrag.reset();
-            }
-            requestFrame();
-        } else if (action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-            cancelViewSheetResize();
-            m_dragging = true;
-            requestFrame();
+        auto [close, window] = *m_dialogInput;
+        const auto mode = window->mode();
+        if (window != activeDialog() || !mode) {
+            cancelDialogInput();
+            return true;
         }
-        return true;
+        const double now = windowClock();
+        const bool body = *mode == PanelDeck::Mode::Body;
+        if (action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+            if (count == 2 && *mode != PanelDeck::Mode::Held) {
+                const PointF second(AMotionEvent_getX(event, 1) / density, AMotionEvent_getY(event, 1) / density);
+                if (window->bounds().contains(point) && window->bounds().contains(second)) {
+                    window->beginPinch(point, second);
+                } else {
+                    cancelDialogInput();
+                    m_ignoreDialogRelease = true;
+                }
+            } else {
+                window->hold();
+            }
+            requestFrame();
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_MOVE && !body) {
+            if (*mode == PanelDeck::Mode::Pinch && count == 2) {
+                window->pinch(point, { AMotionEvent_getX(event, 1) / density, AMotionEvent_getY(event, 1) / density });
+            } else {
+                window->move(point, now);
+            }
+            requestFrame();
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_POINTER_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
+            m_dialogInput.reset();
+            m_ignoreDialogRelease = action == AMOTION_EVENT_ACTION_POINTER_UP;
+            if (window->finish(point, now, action == AMOTION_EVENT_ACTION_CANCEL)) {
+                activate(close);
+            }
+            requestFrame();
+            return !body || m_ignoreDialogRelease;
+        }
+        return false;
     }
 
     void renderWindowOverview(Painter& painter, const RectF& screen)
@@ -1134,13 +1136,13 @@ private:
         }
         constexpr Action close = Action::WindowOverviewClose;
         const SizeF minimum(290., 179.);
-        const auto panel = viewSheetBounds(screen, close, SizeF(590., 274.), minimum);
+        const auto panel = dialogBounds(screen, close, SizeF(590., 274.), minimum);
         const auto interaction = drawWindowOverview(painter, m_buttons, screen, m_score.title(), parts, panels,
-                                                    m_windowPartScroll, m_windowPanelScroll, m_preferences.windowGestures, panel);
+                                                    m_windowPartScroll, m_windowPanelScroll, panel);
         m_windowPartsViewport = interaction.scrollArea;
         m_windowPanelsViewport = interaction.panelScrollArea;
-        rememberSheet(interaction.handle, close);
-        addViewSheetResize(screen, interaction.bounds, close, minimum);
+
+
     }
 
     void scrollWindowOverview(const PointF& origin, double distance)
@@ -1481,9 +1483,9 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(screen.width() - 24., 540.);
-        const RectF dialog((screen.width() - width) / 2., 10. + sheetOffset(Action::PartsClose), width, screen.height() - 20.);
-        painter.fillRect(dialog, Color("#F5F5F6"));
+        const auto dialog = dialogBounds(screen, Action::PartsClose, { 540., screen.height() - 20. }, { 306., 135. });
+        const double width = dialog.width();
+        windowTheme::frame(painter, dialog);
         const double left = dialog.left() + 10.;
         const double right = dialog.right() - 10.;
         const auto parts = m_score.partNames();
@@ -1526,7 +1528,7 @@ private:
             button(painter, RectF(left + 109., footer, 103., 30.), u"Export MSCZ", Action::PartExport);
         }
         button(painter, RectF(right - 70., footer, 69., 30.), u"Close", Action::PartsClose);
-        addSheetHandle(painter, dialog, Action::PartsClose);
+
     }
 
     void renderSaveDialog(Painter& painter, double width, double height)
@@ -1537,9 +1539,8 @@ private:
         const RectF screen(0, 0, width, height);
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.push_back({ screen, Action::Cancel });
-        const double dialogWidth = std::min(width - 22., 380.);
-        const RectF dialog((width - dialogWidth) / 2., (height - 127.) / 2., dialogWidth, 127.);
-        painter.fillRect(dialog, Color("#F5F5F6"));
+        const auto dialog = dialogBounds(screen, Action::Cancel, { 380., 127. }, { 280., 111. });
+        windowTheme::frame(painter, dialog);
         label(painter, RectF(dialog.x() + 16., dialog.y() + 9., dialog.width() - 32., 30.), u"Save changes to your score?", 16, Color("#111132"));
         label(painter, RectF(dialog.x() + 16., dialog.y() + 43., dialog.width() - 32., 25.), m_score.title(), 13, Color("#111132"));
         const double slot = (dialog.width() - 36.) / 3.;
@@ -1556,15 +1557,13 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(screen.width() - 24., 525.);
         const size_t rows = (std::size(exportOptions) + 1) / 2;
         const bool pageExport = m_exportFormat == ExportFormat::Pdf || m_exportFormat == ExportFormat::Png
                                 || m_exportFormat == ExportFormat::Svg;
         const bool settings = pageExport || m_exportFormat == ExportFormat::Midi;
         const size_t count = rows + (settings ? 1 : 0);
-        const double rowHeight = std::clamp((screen.height() - 96.) / count, 18., 29.);
-        const double height = 88. + rowHeight * count;
-        const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2. + sheetOffset(Action::ExportCancel), width, height);
+        const auto panel = dialogBounds(screen, Action::ExportCancel, { 525., 88. + 29. * count }, { 300., 88. + 18. * (rows + 1) });
+        const double rowHeight = std::max(1., (panel.height() - 88.) / count);
         windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 12., panel.top() + 6., panel.width() - 24., 33.), u"Export", 18, Color("#111132"));
         const double column = (panel.width() - 18.) / 2.;
@@ -1597,7 +1596,7 @@ private:
         }
         button(painter, RectF(panel.right() - 157., panel.bottom() - 40., 70., 30.), u"Cancel", Action::ExportCancel);
         button(painter, RectF(panel.right() - 81., panel.bottom() - 40., 70., 30.), u"Export", Action::ExportSubmit, true);
-        addSheetHandle(painter, panel, Action::ExportCancel);
+
     }
 
     void stopAudio()
@@ -1704,8 +1703,7 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(screen.width() - 24., 375.);
-        const RectF panel((screen.width() - width) / 2., (screen.height() - 126.) / 2., width, 126.);
+        const auto panel = dialogBounds(screen, Action::AudioExportCancel, { 375., 126. }, { 240., 112. });
         windowTheme::frame(painter, panel);
         const Color ink("#111132");
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export Audio", 18, ink);
@@ -1841,9 +1839,8 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(screen.width() - 24., 420.);
-        const double height = std::min(screen.height() - 18., 235.);
-        const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
+        const auto panel = dialogBounds(screen, Action::SoundCancel, { 420., 235. }, { 285., 174. });
+        const double height = panel.height();
         windowTheme::frame(painter, panel);
         const Color ink("#111132");
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 28.), u"Missing sounds", 18, ink);
@@ -1907,7 +1904,7 @@ private:
         constexpr Action close = Action::ViewModeMenu;
         const SizeF minimum(162., 133.);
         const RectF screen(0., 0., width, height);
-        const auto panel = viewSheetBounds(screen, close, SizeF(245., 223.), minimum);
+        const auto panel = dialogBounds(screen, close, SizeF(245., 223.), minimum);
         painter.fillRect(screen, Color(17, 17, 50, 65));
         m_buttons.clear();
         m_buttons.push_back({ screen, close });
@@ -1920,7 +1917,7 @@ private:
             button(painter, RectF(panel.left() + 7., panel.top() + 38. + i * rowHeight, panel.width() - 14., rowHeight),
                    choice.name, Action::ViewMode, m_score.layoutMode() == choice.mode, static_cast<int>(choice.mode), true, true);
         }
-        addViewSheetControls(painter, screen, panel, close, minimum);
+
     }
 
     static String transportTime(double seconds)
@@ -2131,31 +2128,34 @@ private:
         return window.adjusted(5., PanelDeck::header, -5., -7.);
     }
 
-    void drawDockCue(Painter& painter, const PanelFrame& frame)
+    void drawDockCue(Painter& painter, const RectF& stage, const RectF& bounds, DockEdge edge)
     {
-        const auto edge = m_deck.candidate();
-        if (edge == DockEdge::None || m_deck.inputPanel() != frame.panel) {
+        if (edge == DockEdge::None) {
             return;
         }
-        const bool vertical = edge == DockEdge::Left || edge == DockEdge::Right;
-        const double extent = std::min(164., vertical ? frame.bounds.height() : frame.bounds.width());
-        RectF line;
-        String caption;
-        if (vertical) {
-            const double y = std::clamp(frame.bounds.center().y() - extent / 2., m_canvas.top(), m_canvas.bottom() - extent);
-            line = RectF(edge == DockEdge::Left ? m_canvas.left() : m_canvas.right() - 3., y, 3., extent);
-            caption = edge == DockEdge::Left ? u"Dock left" : u"Dock right";
-        } else {
-            const double x = std::clamp(frame.bounds.center().x() - extent / 2., m_canvas.left(), m_canvas.right() - extent);
-            line = RectF(x, edge == DockEdge::Top ? m_canvas.top() : m_canvas.bottom() - 3., extent, 3.);
-            caption = edge == DockEdge::Top ? u"Dock top" : u"Dock bottom";
+        const auto side = horizontalDock(edge);
+        const auto end = verticalDock(edge);
+        if (side != DockEdge::None) {
+            const double extent = std::min({ 164., bounds.height(), stage.height() });
+            const double y = std::clamp(bounds.center().y() - extent / 2., stage.top(), stage.bottom() - extent);
+            painter.fillRect(RectF(side == DockEdge::Left ? stage.left() : stage.right() - 3., y, 3., extent), windowTheme::accent);
         }
-        painter.fillRect(line, windowTheme::accent);
-        const double x = std::clamp(line.center().x() - 44., m_canvas.left() + 5., std::max(m_canvas.left() + 5., m_canvas.right() - 93.));
-        const double y = std::clamp(line.center().y() - 11., m_canvas.top() + 5., std::max(m_canvas.top() + 5., m_canvas.bottom() - 27.));
-        const RectF labelBox(x, y, 88., 22.);
+        if (end != DockEdge::None) {
+            const double extent = std::min({ 164., bounds.width(), stage.width() });
+            const double x = std::clamp(bounds.center().x() - extent / 2., stage.left(), stage.right() - extent);
+            painter.fillRect(RectF(x, end == DockEdge::Top ? stage.top() : stage.bottom() - 3., extent, 3.), windowTheme::accent);
+        }
+        const String captions[] { u"", u"Dock left", u"Dock right", u"Dock top", u"Dock bottom",
+                                  u"Dock top left", u"Dock top right", u"Dock bottom left", u"Dock bottom right" };
+        const double width = std::min(110., stage.width());
+        const double x = side == DockEdge::Left ? stage.left() + 5. : side == DockEdge::Right ? stage.right() - width - 5.
+                         : bounds.center().x() - width / 2.;
+        const double y = end == DockEdge::Top ? stage.top() + 5. : end == DockEdge::Bottom ? stage.bottom() - 27.
+                         : bounds.center().y() - 11.;
+        const RectF labelBox(std::clamp(x, stage.left(), stage.right() - width),
+                             std::clamp(y, stage.top(), std::max(stage.top(), stage.bottom() - 22.)), width, 22.);
         painter.fillRect(labelBox, windowTheme::link);
-        label(painter, labelBox, caption, 11, Color::WHITE, AlignCenter);
+        label(painter, labelBox, captions[static_cast<size_t>(edge)], 11, Color::WHITE, AlignCenter);
     }
 
     static void releasePanelImage(PanelImage& image)
@@ -2274,7 +2274,9 @@ private:
                     }
                 }
             }
-            drawDockCue(painter, frame);
+            if (m_deck.inputPanel() == frame.panel) {
+                drawDockCue(painter, m_canvas, frame.bounds, m_deck.candidate());
+            }
         }
     }
 
@@ -3033,8 +3035,7 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(screen.width() - 24., 360.);
-        const RectF panel((screen.width() - width) / 2., (screen.height() - 112.) / 2., width, 112.);
+        const auto panel = dialogBounds(screen, Action::PageExportCancel, { 360., 112. }, { 224., 106. });
         windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export pages", 18, Color("#111132"));
         const auto progress = String(u"%1 of %2 pages").arg(job.next - job.first, job.end - job.first);
@@ -3184,9 +3185,8 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(460., screen.width() - 16.);
-        const double height = std::min(348., screen.height() - 16.);
-        const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + sheetOffset(Action::DownloadListClose), width, height);
+        const auto panel = dialogBounds(screen, Action::DownloadListClose, { 460., 348. }, { 280., 143. });
+        const double width = panel.width(), height = panel.height();
         windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 9., panel.top(), width - 18., 29.), u"Downloads / MuseScore", 16, Color("#111132"));
         constexpr double rowHeight = 31.;
@@ -3212,7 +3212,7 @@ private:
             button(painter, RectF(panel.left() + 89., y, 77., 30.), u"Next", Action::OpenDownloads, 1, false, m_downloadPage < lastPage);
         }
         button(painter, RectF(panel.right() - 85., y, 78., 30.), u"Cancel", Action::DownloadListClose);
-        addSheetHandle(painter, panel, Action::DownloadListClose);
+
     }
 
     void renderLibraryRemoval(Painter& painter, const RectF& screen)
@@ -3220,8 +3220,7 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(378., screen.width() - 16.);
-        const RectF panel(screen.center().x() - width / 2., screen.center().y() - 66., width, 132.);
+        const auto panel = dialogBounds(screen, Action::LibraryRemove, { 378., 132. }, { 250., 120. });
         windowTheme::frame(painter, panel);
         label(painter, panel.adjusted(11., 4., -10., -94.), u"Remove this Library copy?", 17, Color("#111132"));
         label(painter, panel.adjusted(11., 41., -10., -58.), m_score.title(), 13, Color("#111132"));
@@ -3234,15 +3233,14 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(382., screen.width() - 16.);
-        const RectF panel(screen.center().x() - width / 2., screen.center().y() - 73. + sheetOffset(Action::PluginManager), width, 146.);
+        const auto panel = dialogBounds(screen, Action::PluginManager, { 382., 146. }, { 245., 146. });
         windowTheme::frame(painter, panel);
         label(painter, panel.adjusted(11., 4., -9., -112.), u"Built-in extensions", 17, Color("#111132"));
         button(painter, panel.adjusted(8., 39., -8., -74.), m_colorNotesEnabled ? u"✓  Color Notes" : u"Color Notes",
                Action::PluginToggleColorNotes, m_colorNotesEnabled, 0, true, true);
         label(painter, panel.adjusted(11., 75., -9., -47.), u"Color the notes by pitch.", 13, Color("#111132"));
         button(painter, RectF(panel.right() - 86., panel.bottom() - 36., 78., 29.), u"Done", Action::PluginManager, true);
-        addSheetHandle(painter, panel, Action::PluginManager);
+
     }
 
     void toggleColorNotes()
@@ -3268,7 +3266,7 @@ private:
         m_buttons.push_back({ screen, Action::BlockInput });
         constexpr Action close = Action::WorkspaceListClose;
         const SizeF minimum(240., 165.);
-        const auto panel = viewSheetBounds(screen, close, SizeF(416., 345.), minimum);
+        const auto panel = dialogBounds(screen, close, SizeF(416., 345.), minimum);
         const double width = panel.width(), height = panel.height();
         windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 11., panel.top() + 11., width - 22., 29.), u"Workspaces", 17, Color("#111132"));
@@ -3295,7 +3293,7 @@ private:
         button(painter, RectF(panel.left() + 14. + cell, y, cell, 29.), u"Rename…", Action::WorkspaceRename,
                false, 0, m_workspaces.active() >= WorkspaceLayouts::builtInCount);
         button(painter, RectF(panel.right() - 21. - cell, y, cell, 29.), u"Close", Action::WorkspaceListClose);
-        addViewSheetControls(painter, screen, panel, close, minimum);
+
     }
 
     void openTextEntry(TextPurpose purpose, const String& initial)
@@ -3539,9 +3537,8 @@ private:
         }
 
         constexpr Action close = Action::EditPanelClose;
-        const double width = std::min(430., screen.width() - 16.);
-        const double height = std::min(365., screen.height() - 18.);
-        const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + sheetOffset(close), width, height);
+        const auto panel = dialogBounds(screen, close, { 430., 365. }, { 285., 143. });
+        const double width = panel.width(), height = panel.height();
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, close });
@@ -3572,7 +3569,7 @@ private:
             button(painter, RectF(panel.right() - 134., y, 64., 29.), u"Reset", Action::ShortcutReset);
         }
         button(painter, RectF(panel.right() - 65., y, 58., 29.), u"Done", close);
-        addSheetHandle(painter, panel, close);
+
     }
 
     void navigateSelection(int direction, bool extend)
@@ -4781,13 +4778,11 @@ private:
         }
     }
 
-    WindowEdges mouseResizeEdges(const PointF& point) const
+    WindowEdges mouseResizeEdges(const PointF& point)
     {
-        if (const auto dismiss = dismissAction()) {
-            for (const auto& controls : m_viewSheetControls) {
-                if (dismiss == controls.close) {
-                    return windowEdgesAt(controls.bounds, point);
-                }
+        if (dismissAction()) {
+            if (const auto* window = activeDialog()) {
+                return window->resizeEdges(point);
             }
         } else if (!m_home) {
             if (const auto panel = m_deck.hit(point)) {
@@ -4825,25 +4820,7 @@ private:
             }
             return true;
         }
-        if (handleDeckMotion(event, action, point, count, density) || handleViewSheetResize(action, point)) {
-            return true;
-        }
-        if (m_sheetDrag) {
-            const auto delta = point - m_pressed;
-            if (action == AMOTION_EVENT_ACTION_MOVE) {
-                m_sheetDrag->displacement = isWindowSwipe(delta, SwipeDirection::Down, 4.) ? std::min(delta.y(), 150.) : 0.;
-                requestFrame();
-            } else if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL
-                       || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-                const auto close = m_sheetDrag->close;
-                m_sheetDrag.reset();
-                if (action == AMOTION_EVENT_ACTION_UP && (isWindowSwipe(delta, SwipeDirection::Down)
-                                                         || std::hypot(delta.x(), delta.y()) < 6.)) {
-                    activate(close);
-                } else {
-                    requestFrame();
-                }
-            }
+        if (handleDialogMotion(event, action, point, count, density) || handleDeckMotion(event, action, point, count, density)) {
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_SCROLL) {
@@ -4925,12 +4902,17 @@ private:
                 return true;
             }
             const auto dismiss = dismissAction();
-            if (mouse && !m_secondaryPointer && beginViewSheetResize(point, dismiss)) {
-                return true;
-            }
-            if (m_sheetHandle && m_sheetHandle->bounds.contains(point) && dismiss == m_sheetHandle->close) {
-                m_sheetDrag = SheetDrag { m_sheetHandle->close };
-                return true;
+            if (auto* window = activeDialog(); window && !m_secondaryPointer
+                && (window->bounds().contains(point) || (mouse && window->resizeEdges(point)))) {
+                const auto hit = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const EditorButton& entry) {
+                    return entry.bounds.contains(point);
+                });
+                const bool allowTitleDrag = hit == m_buttons.rend() || hit->action == Action::BlockInput;
+                m_dialogInput.emplace(*dismiss, window);
+                const auto mode = window->begin(point, !mouse, windowClock(), allowTitleDrag);
+                if (mode != PanelDeck::Mode::Body) {
+                    return true;
+                }
             }
             const bool clear = !dismiss;
             m_scrollPanel.reset();
@@ -5068,7 +5050,7 @@ private:
         if (action == AMOTION_EVENT_ACTION_MOVE && m_partTabDrag) {
             const auto delta = point - m_pressed;
             if (m_partTabDrag->axis == PartTabDrag::Axis::Undecided && std::hypot(delta.x(), delta.y()) > 8.) {
-                m_partTabDrag->axis = isWindowSwipe(delta, SwipeDirection::Up, 8.) ? PartTabDrag::Axis::Close
+                m_partTabDrag->axis = isUpwardTabSwipe(delta, 8.) ? PartTabDrag::Axis::Close
                                       : std::abs(delta.x()) >= std::abs(delta.y()) ? PartTabDrag::Axis::Scroll
                                       : PartTabDrag::Axis::Ignore;
                 m_dragging = true;
@@ -5181,7 +5163,7 @@ private:
                 const auto drag = *m_partTabDrag;
                 m_partTabDrag.reset();
                 const bool canClose = drag.axis == PartTabDrag::Axis::Close || drag.axis == PartTabDrag::Axis::Undecided;
-                if (canClose && isWindowSwipe(point - m_pressed, SwipeDirection::Up)) {
+                if (canClose && isUpwardTabSwipe(point - m_pressed)) {
                     m_scrollingPartTabs = false;
                     activate(Action::PartTabClose, drag.index);
                     return true;
@@ -5304,12 +5286,11 @@ private:
     bool m_preferencesOpen = false;
     bool m_adjustInterfaceScale = false;
     RectF m_interfaceSlider;
-    std::optional<SheetHandle> m_sheetHandle;
-    std::optional<SheetDrag> m_sheetDrag;
     std::optional<PartTabDrag> m_partTabDrag;
-    std::vector<ViewSheetControls> m_viewSheetControls;
-    std::optional<ViewSheetDrag> m_viewSheetDrag;
-    std::unordered_map<Action, RectF> m_viewSheetPositions;
+    std::unordered_map<Action, DialogWindow> m_dialogs;
+    std::optional<Action> m_drawnDialog;
+    std::optional<std::pair<Action, DialogWindow*>> m_dialogInput;
+    bool m_ignoreDialogRelease = false;
     int m_resizePointer = 0;
     bool m_windowOverview = false;
     bool m_consumedBack = false;

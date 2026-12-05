@@ -7,6 +7,9 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
 import java.nio.charset.StandardCharsets;
 import android.text.Editable;
 import android.text.InputFilter;
@@ -23,11 +26,42 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.window.SplashScreen;
+import android.window.SplashScreenView;
 
 public final class FileActivity extends NativeActivity {
     private long nativeHandle;
     private EditText textInput;
     private int previousSoftInputMode;
+
+    private boolean systemSplashExited = Build.VERSION.SDK_INT < 31;
+    private long launchFocusSince = -1;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (Build.VERSION.SDK_INT >= 31) {
+            getSplashScreen().setOnExitAnimationListener(new SplashScreen.OnExitAnimationListener() {
+                @Override
+                public void onSplashScreenExit(SplashScreenView splash) {
+                    splash.remove();
+                    systemSplashExited = true;
+                }
+            });
+        }
+    }
+
+    private boolean launchArtworkVisible() {
+        if (!hasWindowFocus()) {
+            launchFocusSince = -1;
+            return false;
+        }
+        if (launchFocusSince < 0) {
+            launchFocusSince = SystemClock.uptimeMillis();
+        }
+        // Android does not deliver an exit callback for every activity launch.
+        return systemSplashExited || SystemClock.uptimeMillis() - launchFocusSince >= 550;
+    }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {

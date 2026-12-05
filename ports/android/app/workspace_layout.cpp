@@ -71,7 +71,7 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
         for (auto& panel : panels) {
             int edge = 0;
             if (!(input >> panel.open >> edge >> panel.x >> panel.y >> panel.width >> panel.height >> panel.layer)
-                || edge < 0 || edge > int(DockEdge::Bottom) || !(panel.x >= 0. && panel.x <= 1.)
+                || edge < 0 || edge > int(DockEdge::BottomRight) || !(panel.x >= 0. && panel.x <= 1.)
                 || !(panel.y >= 0. && panel.y <= 1.) || !validDimension(panel.width) || !validDimension(panel.height)
                 || panel.layer > 1000000) {
                 return false;

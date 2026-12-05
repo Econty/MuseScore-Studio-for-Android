@@ -699,7 +699,7 @@ void LayoutDialog::changeTablatureField(int field, int sign)
 }
 
 RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                          double offset, const ScoreSession& score)
+                          const RectF& panel, const ScoreSession& score)
 {
     const std::array<const char16_t*, 2> pageTabs { u"Paper", u"Margins" };
     const std::array<const char16_t*, 5> styleTabs { u"Spacing", u"Engraving", u"Numbers", u"Headers", u"Text" };
@@ -1130,9 +1130,6 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
-    const double width = std::min(552., screen.width() - 18.);
-    const double height = std::min(394., screen.height() - 12.);
-    const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
     windowTheme::frame(painter, panel);
     const double left = panel.left() + 10., right = panel.right() - 10.;
     String heading(title(m_kind));

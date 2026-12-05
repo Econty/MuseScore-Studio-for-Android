@@ -26,6 +26,7 @@ class PanelDeck
 public:
     static constexpr double header = 32.;
 
+    explicit PanelDeck(SizeF minimum = { 202., 86. }) : m_minimum(minimum) {}
     void restore(const PanelPlacements& layout);
     const PanelPlacements& layout() const { return m_layout; }
     void setStage(const RectF& stage);
@@ -40,13 +41,15 @@ public:
 
     std::vector<PanelFrame> frames(double now) const;
     std::optional<Panel> hit(const PointF& point) const;
+    RectF bounds(Panel panel) const { return m_windows[panelIndex(panel)].bounds; }
+    const RectF& stage() const { return m_stage; }
     RectF grip(Panel panel) const;
     WindowEdges resizeEdges(Panel panel, const PointF& point) const;
     bool covered(Panel panel) const;
     bool animating(double now) const;
 
     enum class Mode { Raise, Body, Move, Resize, Pinch, Held };
-    Mode begin(Panel panel, const PointF& point, bool touch, double now);
+    Mode begin(Panel panel, const PointF& point, bool touch, double now, bool allowTitleDrag = true);
     void beginPinch(const PointF& a, const PointF& b);
     void update(const PointF& point, double now);
     void pinch(const PointF& a, const PointF& b);
@@ -103,6 +106,7 @@ private:
     PanelPlacements m_layout {};
     std::array<Window, panelIndex(Panel::Count)> m_windows {};
     RectF m_stage;
+    SizeF m_minimum;
     size_t m_layer = 0;
     std::optional<Panel> m_active;
     std::optional<Input> m_input;

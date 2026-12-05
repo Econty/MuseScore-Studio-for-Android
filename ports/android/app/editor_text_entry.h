@@ -43,17 +43,14 @@ public:
     void toggleCase() { m_uppercase = !m_uppercase; }
     void toggleLanguage() { m_cyrillic = !m_cyrillic; }
 
-    void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+    void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel,
                const String& title, const String& confirmation, const String& error, bool androidKeyboard) const
     {
         using namespace draw;
         painter.fillRect(screen, Color(17, 17, 50, 85));
         buttons.clear();
         buttons.push_back({ screen, Action::BlockInput });
-        const double width = std::min(532., screen.width() - 16.);
-        const double height = std::min(androidKeyboard ? 86. : 270., screen.height() - 12.);
-        const double top = androidKeyboard ? screen.top() + 4. : screen.center().y() - height / 2.;
-        const RectF panel(screen.center().x() - width / 2., top, width, height);
+        const double width = panel.width(), height = panel.height();
         windowTheme::frame(painter, panel);
         const double titleWidth = width - 151.;
         label(painter, RectF(panel.left() + 10., panel.top() + 1., titleWidth, 26.), title, 15, Color("#111132"));

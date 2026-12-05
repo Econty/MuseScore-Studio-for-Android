@@ -16,7 +16,7 @@ class LayoutDialog
 public:
     LayoutDialog(LayoutDialogKind kind, const ScoreSession& score);
     RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                double offset, const ScoreSession& score);
+                const RectF& panel, const ScoreSession& score);
     void change(Action action, int argument, ScoreSession& score);
     bool apply(ScoreSession& score);
     bool goBack();

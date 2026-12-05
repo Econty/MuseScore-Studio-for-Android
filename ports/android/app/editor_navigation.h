@@ -115,12 +115,10 @@ private:
 };
 
 inline void renderMeasureDialog(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                                size_t number, bool found)
+                                const RectF& panel, size_t number, bool found)
 {
     using namespace draw;
-    const double width = std::min(320., screen.width() - 24.);
-    const double height = std::min(252., screen.height() - 16.);
-    const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
+    const double width = panel.width(), height = panel.height();
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });

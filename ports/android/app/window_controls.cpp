@@ -37,7 +37,7 @@ void scrollIndicator(Painter& painter, const RectF& viewport, double contentHeig
     painter.fillRect(RectF(viewport.right() - 2., top, 2., height), Color("#939DB0"));
 }
 
-void openSheet(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+void openDialog(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                const RectF& panel, const String& title, Action dismiss)
 {
     painter.fillRect(screen, Color(17, 17, 50, 96));
@@ -55,8 +55,8 @@ void openSheet(Painter& painter, std::vector<EditorButton>& buttons, const RectF
     }
     buttons.push_back({ panel, Action::BlockInput });
     windowTheme::frame(painter, panel);
-    label(painter, RectF(panel.left() + 15., panel.top() + 13., panel.width() - 30., 29.), title, 18, ink);
-    painter.fillRect(RectF(panel.left() + 1., panel.top() + 44., panel.width() - 2., 1.), rule);
+    label(painter, RectF(panel.left() + 15., panel.top() + 1., panel.width() - 30., 31.), title, 18, ink);
+    painter.fillRect(RectF(panel.left() + 1., panel.top() + 31., panel.width() - 2., 1.), rule);
 }
 }
 
@@ -103,27 +103,16 @@ int interfaceScaleAt(const RectF& track, double x)
     return minInterfaceScale + static_cast<int>(std::lround(position * steps)) * interfaceScaleStep;
 }
 
-bool isWindowSwipe(const PointF& delta, SwipeDirection direction, double threshold)
+bool isUpwardTabSwipe(const PointF& delta, double threshold)
 {
-    const double travel = direction == SwipeDirection::Down ? delta.y() : -delta.y();
+    const double travel = -delta.y();
     return travel >= threshold && travel > std::abs(delta.x()) * 1.25;
 }
 
-RectF drawSheetHandle(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, Action close)
+RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences)
 {
-    const RectF hit(panel.center().x() - 37., panel.top(), 74., 29.);
-    rounded(painter, RectF(hit.center().x() - 18., panel.top() + 6., 36., 4.), 2., Color("#858EA3"));
-    buttons.push_back({ hit, close });
-    return hit;
-}
-
-SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                              PreferencesTab tab, InterfacePreferences preferences, double offset)
-{
-    const double width = std::min(screen.width() - 18., 548.);
-    const double height = std::min(screen.height() - 12., 228.);
-    const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
-    openSheet(painter, buttons, screen, panel, u"Preferences", Action::PreferencesDone);
+    openDialog(painter, buttons, screen, panel, u"Preferences", Action::PreferencesDone);
     const double menuWidth = std::clamp(panel.width() * .30, 133., 154.);
     const double mainTop = panel.top() + 45., footerTop = panel.bottom() - 43.;
     painter.fillRect(RectF(panel.left() + 1., mainTop, menuWidth, footerTop - mainTop), Color("#E9EDF3"));
@@ -134,7 +123,7 @@ SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& butto
     textButton(painter, buttons, menu.translated(0., 37.), u"Windows & tabs", Action::PreferencesPage, static_cast<int>(PreferencesTab::Windows),
                tab == PreferencesTab::Windows, true, true);
 
-    SheetControls controls;
+    RectF slider;
     const double left = panel.left() + menuWidth + 15., right = panel.right() - 16.;
     const double content = right - left;
     const bool compact = footerTop - mainTop < 106.;
@@ -142,17 +131,17 @@ SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& butto
         label(painter, RectF(left, mainTop + 9., content - 45., 28.), u"Interface scale", 15, ink);
         label(painter, RectF(right - 49., mainTop + 9., 49., 28.), String::number(preferences.scale) + u"%", 15, blue,
               AlignVCenter | AlignRight);
-        controls.slider = RectF(left + 7., mainTop + (compact ? 33. : 43.), content - 14., 35.);
+        slider = RectF(left + 7., mainTop + (compact ? 33. : 43.), content - 14., 35.);
         const double fraction = static_cast<double>(preferences.scale - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
-        const double x = controls.slider.left() + controls.slider.width() * fraction;
-        const RectF track(controls.slider.left(), controls.slider.center().y() - 2., controls.slider.width(), 4.);
+        const double x = slider.left() + slider.width() * fraction;
+        const RectF track(slider.left(), slider.center().y() - 2., slider.width(), 4.);
         rounded(painter, track, 2., Color("#C8D0E0"));
         if (x > track.left()) {
             rounded(painter, RectF(track.left(), track.top(), x - track.left(), 4.), 2., blue);
         }
         rounded(painter, RectF(x - 8., track.center().y() - 8., 16., 16.), 8., blue);
         if (footerTop - mainTop >= 87.) {
-            const double ends = controls.slider.bottom();
+            const double ends = slider.bottom();
             label(painter, RectF(left, ends, 42., 19.), String::number(minInterfaceScale) + u"%", 11, quiet);
             label(painter, RectF(right - 43., ends, 43., 19.), String::number(maxInterfaceScale) + u"%", 11, quiet,
                   AlignVCenter | AlignRight);
@@ -162,13 +151,13 @@ SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& butto
         }
     } else {
         textButton(painter, buttons, RectF(left, mainTop + 9., content, 32.),
-                   preferences.windowGestures ? u"Swipe to close  ·  On" : u"Swipe to close  ·  Off",
+                   preferences.windowGestures ? u"Swipe tabs to close  ·  On" : u"Swipe tabs to close  ·  Off",
                    Action::ToggleWindowGestures, 0, preferences.windowGestures, true, true);
-        const double helpY = mainTop + (compact ? 40. : 46.);
-        label(painter, RectF(left, helpY, content, 21.), u"Swipe down to dismiss a dialog.", 12, quiet);
-        label(painter, RectF(left, helpY + 21., content, 21.), u"Swipe a score or part tab up to close it.", 12, quiet);
-        if (footerTop - mainTop > 117.) {
-            label(painter, RectF(left, mainTop + 94., content, 22.), u"Double-tap a panel title bar to close it.", 12, quiet);
+        const double helpY = mainTop + (compact ? 43. : 49.);
+        label(painter, RectF(left, helpY, content, 20.), u"Double-tap title to close", 12, quiet);
+        label(painter, RectF(left, helpY + 20., content, 20.), u"Pinch or drag an edge", 12, quiet);
+        if (footerTop - mainTop > 117. && content >= 185.) {
+            label(painter, RectF(left, mainTop + 93., content, 22.), u"Drag title to an edge or corner to dock", 12, quiet);
         }
     }
     painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);
@@ -176,17 +165,14 @@ SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& butto
     textButton(painter, buttons, RectF(panel.left() + 8., y, 84., 31.), u"Reset", Action::PreferencesReset);
     textButton(painter, buttons, RectF(panel.right() - 158., y, 72., 31.), u"Cancel", Action::PreferencesCancel);
     textButton(painter, buttons, RectF(panel.right() - 79., y, 69., 31.), u"Done", Action::PreferencesDone, 0, true);
-    if (preferences.windowGestures) {
-        controls.handle = drawSheetHandle(painter, buttons, panel, Action::PreferencesDone);
-    }
-    return controls;
+    return slider;
 }
 
-SheetControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
-                                 double& scroll, double& panelScroll, bool windowGestures, const RectF& panel)
+                                 double& scroll, double& panelScroll, const RectF& panel)
 {
-    openSheet(painter, buttons, screen, panel, u"Windows & Tabs", Action::WindowOverviewClose);
+    openDialog(painter, buttons, screen, panel, u"Windows & Tabs", Action::WindowOverviewClose);
     const double split = panel.left() + panel.width() * .56;
     const double footerTop = panel.bottom() - 43.;
     const double left = panel.left() + 12.;
@@ -201,8 +187,7 @@ SheetControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& bu
     const double y = bodyTop + 25.;
     textButton(painter, buttons, RectF(left, y, tabsWidth, 32.), title.empty() ? String(u"Full score") : title,
                Action::WindowPartOpen, -1, false, true, true);
-    SheetControls controls;
-    controls.bounds = panel;
+    WindowOverviewControls controls;
     const double scrollTop = y + 37.;
     const double scrollBottom = footerTop - 6.;
     controls.scrollArea = RectF(left, scrollTop, tabsWidth, std::max(0., scrollBottom - scrollTop));
@@ -259,9 +244,6 @@ SheetControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& bu
     painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);
     textButton(painter, buttons, RectF(panel.left() + 11., footerTop + 6., 114., 31.), u"Close score…", Action::WindowScoreClose);
     textButton(painter, buttons, RectF(panel.right() - 90., footerTop + 6., 68., 31.), u"Done", Action::WindowOverviewClose, 0, true);
-    if (windowGestures) {
-        controls.handle = drawSheetHandle(painter, buttons, panel, Action::WindowOverviewClose);
-    }
     return controls;
 }
 }

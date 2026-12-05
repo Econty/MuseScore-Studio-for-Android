@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include "panel_deck.h"
+
+namespace muse::android {
+class DialogWindow
+{
+public:
+    explicit DialogWindow(SizeF minimum) : m_deck(minimum) {}
+
+    RectF layout(const RectF& area, const SizeF& preferred, double now, bool reducedMotion, bool alignTop = false)
+    {
+        m_deck.setReducedMotion(reducedMotion);
+        m_deck.setStage(area);
+        if (!m_deck.isOpen(slot) || (!m_positioned && preferred != m_preferred && !m_deck.mode())) {
+            auto positions = m_deck.layout();
+            auto& window = positions[panelIndex(slot)];
+            window.open = true;
+            if (!m_positioned) {
+                window.width = preferred.width();
+                window.height = preferred.height();
+                window.y = alignTop ? 0. : .5;
+            }
+            m_deck.restore(positions);
+            m_preferred = preferred;
+        }
+        m_deck.advance(now);
+        return bounds();
+    }
+
+    RectF bounds() const { return m_deck.bounds(slot); }
+    WindowEdges resizeEdges(const PointF& point) const { return m_deck.resizeEdges(slot, point); }
+    const RectF& stage() const { return m_deck.stage(); }
+    DockEdge candidate() const { return m_deck.candidate(); }
+    bool animating(double now) const { return m_deck.animating(now); }
+    std::optional<PanelDeck::Mode> mode() const { return m_deck.mode(); }
+
+    PanelDeck::Mode begin(const PointF& point, bool touch, double now, bool allowTitleDrag)
+    {
+        return m_deck.begin(slot, point, touch, now, allowTitleDrag);
+    }
+
+    void move(const PointF& point, double now) { m_deck.update(point, now); }
+    void beginPinch(const PointF& a, const PointF& b) { m_deck.beginPinch(a, b); }
+    void pinch(const PointF& a, const PointF& b) { m_deck.pinch(a, b); }
+    void hold() { m_deck.hold(); }
+
+    bool finish(const PointF& point, double now, bool cancelled)
+    {
+        const auto previous = m_deck.layout()[panelIndex(slot)];
+        m_deck.finish(point, now, cancelled);
+        const auto& current = m_deck.layout()[panelIndex(slot)];
+        m_positioned = m_positioned || current.x != previous.x || current.y != previous.y
+                       || current.width != previous.width || current.height != previous.height || current.edge != previous.edge;
+        return !m_deck.isOpen(slot);
+    }
+
+    void cancel() { m_deck.cancel(); }
+
+private:
+    // A modal dialog occupies one slot in the same window model used by the dock panels.
+    static constexpr Panel slot = static_cast<Panel>(0);
+    PanelDeck m_deck;
+    SizeF m_preferred;
+    bool m_positioned = false;
+};
+}

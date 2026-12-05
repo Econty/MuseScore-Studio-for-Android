@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace muse::android {
 namespace {
@@ -16,14 +17,10 @@ double common(double a, double b) { return a * b > 0. ? std::copysign(std::min(s
 
 PointF inward(DockEdge edge)
 {
-    switch (edge) {
-    case DockEdge::Left: return { 1., 0. };
-    case DockEdge::Right: return { -1., 0. };
-    case DockEdge::Top: return { 0., 1. };
-    case DockEdge::Bottom: return { 0., -1. };
-    case DockEdge::None: return {};
-    }
-    return {};
+    const auto x = horizontalDock(edge);
+    const auto y = verticalDock(edge);
+    return { x == DockEdge::Left ? 1. : x == DockEdge::Right ? -1. : 0.,
+             y == DockEdge::Top ? 1. : y == DockEdge::Bottom ? -1. : 0. };
 }
 
 struct PaneSize { double width, height; };
@@ -60,8 +57,6 @@ std::pair<double, double> resizeAxis(double start, double end, double near, doub
     return { x, x + minimum };
 }
 
-constexpr double minWidth = 202.;
-constexpr double minHeight = 86.; // A short transport and a single toolbar row remain usable.
 }
 
 void PanelDeck::restore(const PanelPlacements& layout)
@@ -97,22 +92,18 @@ RectF PanelDeck::clampRect(const RectF& rect) const
     if (!m_stage.isValid()) {
         return {};
     }
-    const double width = std::clamp(rect.width(), std::min(minWidth, m_stage.width()), m_stage.width());
-    const double height = std::clamp(rect.height(), std::min(minHeight, m_stage.height()), m_stage.height());
+    const double width = std::clamp(rect.width(), std::min(m_minimum.width(), m_stage.width()), m_stage.width());
+    const double height = std::clamp(rect.height(), std::min(m_minimum.height(), m_stage.height()), m_stage.height());
     return { std::clamp(rect.left(), m_stage.left(), m_stage.right() - width),
              std::clamp(rect.top(), m_stage.top(), m_stage.bottom() - height), width, height };
 }
 
 RectF PanelDeck::snap(const RectF& rect, DockEdge edge) const
 {
-    switch (edge) {
-    case DockEdge::Left: return rect.translated(m_stage.left() - rect.left(), 0.);
-    case DockEdge::Right: return rect.translated(m_stage.right() - rect.right(), 0.);
-    case DockEdge::Top: return rect.translated(0., m_stage.top() - rect.top());
-    case DockEdge::Bottom: return rect.translated(0., m_stage.bottom() - rect.bottom());
-    case DockEdge::None: return rect;
-    }
-    return rect;
+    const auto x = horizontalDock(edge);
+    const auto y = verticalDock(edge);
+    return rect.translated(x == DockEdge::None ? 0. : inward(x).x() * -edgeGap(rect, x),
+                           y == DockEdge::None ? 0. : inward(y).y() * -edgeGap(rect, y));
 }
 
 double PanelDeck::edgeGap(const RectF& rect, DockEdge edge) const
@@ -123,8 +114,8 @@ double PanelDeck::edgeGap(const RectF& rect, DockEdge edge) const
     case DockEdge::Top: return rect.top() - m_stage.top();
     case DockEdge::Bottom: return m_stage.bottom() - rect.bottom();
     case DockEdge::None: return 0.;
+    default: return std::max(edgeGap(rect, horizontalDock(edge)), edgeGap(rect, verticalDock(edge)));
     }
-    return 0.;
 }
 
 RectF PanelDeck::initialBounds(Panel panel) const
@@ -277,8 +268,8 @@ void PanelDeck::swapSideEdges(double now)
 {
     for (size_t i = 0; i < m_layout.size(); ++i) {
         auto& state = m_layout[i];
-        if (state.edge == DockEdge::Left || state.edge == DockEdge::Right) {
-            state.edge = state.edge == DockEdge::Left ? DockEdge::Right : DockEdge::Left;
+        if (const auto side = horizontalDock(state.edge); side != DockEdge::None) {
+            state.edge = combineDock(side == DockEdge::Left ? DockEdge::Right : DockEdge::Left, verticalDock(state.edge));
             const auto pane = static_cast<Panel>(i);
             auto& window = m_windows[i];
             window.target = snap(window.bounds, state.edge);
@@ -310,27 +301,33 @@ bool PanelDeck::nudge(const PointF& movement, double now)
     const auto panel = *m_active;
     auto& layout = m_layout[panelIndex(panel)];
     auto& window = m_windows[panelIndex(panel)];
-    if (layout.edge != DockEdge::None && dot(movement, inward(layout.edge)) > 0.) {
-        detach(panel, now);
-    }
     const auto rect = clampRect(window.bounds.translated(movement));
-    if (layout.edge == DockEdge::None) {
-        for (auto edge : edges) {
-            if (dot(movement, inward(edge)) < 0. && edgeGap(rect, edge) < .01) {
-                layout.edge = edge;
-                break;
-            }
+    const auto startingEdge = layout.edge;
+    auto x = horizontalDock(startingEdge);
+    auto y = verticalDock(startingEdge);
+    for (auto* axis : { &x, &y }) {
+        if (dot(movement, inward(*axis)) > 0.) {
+            *axis = DockEdge::None;
         }
     }
+    if (combineDock(x, y) != startingEdge) {
+        animate(panel, Animation::Detach, now);
+    }
+    for (auto edge : edges) {
+        if (dot(movement, inward(edge)) < 0. && edgeGap(rect, edge) < .01) {
+            (horizontalDock(edge) != DockEdge::None ? x : y) = edge;
+        }
+    }
+    layout.edge = combineDock(x, y);
     window.target = window.bounds = snap(rect, layout.edge);
     remember(panel);
     return true;
 }
 
-PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, double now)
+PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, double now, bool allowTitleDrag)
 {
     auto& window = m_windows[panelIndex(panel)];
-    const bool handle = grip(panel).contains(point);
+    const bool handle = allowTitleDrag && grip(panel).contains(point);
     const auto edges = touch ? WindowEdges() : resizeEdges(panel, point);
     const Mode mode = edges ? Mode::Resize : handle ? Mode::Move : covered(panel) ? Mode::Raise : Mode::Body;
     raise(panel, now);
@@ -361,46 +358,82 @@ void PanelDeck::update(const PointF& point, double now)
     input.moved = true;
     window.lastTap = -1000.;
     if (input.mode == Mode::Resize) {
-        const auto rect = resizeWindowFromEdges(input.startBounds, m_stage, SizeF(minWidth, minHeight),
+        const auto rect = resizeWindowFromEdges(input.startBounds, m_stage, m_minimum,
                                                 m_stage.size(), input.resizeEdges, delta);
-        // A boundary pulled into the stage can detach. Dragging any other edge keeps the attachment.
-        if (layout.edge != DockEdge::None && edgeGap(rect, layout.edge) > .01) {
-            layout.edge = DockEdge::None;
+        // A dragged boundary releases its own attachment and leaves the other axis anchored.
+        auto x = horizontalDock(layout.edge);
+        auto y = verticalDock(layout.edge);
+        if (edgeGap(rect, x) > .01) {
+            x = DockEdge::None;
         }
+        if (edgeGap(rect, y) > .01) {
+            y = DockEdge::None;
+        }
+        layout.edge = combineDock(x, y);
         window.bounds = window.target = rect;
     } else if (input.mode == Mode::Move) {
         auto rect = input.startBounds.translated(delta);
-        if (layout.edge != DockEdge::None) {
-            const auto direction = inward(layout.edge);
-            const double pull = dot(delta, direction);
-            if (pull < 28.) {
-                window.bounds = window.target = snap(clampRect(rect), layout.edge).translated(direction * (.24 * std::max(0., pull)));
-                return;
+        const auto startingEdge = layout.edge;
+        auto x = horizontalDock(startingEdge);
+        auto y = verticalDock(startingEdge);
+        auto detachedX = horizontalDock(input.detachedFrom);
+        auto detachedY = verticalDock(input.detachedFrom);
+        const auto pullAxis = [&](DockEdge& dock, DockEdge& detached) {
+            if (dot(delta, inward(dock)) >= 28.) {
+                detached = std::exchange(dock, DockEdge::None);
             }
-            input.detachedFrom = layout.edge;
-            detach(input.panel, now);
-        }
-        if (input.detachedFrom != DockEdge::None) {
-            const auto normal = inward(input.detachedFrom);
-            rect.translate(-normal * (21.28 * std::exp(-std::max(0., dot(delta, normal) - 28.) / 24.)));
-        }
-        input.candidate = DockEdge::None;
-        double best = 30.;
-        for (auto edge : edges) {
-            const double distance = edgeGap(rect, edge);
-            if (dot(delta, inward(edge)) <= (edge == input.detachedFrom ? 10. : -10.) && distance < best) {
-                best = distance;
-                input.candidate = edge;
+            if (detached != DockEdge::None) {
+                const auto normal = inward(detached);
+                rect.translate(-normal * (21.28 * std::exp(-std::max(0., dot(delta, normal) - 28.) / 24.)));
             }
+        };
+        pullAxis(x, detachedX);
+        pullAxis(y, detachedY);
+        layout.edge = combineDock(x, y);
+        input.detachedFrom = combineDock(detachedX, detachedY);
+        if (layout.edge != startingEdge) {
+            animate(input.panel, Animation::Detach, now);
         }
+        auto nearest = [&](DockEdge first, DockEdge second, DockEdge pinned, DockEdge detached, bool nearCorner) {
+            if (pinned != DockEdge::None) {
+                return pinned;
+            }
+            if (nearCorner && std::abs(edgeGap(rect, first) - edgeGap(rect, second)) < 2.) {
+                return DockEdge::None;
+            }
+            DockEdge candidate = DockEdge::None;
+            double best = nearCorner ? 14. : 30.;
+            for (auto edge : { first, second }) {
+                const double travel = dot(delta, inward(edge));
+                const double threshold = edge == detached ? 10. : nearCorner ? 3. : -10.;
+                if (travel <= threshold && edgeGap(rect, edge) < best) {
+                    best = edgeGap(rect, edge);
+                    candidate = edge;
+                }
+            }
+            return candidate;
+        };
+        auto candidateX = nearest(DockEdge::Left, DockEdge::Right, x, detachedX, false);
+        auto candidateY = nearest(DockEdge::Top, DockEdge::Bottom, y, detachedY, false);
+        if (candidateX != DockEdge::None && candidateY == DockEdge::None) {
+            candidateY = nearest(DockEdge::Top, DockEdge::Bottom, y, detachedY, true);
+        } else if (candidateY != DockEdge::None && candidateX == DockEdge::None) {
+            candidateX = nearest(DockEdge::Left, DockEdge::Right, x, detachedX, true);
+        }
+        const auto candidate = combineDock(candidateX, candidateY);
+        input.candidate = candidate == layout.edge ? DockEdge::None : candidate;
+        const auto normal = inward(layout.edge);
+        rect = snap(clampRect(rect), layout.edge);
+        rect.translate(normal.x() * .24 * std::max(0., normal.x() * delta.x()),
+                       normal.y() * .24 * std::max(0., normal.y() * delta.y()));
         window.bounds = window.target = clampRect(rect);
     }
 }
 
 RectF PanelDeck::resize(const RectF& rect, double left, double right, double top, double bottom) const
 {
-    const auto [l, r] = resizeAxis(rect.left(), rect.right(), left, right, std::min(minWidth, m_stage.width()), m_stage.left(), m_stage.right());
-    const auto [t, b] = resizeAxis(rect.top(), rect.bottom(), top, bottom, std::min(minHeight, m_stage.height()), m_stage.top(), m_stage.bottom());
+    const auto [l, r] = resizeAxis(rect.left(), rect.right(), left, right, std::min(m_minimum.width(), m_stage.width()), m_stage.left(), m_stage.right());
+    const auto [t, b] = resizeAxis(rect.top(), rect.bottom(), top, bottom, std::min(m_minimum.height(), m_stage.height()), m_stage.top(), m_stage.bottom());
     return { l, t, r - l, b - t };
 }
 

@@ -13,21 +13,18 @@ constexpr double rowHeight = 30.;
 }
 
 RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                        const ScoreMetadata& metadata, bool newScore, double offset)
+                        const ScoreMetadata& metadata, bool newScore, const RectF& panel)
 {
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
-    const double width = std::min(650., screen.width() - 20.);
-    const double height = std::min(294., screen.height() - 12.);
-    const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
     windowTheme::frame(painter, panel);
     const double left = panel.left() + 12., right = panel.right() - 12.;
     label(painter, RectF(left, panel.top() + 12., right - left, 25.),
           newScore ? u"Score details" : u"Project Properties", 17, Color("#111132"));
     constexpr double gap = 10.;
     const double column = (right - left - gap) / 2.;
-    const double row = std::min(48., (height - 81.) / 4.);
+    const double row = std::min(48., (panel.height() - 81.) / 4.);
     const bool compact = row < 38.;
     for (size_t i = 0; i < std::size(scoreMetadataFields); ++i) {
         const auto& field = scoreMetadataFields[i];
@@ -185,20 +182,20 @@ bool CatalogPicker::scroll(const PointF& origin, double delta)
     return false;
 }
 
-RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, double offset)
+RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel)
 {
     if (!isOpen()) {
         return {};
     }
     if (m_showDetails) {
         m_lists = {};
-        return drawScoreMetadata(painter, buttons, screen, m_metadata, true, offset);
+        return drawScoreMetadata(painter, buttons, screen, m_metadata, true, panel);
     }
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
-    const RectF dialog = screen.adjusted(12., 8., -12., -8.).translated(0., offset);
-    painter.fillRect(dialog, Color("#F5F5F6"));
+    const RectF& dialog = panel;
+    windowTheme::frame(painter, dialog);
     const double left = dialog.left() + 10.;
     const double right = dialog.right() - 10.;
     const double top = dialog.top();

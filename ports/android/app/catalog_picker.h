@@ -10,7 +10,7 @@
 
 namespace muse::android {
 RectF drawScoreMetadata(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                        const ScoreMetadata& metadata, bool newScore, double offset);
+                        const ScoreMetadata& metadata, bool newScore, const RectF& panel);
 
 class CatalogPicker
 {
@@ -30,7 +30,7 @@ public:
     const NewScoreSettings& settings() const { return m_settings; }
     ScoreMetadata& metadata() { return m_metadata; }
     bool activate(Action action, int argument);
-    RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, double offset);
+    RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel);
     bool scroll(const PointF& origin, double delta);
 
 private:

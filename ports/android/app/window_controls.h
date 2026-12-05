@@ -23,15 +23,10 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePreferences preferences);
 int interfaceScaleAt(const RectF& track, double x);
 
-enum class SwipeDirection { Up, Down };
-bool isWindowSwipe(const PointF& delta, SwipeDirection direction, double threshold = 43.);
-
+bool isUpwardTabSwipe(const PointF& delta, double threshold = 43.);
 
 enum class PreferencesTab { Appearance, Windows };
-struct SheetControls {
-    RectF bounds;
-    RectF handle;
-    RectF slider;
+struct WindowOverviewControls {
     RectF scrollArea;
     RectF panelScrollArea;
 };
@@ -49,10 +44,9 @@ struct WindowPanel {
     int argument = 0;
 };
 
-RectF drawSheetHandle(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, Action close);
-SheetControls drawPreferences(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                              PreferencesTab tab, InterfacePreferences preferences, double offset);
-SheetControls drawWindowOverview(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+RectF drawPreferences(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences);
+WindowOverviewControls drawWindowOverview(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
-                                 double& scroll, double& panelScroll, bool windowGestures, const RectF& panel);
+                                 double& scroll, double& panelScroll, const RectF& panel);
 }
