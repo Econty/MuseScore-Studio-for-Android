@@ -48,6 +48,7 @@
 #include "audio_export.h"
 #include "window_controls.h"
 #include "panel_deck.h"
+#include "window_theme.h"
 
 namespace muse::android {
 namespace {
@@ -706,20 +707,15 @@ public:
             m_launchFinished = true;
             return false;
         }
-        m_provider->startFrame(size.width(), size.height(), Color("#00081C"));
+        m_provider->startFrame(size.width(), size.height(), windowTheme::background);
         Painter painter(m_provider, "MuseScore desktop loading screen");
-        const double scale = std::min(size.width() / 800., size.height() / 380.);
-        painter.translate((size.width() - 800. * scale) / 2., (size.height() - 380. * scale) / 2.);
+        // The complete desktop composition is visible before loading the engraving fonts.
+        const double margin = std::min(24. * m_systemDensity, std::min(size.width(), size.height()) * .06);
+        const double scale = std::min({ (size.width() - margin * 2.) / 1200.,
+                                        (size.height() - margin * 2.) / 570., m_systemDensity / 1.5 });
+        painter.translate((size.width() - 1200. * scale) / 2., (size.height() - 570. * scale) / 2.);
         painter.scale(scale, scale);
-        painter.save();
-        painter.scale(2. / 3., 2. / 3.);
         painter.drawPixmap(PointF(), m_splash);
-        painter.restore();
-        if (m_engravingStarted && m_initError) {
-            label(painter, RectF(500., 314., 252., 16.), u"www.musescore.org", 13, Color("#F1F1EE"), AlignRight | AlignVCenter);
-            label(painter, RectF(500., 293., 252., 16.), String::fromStdString("Version " MUSESCORE_DESKTOP_VERSION),
-                  13, Color("#19F3FF"), AlignRight | AlignVCenter);
-        }
         painter.endDraw();
         m_surface.swap();
         requestFrame();
@@ -923,13 +919,14 @@ private:
     struct ViewSheetControls {
         Action close;
         RectF bounds;
-        RectF resizeGrip;
+        RectF limits;
         SizeF minimum;
         SizeF maximum;
     };
     struct ViewSheetDrag {
         ViewSheetControls controls;
-        SizeF previous;
+        RectF previous;
+        WindowEdges edges;
     };
     struct PartTabDrag {
         enum class Axis { Undecided, Scroll, Close, Ignore };
@@ -1046,31 +1043,38 @@ private:
 
     RectF viewSheetBounds(const RectF& screen, Action close, const SizeF& preferred, const SizeF& minimum) const
     {
-        const auto saved = m_viewSheetSizes.find(close);
-        const SizeF size = clampViewSheet(saved == m_viewSheetSizes.end() ? preferred : saved->second, minimum, viewSheetMaximum(screen));
-        return RectF(screen.center().x() - size.width() / 2., screen.center().y() - size.height() / 2. + sheetOffset(close),
-                     size.width(), size.height());
+        const auto saved = m_viewSheetPositions.find(close);
+        const bool positioned = saved != m_viewSheetPositions.end();
+        const SizeF size = clampViewSheet(positioned ? saved->second.size() : preferred, minimum, viewSheetMaximum(screen));
+        const auto area = screen.adjusted(9., 9., -9., -9.);
+        const double x = positioned ? std::clamp(saved->second.x(), area.left(), std::max(area.left(), area.right() - size.width()))
+                                    : screen.center().x() - size.width() / 2.;
+        const double y = positioned ? std::clamp(saved->second.y(), area.top(), std::max(area.top(), area.bottom() - size.height()))
+                                    : screen.center().y() - size.height() / 2.;
+        return RectF(x, y + sheetOffset(close), size.width(), size.height());
     }
 
-    void addViewSheetResize(Painter& painter, const RectF& screen, const RectF& panel, Action close, const SizeF& minimum)
+    void addViewSheetResize(const RectF& screen, const RectF& panel, Action close, const SizeF& minimum)
     {
-        const auto grip = drawResizeCorner(painter, panel).intersected(screen);
-        m_viewSheetControls.push_back({ close, panel, grip, minimum, viewSheetMaximum(screen) });
+        m_viewSheetControls.push_back({ close, panel, screen.adjusted(9., 9., -9., -9.), minimum, viewSheetMaximum(screen) });
     }
 
     void addViewSheetControls(Painter& painter, const RectF& screen, const RectF& panel, Action close, const SizeF& minimum)
     {
         addSheetHandle(painter, panel, close);
-        addViewSheetResize(painter, screen, panel, close, minimum);
+        addViewSheetResize(screen, panel, close, minimum);
     }
 
     bool beginViewSheetResize(const PointF& point, std::optional<Action> dismiss)
     {
         for (const auto& controls : m_viewSheetControls) {
-            if (dismiss == controls.close && controls.resizeGrip.isValid() && controls.resizeGrip.contains(point)) {
-                const auto previous = m_viewSheetSizes.find(controls.close);
-                const SizeF size = previous == m_viewSheetSizes.end() ? SizeF() : previous->second;
-                m_viewSheetDrag = ViewSheetDrag { controls, size };
+            if (dismiss != controls.close) {
+                continue;
+            }
+            if (const auto edges = windowEdgesAt(controls.bounds, point)) {
+                const auto previous = m_viewSheetPositions.find(controls.close);
+                const RectF bounds = previous == m_viewSheetPositions.end() ? RectF() : previous->second;
+                m_viewSheetDrag = ViewSheetDrag { controls, bounds, edges };
                 return true;
             }
         }
@@ -1081,10 +1085,10 @@ private:
     {
         if (m_viewSheetDrag) {
             const auto& drag = *m_viewSheetDrag;
-            if (drag.previous.width() > 0.) {
-                m_viewSheetSizes[drag.controls.close] = drag.previous;
+            if (drag.previous.isValid()) {
+                m_viewSheetPositions[drag.controls.close] = drag.previous;
             } else {
-                m_viewSheetSizes.erase(drag.controls.close);
+                m_viewSheetPositions.erase(drag.controls.close);
             }
             m_viewSheetDrag.reset();
         }
@@ -1099,8 +1103,8 @@ private:
         if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
             const auto delta = point - m_pressed;
             if (m_dragging || std::hypot(delta.x(), delta.y()) >= 3.) {
-                const SizeF size(controls.bounds.width() + 2. * delta.x(), controls.bounds.height() + 2. * delta.y());
-                m_viewSheetSizes[controls.close] = clampViewSheet(size, controls.minimum, controls.maximum);
+                m_viewSheetPositions[controls.close] = resizeWindowFromEdges(controls.bounds, controls.limits, controls.minimum,
+                                                                              controls.maximum, m_viewSheetDrag->edges, delta);
                 m_dragging = true;
             }
             if (action == AMOTION_EVENT_ACTION_UP) {
@@ -1132,12 +1136,11 @@ private:
         const SizeF minimum(290., 179.);
         const auto panel = viewSheetBounds(screen, close, SizeF(590., 274.), minimum);
         const auto interaction = drawWindowOverview(painter, m_buttons, screen, m_score.title(), parts, panels,
-                                                    m_windowPartScroll, m_windowPanelScroll, sheetOffset(close),
-                                                    m_preferences.windowGestures, panel.size());
+                                                    m_windowPartScroll, m_windowPanelScroll, m_preferences.windowGestures, panel);
         m_windowPartsViewport = interaction.scrollArea;
         m_windowPanelsViewport = interaction.panelScrollArea;
         rememberSheet(interaction.handle, close);
-        addViewSheetResize(painter, screen, interaction.bounds, close, minimum);
+        addViewSheetResize(screen, interaction.bounds, close, minimum);
     }
 
     void scrollWindowOverview(const PointF& origin, double distance)
@@ -1562,7 +1565,7 @@ private:
         const double rowHeight = std::clamp((screen.height() - 96.) / count, 18., 29.);
         const double height = 88. + rowHeight * count;
         const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2. + sheetOffset(Action::ExportCancel), width, height);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 12., panel.top() + 6., panel.width() - 24., 33.), u"Export", 18, Color("#111132"));
         const double column = (panel.width() - 18.) / 2.;
         for (size_t i = 0; i < std::size(exportOptions); ++i) {
@@ -1703,7 +1706,7 @@ private:
         m_buttons.push_back({ screen, Action::BlockInput });
         const double width = std::min(screen.width() - 24., 375.);
         const RectF panel((screen.width() - width) / 2., (screen.height() - 126.) / 2., width, 126.);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         const Color ink("#111132");
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export Audio", 18, ink);
         const String status = stopping ? String(u"Cancelling…")
@@ -1841,7 +1844,7 @@ private:
         const double width = std::min(screen.width() - 24., 420.);
         const double height = std::min(screen.height() - 18., 235.);
         const RectF panel((screen.width() - width) / 2., (screen.height() - height) / 2., width, height);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         const Color ink("#111132");
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 28.), u"Missing sounds", 18, ink);
         const auto tenthsMiB = std::max<uint64_t>(1, (pending.bytes * 10 + 524288) / 1048576);
@@ -1909,7 +1912,7 @@ private:
         m_buttons.clear();
         m_buttons.push_back({ screen, close });
         m_buttons.push_back({ panel, Action::BlockInput });
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 12., panel.top() + 10., panel.width() - 24., 27.), u"Display Mode", 16, Color("#111132"));
         const double rowHeight = std::max(1., (panel.height() - 54.) / std::size(viewModes));
         for (size_t i = 0; i < std::size(viewModes); ++i) {
@@ -2128,13 +2131,6 @@ private:
         return window.adjusted(5., PanelDeck::header, -5., -7.);
     }
 
-    static void fillRounded(Painter& painter, const RectF& bounds, double radius, const Color& color)
-    {
-        PainterPath shape;
-        shape.addRoundedRect(bounds, radius, radius);
-        painter.fillPath(shape, Brush(color));
-    }
-
     void drawDockCue(Painter& painter, const PanelFrame& frame)
     {
         const auto edge = m_deck.candidate();
@@ -2154,11 +2150,11 @@ private:
             line = RectF(x, edge == DockEdge::Top ? m_canvas.top() : m_canvas.bottom() - 3., extent, 3.);
             caption = edge == DockEdge::Top ? u"Dock top" : u"Dock bottom";
         }
-        fillRounded(painter, line, 1.5, Color("#754FE7"));
+        painter.fillRect(line, windowTheme::accent);
         const double x = std::clamp(line.center().x() - 44., m_canvas.left() + 5., std::max(m_canvas.left() + 5., m_canvas.right() - 93.));
         const double y = std::clamp(line.center().y() - 11., m_canvas.top() + 5., std::max(m_canvas.top() + 5., m_canvas.bottom() - 27.));
         const RectF labelBox(x, y, 88., 22.);
-        fillRounded(painter, labelBox, 7., Color("#5431BE"));
+        painter.fillRect(labelBox, windowTheme::link);
         label(painter, labelBox, caption, 11, Color::WHITE, AlignCenter);
     }
 
@@ -2206,7 +2202,7 @@ private:
             glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, width, height);
             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, stencil);
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
-                m_provider->startFrame(width, height, Color("#FBFAFF"));
+                m_provider->startFrame(width, height, windowTheme::background);
                 Painter painter(m_provider, "Closing panel");
                 painter.scale(scale, scale);
                 painter.translate(-body.topLeft());
@@ -2237,37 +2233,21 @@ private:
                 continue;
             }
             const auto index = panelIndex(frame.panel);
-            const PointF pivot(panel.center().x(), panel.top() + PanelDeck::gripHeight / 2.);
+            const PointF pivot(panel.center().x(), panel.top() + PanelDeck::header / 2.);
             const PointF shift = frame.offset + pivot * (1. - frame.scale);
             painter.save();
             painter.setClipRect(m_canvas);
             painter.translate(shift);
             painter.scale(frame.scale, frame.scale);
             m_provider->setOpacity(frame.opacity);
-            for (int depth = 4; depth > 0; --depth) {
-                const double blur = depth * (frame.raised ? 3. : 2.);
-                fillRounded(painter, panel.padded(blur).translated(0., frame.raised ? 10. : 5.), 13. + blur,
-                            Color(51, 32, 101, frame.raised ? 18 : 9));
-            }
-            fillRounded(painter, panel, 13., frame.active ? Color("#AE98EC") : Color("#D6C9F1"));
-            fillRounded(painter, panel.adjusted(1., 1., -1., -1.), 12., Color("#FBFAFF"));
+            windowTheme::frame(painter, panel, frame.raised);
 
             const size_t before = m_buttons.size();
             m_buttons.push_back({ panel, Action::BlockInput });
-            const RectF handle = m_deck.grip(frame.panel);
-            const auto edge = m_deck.layout()[index].edge;
-            const double pill = frame.raised && m_deck.mode() == PanelDeck::Mode::Move ? 53. : 42.;
-            const auto gripColor = frame.raised || edge != DockEdge::None ? Color("#6543DC")
-                                   : frame.active ? Color("#8B71DF") : Color("#B7A8DA");
-            fillRounded(painter, RectF(handle.center().x() - pill / 2., handle.top() + 8., pill, 5.), 2.5, gripColor);
-            const double titleWidth = std::max(0., panel.width() - (edge == DockEdge::None ? 17. : 67.));
-            label(painter, RectF(panel.left() + 11., panel.top() + 21., titleWidth, 23.), panelTitles[index],
-                  14, Color("#33244F"));
-            if (edge != DockEdge::None) {
-                label(painter, RectF(panel.right() - 66., panel.top() + 21., 55., 22.), u"Docked", 10,
-                      Color("#665D7C"), AlignVCenter | AlignRight);
-            }
-            painter.fillRect(RectF(panel.left() + 2., panel.top() + PanelDeck::header - 1., panel.width() - 4., 1.), Color("#EEE9F6"));
+            const auto titleBar = m_deck.grip(frame.panel).adjusted(1., 1., -1., 0.);
+            painter.fillRect(titleBar, frame.active ? windowTheme::background : windowTheme::secondary);
+            label(painter, titleBar.adjusted(11., 0., -11., 0.), panelTitles[index], 13, windowTheme::title);
+            painter.fillRect(RectF(panel.left() + 1., titleBar.bottom() - 1., panel.width() - 2., 1.), windowTheme::stroke);
             const auto content = panelContent(panel);
             m_panelBodies[index] = content;
             painter.save();
@@ -2278,7 +2258,6 @@ private:
                 paintPanelContent(painter, frame.panel, content, playback, position);
             }
             painter.restore();
-            drawResizeCorner(painter, panel, true);
             painter.restore();
             if (!frame.interactive) {
                 m_buttons.resize(before);
@@ -2448,7 +2427,7 @@ private:
         button(painter, RectF(bounds.left() + 3., controls, 39., 24.), u"−", Action::PianoOctave, false, -1, m_pianoOctave > 0);
         button(painter, RectF(bounds.right() - 43., controls, 39., 24.), u"+", Action::PianoOctave, false, 1, m_pianoOctave < 8);
         label(painter, RectF(bounds.left() + 45., controls, bounds.width() - 90., 24.),
-              String(u"Octave ") + String::number(m_pianoOctave), 12, Color("#33244F"), AlignCenter);
+              String(u"Octave ") + String::number(m_pianoOctave), 12, windowTheme::title, AlignCenter);
         const double y = bounds.top() + 30.;
         const double height = std::max(0., bounds.bottom() - y);
         const double width = bounds.width() / 7.;
@@ -2456,12 +2435,12 @@ private:
         constexpr int pitches[] { 0, 2, 4, 5, 7, 9, 11 };
         for (int i = 0; i < 7; ++i) {
             const RectF key(bounds.left() + i * width, y, width - 1., height);
-            painter.fillRect(key, Color("#F0EBFA"));
+            painter.fillRect(key, Color::WHITE);
             m_buttons.push_back({ key, Action::PianoKey, root + pitches[i] });
         }
         for (int i : { 0, 1, 3, 4, 5 }) {
             const RectF key(bounds.left() + (i + .70) * width, y, width * .58, height * .60);
-            painter.fillRect(key, Color("#30274A"));
+            painter.fillRect(key, Color("#2D2D30"));
             m_buttons.push_back({ key, Action::PianoKey, root + pitches[i] + 1 });
         }
     }
@@ -2470,7 +2449,7 @@ private:
     {
         const auto* kit = m_score.drumset();
         if (!kit) {
-            label(painter, bounds, u"Select a percussion staff", 13, Color("#665D7C"), AlignCenter);
+            label(painter, bounds, u"Select a percussion staff", 13, windowTheme::title, AlignCenter);
             return;
         }
         std::vector<EditPanelRow> rows;
@@ -3056,7 +3035,7 @@ private:
         m_buttons.push_back({ screen, Action::BlockInput });
         const double width = std::min(screen.width() - 24., 360.);
         const RectF panel((screen.width() - width) / 2., (screen.height() - 112.) / 2., width, 112.);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export pages", 18, Color("#111132"));
         const auto progress = String(u"%1 of %2 pages").arg(job.next - job.first, job.end - job.first);
         label(painter, RectF(panel.left() + 14., panel.top() + 41., panel.width() - 28., 24.), progress, 13, Color("#111132"));
@@ -3208,7 +3187,7 @@ private:
         const double width = std::min(460., screen.width() - 16.);
         const double height = std::min(348., screen.height() - 16.);
         const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + sheetOffset(Action::DownloadListClose), width, height);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 9., panel.top(), width - 18., 29.), u"Downloads / MuseScore", 16, Color("#111132"));
         constexpr double rowHeight = 31.;
         const auto count = m_downloads.size();
@@ -3243,7 +3222,7 @@ private:
         m_buttons.push_back({ screen, Action::BlockInput });
         const double width = std::min(378., screen.width() - 16.);
         const RectF panel(screen.center().x() - width / 2., screen.center().y() - 66., width, 132.);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, panel.adjusted(11., 4., -10., -94.), u"Remove this Library copy?", 17, Color("#111132"));
         label(painter, panel.adjusted(11., 41., -10., -58.), m_score.title(), 13, Color("#111132"));
         button(painter, RectF(panel.left() + 8., panel.bottom() - 39., 80., 31.), u"Cancel", Action::LibraryRemove);
@@ -3257,7 +3236,7 @@ private:
         m_buttons.push_back({ screen, Action::BlockInput });
         const double width = std::min(382., screen.width() - 16.);
         const RectF panel(screen.center().x() - width / 2., screen.center().y() - 73. + sheetOffset(Action::PluginManager), width, 146.);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, panel.adjusted(11., 4., -9., -112.), u"Built-in extensions", 17, Color("#111132"));
         button(painter, panel.adjusted(8., 39., -8., -74.), m_colorNotesEnabled ? u"✓  Color Notes" : u"Color Notes",
                Action::PluginToggleColorNotes, m_colorNotesEnabled, 0, true, true);
@@ -3291,7 +3270,7 @@ private:
         const SizeF minimum(240., 165.);
         const auto panel = viewSheetBounds(screen, close, SizeF(416., 345.), minimum);
         const double width = panel.width(), height = panel.height();
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 11., panel.top() + 11., width - 22., 29.), u"Workspaces", 17, Color("#111132"));
         constexpr double rowHeight = 32.;
         const auto count = m_workspaces.entries().size();
@@ -3567,7 +3546,7 @@ private:
         m_buttons.clear();
         m_buttons.push_back({ screen, close });
         m_buttons.push_back({ panel, Action::BlockInput });
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 10., panel.top() + 13., width - 20., 26.), title, 16, Color("#111132"));
 
         constexpr double rowHeight = 29.;
@@ -4776,13 +4755,46 @@ private:
             }
             m_scrollPanel.reset();
             m_deck.finish(point, now, cancelled);
-            if (!cancelled && (m_deckLayerChanged || (moved && *mode != PanelDeck::Mode::Body) || wasOpen != panelOpen(owner))) {
+            if (!cancelled && (m_deckLayerChanged || (*mode == PanelDeck::Mode::Resize || (moved && *mode != PanelDeck::Mode::Body)) || wasOpen != panelOpen(owner))) {
                 saveWorkspace();
             }
             requestFrame();
             return *mode != PanelDeck::Mode::Body || moved;
         }
         return false;
+    }
+
+    void updateResizePointer(int shape)
+    {
+        if (m_resizePointer == shape) {
+            return;
+        }
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto update = type ? env->GetMethodID(type, "setResizePointer", "(I)V") : nullptr;
+        if (update) {
+            env->CallVoidMethod(m_activity->clazz, update, shape);
+            if (!env->ExceptionCheck()) {
+                m_resizePointer = shape;
+            }
+        }
+    }
+
+    WindowEdges mouseResizeEdges(const PointF& point) const
+    {
+        if (const auto dismiss = dismissAction()) {
+            for (const auto& controls : m_viewSheetControls) {
+                if (dismiss == controls.close) {
+                    return windowEdgesAt(controls.bounds, point);
+                }
+            }
+        } else if (!m_home) {
+            if (const auto panel = m_deck.hit(point)) {
+                return m_deck.resizeEdges(*panel, point);
+            }
+        }
+        return {};
     }
 
     bool handleMotion(AInputEvent* event)
@@ -4797,6 +4809,12 @@ private:
         const double density = m_preferencesOpen ? m_preferencesDensity : m_density;
         const PointF point(AMotionEvent_getX(event, 0) / density, AMotionEvent_getY(event, 0) / density);
         const auto count = AMotionEvent_getPointerCount(event);
+        const bool mouse = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_MOUSE;
+        if (mouse && (action == AMOTION_EVENT_ACTION_HOVER_ENTER || action == AMOTION_EVENT_ACTION_HOVER_MOVE
+                      || action == AMOTION_EVENT_ACTION_HOVER_EXIT)) {
+            updateResizePointer(action == AMOTION_EVENT_ACTION_HOVER_EXIT ? 0 : mouseResizeEdges(point).pointerShape());
+            return true;
+        }
         if (m_adjustInterfaceScale) {
             if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
                 setInterfaceScale(interfaceScaleAt(m_interfaceSlider, point.x()));
@@ -4907,7 +4925,7 @@ private:
                 return true;
             }
             const auto dismiss = dismissAction();
-            if (beginViewSheetResize(point, dismiss)) {
+            if (mouse && !m_secondaryPointer && beginViewSheetResize(point, dismiss)) {
                 return true;
             }
             if (m_sheetHandle && m_sheetHandle->bounds.contains(point) && dismiss == m_sheetHandle->close) {
@@ -4918,12 +4936,16 @@ private:
             m_scrollPanel.reset();
             if (clear && !m_home) {
                 if (const auto panel = m_deck.hit(point)) {
+                    if (m_secondaryPointer) {
+                        m_dragging = true;
+                        return true;
+                    }
                     m_scrollFling.reset();
                     m_scrollSpeed = {};
                     m_scrollSample = windowClock();
                     m_deckTouch = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_FINGER;
                     m_deckLayerChanged = m_deck.active() != panel;
-                    const auto mode = m_deck.begin(*panel, point, m_deckTouch, m_scrollSample);
+                    const auto mode = m_deck.begin(*panel, point, !mouse, m_scrollSample);
                     m_scrolling = false;
                     if (mode == PanelDeck::Mode::Body) {
                         if (panelCanScroll(*panel, point)) {
@@ -5287,7 +5309,8 @@ private:
     std::optional<PartTabDrag> m_partTabDrag;
     std::vector<ViewSheetControls> m_viewSheetControls;
     std::optional<ViewSheetDrag> m_viewSheetDrag;
-    std::unordered_map<Action, SizeF> m_viewSheetSizes;
+    std::unordered_map<Action, RectF> m_viewSheetPositions;
+    int m_resizePointer = 0;
     bool m_windowOverview = false;
     bool m_consumedBack = false;
     double m_windowPartScroll = 0.;

@@ -6,6 +6,7 @@
 #include <memory>
 #include <unordered_map>
 
+#include "window_theme.h"
 #include "editor_controls.h"
 #include "gles_painter.h"
 #include "score_page_cache.h"
@@ -45,7 +46,7 @@ public:
                const RectF& panel, size_t currentPage) const
     {
         using namespace draw;
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         painter.fillRect(RectF(panel.right() - 1, panel.top(), 1, panel.height()), Color("#CED1D4"));
         label(painter, RectF(panel.left() + 10, panel.top(), panel.width() - 15, 33), u"Navigator", 14, Color("#111132"));
         if (!m_list.isValid()) {
@@ -123,7 +124,7 @@ inline void renderMeasureDialog(draw::Painter& painter, std::vector<EditorButton
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
-    painter.fillRect(panel, Color("#F5F5F6"));
+    windowTheme::frame(painter, panel);
     const Color ink("#111132");
     label(painter, RectF(panel.left() + 12., panel.top() + 4., width - 24., 28.), u"Go to measure", 17, ink);
     const String current = number ? String::number(number) : String(u"—");
@@ -156,7 +157,7 @@ inline void renderZoomDialog(draw::Painter& painter, std::vector<EditorButton>& 
     buttons.clear();
     buttons.push_back({ screen, Action::ZoomCancel });
     buttons.push_back({ panel, Action::BlockInput });
-    painter.fillRect(panel, Color("#F5F5F6"));
+    windowTheme::frame(painter, panel);
     label(painter, RectF(panel.left() + 12., panel.top() + 11., width - 24., 28.), u"Zoom", 17, Color("#111132"));
     constexpr const char16_t* labels[] { u"Page width", u"Whole page", u"50%", u"100%", u"150%", u"200%" };
     constexpr int presets[] { 0, -1, 50, 100, 150, 200 };

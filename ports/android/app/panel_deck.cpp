@@ -256,13 +256,12 @@ std::optional<Panel> PanelDeck::hit(const PointF& point) const
 RectF PanelDeck::grip(Panel panel) const
 {
     const auto& bounds = m_windows[panelIndex(panel)].bounds;
-    return { bounds.center().x() - gripWidth / 2., bounds.top(), gripWidth, gripHeight };
+    return { bounds.left(), bounds.top(), bounds.width(), header };
 }
 
-RectF PanelDeck::resizeGrip(Panel panel) const
+WindowEdges PanelDeck::resizeEdges(Panel panel, const PointF& point) const
 {
-    const auto& bounds = m_windows[panelIndex(panel)].bounds;
-    return { bounds.right() - 22., bounds.bottom() - 22., 22., 22. };
+    return windowEdgesAt(m_windows[panelIndex(panel)].bounds, point);
 }
 
 void PanelDeck::detach(Panel panel, double now)
@@ -332,8 +331,8 @@ PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, d
 {
     auto& window = m_windows[panelIndex(panel)];
     const bool handle = grip(panel).contains(point);
-    const bool resizeCorner = resizeGrip(panel).contains(point);
-    const Mode mode = handle ? Mode::Move : resizeCorner ? Mode::Resize : covered(panel) ? Mode::Raise : Mode::Body;
+    const auto edges = touch ? WindowEdges() : resizeEdges(panel, point);
+    const Mode mode = edges ? Mode::Resize : handle ? Mode::Move : covered(panel) ? Mode::Raise : Mode::Body;
     raise(panel, now);
     if (mode != Mode::Raise) {
         window.animation = Animation::None;
@@ -343,6 +342,7 @@ PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, d
         window.lastTap = -1000.;
     }
     m_input = Input { panel, mode, window.bounds, point, {}, {}, {}, {}, 0., now, touch };
+    m_input->resizeEdges = edges;
     return mode;
 }
 
@@ -361,7 +361,13 @@ void PanelDeck::update(const PointF& point, double now)
     input.moved = true;
     window.lastTap = -1000.;
     if (input.mode == Mode::Resize) {
-        window.bounds = window.target = snap(resize(input.startBounds, 0., delta.x(), 0., delta.y()), layout.edge);
+        const auto rect = resizeWindowFromEdges(input.startBounds, m_stage, SizeF(minWidth, minHeight),
+                                                m_stage.size(), input.resizeEdges, delta);
+        // A boundary pulled into the stage can detach. Dragging any other edge keeps the attachment.
+        if (layout.edge != DockEdge::None && edgeGap(rect, layout.edge) > .01) {
+            layout.edge = DockEdge::None;
+        }
+        window.bounds = window.target = rect;
     } else if (input.mode == Mode::Move) {
         auto rect = input.startBounds.translated(delta);
         if (layout.edge != DockEdge::None) {
@@ -625,7 +631,7 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
             break;
         case Animation::None: case Animation::Settle: break;
         }
-        if (!m_reducedMotion && frame.raised && (m_input->mode == Mode::Move || m_input->mode == Mode::Resize || m_input->mode == Mode::Pinch)) {
+        if (!m_reducedMotion && frame.raised && (m_input->mode == Mode::Move || m_input->mode == Mode::Pinch)) {
             frame.offset += PointF(0., -5.);
         }
         result.push_back(frame);

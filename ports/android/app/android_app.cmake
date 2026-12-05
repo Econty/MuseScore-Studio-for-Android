@@ -15,6 +15,5 @@ add_library(musescore_android SHARED native_activity.cpp android_documents.cpp e
     openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp window_controls.cpp
     panel_deck.cpp recent_scores.cpp)
 target_link_libraries(musescore_android PRIVATE android_score android_soundfont OpenAL::OpenAL android log EGL GLESv2 jnigraphics)
-target_compile_definitions(musescore_android PRIVATE MUSESCORE_DESKTOP_VERSION="${PROJECT_VERSION}")
 target_link_options(musescore_android PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL)
 set_target_properties(musescore_android PROPERTIES CXX_VISIBILITY_PRESET hidden)

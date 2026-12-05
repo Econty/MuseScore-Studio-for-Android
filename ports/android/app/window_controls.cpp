@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_controls.h"
+#include "window_theme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,11 +15,10 @@ namespace muse::android {
 namespace {
 using namespace draw;
 
-const Color ink("#111132");
+const auto& ink = windowTheme::title;
 const Color quiet("#536073");
-const Color canvas("#F5F5F6");
-const Color rule("#DDE1E8");
-const Color blue("#365DB6");
+const auto& rule = windowTheme::stroke;
+const auto& blue = windowTheme::link;
 void rounded(Painter& painter, const RectF& rect, double radius, const Color& color)
 {
     PainterPath path;
@@ -37,12 +37,9 @@ void scrollIndicator(Painter& painter, const RectF& viewport, double contentHeig
     painter.fillRect(RectF(viewport.right() - 2., top, 2., height), Color("#939DB0"));
 }
 
-RectF openSheet(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, double wantedWidth,
-                double wantedHeight, double offset, const String& title, Action dismiss)
+void openSheet(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+               const RectF& panel, const String& title, Action dismiss)
 {
-    const double width = std::min(screen.width() - 18., wantedWidth);
-    const double height = std::min(screen.height() - 12., wantedHeight);
-    const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
     painter.fillRect(screen, Color(17, 17, 50, 96));
     buttons.clear();
     const RectF outside[] {
@@ -57,11 +54,9 @@ RectF openSheet(Painter& painter, std::vector<EditorButton>& buttons, const Rect
         }
     }
     buttons.push_back({ panel, Action::BlockInput });
-    rounded(painter, panel.adjusted(-1., 0., 2., 4.), 9., Color(20, 30, 60, 44));
-    rounded(painter, panel, 8., canvas);
-    label(painter, RectF(panel.left() + 15., panel.top() + 13., width - 30., 29.), title, 18, ink);
-    painter.fillRect(RectF(panel.left(), panel.top() + 44., width, 1.), rule);
-    return panel;
+    windowTheme::frame(painter, panel);
+    label(painter, RectF(panel.left() + 15., panel.top() + 13., panel.width() - 30., 29.), title, 18, ink);
+    painter.fillRect(RectF(panel.left() + 1., panel.top() + 44., panel.width() - 2., 1.), rule);
 }
 }
 
@@ -114,29 +109,6 @@ bool isWindowSwipe(const PointF& delta, SwipeDirection direction, double thresho
     return travel >= threshold && travel > std::abs(delta.x()) * 1.25;
 }
 
-RectF drawResizeCorner(Painter& painter, const RectF& panel, bool dotted)
-{
-    const RectF hit(panel.right() - 22., panel.bottom() - 22., 22., 22.);
-    if (dotted) {
-        for (int row = 0; row < 3; ++row) {
-            for (int column = 0; column <= row; ++column) {
-                const double x = panel.right() - 5. - 4. * column;
-                const double y = panel.bottom() - 13. + 4. * row;
-                rounded(painter, RectF(x - 1., y - 1., 2., 2.), 1., Color("#A18BCF"));
-            }
-        }
-    } else {
-        painter.save();
-        painter.setPen(Pen(Color("#758196"), 1.5));
-        for (const double length : { 10., 5. }) {
-            painter.drawLine(PointF(panel.right() - length - 3., panel.bottom() - 3.),
-                             PointF(panel.right() - 3., panel.bottom() - length - 3.));
-        }
-        painter.restore();
-    }
-    return hit;
-}
-
 RectF drawSheetHandle(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, Action close)
 {
     const RectF hit(panel.center().x() - 37., panel.top(), 74., 29.);
@@ -148,7 +120,10 @@ RectF drawSheetHandle(Painter& painter, std::vector<EditorButton>& buttons, cons
 SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                               PreferencesTab tab, InterfacePreferences preferences, double offset)
 {
-    const RectF panel = openSheet(painter, buttons, screen, 548., 228., offset, u"Preferences", Action::PreferencesDone);
+    const double width = std::min(screen.width() - 18., 548.);
+    const double height = std::min(screen.height() - 12., 228.);
+    const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
+    openSheet(painter, buttons, screen, panel, u"Preferences", Action::PreferencesDone);
     const double menuWidth = std::clamp(panel.width() * .30, 133., 154.);
     const double mainTop = panel.top() + 45., footerTop = panel.bottom() - 43.;
     painter.fillRect(RectF(panel.left() + 1., mainTop, menuWidth, footerTop - mainTop), Color("#E9EDF3"));
@@ -193,7 +168,7 @@ SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& butto
         label(painter, RectF(left, helpY, content, 21.), u"Swipe down to dismiss a dialog.", 12, quiet);
         label(painter, RectF(left, helpY + 21., content, 21.), u"Swipe a score or part tab up to close it.", 12, quiet);
         if (footerTop - mainTop > 117.) {
-            label(painter, RectF(left, mainTop + 94., content, 22.), u"Double-tap a panel handle to close it.", 12, quiet);
+            label(painter, RectF(left, mainTop + 94., content, 22.), u"Double-tap a panel title bar to close it.", 12, quiet);
         }
     }
     painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);
@@ -209,9 +184,9 @@ SheetControls drawPreferences(Painter& painter, std::vector<EditorButton>& butto
 
 SheetControls drawWindowOverview(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
-                                 double& scroll, double& panelScroll, double offset, bool windowGestures, const SizeF& size)
+                                 double& scroll, double& panelScroll, bool windowGestures, const RectF& panel)
 {
-    const RectF panel = openSheet(painter, buttons, screen, size.width(), size.height(), offset, u"Windows & Tabs", Action::WindowOverviewClose);
+    openSheet(painter, buttons, screen, panel, u"Windows & Tabs", Action::WindowOverviewClose);
     const double split = panel.left() + panel.width() * .56;
     const double footerTop = panel.bottom() - 43.;
     const double left = panel.left() + 12.;

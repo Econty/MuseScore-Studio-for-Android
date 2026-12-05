@@ -5,6 +5,7 @@
 #include <array>
 #include <string_view>
 
+#include "window_theme.h"
 #include "editor_controls.h"
 
 namespace muse::android {
@@ -53,7 +54,7 @@ public:
         const double height = std::min(androidKeyboard ? 86. : 270., screen.height() - 12.);
         const double top = androidKeyboard ? screen.top() + 4. : screen.center().y() - height / 2.;
         const RectF panel(screen.center().x() - width / 2., top, width, height);
-        painter.fillRect(panel, Color("#F5F5F6"));
+        windowTheme::frame(painter, panel);
         const double titleWidth = width - 151.;
         label(painter, RectF(panel.left() + 10., panel.top() + 1., titleWidth, 26.), title, 15, Color("#111132"));
         if (!androidKeyboard) {

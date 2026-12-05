@@ -6,6 +6,7 @@
 
 #include "draw/types/geometry.h"
 #include "panel_placement.h"
+#include "window_geometry.h"
 
 namespace muse::android {
 struct PanelFrame {
@@ -23,9 +24,7 @@ struct PanelFrame {
 class PanelDeck
 {
 public:
-    static constexpr double header = 48.;
-    static constexpr double gripHeight = 22.;
-    static constexpr double gripWidth = 96.;
+    static constexpr double header = 32.;
 
     void restore(const PanelPlacements& layout);
     const PanelPlacements& layout() const { return m_layout; }
@@ -42,7 +41,7 @@ public:
     std::vector<PanelFrame> frames(double now) const;
     std::optional<Panel> hit(const PointF& point) const;
     RectF grip(Panel panel) const;
-    RectF resizeGrip(Panel panel) const;
+    WindowEdges resizeEdges(Panel panel, const PointF& point) const;
     bool covered(Panel panel) const;
     bool animating(double now) const;
 
@@ -89,6 +88,7 @@ private:
         bool moved = false;
         DockEdge candidate = DockEdge::None;
         DockEdge detachedFrom = DockEdge::None;
+        WindowEdges resizeEdges {};
     };
     static double duration(Animation animation);
     void raise(Panel panel, double now);

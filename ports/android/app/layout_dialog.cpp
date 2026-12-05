@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "window_theme.h"
 #include "layout_dialog.h"
 
 #include <algorithm>
@@ -1132,7 +1133,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     const double width = std::min(552., screen.width() - 18.);
     const double height = std::min(394., screen.height() - 12.);
     const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
-    painter.fillRect(panel, Color("#F5F5F6"));
+    windowTheme::frame(painter, panel);
     const double left = panel.left() + 10., right = panel.right() - 10.;
     String heading(title(m_kind));
     if (m_kind == LayoutDialogKind::Measure) {

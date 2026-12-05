@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "window_theme.h"
 #include "catalog_picker.h"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
     const double width = std::min(650., screen.width() - 20.);
     const double height = std::min(294., screen.height() - 12.);
     const RectF panel(screen.center().x() - width / 2., screen.center().y() - height / 2. + offset, width, height);
-    painter.fillRect(panel, Color("#F5F5F6"));
+    windowTheme::frame(painter, panel);
     const double left = panel.left() + 12., right = panel.right() - 12.;
     label(painter, RectF(left, panel.top() + 12., right - left, 25.),
           newScore ? u"Score details" : u"Project Properties", 17, Color("#111132"));

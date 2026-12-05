@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "window_theme.h"
 #include "editor_controls.h"
 
 #include <algorithm>
@@ -191,7 +192,7 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
     const double width = panel.width();
-    painter.fillRect(panel, Color("#F5F5F6"));
+    windowTheme::frame(painter, panel);
     label(painter, RectF(panel.left() + 12., panel.top() + 11., width - 24., 30.), u"Customize note input toolbar", 17, Color("#111132"));
     const RectF list = panel.adjusted(7., 45., -7., -44.);
     if (list.isValid()) {

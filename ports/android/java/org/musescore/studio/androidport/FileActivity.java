@@ -13,6 +13,7 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
+import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -161,6 +162,18 @@ public final class FileActivity extends NativeActivity {
         }
         byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
         return bytes.length <= MAX_CLIPBOARD_BYTES ? bytes : null;
+    }
+
+    private void setResizePointer(int direction) {
+        int type;
+        switch (direction) {
+        case 1: type = PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW; break;
+        case 2: type = PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW; break;
+        case 3: type = PointerIcon.TYPE_TOP_LEFT_DIAGONAL_DOUBLE_ARROW; break;
+        case 4: type = PointerIcon.TYPE_TOP_RIGHT_DIAGONAL_DOUBLE_ARROW; break;
+        default: type = PointerIcon.TYPE_ARROW; break;
+        }
+        getWindow().getDecorView().setPointerIcon(PointerIcon.getSystemIcon(this, type));
     }
 
     private boolean reduceWindowMotion() {

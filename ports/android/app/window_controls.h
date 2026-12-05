@@ -26,7 +26,6 @@ int interfaceScaleAt(const RectF& track, double x);
 enum class SwipeDirection { Up, Down };
 bool isWindowSwipe(const PointF& delta, SwipeDirection direction, double threshold = 43.);
 
-RectF drawResizeCorner(draw::Painter& painter, const RectF& panel, bool dotted = false);
 
 enum class PreferencesTab { Appearance, Windows };
 struct SheetControls {
@@ -55,6 +54,5 @@ SheetControls drawPreferences(draw::Painter& painter, std::vector<EditorButton>&
                               PreferencesTab tab, InterfacePreferences preferences, double offset);
 SheetControls drawWindowOverview(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
-                                 double& scroll, double& panelScroll, double offset, bool windowGestures,
-                                 const SizeF& size = SizeF(590., 274.));
+                                 double& scroll, double& panelScroll, bool windowGestures, const RectF& panel);
 }
