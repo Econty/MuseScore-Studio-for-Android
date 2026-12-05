@@ -31,6 +31,10 @@ enum class SymId;
 enum class ClefType : signed char;
 enum class DynamicType : unsigned char;
 enum class TremoloType : signed char;
+enum class NoteType : unsigned char;
+enum class BeamMode : signed char;
+enum class MarkerType : unsigned char;
+enum class JumpType : unsigned char;
 }
 
 #include "score_layout.h"
@@ -79,6 +83,9 @@ enum class InstrumentEdit { ShowHide, MoveUp, MoveDown, Remove };
 enum class ScoreUtility {
     ResetBeams, ResetTextOverrides, RegroupRhythms, ResequenceRehearsalMarks, RemoveEmptyTail, FillSlashes, SlashRhythm, SpellPitches
 };
+
+enum class MeasureEdit { InsertBefore, InsertAfter, Append, Delete, DeleteTime, Split, Join };
+enum class RepeatField { Text, Label, JumpTo, PlayUntil, ContinueAt, Endings };
 
 struct NewScoreSettings {
     int measures = 32;
@@ -208,6 +215,10 @@ public:
     std::optional<NoteInputCursor> noteInputCursor() const;
     Ret putNote(size_t page, const PointF& position, bool addToChord = false);
     void enterPanelPitch(int pitch, size_t page, bool percussion);
+    void midiNote(int pitch, int velocity);
+    void clearMidiNotes();
+    bool holdsMidiNotes() const;
+    std::shared_ptr<const ScorePlayback> auditionNotes(std::optional<int> pitch = {}, int velocity = 90) const;
     void enterNote(int note, bool addToChord, size_t page);
     bool enterDrumShortcut(char16_t key);
     void enterRest(size_t page);
@@ -218,7 +229,26 @@ public:
     void changeVoice(size_t voice);
     void addTie();
     void addSlur();
-    void addTriplet();
+    bool canAddTuplet() const;
+    bool addTuplet(int numerator, int denominator = 0);
+    void addTriplet() { addTuplet(3); }
+    void addGraceNote(mu::engraving::NoteType type);
+    void setBeamMode(mu::engraving::BeamMode mode);
+    void toggleLaissezVibrer();
+    void togglePartialTie(bool outgoing);
+    std::optional<double> realtimeIntervalMs() const;
+    void advanceRealtime();
+    bool canEditMeasures(MeasureEdit command) const;
+    bool editMeasures(MeasureEdit command, int count = 1);
+    bool toggleRepeatBarline(bool start);
+    bool addEnding(int pass, bool open);
+    bool addMarker(mu::engraving::MarkerType type);
+    bool addJump(mu::engraving::JumpType type);
+    bool setRehearsalMark(const String& text, bool changeSelected);
+    std::optional<String> selectedRehearsalMark() const;
+    std::optional<String> repeatField(RepeatField field) const;
+    bool setRepeatField(RepeatField field, const String& value);
+    ByteArray saveUnrolledScore() const;
     void flipSelection();
     void deleteSelection();
     void appendMeasure();
@@ -276,7 +306,8 @@ private:
     void applyMetadata(const ScoreMetadata& info, bool newScore);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     mu::engraving::EngravingItem* selectedItemOnPage(size_t page) const;
-    void edit(const char* label, const std::function<void()>& operation);
+    bool edit(const char* label, const std::function<void()>& operation);
+    void enterPitchAtCursor(int pitch, bool writtenPitch, bool chord);
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;
     mu::engraving::Score* m_score = nullptr;

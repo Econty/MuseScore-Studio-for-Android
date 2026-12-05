@@ -31,6 +31,7 @@ import android.window.SplashScreenView;
 
 public final class FileActivity extends NativeActivity {
     private long nativeHandle;
+    private AndroidMidiInput midiInput;
     private EditText textInput;
     private int previousSoftInputMode;
 
@@ -61,6 +62,41 @@ public final class FileActivity extends NativeActivity {
         }
         // Android does not deliver an exit callback for every activity launch.
         return systemSplashExited || SystemClock.uptimeMillis() - launchFocusSince >= 550;
+    }
+
+    private void connectMidi(int mode) {
+        if (midiInput == null) {
+            midiInput = new AndroidMidiInput(this);
+        }
+        midiInput.connect(mode);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (midiInput != null && requestCode == AndroidMidiInput.REQUEST_MIDI_BLUETOOTH) {
+            midiInput.bluetoothPermissionResult();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (midiInput != null) {
+            midiInput.stop();
+        }
+        super.onDestroy();
+    }
+
+    void deliverMidiBytes(byte[] bytes) {
+        if (nativeHandle != 0) {
+            onMidiBytes(nativeHandle, bytes);
+        }
+    }
+
+    void deliverMidiStatus(String status) {
+        if (nativeHandle != 0) {
+            onMidiStatus(nativeHandle, status);
+        }
     }
 
     @Override
@@ -214,6 +250,8 @@ public final class FileActivity extends NativeActivity {
         return !ValueAnimator.areAnimatorsEnabled();
     }
 
+    private native void onMidiBytes(long handle, byte[] bytes);
+    private native void onMidiStatus(long handle, String status);
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);
     private native void onTextInput(long handle, long session, String text, boolean done);
 }

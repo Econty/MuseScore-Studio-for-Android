@@ -5,7 +5,9 @@
 #include <cerrno>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <functional>
+#include <fstream>
 #include <thread>
 #include <unordered_map>
 #include <utility>
@@ -36,6 +38,7 @@
 #include "editor_menus.h"
 #include "editor_shortcuts.h"
 #include "layout_dialog.h"
+#include "midi_input.h"
 #include "catalog_picker.h"
 
 #include "gles_painter.h"
@@ -57,6 +60,26 @@ using namespace draw;
 using namespace mu::engraving;
 using Icon = ui::IconCode::Code;
 constexpr auto logTag = "MuseScoreAndroid";
+
+constexpr std::array repeatFieldTitles {
+    u"Repeat display text", u"Marker label", u"Jump to label", u"Play until label", u"Continue at label", u"Ending numbers (1,2…)"
+};
+
+struct MidiRemoteCommand {
+    const char16_t* title;
+    Action action;
+    int argument = 0;
+};
+
+constexpr auto midiRemoteCommands = std::to_array<MidiRemoteCommand>({
+    { u"Play / Pause", Action::Play }, { u"Stop", Action::PlaybackStop }, { u"Advance real-time input", Action::RealtimeAdvance },
+    { u"Start note input", Action::NoteInput, int(NoteEntryMethod::BY_NOTE_NAME) },
+    { u"Undo", Action::Undo }, { u"Redo", Action::Redo }, { u"Delete selection", Action::Delete },
+    { u"Whole note", Action::Pad, int(Pad::NOTE1) }, { u"Half note", Action::Pad, int(Pad::NOTE2) },
+    { u"Quarter note", Action::Pad, int(Pad::NOTE4) }, { u"Eighth note", Action::Pad, int(Pad::NOTE8) },
+    { u"Sixteenth note", Action::Pad, int(Pad::NOTE16) }, { u"Dot", Action::Pad, int(Pad::DOT) }, { u"Rest", Action::Pad, int(Pad::REST) },
+    { u"Toggle tie", Action::Tie }, { u"Play from selection", Action::PlayFromSelection },
+});
 
 constexpr std::array<const char16_t*, panelIndex(Panel::Count)> panelTitles {
     u"Palettes", u"Instruments", u"Navigator", u"Properties", u"Layout", u"Selection Filter", u"History",
@@ -414,11 +437,13 @@ public:
         : m_activity(activity),
         m_soundCache(std::filesystem::path(activity->internalDataPath) / "sounds" / soundPackRelease),
         m_audio(m_soundCache),
+        m_audition(m_soundCache),
         m_recentScores(activity->internalDataPath),
         m_scoreLibrary(activity->internalDataPath, RecentScores::Storage::Library),
         m_workspaces(std::filesystem::path(activity->internalDataPath) / "workspaces.cfg"),
         m_interfacePreferencesPath(std::filesystem::path(activity->internalDataPath) / "interface.cfg"),
         m_shortcutPath(std::filesystem::path(activity->internalDataPath) / "editor-shortcuts.cfg"),
+        m_midiRemotePath(std::filesystem::path(activity->internalDataPath) / "midi-remote.cfg"),
         m_colorNotesDisabledPath(std::filesystem::path(activity->internalDataPath) / "color-notes.disabled")
     {
         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
@@ -426,6 +451,14 @@ public:
         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
         m_preferences = loadInterfacePreferences(m_interfacePreferencesPath);
         m_shortcuts = readEditorShortcuts(m_shortcutPath);
+        std::ifstream bindings(m_midiRemotePath);
+        m_midiRemote.fill(-1);
+        for (auto& binding : m_midiRemote) {
+            int value = -1;
+            if (bindings >> value && value >= 0 && value < 4096) {
+                binding = value;
+            }
+        }
         m_density = m_systemDensity * m_preferences.scale / 100.;
         m_looper = ALooper_forThread();
         if (m_looper) {
@@ -546,6 +579,10 @@ public:
     void pause()
     {
         m_paused = true;
+        m_realtimeDue.reset();
+        m_score.clearMidiNotes();
+        m_midiControllerHigh.fill(false);
+        m_audition.stop();
         m_scoreDrag.reset();
         closeAndroidKeyboard();
         m_adjustInterfaceScale = false;
@@ -619,6 +656,10 @@ public:
                 finishDocumentDialog(false);
             }
             break;
+        case FileRequest::SaveUnrolled:
+            m_notice = saveDocument(m_activity, destination, m_score.saveUnrolledScore(), scoreMime)
+                       ? u"Saved an unrolled copy" : u"Could not save the unrolled score";
+            break;
         case FileRequest::Part:
             m_notice = saveDocument(m_activity, destination, m_score.exportPart(), scoreMime)
                        ? u"Part exported" : u"Could not export the part";
@@ -665,6 +706,55 @@ public:
             activate(Action::TextConfirm);
         } else {
             requestFrame();
+        }
+    }
+
+    void onMidiBytes(JNIEnv* env, jbyteArray packet)
+    {
+        if (!packet) {
+            m_midiInput = {};
+            m_midiControllerHigh.fill(false);
+            m_score.clearMidiNotes();
+            m_realtimeDue.reset();
+            m_audition.stop();
+            return;
+        }
+        if (!m_launchFinished) {
+            return;
+        }
+        const auto length = env->GetArrayLength(packet);
+        std::array<uint8_t, 1024> bytes;
+        if (length <= 0 || length > static_cast<int>(bytes.size())) {
+            return;
+        }
+        env->GetByteArrayRegion(packet, 0, length, reinterpret_cast<jbyte*>(bytes.data()));
+        if (env->ExceptionCheck()) {
+            return;
+        }
+        const bool ready = !m_paused && !m_home && !m_filePicker;
+        m_midiInput.read(std::span(bytes.data(), static_cast<size_t>(length)), [&](MidiMessage message) {
+            if (ready) {
+                receiveMidi(message);
+            }
+        });
+        if (ready) {
+            requestFrame();
+        }
+    }
+
+    void onMidiStatus(JNIEnv* env, jstring status)
+    {
+        if (!status) {
+            return;
+        }
+        const auto* chars = env->GetStringChars(status, nullptr);
+        if (chars) {
+            const auto length = static_cast<size_t>(env->GetStringLength(status));
+            m_midiStatus = String(reinterpret_cast<const Char*>(chars), length);
+            env->ReleaseStringChars(status, chars);
+            if (!m_paused) {
+                requestFrame();
+            }
         }
     }
 
@@ -747,6 +837,7 @@ public:
             return;
         }
         finishSoundDownload();
+        updateRealtime();
         finishAudioExport();
         advancePageExport();
         const double width = size.width() / m_density;
@@ -876,12 +967,18 @@ public:
                                  : m_textPurpose == TextPurpose::Rehearsal ? u"Find rehearsal mark"
                                  : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
+                                 : m_textPurpose == TextPurpose::MeasureCount ? u"Number of measures"
+                                 : m_textPurpose == TextPurpose::TupletRatio ? u"Tuplet ratio (actual:normal)"
+                                 : m_textPurpose == TextPurpose::RehearsalLabel ? u"Rehearsal mark"
+                                 : m_textPurpose == TextPurpose::RepeatProperty ? repeatFieldTitles[static_cast<size_t>(m_repeatField)]
                                  : m_textPurpose == TextPurpose::NewWorkspace ? u"New workspace" : u"Rename workspace";
             const auto panel = m_imeActive
                                ? dialogBounds(screen, Action::TextCancel, { 532., 105. }, { 275., 89. }, true)
                                : dialogBounds(screen, Action::TextCancel, { 532., 270. }, { 282., 185. });
             m_textEntry.paint(painter, m_buttons, screen, panel, title,
-                              m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive);
+                              m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive,
+                              m_textPurpose == TextPurpose::TupletRatio
+                              || (m_textPurpose == TextPurpose::RepeatProperty && m_repeatField == RepeatField::Endings));
         }
         if (m_editPanel && m_textPurpose == TextPurpose::None) {
             renderEditPanel(painter, screen);
@@ -949,7 +1046,7 @@ private:
         double offset = 0.;
     };
     enum class FileRequest {
-        Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle, ImportDrumset, SaveDrumset
+        Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle, ImportDrumset, SaveDrumset, SaveUnrolled
     };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct PendingSounds {
@@ -989,6 +1086,11 @@ private:
             m_pendingFrame->activity = nullptr;
             m_pendingFrame = nullptr;
         }
+        if (m_realtimeFrame) {
+            m_realtimeFrame->activity = nullptr;
+            m_realtimeFrame = nullptr;
+        }
+        m_realtimeDue.reset();
     }
 
     static constexpr double menuHeight = 24.;
@@ -1157,7 +1259,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout };
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, TupletRatio, RehearsalLabel, RepeatProperty };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     struct PageExportJob {
         ~PageExportJob()
@@ -1362,6 +1464,12 @@ private:
             .hasDrumset = !m_home && m_menu == Menu::Format && m_score.drumset(),
             .hasCapo = !m_home && m_menu == Menu::Format && m_score.capoSettings().has_value(),
             .canLockSystems = !m_home && m_score.canRunLayoutCommand(LayoutCommand::LockAllSystems),
+            .canDeleteMeasures = !m_home && m_score.canEditMeasures(MeasureEdit::Delete),
+            .canDeleteTime = !m_home && m_score.canEditMeasures(MeasureEdit::DeleteTime),
+            .canSplitMeasure = !m_home && m_score.canEditMeasures(MeasureEdit::Split),
+            .canJoinMeasures = !m_home && m_score.canEditMeasures(MeasureEdit::Join),
+            .canAddTuplet = !m_home && m_score.canAddTuplet(),
+            .canAdvanceRealtime = !m_home && m_score.realtimeIntervalMs().has_value(),
             .parts = m_partsOpen,
             .panels = m_deck.layout(),
             .instruments = panelOpen(Panel::Instruments),
@@ -1615,6 +1723,7 @@ private:
         if (m_mixerScore) {
             updateMixerScore(playback);
         }
+        m_audition.stop();
         m_audio.play(std::move(playback), std::move(plan), [fd = m_audioNotification] {
             if (fd >= 0) {
                 const uint64_t count = 1;
@@ -2454,13 +2563,60 @@ private:
             label(painter, bounds, u"Select a percussion staff", 13, windowTheme::title, AlignCenter);
             return;
         }
-        std::vector<EditPanelRow> rows;
+        const int layoutColumns = std::clamp(static_cast<int>(kit->percussionPanelColumns()), 1, 128);
+        const int columns = std::clamp(static_cast<int>(bounds.width() / 80.), 1, layoutColumns);
+        const double rowHeight = 36.;
+        const double width = bounds.width() / columns;
+        std::vector<int> pads;
+        std::vector<int> unplaced;
         for (int pitch = 0; pitch < 128; ++pitch) {
-            if (kit->isValid(pitch)) {
-                rows.push_back({ kit->name(pitch), Action::PercussionPad, pitch });
+            if (!kit->isValid(pitch)) {
+                continue;
+            }
+            const int row = kit->panelRow(pitch), column = kit->panelColumn(pitch);
+            if (row < 0 || column < 0) {
+                unplaced.push_back(pitch);
+                continue;
+            }
+            const int slot = row * layoutColumns + column;
+            if (static_cast<size_t>(slot) >= pads.size()) {
+                pads.resize(static_cast<size_t>(slot) + 1, -1);
+            }
+            if (pads[slot] < 0) {
+                pads[slot] = pitch;
+            } else {
+                unplaced.push_back(pitch);
             }
         }
-        paintScrollablePanel(painter, Panel::Percussion, bounds, rows);
+        size_t free = 0;
+        for (const int pitch : unplaced) {
+            while (free < pads.size() && pads[free] >= 0) {
+                ++free;
+            }
+            if (free == pads.size()) {
+                pads.push_back(pitch);
+            } else {
+                pads[free] = pitch;
+            }
+        }
+        auto& scroll = m_panelScroll[panelIndex(Panel::Percussion)];
+        const double contentHeight = (pads.size() + columns - 1) / columns * rowHeight;
+        scroll = std::clamp(scroll, 0., std::max(0., contentHeight - bounds.height()));
+        for (size_t slot = static_cast<size_t>(scroll / rowHeight) * columns; slot < pads.size(); ++slot) {
+            const double y = bounds.top() + (slot / columns) * rowHeight - scroll;
+            if (y >= bounds.bottom()) {
+                break;
+            }
+            if (pads[slot] >= 0) {
+                const auto pitch = pads[slot];
+                const RectF tile(bounds.left() + (slot % columns) * width + 1., y + 1., width - 2., rowHeight - 2.);
+                painter.save();
+                painter.setClipRect(tile.intersected(bounds));
+                painter.fillRect(tile, windowTheme::secondary);
+                button(painter, tile, kit->name(pitch), Action::PercussionPad, false, pitch, true, false, bounds);
+                painter.restore();
+            }
+        }
     }
 
     void scrollPanel(Panel panel, const PointF& delta)
@@ -3381,6 +3537,46 @@ private:
                 return;
             }
             break;
+        case TextPurpose::MeasureCount: {
+            bool valid = false;
+            const int count = value.toInt(&valid);
+            if (!valid || count < 1 || count > 256) {
+                m_textError = u"Enter a number from 1 to 256";
+                return;
+            }
+            if (!applyMeasureEdit(m_pendingMeasureEdit, count)) {
+                m_textError = u"Cannot insert measures here";
+                return;
+            }
+            break;
+        }
+        case TextPurpose::RehearsalLabel:
+            if (!m_score.setRehearsalMark(value, m_editRehearsalMark)) {
+                m_textError = u"Enter a label for the selected measure or mark";
+                return;
+            }
+            m_editPanel.reset();
+            break;
+        case TextPurpose::RepeatProperty:
+            if (!m_score.setRepeatField(m_repeatField, value)) {
+                m_textError = u"Check the value for this marking";
+                return;
+            }
+            m_editPanel.reset();
+            break;
+        case TextPurpose::TupletRatio: {
+            const auto ratio = value.split(u':');
+            bool actualOk = false, normalOk = false;
+            const int actual = ratio.size() == 2 ? ratio[0].toInt(&actualOk) : 0;
+            const int normal = ratio.size() == 2 ? ratio[1].toInt(&normalOk) : 0;
+            if (!actualOk || !normalOk || normal <= 0 || !m_score.addTuplet(actual, normal)) {
+                m_textError = u"Choose a ratio such as 5:4 that fits the duration";
+                return;
+            }
+            m_editPanel.reset();
+            followInput();
+            break;
+        }
         case TextPurpose::None: break;
         }
         closeTextEntry();
@@ -3415,6 +3611,142 @@ private:
         m_workspaces.remember(workspaceLayout());
         if (!m_workspaces.save()) {
             m_notice = u"Could not save the workspace";
+        }
+    }
+
+    void connectMidi(int mode)
+    {
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto connect = type ? env->GetMethodID(type, "connectMidi", "(I)V") : nullptr;
+        if (connect) {
+            env->CallVoidMethod(m_activity->clazz, connect, mode);
+        }
+    }
+
+    void saveMidiRemote()
+    {
+        const auto temporary = m_midiRemotePath.string() + ".tmp";
+        std::ofstream output(temporary);
+        for (int binding : m_midiRemote) {
+            output << binding << '\n';
+        }
+        output.close();
+        if (!output || ::rename(temporary.c_str(), m_midiRemotePath.c_str()) != 0) {
+            m_notice = u"Could not save MIDI bindings";
+            unlink(temporary.c_str());
+        }
+    }
+
+    void receiveMidi(MidiMessage message)
+    {
+        const int kind = message.status & 0xf0;
+        const bool noteOn = kind == 0x90 && message.second > 0;
+        const bool noteOff = kind == 0x80 || (kind == 0x90 && message.second == 0);
+        const bool controller = kind == 0xb0;
+        const int event = (controller ? 2048 : 0) + ((message.status & 15) * 128) + message.first;
+        if (noteOff) {
+            m_score.midiNote(message.first, 0);
+            return;
+        }
+        bool pressed = noteOn;
+        if (controller) {
+            auto& high = m_midiControllerHigh[event - 2048];
+            if (message.second <= 48) {
+                high = false;
+            } else if (message.second >= 64 && !high) {
+                high = pressed = true;
+            }
+        }
+        if (m_learningMidi && pressed) {
+            const auto selected = *std::exchange(m_learningMidi, std::nullopt);
+            std::replace(m_midiRemote.begin(), m_midiRemote.end(), event, -1);
+            m_midiRemote[selected] = event;
+            saveMidiRemote();
+            return;
+        }
+        if (pressed && !dismissAction()) {
+            const auto binding = std::find(m_midiRemote.begin(), m_midiRemote.end(), event);
+            if (binding != m_midiRemote.end()) {
+                const auto& command = midiRemoteCommands[binding - m_midiRemote.begin()];
+                activate(command.action, command.argument);
+                return;
+            }
+        }
+        if (noteOn && !dismissAction()) {
+            if (const auto* input = m_score.inputState(); input && input->noteEntryMode()) {
+                stopAudio();
+                m_score.midiNote(message.first, message.second);
+                scheduleRealtime();
+                followInput();
+            }
+            audition(message.first, message.second);
+        }
+    }
+
+    void audition(std::optional<int> pitch = {}, int velocity = 90)
+    {
+        if (m_audio.active() || m_audioExport || m_paused) {
+            return;
+        }
+        if (auto playback = m_score.auditionNotes(pitch, velocity)) {
+            auto plan = planSounds(*playback);
+            if (missingSoundPacks(m_soundCache, plan).empty()) {
+                m_audition.play(std::move(playback), std::move(plan));
+            }
+        }
+    }
+
+    void requestRealtimeFrame()
+    {
+        if (m_realtimeFrame || !m_realtimeDue) {
+            return;
+        }
+        if (auto* choreographer = AChoreographer_getInstance()) {
+            m_realtimeFrame = new FrameRequest { this };
+            const auto delay = static_cast<uint32_t>(std::max(0., std::ceil(*m_realtimeDue - windowClock())));
+            AChoreographer_postFrameCallbackDelayed64(choreographer, [](int64_t, void* data) {
+                std::unique_ptr<FrameRequest> request(static_cast<FrameRequest*>(data));
+                if (auto* owner = request->activity) {
+                    owner->m_realtimeFrame = nullptr;
+                    owner->requestFrame();
+                }
+            }, m_realtimeFrame, delay);
+        }
+    }
+
+    void scheduleRealtime()
+    {
+        const auto* input = m_score.inputState();
+        if (!m_realtimeDue && input && input->usingNoteEntryMethod(NoteEntryMethod::REALTIME_AUTO)) {
+            if (const auto interval = m_score.realtimeIntervalMs()) {
+                m_realtimeDue = windowClock() + *interval;
+                requestRealtimeFrame();
+            }
+        }
+    }
+
+    void updateRealtime()
+    {
+        if (!m_realtimeDue) {
+            return;
+        }
+        const auto* input = m_score.inputState();
+        if (m_paused || m_home || m_audio.active() || dismissAction() || !input
+            || !input->usingNoteEntryMethod(NoteEntryMethod::REALTIME_AUTO) || !m_score.realtimeIntervalMs()) {
+            m_realtimeDue.reset();
+            return;
+        }
+        if (windowClock() >= *m_realtimeDue) {
+            m_realtimeDue.reset();
+            m_score.advanceRealtime();
+            followInput();
+            if (m_score.holdsMidiNotes()) {
+                scheduleRealtime();
+            }
+        } else {
+            requestRealtimeFrame();
         }
     }
 
@@ -3492,6 +3824,19 @@ private:
         return false;
     }
 
+    bool applyMeasureEdit(MeasureEdit command, int count = 1)
+    {
+        stopAudio();
+        if (!m_score.editMeasures(command, count)) {
+            return false;
+        }
+        m_timelineAnchor.reset();
+        if (m_page >= m_score.pageCount()) {
+            m_page = m_score.pageCount() ? m_score.pageCount() - 1 : 0;
+        }
+        return true;
+    }
+
     void renderEditPanel(Painter& painter, const RectF& screen)
     {
         std::vector<EditPanelRow> rows;
@@ -3534,6 +3879,109 @@ private:
                                  Action::ShortcutPick, int(index), m_shortcutCapture == index });
             }
             break;
+        case EditPanel::NoteInput: {
+            title = u"Note Input Modes";
+            const auto* input = m_score.inputState();
+            const auto checked = [&](NoteEntryMethod method) {
+                return input && input->noteEntryMode() && input->usingNoteEntryMethod(method);
+            };
+            rows = {
+                { u"By note name", Action::NoteInput, int(NoteEntryMethod::BY_NOTE_NAME), checked(NoteEntryMethod::BY_NOTE_NAME) },
+                { u"By duration", Action::NoteInput, int(NoteEntryMethod::BY_DURATION), checked(NoteEntryMethod::BY_DURATION) },
+                { u"Repitch", Action::NoteInput, int(NoteEntryMethod::REPITCH), checked(NoteEntryMethod::REPITCH) },
+                { u"Rhythm", Action::NoteInput, int(NoteEntryMethod::RHYTHM), checked(NoteEntryMethod::RHYTHM) },
+                { u"Real-time (automatic)", Action::NoteInput, int(NoteEntryMethod::REALTIME_AUTO), checked(NoteEntryMethod::REALTIME_AUTO) },
+                { u"Real-time (manual)", Action::NoteInput, int(NoteEntryMethod::REALTIME_MANUAL), checked(NoteEntryMethod::REALTIME_MANUAL) },
+                { u"Timewise (insert time)", Action::NoteInput, int(NoteEntryMethod::TIMEWISE), checked(NoteEntryMethod::TIMEWISE) },
+            };
+            break;
+        }
+        case EditPanel::Rhythm: {
+            title = u"Rhythm and Tuplets";
+            const bool tuplet = m_score.canAddTuplet();
+            const bool note = m_score.hasSelectedNote();
+            const bool selected = m_score.hasSelection();
+            constexpr const char16_t* names[] { u"Duplet", u"Triplet", u"Quadruplet", u"Quintuplet", u"Sextuplet",
+                                               u"Septuplet", u"Octuplet", u"Nonuplet" };
+            for (size_t i = 0; i < std::size(names); ++i) {
+                rows.push_back({ names[i], Action::Tuplet, static_cast<int>(i) + 2, false, tuplet });
+            }
+            const EditPanelRow extra[] {
+                { u"Custom Tuplet…", Action::CustomTuplet, 0, false, tuplet },
+                { u"Longa", Action::Pad, int(Pad::NOTE00) }, { u"Breve", Action::Pad, int(Pad::NOTE0) },
+                { u"128th Note", Action::Pad, int(Pad::NOTE128) }, { u"256th Note", Action::Pad, int(Pad::NOTE256) },
+                { u"512th Note", Action::Pad, int(Pad::NOTE512) }, { u"1024th Note", Action::Pad, int(Pad::NOTE1024) },
+                { u"Double Dot", Action::Pad, int(Pad::DOT2) }, { u"Triple Dot", Action::Pad, int(Pad::DOT3) },
+                { u"Quadruple Dot", Action::Pad, int(Pad::DOT4) },
+                { u"Acciaccatura", Action::GraceNote, int(NoteType::ACCIACCATURA), false, note },
+                { u"Appoggiatura", Action::GraceNote, int(NoteType::APPOGGIATURA), false, note },
+                { u"Quarter Grace Note", Action::GraceNote, int(NoteType::GRACE4), false, note },
+                { u"16th Grace Note", Action::GraceNote, int(NoteType::GRACE16), false, note },
+                { u"32nd Grace Note", Action::GraceNote, int(NoteType::GRACE32), false, note },
+                { u"Eighth Grace Note After", Action::GraceNote, int(NoteType::GRACE8_AFTER), false, note },
+                { u"16th Grace Note After", Action::GraceNote, int(NoteType::GRACE16_AFTER), false, note },
+                { u"32nd Grace Note After", Action::GraceNote, int(NoteType::GRACE32_AFTER), false, note },
+                { u"Laissez Vibrer", Action::LaissezVibrer, 0, false, note },
+                { u"Toggle Incoming Partial Tie", Action::PartialTie, 0, false, note },
+                { u"Toggle Outgoing Partial Tie", Action::PartialTie, 1, false, note },
+                { u"Automatic Beaming", Action::BeamMode, int(BeamMode::AUTO), false, selected },
+                { u"No Beam", Action::BeamMode, int(BeamMode::NONE), false, selected },
+                { u"Start Beam", Action::BeamMode, int(BeamMode::BEGIN), false, selected },
+                { u"Join Beam", Action::BeamMode, int(BeamMode::MID), false, selected },
+                { u"End Beam", Action::BeamMode, int(BeamMode::END), false, selected },
+                { u"Break Inner Beam (16th)", Action::BeamMode, int(BeamMode::BEGIN16), false, selected },
+                { u"Break Inner Beam (32nd)", Action::BeamMode, int(BeamMode::BEGIN32), false, selected },
+            };
+            rows.insert(rows.end(), std::begin(extra), std::end(extra));
+            break;
+        }
+        case EditPanel::Repeats: {
+            title = u"Repeats and Rehearsal Marks";
+            const bool measure = m_score.measureSettings().has_value();
+            rows = {
+                { u"Toggle Start Repeat", Action::RepeatBarline, 1, false, measure },
+                { u"Toggle End Repeat", Action::RepeatBarline, 0, false, measure },
+                { u"First Ending", Action::RepeatEnding, 1, false, measure },
+                { u"Second Ending", Action::RepeatEnding, 2, false, measure },
+                { u"Second Ending (Open)", Action::RepeatEnding, -2, false, measure },
+                { u"Third Ending", Action::RepeatEnding, 3, false, measure },
+                { u"D.C.", Action::RepeatJump, int(JumpType::DC), false, measure },
+                { u"D.C. al Fine", Action::RepeatJump, int(JumpType::DC_AL_FINE), false, measure },
+                { u"D.C. al Coda", Action::RepeatJump, int(JumpType::DC_AL_CODA), false, measure },
+                { u"D.S.", Action::RepeatJump, int(JumpType::DS), false, measure },
+                { u"D.S. al Fine", Action::RepeatJump, int(JumpType::DS_AL_FINE), false, measure },
+                { u"D.S. al Coda", Action::RepeatJump, int(JumpType::DS_AL_CODA), false, measure },
+                { u"Segno", Action::RepeatMarker, int(MarkerType::SEGNO), false, measure },
+                { u"Coda", Action::RepeatMarker, int(MarkerType::CODA), false, measure },
+                { u"To Coda", Action::RepeatMarker, int(MarkerType::TOCODA), false, measure },
+                { u"Fine", Action::RepeatMarker, int(MarkerType::FINE), false, measure },
+                { u"Add Rehearsal Mark…", Action::RehearsalMark, 0, false, measure },
+                { u"Edit Rehearsal Mark…", Action::RehearsalMark, 1, false, m_score.selectedRehearsalMark().has_value() },
+                { u"Save with Repeats Unrolled…", Action::SaveUnrolled },
+            };
+            for (size_t i = 0; i < repeatFieldTitles.size(); ++i) {
+                if (m_score.repeatField(static_cast<RepeatField>(i))) {
+                    rows.insert(rows.begin(), { repeatFieldTitles[i], Action::RepeatEdit, static_cast<int>(i) });
+                }
+            }
+            break;
+        }
+        case EditPanel::Midi: {
+            title = m_learningMidi ? String(u"Play a note or press a controller") : m_midiStatus;
+            rows = {
+                { u"Connect USB MIDI", Action::MidiConnect, 1 },
+                { u"Find Bluetooth MIDI", Action::MidiConnect, 2 },
+                { u"Disconnect MIDI", Action::MidiConnect, 0 },
+            };
+            for (size_t i = 0; i < m_midiRemote.size(); ++i) {
+                const int binding = m_midiRemote[i];
+                const String trigger = binding < 0 ? String(u"Unassigned") : (binding >= 2048 ? String(u"CC ") : String(u"Note "))
+                                       + String::number(binding % 128) + u" (channel " + String::number((binding / 128) % 16 + 1) + u")";
+                rows.push_back({ String(midiRemoteCommands[i].title) + u" · " + trigger, Action::MidiLearn, static_cast<int>(i), m_learningMidi == i });
+            }
+            rows.push_back({ u"Clear MIDI remote assignments", Action::MidiClear });
+            break;
+        }
         }
 
         constexpr Action close = Action::EditPanelClose;
@@ -3765,14 +4213,14 @@ private:
             m_timelineAnchor.reset();
             break;
         case Action::EditPanel:
-            if (argument >= int(EditPanel::Context) && argument <= int(EditPanel::Shortcuts)) {
+            if (argument >= int(EditPanel::Context) && argument <= int(EditPanel::Midi)) {
                 m_editPanel = static_cast<EditPanel>(argument);
                 m_editPage = 0;
                 m_rehearsalQuery.clear();
                 m_shortcutCapture.reset();
             }
             break;
-        case Action::EditPanelClose: m_editPanel.reset(); m_shortcutCapture.reset(); break;
+        case Action::EditPanelClose: m_editPanel.reset(); m_shortcutCapture.reset(); m_learningMidi.reset(); break;
         case Action::EditPanelPage:
             if (argument > 0) {
                 ++m_editPage;
@@ -3898,6 +4346,8 @@ private:
         case Action::PianoKey: case Action::PercussionPad:
             stopAudio();
             m_score.enterPanelPitch(argument, m_page, action == Action::PercussionPad);
+            audition();
+            scheduleRealtime();
             followInput();
             break;
         case Action::Parts:
@@ -4277,6 +4727,10 @@ private:
             }
             break;
         case Action::NoteInput: {
+            if (m_editPanel == EditPanel::NoteInput) {
+                m_editPanel.reset();
+            }
+            m_realtimeDue.reset();
             const auto method = static_cast<NoteEntryMethod>(argument);
             if (const auto* input = m_score.inputState(); input && input->noteEntryMode() && input->noteEntryMethod() == method) {
                 m_score.endNoteInput();
@@ -4287,9 +4741,66 @@ private:
             }
             break;
         }
+        case Action::MidiConnect:
+            m_learningMidi.reset();
+            connectMidi(argument);
+            break;
+        case Action::MidiLearn:
+            if (argument >= 0 && static_cast<size_t>(argument) < m_midiRemote.size()) {
+                m_learningMidi = static_cast<size_t>(argument);
+            }
+            break;
+        case Action::MidiClear:
+            m_learningMidi.reset();
+            m_midiRemote.fill(-1);
+            saveMidiRemote();
+            break;
+        case Action::RepeatBarline: case Action::RepeatEnding: case Action::RepeatMarker: case Action::RepeatJump: {
+            m_editPanel.reset();
+            stopAudio();
+            const bool ok = action == Action::RepeatBarline ? m_score.toggleRepeatBarline(argument != 0)
+                            : action == Action::RepeatEnding ? m_score.addEnding(std::abs(argument), argument < 0)
+                            : action == Action::RepeatMarker ? m_score.addMarker(static_cast<MarkerType>(argument))
+                            : m_score.addJump(static_cast<JumpType>(argument));
+            m_notice = ok ? String() : String(u"Cannot add the repeat marking here");
+            break;
+        }
+        case Action::RepeatEdit: {
+            if (argument >= 0 && static_cast<size_t>(argument) < repeatFieldTitles.size()) {
+                const auto field = static_cast<RepeatField>(argument);
+                if (const auto value = m_score.repeatField(field)) {
+                    stopAudio();
+                    m_repeatField = field;
+                    openTextEntry(TextPurpose::RepeatProperty, *value);
+                }
+            }
+            break;
+        }
+        case Action::RehearsalMark:
+            stopAudio();
+            m_editRehearsalMark = argument != 0;
+            openTextEntry(TextPurpose::RehearsalLabel,
+                          m_editRehearsalMark ? m_score.selectedRehearsalMark().value_or(String()) : String());
+            break;
+        case Action::SaveUnrolled:
+            m_editPanel.reset();
+            stopAudio();
+            requestFile(FileRequest::SaveUnrolled, DocumentPicker::Create, scoreMime, u"MuseScore unrolled score.mscz");
+            break;
+        case Action::RealtimeAdvance:
+            m_score.advanceRealtime();
+            followInput();
+            break;
         case Action::Pad:
+            if (m_editPanel == EditPanel::Rhythm) {
+                m_editPanel.reset();
+            }
             stopAudio();
             m_score.padNote(static_cast<Pad>(argument));
+            if (const auto* input = m_score.inputState(); input && input->noteEntryMode() && !input->rest()
+                && (input->usingNoteEntryMethod(NoteEntryMethod::BY_DURATION) || input->usingNoteEntryMethod(NoteEntryMethod::RHYTHM))) {
+                audition();
+            }
             followInput();
             break;
         case Action::Accidental: stopAudio(); m_score.applyAccidental(static_cast<AccidentalType>(argument)); break;
@@ -4298,7 +4809,48 @@ private:
         case Action::Voice: stopAudio(); m_score.changeVoice(static_cast<size_t>(argument)); followInput(); break;
         case Action::Tie: stopAudio(); m_score.addTie(); followInput(); break;
         case Action::Slur: stopAudio(); m_score.addSlur(); break;
-        case Action::Triplet: stopAudio(); m_score.addTriplet(); followInput(); break;
+        case Action::Triplet: case Action::Tuplet:
+            m_editPanel.reset();
+            stopAudio();
+            m_notice = m_score.addTuplet(action == Action::Triplet ? 3 : argument) ? String() : String(u"Tuplet does not fit here");
+            followInput();
+            break;
+        case Action::CustomTuplet:
+            stopAudio();
+            openTextEntry(TextPurpose::TupletRatio, u"3:2");
+            break;
+        case Action::GraceNote:
+            m_editPanel.reset();
+            stopAudio();
+            m_score.addGraceNote(static_cast<NoteType>(argument));
+            break;
+        case Action::BeamMode:
+            m_editPanel.reset();
+            stopAudio();
+            m_score.setBeamMode(static_cast<BeamMode>(argument));
+            break;
+        case Action::PartialTie:
+            m_editPanel.reset();
+            stopAudio();
+            m_score.togglePartialTie(argument != 0);
+            break;
+        case Action::LaissezVibrer:
+            m_editPanel.reset();
+            stopAudio();
+            m_score.toggleLaissezVibrer();
+            break;
+        case Action::MeasureEdit: {
+            const auto command = static_cast<MeasureEdit>(argument);
+            if (m_score.canEditMeasures(command)) {
+                if (command == MeasureEdit::InsertBefore || command == MeasureEdit::InsertAfter || command == MeasureEdit::Append) {
+                    m_pendingMeasureEdit = command;
+                    openTextEntry(TextPurpose::MeasureCount, u"1");
+                } else if (!applyMeasureEdit(command)) {
+                    m_notice = u"Cannot change the selected measures";
+                }
+            }
+            break;
+        }
         case Action::Flip: m_score.flipSelection(); break;
         case Action::Delete: stopAudio(); m_score.deleteSelection(); followInput(); break;
         case Action::AppendMeasure: stopAudio(); m_score.appendMeasure(); break;
@@ -4631,6 +5183,8 @@ private:
         }
         if (!shift && key >= AKEYCODE_A && key <= AKEYCODE_Z && m_score.enterDrumShortcut(static_cast<char16_t>(u'A' + key - AKEYCODE_A))) {
             stopAudio();
+            audition();
+            scheduleRealtime();
             followInput();
             requestFrame();
             return true;
@@ -4638,6 +5192,8 @@ private:
         if (key >= AKEYCODE_A && key <= AKEYCODE_G) {
             stopAudio();
             m_score.enterNote((key - AKEYCODE_A + 5) % 7, shift, m_page);
+            audition();
+            scheduleRealtime();
             followInput();
             requestFrame();
             return true;
@@ -4649,6 +5205,12 @@ private:
             return true;
         }
         switch (key) {
+        case AKEYCODE_ENTER: case AKEYCODE_NUMPAD_ENTER:
+            if (!m_score.realtimeIntervalMs()) {
+                return false;
+            }
+            activate(Action::RealtimeAdvance);
+            return true;
         case AKEYCODE_N: activate(Action::NoteInput, int(NoteEntryMethod::BY_NOTE_NAME)); return true;
         case AKEYCODE_M: activate(Action::NoteInput, int(NoteEntryMethod::BY_DURATION)); return true;
         case AKEYCODE_0:
@@ -5196,6 +5758,8 @@ private:
                         stopAudio();
                         const bool addToChord = (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0;
                         if (m_score.putNote(m_page, local, addToChord)) {
+                            audition();
+                            scheduleRealtime();
                             followInput();
                         }
                     } else {
@@ -5259,14 +5823,22 @@ private:
     double m_introReady = 0.;
     Pixmap m_splash;
     FrameRequest* m_pendingFrame = nullptr;
+    FrameRequest* m_realtimeFrame = nullptr;
     const std::filesystem::path m_soundCache;
     OpenAlPlayback m_audio;
+    OpenAlPlayback m_audition;
     HomeScreen m_homeScreen;
     RecentScores m_recentScores;
     RecentScores m_scoreLibrary;
     WorkspaceLayouts m_workspaces;
     const std::filesystem::path m_interfacePreferencesPath;
     const std::filesystem::path m_shortcutPath;
+    const std::filesystem::path m_midiRemotePath;
+    MidiInput m_midiInput;
+    std::array<bool, 2048> m_midiControllerHigh {};
+    String m_midiStatus = u"MIDI Input";
+    std::optional<size_t> m_learningMidi;
+    std::array<int, midiRemoteCommands.size()> m_midiRemote;
     EditorShortcuts m_shortcuts = defaultEditorShortcuts;
     std::optional<size_t> m_shortcutCapture;
     bool m_shortcutError = false;
@@ -5303,6 +5875,10 @@ private:
     size_t m_workspacePage = 0;
     bool m_workspaceListOpen = false;
     TextPurpose m_textPurpose = TextPurpose::None;
+    MeasureEdit m_pendingMeasureEdit = MeasureEdit::Append;
+    bool m_editRehearsalMark = false;
+    RepeatField m_repeatField = RepeatField::Text;
+    std::optional<double> m_realtimeDue;
     EditorTextEntry m_textEntry;
     String m_textError;
     jlong m_textSession = 0;
@@ -5426,6 +6002,20 @@ void JNICALL onTextInput(JNIEnv* env, jobject, jlong handle, jlong session, jstr
     }
 }
 
+void JNICALL onMidiBytes(JNIEnv* env, jobject, jlong handle, jbyteArray bytes)
+{
+    if (handle != 0) {
+        reinterpret_cast<ScoreActivity*>(handle)->onMidiBytes(env, bytes);
+    }
+}
+
+void JNICALL onMidiStatus(JNIEnv* env, jobject, jlong handle, jstring status)
+{
+    if (handle != 0) {
+        reinterpret_cast<ScoreActivity*>(handle)->onMidiStatus(env, status);
+    }
+}
+
 void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
 {
     auto* env = activity->env;
@@ -5438,6 +6028,8 @@ void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
     if (controller) {
         const JNINativeMethod methods[] {
             { const_cast<char*>("onFileResult"), const_cast<char*>("(JIILandroid/content/Intent;)V"), reinterpret_cast<void*>(onFileResult) },
+            { const_cast<char*>("onMidiBytes"), const_cast<char*>("(J[B)V"), reinterpret_cast<void*>(onMidiBytes) },
+            { const_cast<char*>("onMidiStatus"), const_cast<char*>("(JLjava/lang/String;)V"), reinterpret_cast<void*>(onMidiStatus) },
             { const_cast<char*>("onTextInput"), const_cast<char*>("(JJLjava/lang/String;Z)V"), reinterpret_cast<void*>(onTextInput) },
         };
         if (env->RegisterNatives(type, methods, std::size(methods)) != JNI_OK) {

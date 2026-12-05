@@ -25,7 +25,7 @@ using mu::engraving::TremoloType;
 enum DrumTab { DrumSoundsTab, DrumSoundTab, DrumVariantsTab, DrumKitTab };
 enum DrumField {
     ShowUnassigned = DRUM_INSTRUMENTS, Assigned, DrumName, DrumShortcut, DrumLine, DrumVoice, DrumStem, DrumHead, DrumColumns,
-    DrumSearch, DrumChoiceSearch, DrumCustomHeads, VariantPitch, VariantArticulation, VariantTremolo, RemoveVariant
+    DrumSearch, DrumChoiceSearch, DrumCustomHeads, VariantPitch, VariantArticulation, VariantTremolo, RemoveVariant, DrumPadRow, DrumPadColumn
 };
 enum MeasureField {
     AdjacentMeasure, MeasureLength, MeasureOffset, MeasureStretch, MeasureRepeatCount, MeasureNumbering, MeasureIrregular, MeasureBreak,
@@ -622,6 +622,16 @@ void LayoutDialog::changeDrumField(int field, int sign)
                 drum.line = std::clamp(drum.line + sign, -127, 127);
             } else if (field == DrumVoice) {
                 drum.voice = std::clamp(drum.voice + sign, 0, 3);
+            } else if (field == DrumPadRow) {
+                drum.panelRow = std::clamp(drum.panelRow + sign, -1, 127);
+                if (drum.panelRow >= 0 && drum.panelColumn < 0) {
+                    drum.panelColumn = 0;
+                }
+            } else if (field == DrumPadColumn) {
+                drum.panelColumn = std::clamp(drum.panelColumn + sign, -1, 127);
+                if (drum.panelColumn >= 0 && drum.panelRow < 0) {
+                    drum.panelRow = 0;
+                }
             } else if (field == DrumStem) {
                 drum.stemDirection = static_cast<DirectionV>((static_cast<int>(drum.stemDirection) + 1) % 3);
             } else if (field == DrumHead) {
@@ -1052,6 +1062,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 rows.push_back({ u"Staff position (half steps)", String::number(drum.line), Action::LayoutAdjust, DrumLine + 1, Control::Step });
                 rows.push_back({ u"Voice", String::number(drum.voice + 1), Action::LayoutAdjust, DrumVoice + 1, Control::Step });
                 rows.push_back({ u"Stem direction", stems[std::clamp(static_cast<int>(drum.stemDirection), 0, 2)], Action::LayoutPick, DrumStem });
+                rows.push_back({ u"Pad row", drum.panelRow < 0 ? String(u"Auto") : String::number(drum.panelRow + 1),
+                                 Action::LayoutAdjust, DrumPadRow + 1, Control::Step });
+                rows.push_back({ u"Pad column", drum.panelColumn < 0 ? String(u"Auto") : String::number(drum.panelColumn + 1),
+                                 Action::LayoutAdjust, DrumPadColumn + 1, Control::Step });
                 rows.push_back({ u"Keyboard shortcut", drum.shortcut.empty() ? String(u"Set…") : drum.shortcut, Action::LayoutText, DrumShortcut });
             }
         } else if (m_tab == DrumVariantsTab) {

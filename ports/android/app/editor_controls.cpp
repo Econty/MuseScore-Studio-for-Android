@@ -81,6 +81,19 @@ constexpr auto items = std::to_array<ToolbarItem>({
     { Icon::VOICE_2, u"Voice 2", Action::Voice, 1 },
     { Icon::VOICE_3, u"Voice 3", Action::Voice, 2 },
     { Icon::VOICE_4, u"Voice 4", Action::Voice, 3 },
+    separator,
+    { Icon::EDIT, u"Repitch", Action::NoteInput, int(NoteEntryMethod::REPITCH) },
+    { Icon::RHYTHM_ONLY, u"Rhythm", Action::NoteInput, int(NoteEntryMethod::RHYTHM) },
+    { Icon::METRONOME, u"Real-time (automatic)", Action::NoteInput, int(NoteEntryMethod::REALTIME_AUTO) },
+    { Icon::METRONOME, u"Real-time (manual)", Action::NoteInput, int(NoteEntryMethod::REALTIME_MANUAL) },
+    { Icon::INSERT_ONE_MEASURE, u"Timewise", Action::NoteInput, int(NoteEntryMethod::TIMEWISE) },
+    { Icon::NOTE_128TH, u"128th note", Action::Pad, int(Pad::NOTE128), DurationType::V_128TH },
+    { Icon::NOTE_256TH, u"256th note", Action::Pad, int(Pad::NOTE256), DurationType::V_256TH },
+    { Icon::NOTE_512TH, u"512th note", Action::Pad, int(Pad::NOTE512), DurationType::V_512TH },
+    { Icon::NOTE_1024TH, u"1024th note", Action::Pad, int(Pad::NOTE1024), DurationType::V_1024TH },
+    { Icon::NOTE_DOTTED_2, u"Double dot", Action::Pad, int(Pad::DOT2) },
+    { Icon::NOTE_DOTTED_3, u"Triple dot", Action::Pad, int(Pad::DOT3) },
+    { Icon::NOTE_DOTTED_4, u"Quadruple dot", Action::Pad, int(Pad::DOT4) },
 });
 
 // Indices are persisted with the workspace. Append new entries to keep existing indices stable.
@@ -119,8 +132,8 @@ bool checked(const ToolbarItem& item, const InputState& input)
         if (item.argument == int(Pad::REST)) {
             return input.rest();
         }
-        if (item.argument == int(Pad::DOT)) {
-            return input.duration().dots() == 1;
+        if (item.argument >= int(Pad::DOT) && item.argument <= int(Pad::DOT4)) {
+            return input.duration().dots() == item.argument - int(Pad::DOT) + 1;
         }
         return input.duration().type() == item.duration;
     default: return false;

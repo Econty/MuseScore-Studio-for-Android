@@ -561,6 +561,30 @@ void ScoreSession::undoRedo(bool undo)
     }
 }
 
+ByteArray ScoreSession::saveUnrolledScore() const
+{
+    if (!m_masterScore || !m_masterScore->firstMeasure()) {
+        return {};
+    }
+    const bool expandRepeats = m_masterScore->expandRepeats();
+    std::unique_ptr<MasterScore> expanded(m_masterScore->unrollRepeats());
+    m_masterScore->setExpandRepeats(expandRepeats);
+    if (!expanded) {
+        return {};
+    }
+    ByteArray bytes;
+    io::Buffer output(&bytes);
+    MscWriter::Params params;
+    params.device = &output;
+    params.mainFileName = u"score.mscx";
+    MscWriter writer(params);
+    if (!writer.open() || !MscSaver(nullptr).writeMscz(expanded.get(), writer, false)) {
+        return {};
+    }
+    writer.close();
+    return writer.hasError() ? ByteArray() : bytes;
+}
+
 ByteArray ScoreSession::saveScore() const
 {
     if (!m_score) {

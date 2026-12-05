@@ -42,7 +42,7 @@ enum class Action {
     BlockInput,
     ViewMode, ViewModeMenu,
     Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, SoundDownload, SoundCancel, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
-    NoteInput, Pad, Accidental, Tie, Slur, Articulation, Tremolo, Triplet, Flip, Voice, Delete, AppendMeasure, Visibility, MeasureStretch
+    NoteInput, RealtimeAdvance, MidiConnect, MidiLearn, MidiClear, RepeatBarline, RepeatEnding, RepeatMarker, RepeatJump, RepeatEdit, RehearsalMark, SaveUnrolled, Pad, Accidental, Tie, PartialTie, LaissezVibrer, Slur, Articulation, Tremolo, Triplet, Tuplet, CustomTuplet, GraceNote, BeamMode, Flip, Voice, Delete, AppendMeasure, MeasureEdit, Visibility, MeasureStretch
 };
 
 struct EditorButton {

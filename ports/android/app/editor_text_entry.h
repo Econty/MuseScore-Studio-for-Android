@@ -44,7 +44,7 @@ public:
     void toggleLanguage() { m_cyrillic = !m_cyrillic; }
 
     void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel,
-               const String& title, const String& confirmation, const String& error, bool androidKeyboard) const
+               const String& title, const String& confirmation, const String& error, bool androidKeyboard, bool numericSymbols = false) const
     {
         using namespace draw;
         painter.fillRect(screen, Color(17, 17, 50, 85));
@@ -80,7 +80,10 @@ public:
 
         constexpr std::array<std::u16string_view, 4> latin { u"1234567890-_", u"qwertyuiop", u"asdfghjkl", u"zxcvbnm" };
         constexpr std::array<std::u16string_view, 4> cyrillic { u"1234567890-_", u"йцукенгшщзх", u"фывапролджэ", u"ячсмитьбюёъ" };
-        const auto& rows = m_cyrillic ? cyrillic : latin;
+        auto rows = m_cyrillic ? cyrillic : latin;
+        if (numericSymbols) {
+            rows[0] = u"1234567890,:";
+        }
         const double keyHeight = std::max(1., (height - 81.) / 5.);
         const double keyWidth = (width - 16.) / rows.front().size();
         const auto y = [&](size_t row) { return panel.top() + 77. + row * keyHeight; };

@@ -18,8 +18,10 @@
 #include "engraving/dom/score.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/stafftype.h"
+#include "engraving/dom/tuplet.h"
 #include "engraving/infrastructure/mscreader.h"
 
+#include "midi_input.h"
 #include "score_session.h"
 #include "score_drumset.h"
 #include "score_timeline.h"
@@ -1261,6 +1263,177 @@ static bool testPlaybackCursorAndExchange()
     return true;
 }
 
+static bool testMidiEntryAndAudition()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    MidiInput midi;
+    std::vector<MidiMessage> events;
+    const auto receive = [&](MidiMessage message) { events.push_back(message); };
+    const uint8_t first[] { 0x90, 60, 0xf8 };
+    const uint8_t second[] { 82, 61, 0, 0xf0, 35, 41, 0xf7, 0xb1, 64, 127, 64, 0, 0xc0, 5, 6 };
+    midi.read(first, receive);
+    midi.read(second, receive);
+    if (events.size() != 6 || events[0].status != 0x90 || events[0].first != 60 || events[0].second != 82
+        || events[1].first != 61 || events[1].second != 0 || events[2].status != 0xb1
+        || events[3].second != 0 || events[4].status != 0xc0 || events[5].first != 6) {
+        std::cerr << "MIDI packet framing or running status failed\n";
+        return false;
+    }
+
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::Piano) || !score.startNoteInput(NoteEntryMethod::REALTIME_MANUAL, 0)) {
+        return false;
+    }
+    score.padNote(Pad::NOTE4);
+    const auto tick = score.inputState()->tick();
+    score.midiNote(60, 82);
+    score.midiNote(64, 70);
+    if (!score.holdsMidiNotes() || !score.realtimeIntervalMs() || score.inputState()->tick() != tick
+        || !score.inputState()->cr()->isChord() || toChord(score.inputState()->cr())->notes().size() != 2) {
+        std::cerr << "Real-time MIDI notes must form a chord at the current input position\n";
+        return false;
+    }
+    const auto audition = score.auditionNotes(60, 82);
+    if (!audition || audition->events.size() != 2 || audition->channels.size() != 1
+        || audition->events[0].dataA != 60 || audition->events[0].dataB != 82 || audition->events[1].dataB != 0) {
+        std::cerr << "Note audition did not prepare a timed instrument event\n";
+        return false;
+    }
+    score.advanceRealtime();
+    if (score.inputState()->tick() <= tick || !score.inputState()->cr()->isChord()
+        || !toChord(score.inputState()->cr())->upNote()->tieBack()) {
+        std::cerr << "Manual real-time advance did not extend the held notes\n";
+        return false;
+    }
+    score.midiNote(60, 0);
+    score.midiNote(64, 0);
+    if (score.holdsMidiNotes()) {
+        std::cerr << "MIDI note-off left keys sounding\n";
+        return false;
+    }
+    score.endNoteInput();
+    if (!score.startNoteInput(NoteEntryMethod::REALTIME_AUTO, 0) || !score.realtimeIntervalMs()) {
+        return false;
+    }
+    score.clearMidiNotes();
+    std::cout << "Verified MIDI packet framing, chords, held/released notes, real-time advance and audition events\n";
+    return true;
+}
+
+static bool testRhythmAndStructure()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    ScoreSession score;
+    NewScoreSettings settings;
+    settings.measures = 4;
+    const auto& catalog = instrumentCatalog();
+    const auto piano = std::find_if(catalog.begin(), catalog.end(), [](const auto& instrument) { return instrument.identifier == "piano"; });
+    if (piano == catalog.end()) {
+        return false;
+    }
+    const std::array instruments { static_cast<size_t>(piano - catalog.begin()) };
+    const auto select = [&](size_t first, size_t last) { return score.selectTimelineRange({ first, {} }, { last, {} }); };
+    if (!score.newScoreFromInstruments(instruments, settings)
+        || !select(1, 1) || !score.editMeasures(MeasureEdit::InsertBefore, 2) || score.measureCount() != 6
+        || !select(3, 4) || !score.editMeasures(MeasureEdit::Delete) || score.measureCount() != 4
+        || !select(0, 1) || !score.editMeasures(MeasureEdit::Join) || score.measureCount() != 3) {
+        std::cerr << "Measure insertion, removal or joining failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.measureCount() != 4 || !select(0, 0) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        std::cerr << "Undo of structural change failed\n";
+        return false;
+    }
+    score.padNote(Pad::NOTE4);
+    score.enterPanelPitch(60, 0, false);
+    score.enterPanelPitch(62, 0, false);
+    score.endNoteInput();
+    if (!score.editMeasures(MeasureEdit::Split) || score.measureCount() != 5) {
+        std::cerr << "Measure split at selected note failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (!select(0, 0) || !score.startNoteInput(NoteEntryMethod::REPITCH, 0)) {
+        std::cerr << "Could not activate Repitch\n";
+        return false;
+    }
+    const int entryTick = score.inputState()->tick().ticks();
+    const auto notesBefore = score.noteEvents();
+    score.enterPanelPitch(64, 0, false);
+    if (score.inputState()->tick().ticks() <= entryTick || score.noteEvents().size() != notesBefore.size()
+        || score.noteEvents().front().pitch != 64) {
+        std::cerr << "Repitch should keep rhythm and replace the selected pitch\n";
+        return false;
+    }
+    score.endNoteInput();
+    if (!select(2, 2) || !score.startNoteInput(NoteEntryMethod::RHYTHM, 0)) {
+        return false;
+    }
+    score.padNote(Pad::NOTE8);
+    if (!score.inputState()->segment()->measure()->first(SegmentType::ChordRest)->element(0)->isChord()) {
+        std::cerr << "Rhythm input did not commit a duration\n";
+        return false;
+    }
+    score.endNoteInput();
+    if (!select(3, 3) || !score.startNoteInput(NoteEntryMethod::TIMEWISE, 0)) {
+        return false;
+    }
+    const auto originalLength = score.inputState()->segment()->measure()->ticks();
+    score.enterPanelPitch(66, 0, false);
+    if (score.inputState()->segment()->measure()->ticks() <= originalLength
+        || score.noteEvents().back().pitch != 66) {
+        std::cerr << "Timewise input did not insert time at an absolute keyboard pitch\n";
+        return false;
+    }
+    score.endNoteInput();
+
+    score.togglePartialTie(true);
+    const auto notation = score.exportMusicXml();
+    if (notation.empty() || !score.canUndo()) {
+        std::cerr << "Partial tie export failed\n";
+        return false;
+    }
+
+    ScoreSession tuplets;
+    if (!tuplets.newScoreFromInstruments(instruments, settings) || !tuplets.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    tuplets.padNote(Pad::NOTE4);
+    if (!tuplets.addTuplet(5, 4) || !tuplets.inputState()->cr()->tuplet()
+        || tuplets.inputState()->cr()->tuplet()->ratio() != Fraction(5, 4)) {
+        std::cerr << "Custom tuplet was not inserted with the requested ratio\n";
+        return false;
+    }
+    tuplets.enterPanelPitch(65, 0, false);
+    tuplets.addGraceNote(NoteType::ACCIACCATURA);
+    if (!tuplets.inputState()->cr() || tuplets.noteEvents().size() < 2) {
+        std::cerr << "Grace note was not included in playback\n";
+        return false;
+    }
+    tuplets.endNoteInput();
+
+    ScoreSession repeats;
+    if (!repeats.newScoreFromInstruments(instruments, settings)
+        || !repeats.selectTimelineRange({ 0, {} }, { 1, {} }) || !repeats.toggleRepeatBarline(true)
+        || !repeats.selectTimelineRange({ 0, {} }, { 1, {} }) || !repeats.toggleRepeatBarline(false)
+        || !repeats.selectTimelineRange({ 1, {} }, { 1, {} }) || !repeats.setRehearsalMark(u"B", false)) {
+        std::cerr << "Repeat barlines and rehearsal mark failed\n";
+        return false;
+    }
+    const auto marks = repeats.rehearsalLocations();
+    ScoreSession expanded;
+    if (marks.size() != 1 || marks.front().label != u"B"
+        || !expanded.openSharedScore(repeats.saveUnrolledScore()) || expanded.measureCount() != 6 || repeats.measureCount() != 4) {
+        std::cerr << "Unrolling repeats failed or modified the source score\n";
+        return false;
+    }
+    std::cout << "Verified structural measure editing, Repitch, Rhythm, Timewise, custom tuplet, grace and unrolled score\n";
+    return true;
+}
+
 static bool testScoreLayoutModes()
 {
     using namespace android;
@@ -1450,7 +1623,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup()
+    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector()) {

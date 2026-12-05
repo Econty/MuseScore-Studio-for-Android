@@ -31,7 +31,7 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 45., 'H' }
 });
 
-enum class EditPanel { Context, Rehearsal, Shortcuts };
+enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi };
 
 struct EditorMenuState {
     bool canCreateScore = false;
@@ -56,6 +56,12 @@ struct EditorMenuState {
     bool hasDrumset = false;
     bool hasCapo = false;
     bool canLockSystems = false;
+    bool canDeleteMeasures = false;
+    bool canDeleteTime = false;
+    bool canSplitMeasure = false;
+    bool canJoinMeasures = false;
+    bool canAddTuplet = false;
+    bool canAdvanceRealtime = false;
     bool parts = false;
     PanelPlacements panels;
     bool instruments = false;
@@ -170,11 +176,16 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Add Instruments…", Action::AddInstruments, state.scoreVisible && state.canAddInstruments, u"I" },
             { u"Append One Measure", Action::AppendMeasure, state.scoreVisible, u"Ctrl+B" },
+            { u"Insert Measures Before…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertBefore) },
+            { u"Insert Measures After…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertAfter) },
+            { u"Append Measures…", Action::MeasureEdit, state.canChangeLayout, u"", false, int(MeasureEdit::Append) },
             { u"Horizontal Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::HorizontalFrame) },
             { u"Vertical Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::VerticalFrame) },
             { u"Text Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::TextFrame) },
             { u"Guitar Diagram Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::FretFrame) },
-            { u"Triplet", Action::Triplet, selection, u"Ctrl+3" },
+            { u"Repeats and Rehearsal Marks…", Action::EditPanel, state.hasMeasure, u"", false, int(EditPanel::Repeats) },
+            { u"Rhythm and Tuplets…", Action::EditPanel, state.canChangeLayout, u"", false, int(EditPanel::Rhythm) },
+            { u"Triplet", Action::Tuplet, state.canAddTuplet, u"Ctrl+3", false, 3 },
             { u"Tie", Action::Tie, note, u"T" },
             { u"Slur", Action::Slur, note, u"S" },
         };
@@ -205,6 +216,13 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         };
     case EditorMenu::Tools:
         return {
+            { u"Note Input Modes…", Action::EditPanel, state.canChangeLayout, u"", false, int(EditPanel::NoteInput) },
+            { u"MIDI Input and Remote…", Action::EditPanel, state.scoreVisible, u"", false, int(EditPanel::Midi) },
+            { u"Advance Real-time Input", Action::RealtimeAdvance, state.canAdvanceRealtime, u"Enter" },
+            { u"Delete Selected Measures", Action::MeasureEdit, state.canDeleteMeasures, u"", false, int(MeasureEdit::Delete) },
+            { u"Delete Selected Time", Action::MeasureEdit, state.canDeleteTime, u"", false, int(MeasureEdit::DeleteTime) },
+            { u"Split Measure at Selection", Action::MeasureEdit, state.canSplitMeasure, u"", false, int(MeasureEdit::Split) },
+            { u"Join Selected Measures", Action::MeasureEdit, state.canJoinMeasures, u"", false, int(MeasureEdit::Join) },
             { u"Transpose…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Transpose) },
             { u"Raise Pitch by a Semitone", Action::PitchUp, note, u"↑" },
             { u"Lower Pitch by a Semitone", Action::PitchDown, note, u"↓" },
@@ -219,6 +237,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Toggle Rhythmic Slash Notation", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::SlashRhythm) },
             { u"Regroup Rhythms", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RegroupRhythms) },
             { u"Optimize Enharmonic Spelling", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::SpellPitches) },
+            { u"Save with Repeats Unrolled…", Action::SaveUnrolled, state.canChangeLayout },
             { u"Resequence Rehearsal Marks", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::ResequenceRehearsalMarks) },
             { u"Remove Empty Trailing Measures", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RemoveEmptyTail) },
             { state.playing ? u"Pause" : state.playbackActive ? u"Resume" : u"Start Playback", Action::Play, state.scoreVisible, u"Space" },
