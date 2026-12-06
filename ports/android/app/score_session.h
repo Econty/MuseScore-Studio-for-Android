@@ -38,6 +38,7 @@ enum class MarkerType : unsigned char;
 enum class JumpType : unsigned char;
 }
 
+#include "score_inline_text.h"
 #include "score_layout.h"
 #include "score_metadata.h"
 #include "score_text_styles.h"
@@ -83,6 +84,18 @@ struct ScoreInstrument {
 };
 
 enum class InstrumentEdit { ShowHide, MoveUp, MoveDown, Remove, Soloist };
+enum class FretEdit { Dot, Marker, Barre, Clear, Offset, Strings, Frets };
+
+struct FretDiagramState {
+    int strings;
+    int frets;
+    int offset;
+    String chord;
+    std::vector<int> markers;
+    std::vector<std::pair<int, int>> dots;
+    std::vector<std::array<int, 3>> barres; // First string, last string and fret
+};
+
 enum class StaffEdit { Append, AppendLinked, Remove, ToggleVisible, ToggleBarline, SetType, SetBracket };
 
 struct StaffSummary {
@@ -95,7 +108,8 @@ struct StaffSummary {
     std::array<bool, 4> voices;
 };
 enum class ScoreUtility {
-    ResetBeams, ResetTextOverrides, RegroupRhythms, ResequenceRehearsalMarks, RemoveEmptyTail, FillSlashes, SlashRhythm, SpellPitches
+    ResetBeams, ResetTextOverrides, RegroupRhythms, ResequenceRehearsalMarks, RemoveEmptyTail, FillSlashes, SlashRhythm, SpellPitches,
+    Explode, Implode, RealizeHarmony, Enharmonic, ToggleConcertPitch
 };
 
 enum class MeasureEdit { InsertBefore, InsertAfter, Append, Delete, DeleteTime, Split, Join };
@@ -221,6 +235,23 @@ public:
     String lyricsText() const;
     bool hasSelectedNote() const;
     void transposeSelectedNote(bool up);
+    bool canEditScoreText() const;
+    bool canAddScoreText(ScoreTextKind kind) const;
+    bool beginScoreText(ScoreTextKind kind, int verse = 0);
+    bool scoreTextActive() const { return bool(m_inlineText); }
+    std::optional<InlineTextState> scoreTextState() const;
+    std::optional<InlineTextPosition> scoreTextPosition() const;
+    bool updateScoreText(const String& text, size_t selectionStart, size_t selectionEnd);
+    bool moveScoreTextCursor(size_t page, const PointF& position, bool extend = false);
+    void changeScoreTextFormat(ScoreTextFormat format);
+    bool advanceScoreText(ScoreTextAdvance move);
+    void finishScoreText(bool commit);
+    bool canAddFretDiagram() const;
+    bool addFretDiagram();
+    std::optional<FretDiagramState> fretDiagramState() const;
+    bool editFretDiagram(FretEdit command, int string = 0, int fret = 0);
+    bool concertPitch() const;
+
     void undoRedo(bool undo);
     size_t historySize() const;
     size_t historyIndex() const;
@@ -231,6 +262,7 @@ public:
     bool hasUnsavedChanges() const;
     void markSaved(const ByteArray& archive = {});
     bool hasSelection() const;
+    bool hasRangeSelection() const;
     void selectAll();
     bool canSelectSection() const;
     void selectSection();
@@ -347,6 +379,8 @@ private:
     mu::engraving::EngravingItem* selectedItemOnPage(size_t page) const;
     bool edit(const char* label, const std::function<void()>& operation);
     void enterPitchAtCursor(int pitch, bool writtenPitch, bool chord);
+    struct InlineTextEdit;
+    std::shared_ptr<InlineTextEdit> m_inlineText;
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;
     mu::engraving::Score* m_score = nullptr;

@@ -10,6 +10,7 @@ add_library(android_score STATIC
     score_properties.cpp
     score_drumset.cpp
     score_text_styles.cpp
+    score_inline_text.cpp
     score_parts.cpp
     score_timeline.cpp
     page_export.cpp

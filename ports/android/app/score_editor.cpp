@@ -142,6 +142,11 @@ bool ScoreSession::hasSelection() const
     return m_score && !m_score->selection().isNone();
 }
 
+bool ScoreSession::hasRangeSelection() const
+{
+    return m_score && m_score->selection().isRange() && m_score->selection().startSegment();
+}
+
 namespace {
 class ScoreClipboard final : public IMimeData
 {
@@ -312,7 +317,7 @@ void ScoreSession::runUtility(ScoreUtility command)
         edit("Remove empty trailing measures", [&] { m_score->cmdRemoveEmptyTrailingMeasures(); });
         break;
     case ScoreUtility::FillSlashes:
-        if (hasSelection()) {
+        if (hasRangeSelection()) {
             edit("Fill with slashes", [&] { m_score->cmdSlashFill(); });
         }
         break;
@@ -324,7 +329,41 @@ void ScoreSession::runUtility(ScoreUtility command)
     case ScoreUtility::SpellPitches:
         edit("Optimize enharmonic spelling", [&] { m_score->spell(); });
         break;
+    case ScoreUtility::Explode: case ScoreUtility::Implode:
+        if (canChangeLayout() && hasRangeSelection()) {
+            const bool explode = command == ScoreUtility::Explode;
+            m_score->startCmd(TranslatableString::untranslatable(explode ? "Explode notes" : "Implode notes"));
+            const bool changed = explode ? m_score->cmdExplode() : m_score->cmdImplode();
+            m_score->endCmd(!changed);
+            ++m_paintRevision;
+            m_playbackEvents.reset();
+        }
+        break;
+    case ScoreUtility::RealizeHarmony:
+        if (hasSelection()) {
+            const auto& selected = m_score->selection().elements();
+            const bool hasLegendChord = std::any_of(selected.begin(), selected.end(), [](const EngravingItem* item) {
+                return item->isHarmony() && item->findAncestor(ElementType::FBOX);
+            });
+            if (!hasLegendChord) {
+                edit("Realize chord symbols", [&] { m_score->cmdRealizeChordSymbols(); });
+            }
+        }
+        break;
+    case ScoreUtility::Enharmonic:
+        if (hasSelection()) {
+            edit("Respell enharmonic", [&] { m_score->changeEnharmonicSpelling(true); });
+        }
+        break;
+    case ScoreUtility::ToggleConcertPitch:
+        edit("Toggle concert pitch", [&] { m_score->cmdConcertPitchChanged(!concertPitch()); });
+        break;
     }
+}
+
+bool ScoreSession::concertPitch() const
+{
+    return m_score && m_score->style().styleB(Sid::concertPitch);
 }
 
 void ScoreSession::exchangeVoices(int first, int second)

@@ -202,5 +202,6 @@ struct TransposeSettings {
     bool keys = true;
     bool chords = true;
     bool doubleAccidentals = false;
+    bool wholeScore = false;
 };
 }

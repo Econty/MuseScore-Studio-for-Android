@@ -323,6 +323,7 @@ Ret ScoreSession::open(const std::string& path)
 
 void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
 {
+    finishScoreText(false);
     m_closedPartTabs.clear();
     for (Score* part : score->scoreList()) {
         part->doLayout();
@@ -336,6 +337,7 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
 
 void ScoreSession::closeScore()
 {
+    finishScoreText(false);
     m_closedPartTabs.clear();
     m_score = nullptr;
     m_masterScore.reset();

@@ -876,6 +876,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         toggleRow(rows, u"Transpose key signatures", m_transpose.keys, Action::LayoutPick, 2);
         toggleRow(rows, u"Transpose chord symbols", m_transpose.chords, Action::LayoutPick, 3);
         toggleRow(rows, u"Allow double sharps / flats", m_transpose.doubleAccidentals, Action::LayoutPick, 4);
+        toggleRow(rows, u"Transpose entire score", m_transpose.wholeScore, Action::LayoutPick, 5);
         break;
     case LayoutDialogKind::Staff:
         for (const auto& field : staffToggles) {
@@ -1402,8 +1403,10 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
             m_transpose.keys = !m_transpose.keys;
         } else if (id == 3) {
             m_transpose.chords = !m_transpose.chords;
-        } else {
+        } else if (id == 4) {
             m_transpose.doubleAccidentals = !m_transpose.doubleAccidentals;
+        } else if (id == 5) {
+            m_transpose.wholeScore = !m_transpose.wholeScore;
         }
         break;
     case LayoutDialogKind::Staff: {

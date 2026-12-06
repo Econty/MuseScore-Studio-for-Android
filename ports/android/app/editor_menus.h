@@ -31,7 +31,7 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 45., 'H' }
 });
 
-enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, PartSetup };
+enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, PartSetup, ScoreText };
 
 struct EditorMenuState {
     bool canCreateScore = false;
@@ -42,6 +42,7 @@ struct EditorMenuState {
     bool canUndo = false;
     bool canRedo = false;
     bool hasSelection = false;
+    bool hasRangeSelection = false;
     bool hasClipboard = false;
     bool canSelectSection = false;
     bool hasSelectedNote = false;
@@ -82,6 +83,10 @@ struct EditorMenuState {
     bool floatSidebar = false;
     bool floatProperties = false;
     bool colorNotesEnabled = true;
+    bool canEditText = false;
+    bool canAddFret = false;
+    bool canEditFret = false;
+    bool concertPitch = false;
 };
 
 struct EditorMenuChoice {
@@ -96,6 +101,7 @@ struct EditorMenuChoice {
 inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const EditorMenuState& state)
 {
     const bool selection = state.scoreVisible && state.hasSelection;
+    const bool range = state.scoreVisible && state.hasRangeSelection;
     const bool note = state.scoreVisible && state.hasSelectedNote;
 
     switch (menu) {
@@ -129,6 +135,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Paste at Double Duration", Action::Paste, selection && state.hasClipboard, u"", false, 1 },
             { u"Selection Actions…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Context) },
             { u"Selection Filter…", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::SelectionFilter)].open, int(Panel::SelectionFilter) },
+            { u"Edit Selected Text", Action::ScoreText, state.canEditText, u"F2", false, int(ScoreTextKind::Edit) },
             { u"Copy Lyrics", Action::CopyLyrics, state.scoreVisible },
             { u"Select All", Action::SelectAll, state.scoreVisible, u"Ctrl+A" },
             { u"Select Section", Action::SelectSection, state.scoreVisible && state.canSelectSection },
@@ -155,6 +162,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Timeline", Action::Timeline, state.scoreVisible, u"F12", state.timeline },
             { u"Mixer", Action::Mixer, state.scoreVisible, u"F10", state.mixer },
             { u"Playback Controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport },
+            { u"Concert Pitch", Action::ScoreUtility, state.canChangeLayout, u"", state.concertPitch, int(ScoreUtility::ToggleConcertPitch) },
             { u"Follow Playback", Action::PlaybackFollow, state.scoreVisible, u"", state.followPlayback },
             { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
             { u"Zoom…", Action::ZoomOptions, state.scoreVisible },
@@ -183,8 +191,10 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Append Measures…", Action::MeasureEdit, state.canChangeLayout, u"", false, int(MeasureEdit::Append) },
             { u"Horizontal Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::HorizontalFrame) },
             { u"Vertical Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::VerticalFrame) },
+            { u"Text and Harmony…", Action::EditPanel, state.canChangeLayout, u"", false, int(EditPanel::ScoreText) },
+            { u"Fretboard Diagram", Action::FretAdd, state.canAddFret },
             { u"Text Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::TextFrame) },
-            { u"Guitar Diagram Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::FretFrame) },
+            { u"Fretboard Diagram Legend", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::FretFrame) },
             { u"Repeats and Rehearsal Marks…", Action::EditPanel, state.hasMeasure, u"", false, int(EditPanel::Repeats) },
             { u"Rhythm and Tuplets…", Action::EditPanel, state.canChangeLayout, u"", false, int(EditPanel::Rhythm) },
             { u"Triplet", Action::Tuplet, state.canAddTuplet, u"Ctrl+3", false, 3 },
@@ -194,6 +204,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     case EditorMenu::Format:
         return {
             { u"Style…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Style) },
+            { u"Edit Fretboard Diagram…", Action::FretOpen, state.canEditFret },
             { u"Text Styles…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::TextStyles) },
             { u"Page Settings…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Page) },
             { u"System Layout…", Action::LayoutDialog, state.canLockSystems, u"", false, int(LayoutDialogKind::Systems) },
@@ -235,7 +246,11 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Swap Voices 2 and 3", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 6 },
             { u"Swap Voices 2 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 7 },
             { u"Swap Voices 3 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 11 },
-            { u"Fill with Slashes", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::FillSlashes) },
+            { u"Enharmonic Spelling", Action::ScoreUtility, note, u"", false, int(ScoreUtility::Enharmonic) },
+            { u"Explode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Explode) },
+            { u"Implode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Implode) },
+            { u"Realize Chord Symbols", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::RealizeHarmony) },
+            { u"Fill with Slashes", Action::ScoreUtility, range, u"", false, int(ScoreUtility::FillSlashes) },
             { u"Toggle Rhythmic Slash Notation", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::SlashRhythm) },
             { u"Regroup Rhythms", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RegroupRhythms) },
             { u"Optimize Enharmonic Spelling", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::SpellPitches) },

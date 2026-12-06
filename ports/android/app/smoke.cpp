@@ -1666,6 +1666,119 @@ static bool testTablatureImport(const std::filesystem::path& root)
     return true;
 }
 
+static bool testInlineScoreText()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto expect = [](bool value, const char* step) {
+        if (!value) {
+            std::cerr << "Score text regression: " << step << '\n';
+        }
+        return value;
+    };
+    const auto has = [](const ByteArray& bytes, std::string_view needle) {
+        return std::string_view(bytes.constChar(), bytes.size()).find(needle) != std::string_view::npos;
+    };
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::TrebleClef) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    score.padNote(Pad::NOTE4);
+    for (int pitch = 0; pitch < 4; ++pitch) {
+        score.enterNote(pitch, false, 0);
+    }
+    score.endNoteInput();
+    const auto selectFirst = [&] { return score.selectTimelineRange({ 0, 0 }, { 0, 0 }); };
+    const auto type = [&](const String& text) { return score.updateScoreText(text, text.size(), text.size()); };
+    if (!expect(score.beginScoreText(ScoreTextKind::Title) && type(u"New score title"), "title input")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::Staff) && score.scoreTextPosition()
+                && score.updateScoreText(u"Poco 🌙", 0, 4), "staff text and UTF-16 selection")) {
+        return false;
+    }
+    score.changeScoreTextFormat(ScoreTextFormat::Bold);
+    if (!expect(type(u"Poco 🌙\nPiù mosso"), "multiline staff text")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    if (!expect(score.beginScoreText(ScoreTextKind::Edit) && score.scoreTextState()->value == u"Poco 🌙\nPiù mosso",
+                "reopen staff text")) {
+        return false;
+    }
+    if (!expect(type(u"Discard this"), "temporary replacement")) {
+        return false;
+    }
+    score.finishScoreText(false);
+    if (!expect(has(score.exportMusicXml(), "Più mosso") && !has(score.exportMusicXml(), "Discard this"),
+                "cancel direct text edit")) {
+        return false;
+    }
+    if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::Lyrics) && type(u"Al")
+                && score.advanceScoreText(ScoreTextAdvance::Hyphen) && type(u"le")
+                && score.advanceScoreText(ScoreTextAdvance::Melisma)
+                && score.advanceScoreText(ScoreTextAdvance::VerseDown) && type(u"Verse two"), "lyric entry and navigation")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    auto xml = score.exportMusicXml();
+    if (!expect(has(xml, "<syllabic>begin</syllabic>") && has(xml, "<syllabic>end</syllabic>")
+                && has(xml, "<extend") && has(xml, "Verse two") && has(xml, "font-weight=\"bold\""), "lyrics and rich text export")) {
+        return false;
+    }
+    if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::Chord) && type(u"Cmaj7")
+                && score.advanceScoreText(ScoreTextAdvance::Next) && type(u"Dm7"), "chord entry across notes")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::Roman) && type(u"V7"), "Roman analysis")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::Nashville) && type(u"4m"), "Nashville numbers")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::FiguredBass) && type(u"6\n4"), "figured bass input")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    if (!expect(selectFirst() && score.addFretDiagram() && score.editFretDiagram(FretEdit::Dot, 1, 2)
+                && score.editFretDiagram(FretEdit::Marker, 0) && score.editFretDiagram(FretEdit::Barre, 2, 1)
+                && score.editFretDiagram(FretEdit::Offset, 1) && score.beginScoreText(ScoreTextKind::Chord)
+                && type(u"Cmaj7"), "fretboard diagram editing")) {
+        return false;
+    }
+    score.finishScoreText(true);
+    xml = score.exportMusicXml();
+    if (!expect(has(xml, "<harmony") && has(xml, "<figured-bass") && has(xml, "<frame"),
+                "export harmonies, figured bass and fretboard diagram")) {
+        return false;
+    }
+    if (!expect(selectFirst() && score.runLayoutCommand(LayoutCommand::FretFrame), "fretboard legend")) {
+        return false;
+    }
+    ScoreSession reloaded;
+    if (!expect(reloaded.openScore("text-and-harmony.mscz", score.saveScore()) && has(reloaded.exportMusicXml(), "<frame"),
+                "MSCZ text and fretboard round-trip")) {
+        return false;
+    }
+    const bool writtenPitch = reloaded.concertPitch();
+    reloaded.runUtility(ScoreUtility::ToggleConcertPitch);
+    if (!expect(reloaded.concertPitch() != writtenPitch, "concert pitch mode")) {
+        return false;
+    }
+    reloaded.undoRedo(true);
+    if (!expect(reloaded.concertPitch() == writtenPitch, "undo concert pitch")) {
+        return false;
+    }
+    const auto beforeRealization = reloaded.noteEvents().size();
+    reloaded.selectAll();
+    reloaded.runUtility(ScoreUtility::RealizeHarmony);
+    return expect(reloaded.noteEvents().size() > beforeRealization, "realize chord symbols as notes");
+}
+
 int main(int argc, char** argv)
 {
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
@@ -1742,7 +1855,7 @@ int main(int argc, char** argv)
     if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
-        || !testElementInspector()) {
+        || !testElementInspector() || !testInlineScoreText()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

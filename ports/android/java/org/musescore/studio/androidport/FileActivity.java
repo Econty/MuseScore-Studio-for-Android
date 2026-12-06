@@ -32,7 +32,7 @@ import android.window.SplashScreenView;
 public final class FileActivity extends NativeActivity {
     private long nativeHandle;
     private AndroidMidiInput midiInput;
-    private EditText textInput;
+    private ScoreEditText textInput;
     private int previousSoftInputMode;
 
     private boolean systemSplashExited = Build.VERSION.SDK_INT < 31;
@@ -107,15 +107,55 @@ public final class FileActivity extends NativeActivity {
         }
     }
 
-    private boolean beginTextInput(long session, String initial, int maximumLength) {
+    private final class ScoreEditText extends EditText {
+        private final long session;
+        private boolean waiting;
+        private boolean replacing;
+
+        ScoreEditText(long session) {
+            super(FileActivity.this);
+            this.session = session;
+        }
+
+        private void send(boolean done) {
+            if (textInput == this && nativeHandle != 0 && !replacing) {
+                onTextInput(nativeHandle, session, getText().toString(),
+                            getSelectionStart(), getSelectionEnd(), done);
+            }
+        }
+
+        private void queueUpdate() {
+            if (textInput != this || replacing || waiting) {
+                return;
+            }
+            waiting = true;
+            post(new Runnable() {
+                @Override public void run() {
+                    waiting = false;
+                    send(false);
+                }
+            });
+        }
+
+        @Override
+        protected void onSelectionChanged(int start, int end) {
+            super.onSelectionChanged(start, end);
+            queueUpdate();
+        }
+    }
+
+    private boolean beginTextInput(long session, String initial, int maximumLength, boolean multiline) {
         if (textInput != null) {
             showTextKeyboard();
             return true;
         }
-        EditText editor = new EditText(this);
-        editor.setSingleLine(true);
-        editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        editor.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        ScoreEditText editor = new ScoreEditText(session);
+        editor.setSingleLine(!multiline);
+        editor.setInputType(InputType.TYPE_CLASS_TEXT
+                            | (multiline ? InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                                         : InputType.TYPE_TEXT_FLAG_CAP_SENTENCES));
+        editor.setImeOptions((multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION : EditorInfo.IME_ACTION_DONE)
+                             | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
         editor.setFilters(new InputFilter[] { new InputFilter.LengthFilter(maximumLength) });
         // OpenGL draws the field. This view supplies Android's input connection.
         editor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -126,13 +166,14 @@ public final class FileActivity extends NativeActivity {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable text) {
-                if (textInput == editor && nativeHandle != 0) {
-                    onTextInput(nativeHandle, session, text.toString(), false);
-                }
+                editor.queueUpdate();
             }
         });
         editor.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override public boolean onEditorAction(TextView view, int action, KeyEvent event) {
+                if (multiline) {
+                    return false;
+                }
                 if (event != null && (event.getKeyCode() == KeyEvent.KEYCODE_ENTER || event.getKeyCode() == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
                     if (event.getAction() != KeyEvent.ACTION_UP) {
                         return true;
@@ -140,9 +181,7 @@ public final class FileActivity extends NativeActivity {
                 } else if (action != EditorInfo.IME_ACTION_DONE) {
                     return false;
                 }
-                if (textInput == editor && nativeHandle != 0) {
-                    onTextInput(nativeHandle, session, editor.getText().toString(), true);
-                }
+                editor.send(true);
                 return true;
             }
         });
@@ -157,6 +196,27 @@ public final class FileActivity extends NativeActivity {
         }
         showTextKeyboard();
         return true;
+    }
+
+    private void replaceTextInput(String value) {
+        ScoreEditText editor = textInput;
+        if (editor != null) {
+            editor.replacing = true;
+            editor.setText(value);
+            editor.setSelection(editor.length());
+            editor.replacing = false;
+            android.view.inputmethod.InputMethodManager manager = getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (manager != null) {
+                manager.restartInput(editor);
+            }
+        }
+    }
+
+    private void setTextSelection(int start, int end) {
+        if (textInput != null && start >= 0 && end >= 0 && start <= textInput.length() && end <= textInput.length()
+                && (start != textInput.getSelectionStart() || end != textInput.getSelectionEnd())) {
+            textInput.setSelection(start, end);
+        }
     }
 
     private void showTextKeyboard() {
@@ -253,5 +313,5 @@ public final class FileActivity extends NativeActivity {
     private native void onMidiBytes(long handle, byte[] bytes);
     private native void onMidiStatus(long handle, String status);
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);
-    private native void onTextInput(long handle, long session, String text, boolean done);
+    private native void onTextInput(long handle, long session, String text, int start, int end, boolean done);
 }

@@ -854,7 +854,7 @@ bool ScoreSession::transposeScore(const TransposeSettings& options)
     }
     const auto direction = options.direction == 0 ? TransposeDirection::UP
                            : options.direction == 1 ? TransposeDirection::DOWN : TransposeDirection::CLOSEST;
-    const bool selectAllTemporarily = !hasSelection();
+    const bool selectAllTemporarily = options.wholeScore || !hasSelection();
     if (selectAllTemporarily) {
         m_score->cmdSelectAll();
     }

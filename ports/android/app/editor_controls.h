@@ -20,6 +20,8 @@ enum class Action {
     ZoomOptions, ZoomPreset, ZoomCancel, Workspace, ResetWorkspace, SwapDocks, ShowNoteToolbar, ShowInvisible, ShowUnprintable, Timeline, TimelineMeasure, TimelineMetadata, TimelineSelect,
     CustomizeToolbar, ToolbarToggle, ToolbarDefaults, ToolbarClose,
     ScoreUtility, ExchangeVoices,
+    ScoreText, InlineDone, InlineCancel, InlineFormat, InlineAdvance, InlineKeyboard,
+    FretAdd, FretOpen, FretClose, FretDot, FretMarker, FretBarre, FretAdjust, FretClear, FretLabel,
     PluginManager, PluginToggleColorNotes, PluginColorNotes,
     OpenDownloads, DownloadScore, DownloadListClose,
     EditPanel, EditPanelClose, EditPanelPage, SelectMode, SelectSimilar, SelectionFilterToggle, SelectionFilterReset,

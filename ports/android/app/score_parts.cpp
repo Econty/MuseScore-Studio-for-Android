@@ -72,6 +72,7 @@ bool ScoreSession::switchPart(std::optional<size_t> index)
         m_closedPartTabs.erase(m_masterScore->excerpts()[*index]);
     }
     if (next != m_score) {
+        finishScoreText(false);
         endNoteInput();
         m_score = next;
         m_playbackEvents.reset();

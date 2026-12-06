@@ -593,6 +593,7 @@ public:
         m_midiControllerHigh.fill(false);
         m_audition.stop();
         m_scoreDrag.reset();
+        m_score.finishScoreText(true);
         closeAndroidKeyboard();
         m_adjustInterfaceScale = false;
         m_partTabDrag.reset();
@@ -693,7 +694,7 @@ public:
         requestFrame();
     }
 
-    void onTextInput(JNIEnv* env, jlong session, jstring text, bool done)
+    void onTextInput(JNIEnv* env, jlong session, jstring text, int start, int end, bool done)
     {
         if (!m_imeActive || session != m_textSession || !text) {
             return;
@@ -709,6 +710,27 @@ public:
             value += static_cast<char16_t>(characters[index]);
         }
         env->ReleaseStringChars(text, characters);
+        if (m_score.scoreTextActive()) {
+            const auto offset = [length](int index) { return static_cast<size_t>(index < 0 ? length : index); };
+            const auto previous = m_score.scoreTextState();
+            if (!done && previous->kind == ScoreTextKind::Lyrics && value.size() == previous->value.size() + 1
+                && value.startsWith(previous->value) && offset(start) == value.size() && offset(end) == value.size()) {
+                const auto delimiter = value[value.size() - 1];
+                if (delimiter == u' ' || delimiter == u'-' || delimiter == u'_') {
+                    const auto move = delimiter == u'-' ? ScoreTextAdvance::Hyphen
+                                      : delimiter == u'_' ? ScoreTextAdvance::Melisma : ScoreTextAdvance::Next;
+                    activate(Action::InlineAdvance, int(move));
+                    return;
+                }
+            }
+            m_score.updateScoreText(value, offset(start), offset(end));
+            if (done) {
+                activate(Action::InlineDone);
+            } else {
+                requestFrame();
+            }
+            return;
+        }
         m_textEntry.replace(value);
         m_textError.clear();
         if (done) {
@@ -1012,6 +1034,9 @@ public:
         if (m_editPanel && m_textPurpose == TextPurpose::None) {
             renderEditPanel(painter, screen);
         }
+        if (m_fretEditor) {
+            renderFretEditor(painter, screen);
+        }
         if (m_windowOverview) {
             renderWindowOverview(painter, RectF(0., 0., width, height));
         }
@@ -1032,6 +1057,9 @@ public:
         const auto* dialog = activeDialog();
         if (!m_preferencesOpen && dialog) {
             drawDockCue(painter, dialog->stage(), dialog->bounds(), dialog->candidate());
+        }
+        if (const auto inlineText = m_score.scoreTextState()) {
+            renderInlineToolbar(painter, screen, *inlineText);
         }
         painter.endDraw();
         if (!m_surface.swap()) {
@@ -1480,6 +1508,7 @@ private:
             .canUndo = m_score.canUndo(),
             .canRedo = m_score.canRedo(),
             .hasSelection = m_score.hasSelection(),
+            .hasRangeSelection = m_score.hasRangeSelection(),
             .hasClipboard = m_menu == Menu::Edit && canPasteClipboard(),
             .canSelectSection = m_score.canSelectSection(),
             .hasSelectedNote = m_score.hasSelectedNote(),
@@ -1520,6 +1549,10 @@ private:
             .floatSidebar = m_deck.layout()[panelIndex(Panel::Palettes)].edge == DockEdge::None,
             .floatProperties = m_deck.layout()[panelIndex(Panel::Properties)].edge == DockEdge::None,
             .colorNotesEnabled = m_colorNotesEnabled,
+            .canEditText = !m_home && m_score.canAddScoreText(ScoreTextKind::Edit),
+            .canAddFret = !m_home && m_menu == Menu::Add && m_score.canAddFretDiagram(),
+            .canEditFret = !m_home && m_menu == Menu::Format && m_score.fretDiagramState().has_value(),
+            .concertPitch = m_score.concertPitch(),
         });
         for (auto& choice : choices) {
             const auto shortcut = std::find_if(m_shortcuts.begin(), m_shortcuts.end(), [&](const auto& entry) {
@@ -2878,7 +2911,8 @@ private:
         const auto page = m_score.pageSize(m_page);
         const double scale = pageScale();
         const double minimumX = std::min(0., m_canvas.width() - page.width() * scale - 2. * pageMargin);
-        const double minimumY = std::min(0., m_canvas.height() - page.height() * scale - 2. * pageMargin);
+        const double visibleHeight = m_imeActive && m_score.scoreTextActive() ? m_canvas.height() * 0.44 : m_canvas.height();
+        const double minimumY = std::min(0., visibleHeight - page.height() * scale - 2. * pageMargin);
         m_pan.setX(std::clamp(m_pan.x(), minimumX, 0.));
         m_pan.setY(std::clamp(m_pan.y(), minimumY, 0.));
     }
@@ -2903,7 +2937,9 @@ private:
             return {};
         }
         m_page = std::min(m_page, m_score.pageCount() - 1);
-        if (m_playbackCursor && (m_followPlayback || m_seekPreview) && !m_scrolling && !m_pinching && !m_partsOpen && !m_catalog.isOpen() && !m_pendingDocument && !m_exportOpen
+        if (const auto text = m_score.scoreTextPosition()) {
+            revealCursor(text->page, text->caret, m_imeActive ? 0.44 : 1.);
+        } else if (m_playbackCursor && (m_followPlayback || m_seekPreview) && !m_scrolling && !m_pinching && !m_partsOpen && !m_catalog.isOpen() && !m_pendingDocument && !m_exportOpen
             && !m_viewModeMenu && !m_measureEntry && !m_zoomOptions) {
             revealCursor(m_playbackCursor->page, m_playbackCursor->rect);
         } else if (!m_playbackCursor && std::exchange(m_followInput, false)) {
@@ -2919,22 +2955,23 @@ private:
                .intersected(RectF(0, 0, page.width(), page.height()));
     }
 
-    void revealCursor(size_t page, const RectF& rect)
+    void revealCursor(size_t page, const RectF& rect, double visibleHeight = 1.)
     {
         if (page != m_page) {
             navigateTo(page);
         }
         const double scale = pageScale();
         const PointF origin = pageOrigin(scale) + m_pan;
-        const double margin = std::min({ pageMargin, m_canvas.width() / 4., m_canvas.height() / 4. });
+        const double margin = std::min({ pageMargin, m_canvas.width() / 4., visibleHeight * m_canvas.height() / 4. });
+        const double visibleBottom = m_canvas.top() + visibleHeight * m_canvas.height();
         const double x = origin.x() + rect.center().x() * scale;
         m_pan.setX(m_pan.x() + std::clamp(x, m_canvas.left() + margin, m_canvas.right() - margin) - x);
         const double top = origin.y() + rect.top() * scale;
         const double bottom = origin.y() + rect.bottom() * scale;
         if (top < m_canvas.top() + margin) {
             m_pan.setY(m_pan.y() + m_canvas.top() + margin - top);
-        } else if (bottom > m_canvas.bottom() - margin) {
-            const double shift = std::min(top - m_canvas.top() - margin, bottom - m_canvas.bottom() + margin);
+        } else if (bottom > visibleBottom - margin) {
+            const double shift = std::min(top - m_canvas.top() - margin, bottom - visibleBottom + margin);
             m_pan.setY(m_pan.y() - shift);
         }
     }
@@ -2988,6 +3025,10 @@ private:
             painter.fillRect(cursor->rect, color);
             color.setAlpha(170);
             painter.fillRect(RectF(cursor->rect.left(), cursor->rect.top(), 1.5 / scale, cursor->rect.height()), color);
+        }
+        if (const auto text = m_score.scoreTextPosition(); text && text->page == m_page) {
+            const auto& caret = text->caret;
+            painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / scale, caret.height()), Color("#0065BF"));
         }
         if (m_selectionMode == SelectionMode::Single && !(m_score.inputState() && m_score.inputState()->noteEntryMode())) {
             for (const auto& point : m_score.selectionGrips(m_page)) {
@@ -3251,6 +3292,8 @@ private:
         m_catalog.close();
         m_projectMetadata.reset();
         m_layoutDialog.reset();
+        m_fretEditor = false;
+        m_lastScoreTapTime = 0;
         m_partsOpen = false;
         m_windowOverview = false;
         m_timeline.reset();
@@ -3511,19 +3554,62 @@ private:
         auto* env = m_activity->env;
         const JniFrame frame(env);
         const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
-        const auto begin = type ? env->GetMethodID(type, "beginTextInput", "(JLjava/lang/String;I)Z") : nullptr;
+        const auto begin = type ? env->GetMethodID(type, "beginTextInput", "(JLjava/lang/String;IZ)Z") : nullptr;
         if (!begin) {
             return;
         }
-        const auto value = m_textEntry.value().toStdU16String();
+        const auto text = m_score.scoreTextState();
+        const auto value = (text ? text->value : m_textEntry.value()).toStdU16String();
         const auto initial = env->NewString(reinterpret_cast<const jchar*>(value.data()), static_cast<jsize>(value.size()));
         if (initial) {
             if (!m_imeActive) {
                 ++m_textSession;
             }
             const bool focused = env->CallBooleanMethod(m_activity->clazz, begin, m_textSession, initial,
-                                                        static_cast<jint>(m_textEntry.limit()));
+                                                        static_cast<jint>(text ? 4096 : m_textEntry.limit()),
+                                                        static_cast<jboolean>(text && acceptsScoreTextNewlines(text->kind)));
             m_imeActive = focused && !env->ExceptionCheck();
+            if (text) {
+                syncKeyboardSelection(*text);
+            }
+        }
+    }
+
+    void syncKeyboardSelection(const InlineTextState& text)
+    {
+        if (!m_imeActive) {
+            return;
+        }
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        if (const auto set = type ? env->GetMethodID(type, "setTextSelection", "(II)V") : nullptr) {
+            env->CallVoidMethod(m_activity->clazz, set, static_cast<jint>(text.selectionStart), static_cast<jint>(text.selectionEnd));
+        }
+    }
+
+    void advanceInlineText(ScoreTextAdvance move)
+    {
+        if (!m_score.advanceScoreText(move)) {
+            if (!m_score.scoreTextActive()) {
+                closeAndroidKeyboard();
+            }
+            return;
+        }
+        const auto text = m_score.scoreTextState();
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() && m_imeActive ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto reset = type ? env->GetMethodID(type, "replaceTextInput", "(Ljava/lang/String;)V") : nullptr;
+        if (reset) {
+            const auto value = text->value.toStdU16String();
+            const auto initial = env->NewString(reinterpret_cast<const jchar*>(value.data()), static_cast<jsize>(value.size()));
+            if (initial) {
+                env->CallVoidMethod(m_activity->clazz, reset, initial);
+                syncKeyboardSelection(*text);
+            }
+        } else {
+            showAndroidKeyboard();
         }
     }
 
@@ -3920,6 +4006,118 @@ private:
         return true;
     }
 
+    void renderInlineToolbar(Painter& painter, const RectF& screen, const InlineTextState& text)
+    {
+        m_buttons.clear();
+        painter.fillRect(RectF(0., 0., screen.width(), 35.), Color("#F5F5F6"));
+        constexpr const char16_t* formats[] { u"B", u"I", u"U", u"S", u"x²", u"x₂" };
+        constexpr double padding = 4.;
+        double x = padding;
+        const auto control = [&](const String& title, Action action, int argument, double width, bool active = false, bool enabled = true) {
+            button(painter, RectF(x, 3., width, 29.), title, action, active, argument, enabled);
+            x += width + 2.;
+        };
+        const bool lyrics = text.kind == ScoreTextKind::Lyrics;
+        const bool step = !acceptsScoreTextNewlines(text.kind) || text.kind == ScoreTextKind::FiguredBass;
+        const double scale = std::clamp((screen.width() - 36.) / (lyrics ? 551. : step ? 208. : 300.), 0.3, 1.);
+        if (!step || lyrics) {
+            for (size_t index = 0; index < std::size(formats); ++index) {
+                control(formats[index], Action::InlineFormat, int(index), 24. * scale, text.formats[index]);
+            }
+        }
+        if (step) {
+            const auto move = [&](const String& label, ScoreTextAdvance argument, double width, bool enabled = true) {
+                control(label, Action::InlineAdvance, int(argument), width * scale, false, enabled);
+            };
+            move(u"‹", ScoreTextAdvance::Previous, 26.);
+            move(u"›", ScoreTextAdvance::Next, 26.);
+            if (lyrics) {
+                move(u"Hyphen", ScoreTextAdvance::Hyphen, 52.);
+                move(u"Extend", ScoreTextAdvance::Melisma, 51.);
+                move(u"−", ScoreTextAdvance::VerseUp, 26., text.verse > 0);
+                const String verse = String(u"Verse %1").arg(text.verse + 1);
+                label(painter, RectF(x, 3., 44. * scale, 29.), verse, 12, Color("#111132"), AlignCenter);
+                x += 44. * scale;
+                move(u"+", ScoreTextAdvance::VerseDown, 26., text.verse + 1 < 32);
+            }
+        }
+        x = std::max(x, screen.right() - 164. * scale - 3. * padding);
+        control(u"Keyboard", Action::InlineKeyboard, 0, 62. * scale);
+        control(u"Cancel", Action::InlineCancel, 0, 49. * scale);
+        control(u"Done", Action::InlineDone, 0, 45. * scale, true);
+    }
+
+    void renderFretEditor(Painter& painter, const RectF& screen)
+    {
+        const auto state = m_score.fretDiagramState();
+        if (!state) {
+            m_fretEditor = false;
+            return;
+        }
+        constexpr Action close = Action::FretClose;
+        const auto panel = dialogBounds(screen, close, { 398., 325. }, { 280., 213. });
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        windowTheme::frame(painter, panel);
+        m_buttons.clear();
+        m_buttons.push_back({ screen, close });
+        m_buttons.push_back({ panel, Action::BlockInput });
+        const auto foreground = Color("#111132");
+        const auto left = panel.left() + 8.;
+        const auto top = panel.top() + 38.;
+        const auto bottom = panel.bottom() - 32.;
+        label(painter, RectF(left, panel.top() + 6., panel.width() - 16., 25.), u"Fretboard Diagram", 16, foreground);
+
+        const double toolsWidth = std::min(panel.width() * 0.42, 143.);
+        const double gridWidth = panel.width() - toolsWidth - 50.;
+        const double gridX = left + 31.;
+        const double gridY = top + 21.;
+        const double dy = std::max(4., bottom - gridY - 6.) / std::max(1, state->frets);
+        const double dx = gridWidth / std::max(1, state->strings - 1);
+        const auto stringX = [&](int string) { return gridX + string * dx; };
+        const auto fretY = [&](int fret) { return gridY + (fret - 0.5) * dy; };
+        painter.setPen(Pen(foreground));
+        for (int fret = 0; fret <= state->frets; ++fret) {
+            const auto y = gridY + fret * dy;
+            painter.fillRect(RectF(gridX, y, gridWidth, fret == 0 && !state->offset ? 3. : 1.), foreground);
+        }
+        for (int string = 0; string < state->strings; ++string) {
+            const auto x = stringX(string);
+            painter.fillRect(RectF(x, gridY, 1., state->frets * dy), foreground);
+            const int marker = state->markers[string];
+            const auto markerTitle = marker == 1 ? u"O" : marker == 2 ? u"X" : u"·";
+            button(painter, RectF(x - dx / 2., top, dx, 19.), markerTitle, Action::FretMarker, marker != 0, string);
+            for (int fret = 1; fret <= state->frets; ++fret) {
+                m_buttons.push_back({ RectF(x - dx / 2., fretY(fret) - dy / 2., dx, dy), Action::FretDot, 10 * string + fret });
+            }
+        }
+        const auto dotRadius = std::max(2., std::min({ 5., dx * 0.28, dy * 0.35 }));
+        painter.setBrush(Brush(foreground));
+        for (const auto& [string, fret] : state->dots) {
+            painter.drawEllipse(PointF(stringX(string), fretY(fret)), dotRadius, dotRadius);
+        }
+        for (const auto& [first, last, fret] : state->barres) {
+            painter.fillRect(RectF(stringX(first) - dotRadius, fretY(fret) - dotRadius,
+                                   (last - first) * dx + 2. * dotRadius, 2. * dotRadius), foreground);
+        }
+        label(painter, RectF(left, gridY + 1., 24., dy), String::number(state->offset + 1), 12, foreground, AlignCenter);
+
+        const double toolsX = panel.right() - toolsWidth - 8.;
+        const double row = std::min(26., (bottom - top) / 6.);
+        const auto stepper = [&](double y, const String& title, FretEdit operation, bool down, bool up) {
+            label(painter, RectF(toolsX, y, toolsWidth - 50., row), title, 11, foreground);
+            button(painter, RectF(toolsX + toolsWidth - 49., y, 23., row - 1.), u"−", Action::FretAdjust, false, -int(operation), down);
+            button(painter, RectF(toolsX + toolsWidth - 24., y, 23., row - 1.), u"+", Action::FretAdjust, false, int(operation), up);
+        };
+        button(painter, RectF(toolsX, top, toolsWidth, row - 1.), state->chord.empty() ? String(u"Chord label…") : state->chord,
+               Action::FretLabel);
+        stepper(top + row, String(u"First fret %1").arg(state->offset + 1), FretEdit::Offset, state->offset > 0, state->offset < 24);
+        stepper(top + 2. * row, String(u"Strings %1").arg(state->strings), FretEdit::Strings, state->strings > 3, state->strings < 12);
+        stepper(top + 3. * row, String(u"Frets %1").arg(state->frets), FretEdit::Frets, state->frets > 3, state->frets < 8);
+        button(painter, RectF(toolsX, top + 4. * row, toolsWidth, row - 1.), u"Barre", Action::FretBarre, m_fretBarreMode);
+        button(painter, RectF(toolsX, top + 5. * row, toolsWidth, row - 1.), u"Clear", Action::FretClear);
+        button(painter, RectF(panel.right() - 69., bottom, 61., 26.), u"Done", close, true);
+    }
+
     void renderEditPanel(Painter& painter, const RectF& screen)
     {
         std::vector<EditPanelRow> rows;
@@ -3937,6 +4135,9 @@ private:
                 { u"Select Similar on This Staff", Action::SelectSimilar, 1, false, m_score.hasSelection() },
                 { u"Selection Filter…", Action::PanelToggle, int(Panel::SelectionFilter) },
                 { u"Cut", Action::Cut, 0, false, m_score.hasSelection() },
+                { u"Edit Selected Text", Action::ScoreText, int(ScoreTextKind::Edit), false, m_score.canAddScoreText(ScoreTextKind::Edit) },
+                { u"Text and Harmony…", Action::EditPanel, int(EditPanel::ScoreText), false, m_score.canChangeLayout() },
+                { u"Edit Fretboard Diagram…", Action::FretOpen, 0, false, m_score.fretDiagramState().has_value() },
                 { u"Copy", Action::Copy, 0, false, m_score.hasSelection() },
                 { u"Paste", Action::Paste, 0, false, m_score.hasSelection() && canPasteClipboard() },
                 { u"Paste at Half Duration", Action::Paste, -1, false, m_score.hasSelection() && canPasteClipboard() },
@@ -4109,6 +4310,25 @@ private:
                 rows.push_back({ name, Action::InstrumentStaffType, type });
             }
             break;
+        case EditPanel::ScoreText: {
+            title = u"Text and Harmony";
+            constexpr std::pair<ScoreTextKind, const char16_t*> options[] {
+                { ScoreTextKind::Title, u"Title" }, { ScoreTextKind::Subtitle, u"Subtitle" },
+                { ScoreTextKind::Composer, u"Composer" }, { ScoreTextKind::Lyricist, u"Lyricist" },
+                { ScoreTextKind::Lyrics, u"Lyrics" }, { ScoreTextKind::Chord, u"Chord Symbol" },
+                { ScoreTextKind::Roman, u"Roman Numeral Analysis" }, { ScoreTextKind::Nashville, u"Nashville Number" },
+                { ScoreTextKind::FiguredBass, u"Figured Bass" }, { ScoreTextKind::Staff, u"Staff Text" },
+                { ScoreTextKind::System, u"System Text" }, { ScoreTextKind::Expression, u"Expression" },
+                { ScoreTextKind::Tempo, u"Tempo Text" }, { ScoreTextKind::Rehearsal, u"Rehearsal Mark" },
+                { ScoreTextKind::Fingering, u"Fingering" }, { ScoreTextKind::GuitarLeft, u"Guitar Left Hand Fingering" },
+                { ScoreTextKind::GuitarRight, u"Guitar Right Hand Fingering" }, { ScoreTextKind::StringNumber, u"String Number" },
+                { ScoreTextKind::Sticking, u"Sticking" }, { ScoreTextKind::Frame, u"Frame Text" },
+            };
+            for (const auto& [kind, name] : options) {
+                rows.push_back({ name, Action::ScoreText, int(kind), false, m_score.canAddScoreText(kind) });
+            }
+            break;
+        }
         case EditPanel::PartSetup: {
             const auto names = m_score.partNames();
             title = u"Part Setup";
@@ -4375,7 +4595,7 @@ private:
             m_timelineAnchor.reset();
             break;
         case Action::EditPanel:
-            if (argument >= int(EditPanel::Context) && argument <= int(EditPanel::PartSetup)) {
+            if (argument >= int(EditPanel::Context) && argument <= int(EditPanel::ScoreText)) {
                 m_editPanel = static_cast<EditPanel>(argument);
                 m_editPage = 0;
                 m_rehearsalQuery.clear();
@@ -5206,6 +5426,38 @@ private:
         case Action::AppendMeasure: stopAudio(); m_score.appendMeasure(); break;
         case Action::Visibility: m_score.toggleVisibility(); break;
         case Action::MeasureStretch: m_score.changeMeasureStretch(argument); break;
+        case Action::ScoreText:
+            stopAudio();
+            if (m_score.beginScoreText(static_cast<ScoreTextKind>(argument))) {
+                m_editPanel.reset();
+                m_fretEditor = false;
+                showAndroidKeyboard();
+            }
+            break;
+        case Action::InlineDone: case Action::InlineCancel:
+            m_score.finishScoreText(action == Action::InlineDone);
+            closeAndroidKeyboard();
+            break;
+        case Action::InlineFormat: m_score.changeScoreTextFormat(static_cast<ScoreTextFormat>(argument)); break;
+        case Action::InlineAdvance: advanceInlineText(static_cast<ScoreTextAdvance>(argument)); break;
+        case Action::InlineKeyboard: showAndroidKeyboard(); break;
+        case Action::FretAdd:
+            stopAudio();
+            if (m_score.addFretDiagram()) {
+                activate(Action::FretOpen);
+            }
+            break;
+        case Action::FretOpen:
+            m_fretEditor = m_score.fretDiagramState().has_value();
+            m_fretBarreMode = false;
+            break;
+        case Action::FretClose: m_fretEditor = false; break;
+        case Action::FretDot: m_score.editFretDiagram(m_fretBarreMode ? FretEdit::Barre : FretEdit::Dot, argument / 10, argument % 10); break;
+        case Action::FretMarker: m_score.editFretDiagram(FretEdit::Marker, argument); break;
+        case Action::FretBarre: m_fretBarreMode = !m_fretBarreMode; break;
+        case Action::FretAdjust: m_score.editFretDiagram(static_cast<FretEdit>(std::abs(argument)), argument < 0 ? -1 : 1); break;
+        case Action::FretClear: m_score.editFretDiagram(FretEdit::Clear); break;
+        case Action::FretLabel: activate(Action::ScoreText, int(ScoreTextKind::Chord)); break;
         case Action::ScoreUtility:
             stopAudio();
             m_score.runUtility(static_cast<ScoreUtility>(argument));
@@ -5244,6 +5496,8 @@ private:
             { m_preferencesOpen, Action::PreferencesDone },
             { m_windowOverview, Action::WindowOverviewClose },
             { m_textPurpose != TextPurpose::None, Action::TextCancel },
+            { m_score.scoreTextActive(), Action::InlineDone },
+            { m_fretEditor, Action::FretClose },
             { m_editPanel.has_value(), Action::EditPanelClose },
             { m_layoutDialog.has_value(), Action::LayoutCancel },
             { m_projectMetadata.has_value(), Action::ProjectPropertiesCancel },
@@ -5316,6 +5570,42 @@ private:
             }
             stopAudio();
             requestFrame();
+            return true;
+        }
+        if (const auto text = m_score.scoreTextState()) {
+            const bool shift = (AKeyEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0;
+            if (key == AKEYCODE_TAB && !acceptsScoreTextNewlines(text->kind)) {
+                activate(Action::InlineAdvance, int(shift ? ScoreTextAdvance::Previous : ScoreTextAdvance::Next));
+                return true;
+            }
+            if (m_imeActive) {
+                return false;
+            }
+            if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
+                activate(Action::InlineDone);
+            } else {
+                auto value = text->value.toStdU16String();
+                const auto start = std::min(text->selectionStart, value.size());
+                const auto end = std::min(text->selectionEnd, value.size());
+                size_t offset = start;
+                if (key == AKEYCODE_DEL && start == end && start) {
+                    offset = start - (Char(value[start - 1]).isLowSurrogate() && start > 1 ? 2 : 1);
+                    value.erase(offset, start - offset);
+                } else if (key == AKEYCODE_DEL) {
+                    value.erase(start, end - start);
+                } else if (const auto character = unicodeKey(m_activity, event)) {
+                    const auto inserted = String::fromUcs4(character).toStdU16String();
+                    value.replace(start, end - start, inserted);
+                    offset += inserted.size();
+                } else {
+                    return true;
+                }
+                m_score.updateScoreText(String(value.c_str()), offset, offset);
+                requestFrame();
+            }
+            return true;
+        }
+        if (m_fretEditor) {
             return true;
         }
         if (m_editPanel && m_textPurpose == TextPurpose::None) {
@@ -5449,6 +5739,15 @@ private:
         const int modifiers = AKeyEvent_getMetaState(event);
         const bool ctrl = (modifiers & AMETA_CTRL_ON) != 0;
         const bool shift = (modifiers & AMETA_SHIFT_ON) != 0;
+        if (!m_home && !dismissAction()) {
+            if (key == AKEYCODE_F2 || (ctrl && !shift && (key == AKEYCODE_L || key == AKEYCODE_K))) {
+                const auto kind = key == AKEYCODE_L ? ScoreTextKind::Lyrics : key == AKEYCODE_K ? ScoreTextKind::Chord : ScoreTextKind::Edit;
+                if (m_score.canAddScoreText(kind)) {
+                    activate(Action::ScoreText, int(kind));
+                    return true;
+                }
+            }
+        }
         if (!m_pendingDocument && !m_catalog.isOpen() && !m_partsOpen && !m_exportOpen && handleMenuKey(key, modifiers)) {
             return true;
         }
@@ -5721,6 +6020,35 @@ private:
         const PointF point(AMotionEvent_getX(event, 0) / density, AMotionEvent_getY(event, 0) / density);
         const auto count = AMotionEvent_getPointerCount(event);
         const bool mouse = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_MOUSE;
+        if (m_score.scoreTextActive()) {
+            if (action == AMOTION_EVENT_ACTION_DOWN) {
+                m_pressed = point;
+                m_inlineDrag = point.y() >= 36. && m_canvas.contains(point)
+                               && m_score.moveScoreTextCursor(m_page, (point - m_pageOffset) * (1. / pageScale()), false);
+                if (m_inlineDrag) {
+                    syncKeyboardSelection(*m_score.scoreTextState());
+                    requestFrame();
+                }
+            } else if (action == AMOTION_EVENT_ACTION_MOVE && m_inlineDrag && count == 1) {
+                if (m_score.moveScoreTextCursor(m_page, (point - m_pageOffset) * (1. / pageScale()), true)) {
+                    syncKeyboardSelection(*m_score.scoreTextState());
+                    requestFrame();
+                }
+            } else if (action == AMOTION_EVENT_ACTION_UP) {
+                m_inlineDrag = false;
+                const auto hit = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const auto& entry) {
+                    return entry.bounds.contains(m_pressed) && entry.bounds.contains(point);
+                });
+                if (hit != m_buttons.rend() && (hit->action == Action::InlineDone || hit->action == Action::InlineCancel
+                                               || hit->action == Action::InlineFormat || hit->action == Action::InlineAdvance
+                                               || hit->action == Action::InlineKeyboard)) {
+                    activate(hit->action, hit->argument);
+                }
+            } else if (action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                m_inlineDrag = false;
+            }
+            return true;
+        }
         if (mouse && (action == AMOTION_EVENT_ACTION_HOVER_ENTER || action == AMOTION_EVENT_ACTION_HOVER_MOVE
                       || action == AMOTION_EVENT_ACTION_HOVER_EXIT)) {
             updateResizePointer(action == AMOTION_EVENT_ACTION_HOVER_EXIT ? 0 : mouseResizeEdges(point).pointerShape());
@@ -6119,8 +6447,19 @@ private:
                     } else {
                         const auto mode = (modifiers & AMETA_SHIFT_ON) ? SelectionMode::Range
                                           : (modifiers & AMETA_CTRL_ON) ? SelectionMode::Add : m_selectionMode;
-                        m_score.selectItem(m_page, local, 8. / scale, false, mode);
+                        const bool selected = m_score.selectItem(m_page, local, 8. / scale, false, mode);
                         m_timelineAnchor.reset();
+                        const auto time = AMotionEvent_getEventTime(event);
+                        const auto moved = point - m_lastScoreTap;
+                        const bool doubleTap = selected && mode == SelectionMode::Single && m_lastScoreTapTime > 0
+                                               && time - m_lastScoreTapTime < 350000000 && std::hypot(moved.x(), moved.y()) < 12.;
+                        m_lastScoreTap = point;
+                        m_lastScoreTapTime = doubleTap ? 0 : time;
+                        if (doubleTap && m_score.fretDiagramState()) {
+                            activate(Action::FretOpen);
+                        } else if (doubleTap && m_score.canAddScoreText(ScoreTextKind::Edit)) {
+                            activate(Action::ScoreText, int(ScoreTextKind::Edit));
+                        }
                     }
                     requestFrame();
                 }
@@ -6241,6 +6580,9 @@ private:
     String m_textError;
     jlong m_textSession = 0;
     bool m_imeActive = false;
+    bool m_inlineDrag = false;
+    bool m_fretEditor = false;
+    bool m_fretBarreMode = false;
     std::optional<ScoreMetadata> m_projectMetadata;
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;
@@ -6315,6 +6657,8 @@ private:
     std::vector<EditorButton> m_buttons;
     PointF m_pan;
     PointF m_pageOffset;
+    PointF m_lastScoreTap;
+    int64_t m_lastScoreTapTime = 0;
     PointF m_pressed;
     PointF m_last;
     size_t m_page = 0;
@@ -6355,10 +6699,10 @@ void JNICALL onFileResult(JNIEnv*, jobject, jlong handle, jint requestCode, jint
     }
 }
 
-void JNICALL onTextInput(JNIEnv* env, jobject, jlong handle, jlong session, jstring text, jboolean done)
+void JNICALL onTextInput(JNIEnv* env, jobject, jlong handle, jlong session, jstring text, jint start, jint end, jboolean done)
 {
     if (handle != 0) {
-        reinterpret_cast<ScoreActivity*>(handle)->onTextInput(env, session, text, done);
+        reinterpret_cast<ScoreActivity*>(handle)->onTextInput(env, session, text, start, end, done);
     }
 }
 
@@ -6390,7 +6734,7 @@ void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
             { const_cast<char*>("onFileResult"), const_cast<char*>("(JIILandroid/content/Intent;)V"), reinterpret_cast<void*>(onFileResult) },
             { const_cast<char*>("onMidiBytes"), const_cast<char*>("(J[B)V"), reinterpret_cast<void*>(onMidiBytes) },
             { const_cast<char*>("onMidiStatus"), const_cast<char*>("(JLjava/lang/String;)V"), reinterpret_cast<void*>(onMidiStatus) },
-            { const_cast<char*>("onTextInput"), const_cast<char*>("(JJLjava/lang/String;Z)V"), reinterpret_cast<void*>(onTextInput) },
+            { const_cast<char*>("onTextInput"), const_cast<char*>("(JJLjava/lang/String;IIZ)V"), reinterpret_cast<void*>(onTextInput) },
         };
         if (env->RegisterNatives(type, methods, std::size(methods)) != JNI_OK) {
             __android_log_print(ANDROID_LOG_ERROR, logTag, "Could not register Android activity callbacks");
