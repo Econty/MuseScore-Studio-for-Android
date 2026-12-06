@@ -64,9 +64,14 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 {
     std::ifstream file(path);
     int version = 0, scale = 0, gestures = 0;
-    if (file >> version >> scale >> gestures && version == 1 && scale >= minInterfaceScale && scale <= maxInterfaceScale
+    int splash = defaultSplashSeconds;
+    if (file >> version >> scale >> gestures && (version == 1 || version == 2) && scale >= minInterfaceScale && scale <= maxInterfaceScale
         && scale % interfaceScaleStep == 0 && (gestures == 0 || gestures == 1)) {
-        return { scale, gestures == 1 };
+        int savedSplash = 0;
+        if (version == 2 && file >> savedSplash && savedSplash >= 0 && savedSplash <= maxSplashSeconds) {
+            splash = savedSplash;
+        }
+        return { scale, gestures == 1, splash };
     }
     return {};
 }
@@ -81,7 +86,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     FILE* file = fdopen(fd, "w");
     bool written = false;
     if (file) {
-        written = std::fprintf(file, "1 %d %d\n", preferences.scale, preferences.windowGestures) > 0;
+        written = std::fprintf(file, "2 %d %d %d\n", preferences.scale, preferences.windowGestures, preferences.splashSeconds) > 0;
         written = std::fclose(file) == 0 && written;
     } else {
         close(fd);
@@ -117,11 +122,13 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const double mainTop = panel.top() + 45., footerTop = panel.bottom() - 43.;
     painter.fillRect(RectF(panel.left() + 1., mainTop, menuWidth, footerTop - mainTop), Color("#E9EDF3"));
     painter.fillRect(RectF(panel.left() + menuWidth, mainTop, 1., footerTop - mainTop), rule);
-    const RectF menu(panel.left() + 8., mainTop + 9., menuWidth - 16., 32.);
-    textButton(painter, buttons, menu, u"Appearance", Action::PreferencesPage, static_cast<int>(PreferencesTab::Appearance),
-               tab == PreferencesTab::Appearance, true, true);
-    textButton(painter, buttons, menu.translated(0., 37.), u"Windows & tabs", Action::PreferencesPage, static_cast<int>(PreferencesTab::Windows),
-               tab == PreferencesTab::Windows, true, true);
+    const double rowHeight = std::min(32., std::max(20., (footerTop - mainTop - 14.) / 3.));
+    constexpr const char16_t* tabs[] { u"Appearance", u"Windows & tabs", u"Startup" };
+    static_assert(std::size(tabs) == static_cast<size_t>(PreferencesTab::Count));
+    for (size_t i = 0; i < std::size(tabs); ++i) {
+        const RectF menu(panel.left() + 8., mainTop + 6. + i * (rowHeight + 2.), menuWidth - 16., rowHeight);
+        textButton(painter, buttons, menu, tabs[i], Action::PreferencesPage, static_cast<int>(i), tab == static_cast<PreferencesTab>(i), true, true);
+    }
 
     RectF slider;
     const double left = panel.left() + menuWidth + 15., right = panel.right() - 16.;
@@ -148,6 +155,18 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         }
         if (footerTop - mainTop > 117.) {
             label(painter, RectF(left, mainTop + 102., content, 19.), u"Score zoom has its own control.", 12, quiet);
+        }
+    } else if (tab == PreferencesTab::Startup) {
+        label(painter, RectF(left, mainTop + 3., content, 24.), u"Splash screen", 15, ink);
+        const double top = mainTop + 32.;
+        const double step = std::min(38., content * .23);
+        const String duration = preferences.splashSeconds == 0 ? String(u"Off") : String::number(preferences.splashSeconds) + u" s";
+        textButton(painter, buttons, RectF(left, top, step, 29.), u"−", Action::SplashDuration, -1, false, preferences.splashSeconds > 0);
+        label(painter, RectF(left + step, top, content - 2. * step, 29.), duration, 16, blue, AlignCenter);
+        textButton(painter, buttons, RectF(right - step, top, step, 29.), u"+", Action::SplashDuration, 1, false,
+                   preferences.splashSeconds < maxSplashSeconds);
+        if (preferences.splashSeconds > 0) {
+            textButton(painter, buttons, RectF(left, top + 32., content, 26.), u"Turn off", Action::SplashDuration, 0);
         }
     } else {
         textButton(painter, buttons, RectF(left, mainTop + 9., content, 32.),

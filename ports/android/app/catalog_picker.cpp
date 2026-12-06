@@ -58,6 +58,10 @@ void CatalogPicker::open(Mode mode)
     m_mode = mode;
     m_template.reset();
     m_instruments.clear();
+    m_solo.clear();
+    m_query.clear();
+    m_useTemplateSettings = true;
+    m_filterByCategory = true;
     m_showSettings = false;
     m_showDetails = false;
     m_settings = {};
@@ -100,6 +104,24 @@ void CatalogPicker::selectTab(bool templates)
     m_scroll = {};
 }
 
+void CatalogPicker::setQuery(const String& query)
+{
+    m_query = query.trimmed();
+    m_filterByCategory = m_query.empty();
+    m_scroll[1] = 0.;
+}
+
+std::vector<size_t> CatalogPicker::soloists() const
+{
+    std::vector<size_t> result;
+    for (size_t index = 0; index < m_solo.size(); ++index) {
+        if (m_solo[index]) {
+            result.push_back(index);
+        }
+    }
+    return result;
+}
+
 bool CatalogPicker::canFinish() const
 {
     return isOpen() && (m_templates ? m_template.has_value() : !m_instruments.empty());
@@ -107,10 +129,10 @@ bool CatalogPicker::canFinish() const
 
 Action CatalogPicker::nextAction() const
 {
-    if (addingInstruments() || m_showDetails) {
+    if (addingInstruments() || pickingInstrument() || m_showDetails) {
         return Action::CatalogDone;
     }
-    return m_showSettings || m_templates ? Action::CatalogDetails : Action::CatalogSettings;
+    return m_showSettings ? Action::CatalogDetails : Action::CatalogSettings;
 }
 
 bool CatalogPicker::activate(Action action, int argument)
@@ -118,7 +140,7 @@ bool CatalogPicker::activate(Action action, int argument)
     const size_t index = static_cast<size_t>(argument);
     switch (action) {
     case Action::CatalogInstruments: selectTab(false); return true;
-    case Action::CatalogTemplates: if (!addingInstruments()) { selectTab(true); } return true;
+    case Action::CatalogTemplates: if (!addingInstruments() && !pickingInstrument()) { selectTab(true); } return true;
     case Action::CatalogGroup:
         if (index < m_groups.size()) {
             m_group = index;
@@ -130,7 +152,12 @@ bool CatalogPicker::activate(Action action, int argument)
             if (m_templates) {
                 m_template = index;
             } else {
+                if (pickingInstrument()) {
+                    m_instruments.clear();
+                    m_solo.clear();
+                }
                 m_instruments.push_back(index);
+                m_solo.push_back(false);
                 m_scroll[2] = m_instruments.size() * rowHeight;
             }
         }
@@ -138,10 +165,33 @@ bool CatalogPicker::activate(Action action, int argument)
     case Action::CatalogRemove:
         if (index < m_instruments.size()) {
             m_instruments.erase(m_instruments.begin() + index);
+            m_solo.erase(m_solo.begin() + index);
         }
         return true;
+    case Action::CatalogMove: {
+        const auto source = index / 2;
+        const auto destination = (index % 2) ? source + 1 : (source ? source - 1 : source);
+        if (source < m_instruments.size() && destination < m_instruments.size()) {
+            std::swap(m_instruments[source], m_instruments[destination]);
+            const bool solo = m_solo[source];
+            m_solo[source] = m_solo[destination];
+            m_solo[destination] = solo;
+        }
+        return true;
+    }
+    case Action::CatalogSolo:
+        if (index < m_solo.size()) {
+            m_solo[index] = !m_solo[index];
+        }
+        return true;
+    case Action::CatalogFilter: m_filterByCategory = !m_filterByCategory; m_scroll[1] = 0.; return true;
+    case Action::CatalogTemplateSetup: m_useTemplateSettings = !m_useTemplateSettings; return true;
+    case Action::CatalogTempoUnit:
+        m_settings.tempoBeatUnit = std::clamp(argument > 0 ? m_settings.tempoBeatUnit * 2 : m_settings.tempoBeatUnit / 2, 2, 16);
+        return true;
+    case Action::CatalogTempoDot: m_settings.dottedTempo = !m_settings.dottedTempo; return true;
     case Action::CatalogSettings: m_showSettings = argument != 0; return true;
-    case Action::CatalogDetails: m_showDetails = canFinish() && !addingInstruments(); return true;
+    case Action::CatalogDetails: m_showDetails = canFinish() && !addingInstruments() && !pickingInstrument(); return true;
     case Action::CatalogDetailsBack: m_showDetails = false; return true;
     case Action::CatalogMeasures: m_settings.measures = std::clamp(m_settings.measures + argument, 1, 256); return true;
     case Action::CatalogBeats:
@@ -201,15 +251,21 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
     const double top = dialog.top();
     const double footer = dialog.bottom() - 38.;
     label(painter, RectF(left, top, right - left, 30.),
-          addingInstruments() ? u"Add instruments" : u"New score", 18, Color("#111132"));
+          pickingInstrument() ? u"Choose instrument" : addingInstruments() ? u"Add instruments" : u"New score", 18, Color("#111132"));
 
     if (m_showSettings) {
         m_lists = {};
         const double width = (right - left) / 2.;
-        const double height = std::min(60., (footer - top - 33.) / 3.);
+        const double controlsTop = top + (m_templates ? 57. : 32.);
+        const double height = std::min(52., (footer - controlsTop - 3.) / 4.);
+        if (m_templates) {
+            textButton(painter, buttons, RectF(left, top + 30., right - left, 26.),
+                       m_useTemplateSettings ? u"Keep template settings" : u"Use custom score settings",
+                       Action::CatalogTemplateSetup, 0, !m_useTemplateSettings, true, true);
+        }
         auto step = [&](size_t index, const String& name, const String& value, Action action, bool down, bool up) {
             const double x = left + (index % 2) * width;
-            const double y = top + 32. + (index / 2) * height;
+            const double y = controlsTop + (index / 2) * height;
             const double row = height / 2.;
             label(painter, RectF(x + 4., y, width - 10., row), name, 13, Color("#111132"));
             textButton(painter, buttons, RectF(x, y + row, 33., row), u"−", action, -1, false, down);
@@ -220,15 +276,21 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         constexpr const char16_t* keys[] { u"C♭ major", u"G♭ major", u"D♭ major", u"A♭ major", u"E♭ major", u"B♭ major",
                                             u"F major", u"C major", u"G major", u"D major", u"A major", u"E major",
                                             u"B major", u"F♯ major", u"C♯ major" };
-        step(0, u"Number of measures", String::number(s.measures), Action::CatalogMeasures, s.measures > 1, s.measures < 256);
-        step(1, u"Key signature", keys[s.keyFifths + 7], Action::CatalogKey, s.keyFifths > -7, s.keyFifths < 7);
-        step(2, u"Beats per measure", String::number(s.numerator), Action::CatalogBeats, s.numerator > 1, s.numerator < 32);
-        step(3, u"Beat unit", String(u"1/") + String::number(s.denominator), Action::CatalogBeatUnit, s.denominator > 1,
-             s.denominator < 32);
-        step(4, u"Pickup measure (beats)", s.pickupBeats ? String::number(s.pickupBeats) : String(u"None"),
-             Action::CatalogPickup, s.pickupBeats > 0, s.pickupBeats < s.numerator - 1);
-        step(5, u"Tempo (quarter notes per minute)", s.bpm ? String::number(s.bpm) : String(u"None"),
-             Action::CatalogTempo, s.bpm > 0, s.bpm < 300);
+        if (!m_templates || !m_useTemplateSettings) {
+            step(0, u"Number of measures", String::number(s.measures), Action::CatalogMeasures, s.measures > 1, s.measures < 256);
+            step(1, u"Key signature", keys[s.keyFifths + 7], Action::CatalogKey, s.keyFifths > -7, s.keyFifths < 7);
+            step(2, u"Beats per measure", String::number(s.numerator), Action::CatalogBeats, s.numerator > 1, s.numerator < 32);
+            step(3, u"Beat unit", String(u"1/") + String::number(s.denominator), Action::CatalogBeatUnit, s.denominator > 1,
+                 s.denominator < 32);
+            step(4, u"Pickup measure (beats)", s.pickupBeats ? String::number(s.pickupBeats) : String(u"None"),
+                 Action::CatalogPickup, s.pickupBeats > 0, s.pickupBeats < s.numerator - 1);
+            step(5, u"Tempo (beats per minute)", s.bpm ? String::number(s.bpm) : String(u"None"),
+                 Action::CatalogTempo, s.bpm > 0, s.bpm < 300);
+            step(6, u"Tempo beat unit", String(u"1/") + String::number(s.tempoBeatUnit), Action::CatalogTempoUnit,
+                 s.tempoBeatUnit > 2, s.tempoBeatUnit < 16);
+            textButton(painter, buttons, RectF(left + width, controlsTop + 3. * height + height / 2., width - 6., height / 2.),
+                       u"Dotted tempo beat", Action::CatalogTempoDot, 0, s.dottedTempo, true, true);
+        }
         textButton(painter, buttons, RectF(right - 214., footer, 67., 31.), u"Cancel", Action::CatalogCancel);
         textButton(painter, buttons, RectF(right - 142., footer, 67., 31.), u"Back", Action::CatalogSettings);
         textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), u"Next", Action::CatalogDetails, 0, true);
@@ -237,13 +299,19 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
 
     const double tabs = top + 31.;
     double listTop = top + 58.;
-    if (!addingInstruments()) {
+    if (!addingInstruments() && !pickingInstrument()) {
         textButton(painter, buttons, RectF(left, tabs, 133., 27.), u"Choose instruments",
                    Action::CatalogInstruments, 0, !m_templates);
         textButton(painter, buttons, RectF(left + 137., tabs, 127., 27.), u"Choose template",
                    Action::CatalogTemplates, 0, m_templates);
         listTop += 30.;
     }
+    const double searchY = listTop - 27.;
+    textButton(painter, buttons, RectF(left, searchY, (right - left) * .67, 24.),
+               m_query.empty() ? String(u"Search…") : String(u"Search: ") + m_query, Action::CatalogSearch, 0, false, true, true);
+    textButton(painter, buttons, RectF(left + (right - left) * .68, searchY, (right - left) * .32, 24.),
+               m_filterByCategory ? u"Current category" : u"All categories", Action::CatalogFilter, 0, !m_filterByCategory);
+    listTop += 23.;
     const double groupWidth = std::min(206., (right - left) * .26);
     const double selectedWidth = m_templates ? 0. : (right - left - groupWidth) * .46;
     const double itemLeft = left + groupWidth + 5.;
@@ -287,26 +355,50 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
     });
     if (!m_groups.empty()) {
         const auto& group = m_groups[m_group];
-        paintList(1, group.count, [&](size_t i, const RectF& row, const RectF& list) {
-            const size_t index = i + group.first;
-            textButton(painter, buttons, row, entries()[index].name, Action::CatalogEntry, int(index),
-                       m_templates && m_template == index, true, true, list);
+        const auto& items = entries();
+        const size_t first = m_filterByCategory ? group.first : 0;
+        const size_t end = m_filterByCategory ? group.first + group.count : items.size();
+        std::vector<size_t> matches;
+        for (size_t index = first; index < end; ++index) {
+            const auto& item = items[index];
+            if (m_query.empty() || item.name.contains(m_query, CaseInsensitive) || item.group.contains(m_query, CaseInsensitive)
+                || std::any_of(item.filters.begin(), item.filters.end(), [&](const String& filter) { return filter.contains(m_query, CaseInsensitive); })) {
+                matches.push_back(index);
+            }
+        }
+        paintList(1, matches.size(), [&](size_t i, const RectF& row, const RectF& list) {
+            const size_t index = matches[i];
+            textButton(painter, buttons, row, items[index].name, Action::CatalogEntry, int(index),
+                       (m_templates && m_template == index) || (pickingInstrument() && !m_instruments.empty() && m_instruments.front() == index),
+                       true, true, list);
         });
+        if (matches.empty()) {
+            label(painter, m_lists[1], u"No matches", 13, Color("#536073"), AlignCenter);
+        }
     }
     if (!m_templates) {
         paintList(2, m_instruments.size(), [&](size_t i, const RectF& row, const RectF& list) {
-            const RectF name(row.left() + 7., row.top(), row.width() - 31., row.height());
+            const double controls = pickingInstrument() ? 27. : 98.;
+            const RectF name(row.left() + 7., row.top(), row.width() - controls - 8., row.height());
             painter.save();
             painter.setClipRect(name.intersected(list));
             label(painter, name, instrumentCatalog()[m_instruments[i]].name, 13, Color("#111132"));
             painter.restore();
+            if (!pickingInstrument()) {
+                textButton(painter, buttons, RectF(row.right() - 96., row.top(), 26., row.height()),
+                           u"S", Action::CatalogSolo, int(i), m_solo[i], true, false, list);
+                textButton(painter, buttons, RectF(row.right() - 69., row.top(), 22., row.height()),
+                           u"↑", Action::CatalogMove, int(i * 2), false, i > 0, false, list);
+                textButton(painter, buttons, RectF(row.right() - 46., row.top(), 22., row.height()),
+                           u"↓", Action::CatalogMove, int(i * 2 + 1), false, i + 1 < m_instruments.size(), false, list);
+            }
             textButton(painter, buttons, RectF(row.right() - 28., row.top(), 28., row.height()),
                        u"×", Action::CatalogRemove, int(i), false, true, false, list);
         });
     }
 
     textButton(painter, buttons, RectF(right - 142., footer, 67., 31.), u"Cancel", Action::CatalogCancel);
-    textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), addingInstruments() ? u"Add" : u"Next",
+    textButton(painter, buttons, RectF(right - 70., footer, 70., 31.), pickingInstrument() ? u"Choose" : addingInstruments() ? u"Add" : u"Next",
                nextAction(), 1, canFinish(), canFinish());
     return dialog;
 }

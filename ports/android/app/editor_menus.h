@@ -31,7 +31,7 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 45., 'H' }
 });
 
-enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi };
+enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, PartSetup };
 
 struct EditorMenuState {
     bool canCreateScore = false;
@@ -46,6 +46,7 @@ struct EditorMenuState {
     bool canSelectSection = false;
     bool hasSelectedNote = false;
     bool canAddInstruments = false;
+    bool canInsertInstrumentChange = false;
     bool canStretchMeasure = false;
     bool canResetMeasureStretch = false;
     bool canChangeLayout = false;
@@ -175,6 +176,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     case EditorMenu::Add:
         return {
             { u"Add Instruments…", Action::AddInstruments, state.scoreVisible && state.canAddInstruments, u"I" },
+            { u"Instrument Change at Selection…", Action::InstrumentReplace, state.canInsertInstrumentChange, u"", false, 1 },
             { u"Append One Measure", Action::AppendMeasure, state.scoreVisible, u"Ctrl+B" },
             { u"Insert Measures Before…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertBefore) },
             { u"Insert Measures After…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertAfter) },

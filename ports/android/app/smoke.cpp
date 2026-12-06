@@ -366,6 +366,122 @@ static bool testScoreSetup()
     return !scoreTemplates().empty();
 }
 
+static bool testInstrumentAndPartSetup()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto& catalog = instrumentCatalog();
+    const auto find = [&](const std::string& id) {
+        return static_cast<size_t>(std::find_if(catalog.begin(), catalog.end(), [&](const auto& item) {
+            return item.identifier == id;
+        }) - catalog.begin());
+    };
+    const size_t violin = find("violin"), flute = find("flute"), clarinet = find("bb-clarinet");
+    const std::array instruments { violin, flute };
+    const std::array<size_t, 1> soloists { 1 };
+    const NewScoreSettings settings { 5, 6, 8, -1, 1, 92, 4, true };
+    ScoreSession score;
+    if (violin == catalog.size() || flute == catalog.size() || clarinet == catalog.size()
+        || !score.newScoreFromInstruments(instruments, settings, {}, soloists)
+        || !score.scoreInstruments()[1].soloist || score.measureCount() != 6) {
+        std::cerr << "Wizard setup failed (catalog " << catalog.size() << ", indices " << violin << " " << flute << " " << clarinet << ", parts " << score.scoreInstruments().size() << ", measures " << score.measureCount() << ")\n";
+        return false;
+    }
+    const auto setupXml = score.exportMusicXml();
+    const std::string_view settingsXml(setupXml.constChar(), setupXml.size());
+    if (settingsXml.find("<beat-unit-dot") == std::string_view::npos || settingsXml.find("<per-minute>92</per-minute>") == std::string_view::npos) {
+        std::cerr << "Dotted tempo did not survive MusicXML export\n";
+        return false;
+    }
+    if (!score.setInstrumentName(0, false, u"Solo violin") || !score.setInstrumentName(0, true, u"Vln.")
+        || score.instrumentName(0, false) != u"Solo violin" || score.instrumentName(0, true) != u"Vln.") {
+        std::cerr << "Editing instrument names failed\n";
+        return false;
+    }
+    if (!score.createCustomPart(u"Ensemble") || score.partNames().size() != 1 || !score.partInstrumentIds(0).empty()) {
+        std::cerr << "Creating an empty part failed\n";
+        return false;
+    }
+    const auto master = score.masterInstruments();
+    if (!score.changePartInstrument(0, master[0].id, true) || !score.changePartInstrument(0, master[1].id, true)
+        || score.partInstrumentIds(0).size() != 2 || score.partStaves(0).size() != 2) {
+        std::cerr << "Adding multiple instruments to a part failed\n";
+        return false;
+    }
+    if (!score.selectInstrumentStaff(0, 0) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    score.padNote(Pad::NOTE8);
+    score.enterPanelPitch(60, 0, false);
+    score.enterPanelPitch(62, 0, false);
+    score.endNoteInput();
+    if (!score.canInsertInstrumentChange() || !score.replaceInstrument(0, clarinet, true)) {
+        std::cerr << "Inserting an instrument change at the selected note failed\n";
+        return false;
+    }
+    if (!score.editInstrumentStaff(0, 0, StaffEdit::AppendLinked) || score.instrumentStaves(0).size() != 2
+        || score.partStaves(0).size() != 3 || !score.editInstrumentStaff(0, 0, StaffEdit::SetBracket, int(BracketType::BRACE))) {
+        std::cerr << "Creating a linked staff with a brace failed\n";
+        return false;
+    }
+    if (!score.editInstrumentStaff(0, 1, StaffEdit::Remove) || score.instrumentStaves(0).size() != 1 || score.partStaves(0).size() != 2) {
+        std::cerr << "Removing a linked staff failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.instrumentStaves(0).size() != 2 || score.partStaves(0).size() != 3) {
+        std::cerr << "Undo did not restore linked staves in the master and part\n";
+        return false;
+    }
+    if (!score.replaceInstrument(1, clarinet, false) || !score.renamePart(0, u"Musicians")
+        || !score.switchPart(0) || !score.closePartTab(0) || score.isPartTabOpen(0)) {
+        std::cerr << "Replacing the primary instrument, renaming and closing the part failed\n";
+        return false;
+    }
+    score.openAllParts();
+    const auto staves = score.partStaves(0);
+    if (!score.isPartTabOpen(0) || !score.setPartStaffVisible(0, staves.back().id)
+        || score.partStaves(0).back().visible || !score.copyPart(0, u"Copy") || score.partNames().size() != 2
+        || score.partInstrumentIds(1).size() != 2 || score.partStaves(1).back().visible) {
+        std::cerr << "Open all, local staff visibility or copying of a custom part failed\n";
+        return false;
+    }
+    if (!score.setPartStaffVisible(1, score.partStaves(1).front().id, 3)
+        || score.partStaves(1).front().voices[3] || !score.resetPart(1) || !score.partStaves(1).back().visible) {
+        std::cerr << "Voice visibility or resetting part layout failed\n";
+        return false;
+    }
+    if (!score.changePartInstrument(1, master[1].id, false) || score.partInstrumentIds(1).size() != 1) {
+        std::cerr << "Removing an instrument from a custom part failed\n";
+        return false;
+    }
+    ScoreSession reopened;
+    if (!reopened.openSharedScore(score.saveScore()) || reopened.partNames() != score.partNames()
+        || reopened.partInstrumentIds(0).size() != 2 || reopened.partInstrumentIds(1).size() != 1) {
+        std::cerr << "Instrument and part changes did not survive an MSCZ round trip\n";
+        return false;
+    }
+
+    const auto& templates = scoreTemplates();
+    const auto piano = std::find_if(templates.begin(), templates.end(), [](const auto& entry) {
+        return entry.identifier.ends_with("/04-Piano.mscz");
+    });
+    ScoreSession templated;
+    if (piano == templates.end() || !templated.newScoreFromTemplate(static_cast<size_t>(piano - templates.begin()), {}, &settings)
+        || templated.measureCount() != 6 || templated.masterInstruments().front().staffCount != 2
+        || !templated.selectInstrumentStaff(0, 0)) {
+        std::cerr << "Applying custom settings to a template failed\n";
+        return false;
+    }
+    const auto measure = templated.measureSettings();
+    if (!measure || measure->actualNumerator != 1 || measure->actualDenominator != 8 || !measure->excludeFromNumbering) {
+        std::cerr << "Template pickup was not applied\n";
+        return false;
+    }
+    std::cout << "Verified wizard settings, instrument changes, linked staves and customized parts, undo and MSCZ round trip\n";
+    return true;
+}
+
 static bool testProjectMetadata()
 {
     using namespace android;
@@ -1623,7 +1739,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
         return 1;
     }
-    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup()
+    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector()) {

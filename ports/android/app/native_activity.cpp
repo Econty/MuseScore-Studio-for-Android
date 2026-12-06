@@ -10,6 +10,7 @@
 #include <fstream>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 #include <EGL/egl.h>
@@ -533,6 +534,14 @@ public:
         releaseWindow();
     }
 
+    void onWindowFocusChanged()
+    {
+        if (!m_launchFinished && !m_paused) {
+            cancelFrame();
+            requestFrame();
+        }
+    }
+
     void createWindow(ANativeWindow* window)
     {
         releaseWindow();
@@ -758,20 +767,20 @@ public:
         }
     }
 
-    void requestFrame()
+    void requestFrame(uint32_t delay = 0)
     {
         if (!m_provider || m_pendingFrame) {
             return;
         }
         if (AChoreographer* choreographer = AChoreographer_getInstance()) {
             m_pendingFrame = new FrameRequest { this };
-            AChoreographer_postFrameCallback64(choreographer, [](int64_t, void* data) {
+            AChoreographer_postFrameCallbackDelayed64(choreographer, [](int64_t, void* data) {
                 std::unique_ptr<FrameRequest> request(static_cast<FrameRequest*>(data));
                 if (auto* activity = request->activity) {
                     activity->m_pendingFrame = nullptr;
                     activity->render();
                 }
-            }, m_pendingFrame);
+            }, m_pendingFrame, delay);
         } else {
             render();
         }
@@ -786,24 +795,35 @@ public:
         return check && env->CallBooleanMethod(m_activity->clazz, check);
     }
 
-    bool paintStartup(const Size& size)
+    void startEngraving()
     {
-        if (m_launchFinished) {
-            return false;
-        }
-        const double now = windowClock();
-        const bool visible = launchArtworkVisible();
-        if (!visible) {
-            m_introStarted.reset();
-        }
-        if (m_introStarted && !m_engravingStarted) {
+        if (!m_engravingStarted) {
             m_engravingStarted = true;
             initializeScore();
             if (m_initError) {
                 m_provider->loadFonts();
             }
-            m_introReady = windowClock();
-        } else if (m_introStarted && now >= std::max(*m_introStarted + 1600., m_introReady + 160.)) {
+        }
+    }
+
+    bool paintStartup(const Size& size)
+    {
+        if (m_launchFinished) {
+            return false;
+        }
+        if (m_preferences.splashSeconds == 0) {
+            startEngraving();
+            m_launchFinished = true;
+            return false;
+        }
+        const bool visible = launchArtworkVisible();
+        if (!visible) {
+            m_introStarted.reset();
+        }
+        if (m_introStarted && !m_engravingStarted) {
+            startEngraving();
+        }
+        if (m_introStarted && windowClock() - *m_introStarted >= m_preferences.splashSeconds * 1000.) {
             m_splash = {};
             m_launchFinished = true;
             return false;
@@ -823,7 +843,10 @@ public:
         if (m_surface.swap() && visible && !m_introStarted) {
             m_introStarted = windowClock();
         }
-        requestFrame();
+        const auto delay = m_engravingStarted && m_introStarted
+                           ? static_cast<uint32_t>(std::max(0., std::ceil(m_preferences.splashSeconds * 1000. - (windowClock() - *m_introStarted))))
+                           : 0;
+        requestFrame(delay);
         return true;
     }
 
@@ -967,6 +990,12 @@ public:
                                  : m_textPurpose == TextPurpose::Rehearsal ? u"Find rehearsal mark"
                                  : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
+                                 : m_textPurpose == TextPurpose::CatalogSearch ? u"Search instruments or templates"
+                                 : m_textPurpose == TextPurpose::InstrumentName ? (m_shortInstrumentName ? u"Short instrument name" : u"Long instrument name")
+                                 : m_textPurpose == TextPurpose::InstrumentTuning ? u"String pitches (MIDI numbers)"
+                                 : m_textPurpose == TextPurpose::NewPart ? u"New part name"
+                                 : m_textPurpose == TextPurpose::RenamePart ? u"Rename part"
+                                 : m_textPurpose == TextPurpose::CopyPart ? u"Name the part copy"
                                  : m_textPurpose == TextPurpose::MeasureCount ? u"Number of measures"
                                  : m_textPurpose == TextPurpose::TupletRatio ? u"Tuplet ratio (actual:normal)"
                                  : m_textPurpose == TextPurpose::RehearsalLabel ? u"Rehearsal mark"
@@ -976,8 +1005,8 @@ public:
                                ? dialogBounds(screen, Action::TextCancel, { 532., 105. }, { 275., 89. }, true)
                                : dialogBounds(screen, Action::TextCancel, { 532., 270. }, { 282., 185. });
             m_textEntry.paint(painter, m_buttons, screen, panel, title,
-                              m_textPurpose == TextPurpose::SearchLibrary ? u"Search" : u"Done", m_textError, m_imeActive,
-                              m_textPurpose == TextPurpose::TupletRatio
+                              (m_textPurpose == TextPurpose::SearchLibrary || m_textPurpose == TextPurpose::CatalogSearch) ? u"Search" : u"Done", m_textError, m_imeActive,
+                              m_textPurpose == TextPurpose::TupletRatio || m_textPurpose == TextPurpose::InstrumentTuning
                               || (m_textPurpose == TextPurpose::RepeatProperty && m_repeatField == RepeatField::Endings));
         }
         if (m_editPanel && m_textPurpose == TextPurpose::None) {
@@ -1259,7 +1288,8 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, TupletRatio, RehearsalLabel, RepeatProperty };
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, TupletRatio, RehearsalLabel, RepeatProperty,
+                             CatalogSearch, InstrumentName, InstrumentTuning, NewPart, RenamePart, CopyPart };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     struct PageExportJob {
         ~PageExportJob()
@@ -1454,6 +1484,7 @@ private:
             .canSelectSection = m_score.canSelectSection(),
             .hasSelectedNote = m_score.hasSelectedNote(),
             .canAddInstruments = m_score.canEditInstruments(),
+            .canInsertInstrumentChange = !m_home && m_score.canInsertInstrumentChange(),
             .canStretchMeasure = m_score.canStretchMeasure(),
             .canResetMeasureStretch = m_score.canResetMeasureStretch(),
             .canChangeLayout = !m_home && m_score.canChangeLayout(),
@@ -1599,7 +1630,11 @@ private:
         const auto parts = m_score.partNames();
         m_partCandidates = m_score.availableParts();
         const auto active = m_score.activePart();
-        label(painter, RectF(left, dialog.top() + 3., width - 22., 30.), u"Parts", 19, Color("#111132"));
+        label(painter, RectF(left, dialog.top() + 3., width - 155., 30.), u"Parts", 19, Color("#111132"));
+        button(painter, RectF(right - 129., dialog.top() + 3., 128., 29.),
+               m_selectingParts ? u"Open selected" : u"Select parts",
+               m_selectingParts ? Action::PartsOpenSelected : Action::PartsChoose, false, 0,
+               m_selectingParts ? !m_selectedParts.empty() : !parts.empty());
         const double footer = dialog.bottom() - 38.;
         m_partViewport = RectF(left, dialog.top() + 38., right - left, std::max(0., footer - dialog.top() - 43.));
         if (m_partViewport.isValid()) {
@@ -1616,26 +1651,33 @@ private:
                 }
                 const RectF name(left, y, right - left - 64., rowHeight);
                 if (row == 0) {
-                    button(painter, name, u"Full score", Action::PartOpen, !active, -1, true, true, m_partViewport);
+                    button(painter, name, u"Full score", Action::PartOpen, !active, -1, !m_selectingParts, true, m_partViewport);
                 } else if (row <= parts.size()) {
                     const int index = static_cast<int>(row - 1);
-                    button(painter, name, parts[row - 1], Action::PartOpen, active == row - 1, index, true, true, m_partViewport);
-                    iconButton(painter, m_buttons, RectF(right - 33., y, 32., rowHeight), Icon::DELETE_TANK,
-                               Action::PartRemove, index, false, m_score.canChangeParts(), m_partViewport);
+                    const bool hasInstruments = !m_score.partInstrumentIds(row - 1).empty();
+                    const bool checked = m_selectingParts ? m_selectedParts.contains(row - 1) : active == row - 1;
+                    button(painter, name, parts[row - 1] + (hasInstruments ? u"" : u" (empty)"),
+                           m_selectingParts ? Action::PartToggleSelection : Action::PartOpen,
+                           checked, index, hasInstruments, true, m_partViewport);
+                    if (!m_selectingParts) {
+                        button(painter, RectF(right - 62., y, 61., rowHeight), u"Setup…", Action::PartSetup, false, index,
+                               m_score.canChangeParts(), false, m_partViewport);
+                    }
                 } else {
                     const size_t index = row - parts.size() - 1;
                     label(painter, name.adjusted(9., 0., -4., 0.), m_partCandidates[index].name, 13, Color("#111132"));
                     button(painter, RectF(right - 65., y, 64., rowHeight), u"Create", Action::PartCreate,
-                           false, static_cast<int>(index), true, false, m_partViewport);
+                           false, static_cast<int>(index), !m_selectingParts, false, m_partViewport);
                 }
             }
             painter.restore();
         }
-        button(painter, RectF(left, footer, 103., 30.), u"Create all", Action::PartsCreateAll, false, 0, !m_partCandidates.empty());
-        if (active) {
-            button(painter, RectF(left + 109., footer, 103., 30.), u"Export MSCZ", Action::PartExport);
-        }
-        button(painter, RectF(right - 70., footer, 69., 30.), u"Close", Action::PartsClose);
+        const double cell = (right - left) / 5.;
+        button(painter, RectF(left, footer, cell, 30.), u"New…", Action::PartNew, false, 0, !m_selectingParts && m_score.canChangeParts());
+        button(painter, RectF(left + cell, footer, cell, 30.), u"Create all", Action::PartsCreateAll, false, 0, !m_selectingParts && !m_partCandidates.empty());
+        button(painter, RectF(left + 2. * cell, footer, cell, 30.), u"Open all", Action::PartsOpenAll, false, 0, !parts.empty());
+        button(painter, RectF(left + 3. * cell, footer, cell, 30.), u"Export", Action::PartExport, false, 0, !m_selectingParts && active.has_value());
+        button(painter, RectF(left + 4. * cell, footer, cell, 30.), u"Close", Action::PartsClose);
 
     }
 
@@ -2680,7 +2722,8 @@ private:
         painter.setClipRect(panel);
         const auto parts = m_score.scoreInstruments();
         const bool editable = m_score.canEditInstruments();
-        label(painter, RectF(8., panel.top(), width - 33., 30.), u"Instruments", 14, Color("#111132"));
+        label(painter, RectF(8., panel.top(), width - 91., 30.), u"Instruments", 14, Color("#111132"));
+        button(painter, RectF(width - 87., panel.top(), 55., 29.), u"Setup…", Action::InstrumentSetup, false, 0, editable && !parts.empty());
         tool(painter, RectF(width - 30., panel.top(), 29., 29.), Icon::PLUS, Action::AddInstruments, false, editable);
         if (parts.empty()) {
             painter.restore();
@@ -2709,7 +2752,8 @@ private:
                 if (y >= m_instrumentViewport.bottom()) {
                     break;
                 }
-                const String name = parts[index].visible ? parts[index].name : parts[index].name + u" (hidden)";
+                const String name = parts[index].name + (parts[index].soloist ? u" (soloist)" : u"")
+                                    + (parts[index].visible ? u"" : u" (hidden)");
                 button(painter, RectF(2., y, width - 4., rowHeight), name, Action::InstrumentSelect, index == m_instrumentIndex,
                        static_cast<int>(index), true, true, m_instrumentViewport);
             }
@@ -3266,8 +3310,9 @@ private:
                 }
             }
         } else if (action == Action::CatalogDone) {
-            opened = m_catalog.usingTemplate() ? m_score.newScoreFromTemplate(m_catalog.selectedTemplate(), m_catalog.metadata())
-                     : m_score.newScoreFromInstruments(m_catalog.instruments(), m_catalog.settings(), m_catalog.metadata());
+            opened = m_catalog.usingTemplate() ? m_score.newScoreFromTemplate(m_catalog.selectedTemplate(), m_catalog.metadata(),
+                                                                             m_catalog.templateSettings())
+                     : m_score.newScoreFromInstruments(m_catalog.instruments(), m_catalog.settings(), m_catalog.metadata(), m_catalog.soloists());
         } else {
             opened = action == Action::Example ? m_score.openExample()
                      : m_score.newScore(action == Action::NewPiano ? ScoreTemplate::Piano : ScoreTemplate::TrebleClef);
@@ -3455,7 +3500,8 @@ private:
     void openTextEntry(TextPurpose purpose, const String& initial)
     {
         m_textPurpose = purpose;
-        m_textEntry.open(initial, purpose == TextPurpose::Layout ? 1024 : purpose == TextPurpose::Metadata ? 256 : 48);
+        m_textEntry.open(initial, purpose == TextPurpose::Layout ? 1024 : purpose == TextPurpose::Metadata || purpose == TextPurpose::InstrumentName
+                         || purpose == TextPurpose::InstrumentTuning ? 256 : 48);
         m_textError.clear();
         showAndroidKeyboard();
     }
@@ -3526,6 +3572,43 @@ private:
         case TextPurpose::SearchLibrary:
             m_homeScreen.setLibraryQuery(value);
             break;
+        case TextPurpose::CatalogSearch:
+            m_catalog.setQuery(value);
+            break;
+        case TextPurpose::InstrumentName:
+            stopAudio();
+            if (!m_score.setInstrumentName(m_instrumentIndex, m_shortInstrumentName, value)) {
+                m_textError = u"Could not change the instrument name";
+                return;
+            }
+            break;
+        case TextPurpose::InstrumentTuning:
+            stopAudio();
+            if (!m_score.setInstrumentTuning(m_instrumentIndex, value)) {
+                m_textError = u"Enter one MIDI pitch (0–127) per string";
+                return;
+            }
+            break;
+        case TextPurpose::NewPart:
+        case TextPurpose::RenamePart:
+        case TextPurpose::CopyPart: {
+            stopAudio();
+            const bool creating = m_textPurpose == TextPurpose::NewPart;
+            const bool copying = m_textPurpose == TextPurpose::CopyPart;
+            const bool accepted = creating ? m_score.createCustomPart(value) : copying ? m_score.copyPart(m_partSettingsIndex, value)
+                                  : m_score.renamePart(m_partSettingsIndex, value);
+            if (!accepted) {
+                m_textError = u"Enter a name for the part";
+                return;
+            }
+            if (creating || copying) {
+                m_partSettingsIndex = m_score.partNames().size() - 1;
+                m_editPanel = EditPanel::PartSetup;
+                m_editPage = 0;
+                m_partStaff = 0;
+            }
+            break;
+        }
         case TextPurpose::Metadata: {
             auto& metadata = m_projectMetadata ? *m_projectMetadata : m_catalog.metadata();
             metadata.*(scoreMetadataFields[m_metadataField].value) = m_textEntry.value();
@@ -3982,6 +4065,85 @@ private:
             rows.push_back({ u"Clear MIDI remote assignments", Action::MidiClear });
             break;
         }
+        case EditPanel::InstrumentSetup: {
+            const auto instruments = m_score.scoreInstruments();
+            const auto staves = m_score.instrumentStaves(m_instrumentIndex);
+            title = instruments.empty() ? String(u"Instrument setup") : instruments[std::min(m_instrumentIndex, instruments.size() - 1)].name;
+            if (staves.empty() || m_instrumentIndex >= instruments.size()) {
+                break;
+            }
+            m_instrumentStaff = std::min(m_instrumentStaff, staves.size() - 1);
+            const auto& staff = staves[m_instrumentStaff];
+            rows = {
+                { u"Replace instrument…", Action::InstrumentReplace },
+                { String(u"Long name · ") + m_score.instrumentName(m_instrumentIndex, false), Action::InstrumentRename },
+                { String(u"Short name · ") + m_score.instrumentName(m_instrumentIndex, true), Action::InstrumentRename, 1 },
+                { u"Soloist", Action::InstrumentSoloist, 0, instruments[m_instrumentIndex].soloist },
+                { u"String tuning…", Action::InstrumentTuning, 0, false, m_score.instrumentTuning(m_instrumentIndex).has_value() },
+                { u"Drumset…", Action::InstrumentDrums },
+            };
+            for (size_t i = 0; i < staves.size(); ++i) {
+                rows.push_back({ String(u"Staff %1 · ").arg(i + 1) + staves[i].name,
+                                 Action::InstrumentStaffSelect, static_cast<int>(i), m_instrumentStaff == i });
+            }
+            const EditPanelRow actions[] {
+                { u"Add staff", Action::InstrumentStaffEdit, int(StaffEdit::Append) },
+                { u"Add linked staff", Action::InstrumentStaffEdit, int(StaffEdit::AppendLinked) },
+                { u"Remove selected staff", Action::InstrumentStaffEdit, int(StaffEdit::Remove), false, staves.size() > 1 },
+                { u"Show selected staff", Action::InstrumentStaffEdit, int(StaffEdit::ToggleVisible), staff.visible },
+                { u"Connect barline to next staff", Action::InstrumentStaffEdit, int(StaffEdit::ToggleBarline), staff.barline },
+                { u"Staff Properties…", Action::InstrumentStaffProperties },
+                { u"Staff Type…", Action::InstrumentStaffType, -1 },
+                { u"Remove bracket", Action::InstrumentBracket, int(BracketType::NO_BRACKET), false, staves.front().bracket != int(BracketType::NO_BRACKET) },
+                { u"Brace staves", Action::InstrumentBracket, int(BracketType::BRACE), staves.front().bracket == int(BracketType::BRACE), staves.size() > 1 },
+                { u"Bracket staves", Action::InstrumentBracket, int(BracketType::NORMAL), staves.front().bracket == int(BracketType::NORMAL), staves.size() > 1 },
+                { u"Square bracket", Action::InstrumentBracket, int(BracketType::SQUARE), staves.front().bracket == int(BracketType::SQUARE), staves.size() > 1 },
+                { u"Line bracket", Action::InstrumentBracket, int(BracketType::LINE), staves.front().bracket == int(BracketType::LINE), staves.size() > 1 },
+            };
+            rows.insert(rows.end(), std::begin(actions), std::end(actions));
+            break;
+        }
+        case EditPanel::InstrumentStaffTypes:
+            title = u"Staff Type";
+            for (const auto& [type, name] : m_score.instrumentStaffTypes(m_instrumentIndex)) {
+                rows.push_back({ name, Action::InstrumentStaffType, type });
+            }
+            break;
+        case EditPanel::PartSetup: {
+            const auto names = m_score.partNames();
+            title = u"Part Setup";
+            if (m_partSettingsIndex >= names.size()) {
+                break;
+            }
+            title = names[m_partSettingsIndex];
+            rows = {
+                { u"Rename…", Action::PartRename },
+                { u"Copy…", Action::PartCopy },
+                { u"Reset layout", Action::PartReset },
+                { u"Remove part", Action::PartRemove, static_cast<int>(m_partSettingsIndex) },
+            };
+            const auto included = m_score.partInstrumentIds(m_partSettingsIndex);
+            const auto instruments = m_score.masterInstruments();
+            for (size_t i = 0; i < instruments.size(); ++i) {
+                const auto& part = instruments[i];
+                const bool checked = std::find(included.begin(), included.end(), part.id) != included.end();
+                rows.push_back({ String(u"Include · ") + part.name, Action::PartInclude, static_cast<int>(i), checked });
+            }
+            const auto staves = m_score.partStaves(m_partSettingsIndex);
+            if (!staves.empty()) {
+                m_partStaff = std::min(m_partStaff, staves.size() - 1);
+                for (size_t i = 0; i < staves.size(); ++i) {
+                    rows.push_back({ String(u"Show staff %1 · ").arg(i + 1) + staves[i].name,
+                                     Action::PartStaffVisibility, static_cast<int>(i), staves[i].visible });
+                }
+                for (size_t voice = 0; voice < staves[m_partStaff].voices.size(); ++voice) {
+                    rows.push_back({ String(u"Staff %1 · Voice %2").arg(m_partStaff + 1, voice + 1), Action::PartVoiceVisibility,
+                                     static_cast<int>(voice), staves[m_partStaff].voices[voice] });
+                }
+                rows.push_back({ u"Next staff for voice controls", Action::PartVoiceVisibility, -1, false, staves.size() > 1 });
+            }
+            break;
+        }
         }
 
         constexpr Action close = Action::EditPanelClose;
@@ -4213,7 +4375,7 @@ private:
             m_timelineAnchor.reset();
             break;
         case Action::EditPanel:
-            if (argument >= int(EditPanel::Context) && argument <= int(EditPanel::Midi)) {
+            if (argument >= int(EditPanel::Context) && argument <= int(EditPanel::PartSetup)) {
                 m_editPanel = static_cast<EditPanel>(argument);
                 m_editPage = 0;
                 m_rehearsalQuery.clear();
@@ -4315,12 +4477,20 @@ private:
                 m_preferencesTab = PreferencesTab::Appearance;
             }
             break;
-        case Action::PreferencesPage: m_preferencesTab = static_cast<PreferencesTab>(argument); break;
+        case Action::PreferencesPage:
+            if (argument >= 0 && argument < int(PreferencesTab::Count)) {
+                m_preferencesTab = static_cast<PreferencesTab>(argument);
+            }
+            break;
+        case Action::SplashDuration:
+            m_preferences.splashSeconds = argument == 0 ? 0 : std::clamp(m_preferences.splashSeconds + argument, 0, maxSplashSeconds);
+            break;
         case Action::PreferencesDone: finishPreferences(true); break;
         case Action::PreferencesCancel: finishPreferences(false); break;
         case Action::PreferencesReset:
             setInterfaceScale(defaultInterfaceScale);
             m_preferences.windowGestures = true;
+            m_preferences.splashSeconds = defaultSplashSeconds;
             break;
         case Action::ToggleWindowGestures: m_preferences.windowGestures = !m_preferences.windowGestures; break;
         case Action::WindowOverview:
@@ -4353,8 +4523,33 @@ private:
         case Action::Parts:
             m_partsOpen = m_score.pageCount() > 0;
             m_partScroll = 0.;
+            m_selectingParts = false;
+            m_selectedParts.clear();
             break;
-        case Action::PartsClose: m_partsOpen = false; break;
+        case Action::PartsClose:
+            m_partsOpen = false;
+            m_selectingParts = false;
+            m_selectedParts.clear();
+            break;
+        case Action::PartsChoose:
+            m_selectingParts = true;
+            m_selectedParts.clear();
+            break;
+        case Action::PartToggleSelection:
+            if (argument >= 0 && static_cast<size_t>(argument) < m_score.partNames().size()) {
+                if (!m_selectedParts.insert(static_cast<size_t>(argument)).second) {
+                    m_selectedParts.erase(static_cast<size_t>(argument));
+                }
+            }
+            break;
+        case Action::PartsOpenSelected:
+            for (size_t index : m_selectedParts) {
+                m_score.openPartTab(index);
+            }
+            m_selectedParts.clear();
+            m_selectingParts = false;
+            m_revealPartTab = true;
+            break;
         case Action::PartTabClose: {
             if (argument < 0) {
                 activate(Action::CloseScore);
@@ -4397,10 +4592,86 @@ private:
             stopAudio();
             m_score.createParts();
             break;
+        case Action::PartSetup:
+            if (argument >= 0 && static_cast<size_t>(argument) < m_score.partNames().size()) {
+                m_partSettingsIndex = static_cast<size_t>(argument);
+                m_partStaff = 0;
+                m_editPanel = EditPanel::PartSetup;
+                m_editPage = 0;
+            }
+            break;
+        case Action::PartNew:
+            openTextEntry(TextPurpose::NewPart, {});
+            break;
+        case Action::PartRename: case Action::PartCopy: {
+            const auto names = m_score.partNames();
+            if (m_partSettingsIndex < names.size()) {
+                const bool copy = action == Action::PartCopy;
+                openTextEntry(copy ? TextPurpose::CopyPart : TextPurpose::RenamePart,
+                              names[m_partSettingsIndex] + (copy ? u" copy" : u""));
+            }
+            break;
+        }
+        case Action::PartReset:
+            stopAudio();
+            if (m_score.resetPart(m_partSettingsIndex)) {
+                m_partSettingsIndex = m_score.partNames().size() - 1;
+                m_page = 0;
+                m_timeline.reset();
+                m_revealPartTab = true;
+            }
+            break;
+        case Action::PartInclude: {
+            const auto instruments = m_score.masterInstruments();
+            if (argument >= 0 && static_cast<size_t>(argument) < instruments.size()) {
+                const auto before = m_score.activePart();
+                const auto ids = m_score.partInstrumentIds(m_partSettingsIndex);
+                const auto id = instruments[argument].id;
+                const bool including = std::find(ids.begin(), ids.end(), id) == ids.end();
+                stopAudio();
+                if (m_score.changePartInstrument(m_partSettingsIndex, id, including)) {
+                    m_timeline.reset();
+                    if (before != m_score.activePart()) {
+                        resetPartView();
+                    }
+                }
+            }
+            break;
+        }
+        case Action::PartsOpenAll:
+            m_score.openAllParts();
+            m_selectingParts = false;
+            m_selectedParts.clear();
+            m_revealPartTab = true;
+            break;
+        case Action::PartStaffVisibility: case Action::PartVoiceVisibility: {
+            const auto staves = m_score.partStaves(m_partSettingsIndex);
+            if (staves.empty()) {
+                break;
+            }
+            if (action == Action::PartStaffVisibility && argument >= 0 && static_cast<size_t>(argument) < staves.size()) {
+                m_partStaff = static_cast<size_t>(argument);
+                if (!m_score.setPartStaffVisible(m_partSettingsIndex, staves[m_partStaff].id)) {
+                    m_notice = u"Keep at least one visible staff";
+                }
+            } else if (action == Action::PartVoiceVisibility && argument < 0) {
+                m_partStaff = (m_partStaff + 1) % staves.size();
+            } else if (action == Action::PartVoiceVisibility) {
+                stopAudio();
+                m_partStaff = std::min(m_partStaff, staves.size() - 1);
+                if (!m_score.setPartStaffVisible(m_partSettingsIndex, staves[m_partStaff].id, static_cast<size_t>(argument))) {
+                    m_notice = u"Keep at least one visible voice";
+                }
+            }
+            break;
+        }
         case Action::PartRemove: {
             stopAudio();
             const auto before = m_score.activePart();
             if (m_score.removePart(static_cast<size_t>(argument))) {
+                if (m_editPanel == EditPanel::PartSetup) {
+                    m_editPanel.reset();
+                }
                 if (before && !m_score.activePart()) {
                     resetPartView();
                 } else {
@@ -4423,6 +4694,65 @@ private:
             if (m_score.canEditInstruments()) {
                 m_catalog.open(CatalogPicker::Mode::AddInstruments);
             }
+            break;
+        case Action::InstrumentSetup:
+            m_editPanel = EditPanel::InstrumentSetup;
+            m_instrumentStaff = 0;
+            m_editPage = 0;
+            break;
+        case Action::InstrumentReplace:
+            if (m_score.canEditInstruments() && (!argument || m_score.canInsertInstrumentChange())) {
+                m_changeAtSelection = argument != 0;
+                m_editPanel.reset();
+                m_catalog.open(CatalogPicker::Mode::PickInstrument);
+            }
+            break;
+        case Action::InstrumentRename:
+            m_shortInstrumentName = argument != 0;
+            openTextEntry(TextPurpose::InstrumentName, m_score.instrumentName(m_instrumentIndex, m_shortInstrumentName));
+            break;
+        case Action::InstrumentSoloist:
+            m_score.editInstrument(m_instrumentIndex, InstrumentEdit::Soloist);
+            break;
+        case Action::InstrumentStaffSelect:
+            if (argument >= 0) {
+                m_instrumentStaff = static_cast<size_t>(argument);
+            }
+            break;
+        case Action::InstrumentStaffEdit:
+            stopAudio();
+            m_score.editInstrumentStaff(m_instrumentIndex, m_instrumentStaff, static_cast<StaffEdit>(argument));
+            m_timeline.reset();
+            break;
+        case Action::InstrumentStaffType:
+            if (argument < 0) {
+                m_editPanel = EditPanel::InstrumentStaffTypes;
+                m_editPage = 0;
+            } else {
+                stopAudio();
+                m_score.editInstrumentStaff(m_instrumentIndex, m_instrumentStaff, StaffEdit::SetType, argument);
+                m_editPanel = EditPanel::InstrumentSetup;
+                m_editPage = 0;
+            }
+            break;
+        case Action::InstrumentBracket:
+            m_score.editInstrumentStaff(m_instrumentIndex, m_instrumentStaff, StaffEdit::SetBracket, argument);
+            break;
+        case Action::InstrumentTuning:
+            if (const auto tuning = m_score.instrumentTuning(m_instrumentIndex)) {
+                openTextEntry(TextPurpose::InstrumentTuning, *tuning);
+            }
+            break;
+        case Action::InstrumentDrums: case Action::InstrumentStaffProperties:
+            if (m_score.selectInstrumentStaff(m_instrumentIndex, m_instrumentStaff)) {
+                const auto kind = action == Action::InstrumentDrums ? LayoutDialogKind::Drums : LayoutDialogKind::Staff;
+                if (kind != LayoutDialogKind::Drums || m_score.drumset()) {
+                    m_editPanel.reset();
+                    activate(Action::LayoutDialog, int(kind));
+                    return;
+                }
+            }
+            m_notice = u"This staff has no drumset";
             break;
         case Action::InstrumentSelect: m_instrumentIndex = static_cast<size_t>(argument); break;
         case Action::InstrumentShow: case Action::InstrumentUp: case Action::InstrumentDown: case Action::InstrumentRemove: {
@@ -4463,13 +4793,33 @@ private:
             m_palette = m_palette == selected ? std::nullopt : std::optional(selected);
             break;
         }
+        case Action::CatalogSearch:
+            openTextEntry(TextPurpose::CatalogSearch, m_catalog.query());
+            break;
         case Action::CatalogDone:
             if (!m_catalog.canFinish()) {
                 break;
             }
+            if (m_catalog.pickingInstrument()) {
+                stopAudio();
+                const bool done = m_score.replaceInstrument(m_instrumentIndex, m_catalog.instruments().front(), m_changeAtSelection);
+                if (done) {
+                    m_catalog.close();
+                    if (!m_changeAtSelection) {
+                        m_editPanel = EditPanel::InstrumentSetup;
+                        m_editPage = 0;
+                    }
+                    if (panelOpen(Panel::Mixer)) {
+                        updateMixerScore(m_score.playbackEvents());
+                    }
+                } else {
+                    m_notice = u"Cannot change the instrument here";
+                }
+                break;
+            }
             if (m_catalog.addingInstruments()) {
                 stopAudio();
-                if (m_score.addInstruments(m_catalog.instruments())) {
+                if (m_score.addInstruments(m_catalog.instruments(), m_catalog.soloists())) {
                     m_catalog.close();
                     if (panelOpen(Panel::Mixer)) {
                         updateMixerScore(m_score.playbackEvents());
@@ -4870,6 +5220,8 @@ private:
         case Action::Dynamic: stopAudio(); m_score.applyDynamic(static_cast<DynamicType>(argument)); break;
         case Action::CatalogInstruments: case Action::CatalogTemplates: case Action::CatalogGroup:
         case Action::CatalogEntry: case Action::CatalogRemove: case Action::CatalogMeasures:
+        case Action::CatalogMove: case Action::CatalogSolo: case Action::CatalogFilter: case Action::CatalogTemplateSetup:
+        case Action::CatalogTempoUnit: case Action::CatalogTempoDot:
         case Action::CatalogSettings: case Action::CatalogBeats: case Action::CatalogBeatUnit:
         case Action::CatalogKey: case Action::CatalogPickup: case Action::CatalogTempo:
         case Action::CatalogCancel: case Action::CatalogDetails: case Action::CatalogDetailsBack: case Action::BlockInput: break;
@@ -4993,9 +5345,11 @@ private:
             } else if (m_preferencesTab == PreferencesTab::Appearance && (key == AKEYCODE_DPAD_LEFT || key == AKEYCODE_DPAD_RIGHT)) {
                 const int step = key == AKEYCODE_DPAD_LEFT ? -interfaceScaleStep : interfaceScaleStep;
                 setInterfaceScale(std::clamp(m_preferences.scale + step, minInterfaceScale, maxInterfaceScale));
+            } else if (m_preferencesTab == PreferencesTab::Startup && (key == AKEYCODE_DPAD_LEFT || key == AKEYCODE_DPAD_RIGHT)) {
+                activate(Action::SplashDuration, key == AKEYCODE_DPAD_LEFT ? -1 : 1);
             } else if (key == AKEYCODE_TAB) {
-                activate(Action::PreferencesPage, static_cast<int>(m_preferencesTab == PreferencesTab::Appearance
-                                                                   ? PreferencesTab::Windows : PreferencesTab::Appearance));
+                const int count = int(PreferencesTab::Count);
+                activate(Action::PreferencesPage, (int(m_preferencesTab) + ((AKeyEvent_getMetaState(event) & AMETA_SHIFT_ON) ? count - 1 : 1)) % count);
             }
             return true;
         }
@@ -5820,7 +6174,6 @@ private:
     bool m_launchFinished = false;
     bool m_engravingStarted = false;
     std::optional<double> m_introStarted;
-    double m_introReady = 0.;
     Pixmap m_splash;
     FrameRequest* m_pendingFrame = nullptr;
     FrameRequest* m_realtimeFrame = nullptr;
@@ -5874,6 +6227,11 @@ private:
     bool m_pluginManagerOpen = false;
     size_t m_workspacePage = 0;
     bool m_workspaceListOpen = false;
+    size_t m_instrumentStaff = 0;
+    bool m_changeAtSelection = false;
+    bool m_shortInstrumentName = false;
+    size_t m_partSettingsIndex = 0;
+    size_t m_partStaff = 0;
     TextPurpose m_textPurpose = TextPurpose::None;
     MeasureEdit m_pendingMeasureEdit = MeasureEdit::Append;
     bool m_editRehearsalMark = false;
@@ -5922,6 +6280,8 @@ private:
     unsigned m_exportDpi = 300;
     std::optional<PageExportJob> m_pageExport;
     bool m_partsOpen = false;
+    bool m_selectingParts = false;
+    std::unordered_set<size_t> m_selectedParts;
     bool m_revealPartTab = false;
     RectF m_partViewport;
     RectF m_partTabs;
@@ -6054,6 +6414,7 @@ extern "C" __attribute__((visibility("default"))) void ANativeActivity_onCreate(
     };
     callbacks->onPause = [](ANativeActivity* current) { scoreActivity(current).pause(); };
     callbacks->onResume = [](ANativeActivity* current) { scoreActivity(current).resume(); };
+    callbacks->onWindowFocusChanged = [](ANativeActivity* current, int) { scoreActivity(current).onWindowFocusChanged(); };
     callbacks->onNativeWindowCreated = [](ANativeActivity* current, ANativeWindow* window) { scoreActivity(current).createWindow(window); };
     callbacks->onNativeWindowResized = [](ANativeActivity* current, ANativeWindow*) { scoreActivity(current).render(); };
     callbacks->onNativeWindowRedrawNeeded = [](ANativeActivity* current, ANativeWindow*) { scoreActivity(current).render(); };

@@ -15,12 +15,17 @@ RectF drawScoreMetadata(draw::Painter& painter, std::vector<EditorButton>& butto
 class CatalogPicker
 {
 public:
-    enum class Mode { Closed, NewScore, AddInstruments };
+    enum class Mode { Closed, NewScore, AddInstruments, PickInstrument };
 
     void open(Mode mode);
     void close();
     bool isOpen() const { return m_mode != Mode::Closed; }
     bool addingInstruments() const { return m_mode == Mode::AddInstruments; }
+    bool pickingInstrument() const { return m_mode == Mode::PickInstrument; }
+    const String& query() const { return m_query; }
+    void setQuery(const String& query);
+    const NewScoreSettings* templateSettings() const { return m_useTemplateSettings ? nullptr : &m_settings; }
+    std::vector<size_t> soloists() const;
     bool usingTemplate() const { return m_templates; }
     bool canFinish() const;
     bool editingDetails() const { return m_showDetails; }
@@ -47,12 +52,16 @@ private:
     bool m_templates = false;
     bool m_showSettings = false;
     bool m_showDetails = false;
+    bool m_useTemplateSettings = true;
+    bool m_filterByCategory = true;
+    String m_query;
     size_t m_group = 0;
     NewScoreSettings m_settings;
     ScoreMetadata m_metadata;
     std::optional<size_t> m_template;
     std::vector<Group> m_groups;
     std::vector<size_t> m_instruments;
+    std::vector<bool> m_solo;
     std::array<RectF, 3> m_lists {};
     std::array<double, 3> m_scroll {};
     std::array<double, 3> m_scrollMax {};

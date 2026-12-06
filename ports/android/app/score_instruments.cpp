@@ -6,6 +6,7 @@
 #include "engraving/compat/scoreaccess.h"
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
+#include "engraving/dom/instrchange.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/key.h"
 #include "engraving/dom/masterscore.h"
@@ -14,10 +15,17 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/sig.h"
 #include "engraving/dom/staff.h"
+#include "engraving/dom/stafftype.h"
+#include "engraving/dom/stringdata.h"
 #include "engraving/dom/tempotext.h"
 #include "engraving/dom/timesig.h"
+#include "engraving/dom/utils.h"
+#include "engraving/editing/addremoveelement.h"
+#include "engraving/editing/editbrackets.h"
+#include "engraving/editing/editexcerpt.h"
 #include "engraving/editing/editpart.h"
 #include "engraving/editing/editsystemlocks.h"
+#include "engraving/editing/transpose.h"
 #include "engraving/infrastructure/localfileinfoprovider.h"
 
 namespace muse::android {
@@ -41,13 +49,15 @@ std::vector<const InstrumentTemplate*> resolveInstruments(std::span<const size_t
     return instruments;
 }
 
-void appendParts(Score& score, const std::vector<const InstrumentTemplate*>& instruments)
+void appendParts(Score& score, const std::vector<const InstrumentTemplate*>& instruments, std::span<const size_t> soloists)
 {
     const auto keys = score.keyList();
     const auto firstStaff = score.nstaves();
-    for (const auto* instrument : instruments) {
+    for (size_t index = 0; index < instruments.size(); ++index) {
+        const auto* instrument = instruments[index];
         auto* part = new Part(&score);
         part->initFromInstrTemplate(instrument);
+        part->setSoloist(std::find(soloists.begin(), soloists.end(), index) != soloists.end());
         score.undoInsertPart(part, score.parts().size());
         for (size_t index = 0; index < instrument->staffCount; ++index) {
             Staff* staff = Factory::createStaff(part);
@@ -68,7 +78,11 @@ const std::vector<CatalogEntry>& instrumentCatalog()
         for (const auto* group : instrumentGroups) {
             for (const auto* instrument : group->instrumentTemplates) {
                 if (!instrument->id.empty() && instrument->staffCount > 0) {
-                    entries.push_back({ group->name, instrument->trackName, instrument->id.toStdString() });
+                    std::vector<String> filters;
+                    for (const auto* genre : instrument->genres) {
+                        filters.push_back(genre->name);
+                    }
+                    entries.push_back({ group->name, instrument->trackName, instrument->id.toStdString(), std::move(filters) });
                 }
             }
         }
@@ -78,58 +92,98 @@ const std::vector<CatalogEntry>& instrumentCatalog()
 }
 
 Ret ScoreSession::newScoreFromInstruments(std::span<const size_t> indices, const NewScoreSettings& settings,
-                                          const ScoreMetadata& metadata)
+                                          const ScoreMetadata& metadata, std::span<const size_t> soloists)
 {
     const auto instruments = resolveInstruments(indices);
-    if (instruments.empty() || settings.measures < 1 || settings.measures > 256
-        || settings.numerator < 1 || settings.numerator > 32 || settings.denominator < 1 || settings.denominator > 32
-        || (settings.denominator & (settings.denominator - 1)) != 0 || settings.pickupBeats < 0
-        || settings.pickupBeats >= settings.numerator || settings.keyFifths < -7 || settings.keyFifths > 7
-        || (settings.bpm != 0 && (settings.bpm < 20 || settings.bpm > 300))) {
+    if (instruments.empty() || !validNewScoreSettings(settings)) {
         return make_ret(Ret::Code::UnknownError, "Choose instruments and valid score settings");
     }
 
     std::unique_ptr<MasterScore> score(compat::ScoreAccess::createMasterScoreWithDefaultStyle(nullptr));
     score->setFileInfoProvider(std::make_shared<LocalFileInfoProvider>("/scores/Untitled score.mscz"));
     score->setMetaTag(u"workTitle", u"Untitled score");
-    appendParts(*score, instruments);
+    appendParts(*score, instruments, soloists);
 
+    // Initialize bars before applying the common settings used by both wizard paths.
     const Fraction meter(settings.numerator, settings.denominator);
     score->sigmap()->add(0, meter);
     score->appendMeasures(settings.measures + (settings.pickupBeats > 0));
-    Measure* first = score->firstMeasure();
-    auto* signature = Factory::createTimeSig(score->dummy()->segment());
-    signature->setSig(meter, TimeSigType::NORMAL);
-    score->cmdAddTimeSig(first, 0, signature, false);
-    first = score->firstMeasure();
-    if (settings.pickupBeats > 0) {
-        first->adjustToLen(Fraction(settings.pickupBeats, settings.denominator));
-        first = score->firstMeasure();
-        first->setIrregular(true);
-    }
-    for (Staff* staff : score->staves()) {
-        if (!staff->part()->instrument()->useDrumset()) {
-            KeySigEvent key;
-            key.setConcertKey(static_cast<Key>(settings.keyFifths));
-            score->undoChangeKeySig(staff, first->tick(), key);
-        }
-    }
-    if (settings.bpm > 0) {
-        Segment* segment = first->first(SegmentType::ChordRest);
-        if (segment) {
-            auto* tempo = Factory::createTempoText(segment);
-            tempo->setTrack(0);
-            tempo->setXmlText(String(u"<sym>metNoteQuarterUp</sym> = %1").arg(settings.bpm));
-            tempo->setTempo(settings.bpm / 60.);
-            tempo->setFollowText(true);
-            segment->add(tempo);
-        }
-    }
-    score->setUpTempoMap();
     replaceScore(std::move(score));
+    applyNewScoreSettings(settings);
     markSaved();
     applyNewScoreMetadata(metadata);
     return make_ok();
+}
+
+bool ScoreSession::validNewScoreSettings(const NewScoreSettings& settings)
+{
+    return settings.measures >= 1 && settings.measures <= 256
+           && settings.numerator >= 1 && settings.numerator <= 32 && settings.denominator >= 1 && settings.denominator <= 32
+           && !(settings.denominator & (settings.denominator - 1))
+           && settings.pickupBeats >= 0 && settings.pickupBeats < settings.numerator
+           && settings.keyFifths >= -7 && settings.keyFifths <= 7
+           && (settings.bpm == 0 || (settings.bpm >= 20 && settings.bpm <= 300))
+           && (settings.tempoBeatUnit == 2 || settings.tempoBeatUnit == 4 || settings.tempoBeatUnit == 8 || settings.tempoBeatUnit == 16);
+}
+
+void ScoreSession::applyNewScoreSettings(const NewScoreSettings& settings)
+{
+    if (!m_score || !m_score->firstMeasure()) {
+        return;
+    }
+    const auto requested = static_cast<size_t>(settings.measures + (settings.pickupBeats > 0));
+    edit("Set up new score", [&] {
+        const Fraction meter(settings.numerator, settings.denominator);
+        auto* first = m_score->firstMeasure();
+        auto* signature = Factory::createTimeSig(m_score->dummy()->segment());
+        signature->setSig(meter, TimeSigType::NORMAL);
+        m_score->cmdAddTimeSig(first, 0, signature, false);
+        const size_t existing = measureCount();
+        if (requested < existing) {
+            auto* after = m_score->firstMeasure();
+            for (size_t i = 0; i < requested; ++i) {
+                after = after->nextMeasure();
+            }
+            m_score->deleteMeasures(after, m_score->lastMeasure());
+        } else if (requested > existing) {
+            m_score->appendMeasures(static_cast<int>(requested - existing));
+        }
+        first = m_score->firstMeasure();
+        const Fraction firstDuration = settings.pickupBeats > 0 ? Fraction(settings.pickupBeats, settings.denominator) : meter;
+        if (first->ticks() != firstDuration) {
+            first->adjustToLen(firstDuration);
+        }
+        first->undoChangeProperty(Pid::IRREGULAR, settings.pickupBeats > 0);
+        for (auto* staff : m_score->staves()) {
+            if (!staff->part()->instrument()->useDrumset()) {
+                KeySigEvent key;
+                key.setConcertKey(static_cast<Key>(settings.keyFifths));
+                m_score->undoChangeKeySig(staff, first->tick(), key);
+            }
+        }
+        if (auto* segment = first->first(SegmentType::ChordRest)) {
+            const auto annotations = segment->annotations();
+            for (auto* annotation : annotations) {
+                if (annotation->isTempoText()) {
+                    m_score->undoRemoveElement(annotation);
+                }
+            }
+            if (settings.bpm > 0) {
+                const char16_t* symbol = settings.tempoBeatUnit == 2 ? u"metNoteHalfUp" : settings.tempoBeatUnit == 8 ? u"metNote8thUp"
+                                         : settings.tempoBeatUnit == 16 ? u"metNote16thUp" : u"metNoteQuarterUp";
+                auto* tempo = Factory::createTempoText(segment);
+                tempo->setParent(segment);
+                tempo->setTrack(0);
+                tempo->setXmlText(String(u"<sym>") + symbol + u"</sym>"
+                                  + (settings.dottedTempo ? u"<sym>metAugmentationDot</sym>" : u"")
+                                  + String(u" = %1").arg(settings.bpm));
+                tempo->setTempo(settings.bpm / 60. * (4. / settings.tempoBeatUnit) * (settings.dottedTempo ? 1.5 : 1.));
+                tempo->setFollowText(true);
+                m_score->undoAddElement(tempo);
+            }
+        }
+        m_score->setUpTempoMapLater();
+    });
 }
 
 std::vector<ScoreInstrument> ScoreSession::scoreInstruments() const
@@ -137,7 +191,7 @@ std::vector<ScoreInstrument> ScoreSession::scoreInstruments() const
     std::vector<ScoreInstrument> result;
     if (m_score) {
         for (const auto* part : m_score->parts()) {
-            result.push_back({ part->partName(), part->show(), part->nstaves(), part->id().toUint64() });
+            result.push_back({ part->partName(), part->show(), part->nstaves(), part->id().toUint64(), part->soloist() });
         }
     }
     return result;
@@ -148,7 +202,7 @@ bool ScoreSession::canEditInstruments() const
     return m_score && m_score == m_masterScore.get() && !m_score->readOnly();
 }
 
-bool ScoreSession::addInstruments(std::span<const size_t> indices)
+bool ScoreSession::addInstruments(std::span<const size_t> indices, std::span<const size_t> soloists)
 {
     const auto instruments = resolveInstruments(indices);
     if (!canEditInstruments() || instruments.empty()) {
@@ -157,7 +211,7 @@ bool ScoreSession::addInstruments(std::span<const size_t> indices)
     endNoteInput();
     edit("Add instruments", [&] {
         EditSystemLocks::removeSystemLocksContainingMMRests(m_score);
-        appendParts(*m_score, instruments);
+        appendParts(*m_score, instruments, soloists);
         m_score->setLayoutAll();
     });
     return true;
@@ -172,6 +226,11 @@ bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
     const auto& parts = m_score->parts();
     Part* part = parts[index];
     switch (action) {
+    case InstrumentEdit::Soloist:
+        return edit("Set soloist", [&] {
+            m_score->undo(new SetSoloist(part, !part->soloist()));
+            m_score->setBracketsAndBarlines();
+        });
     case InstrumentEdit::ShowHide:
         edit(part->show() ? "Hide instrument" : "Show instrument", [&] {
             EditPart::setPartVisible(m_score, part, !part->show());
@@ -225,5 +284,292 @@ bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
         return true;
     }
     return false;
+}
+
+bool ScoreSession::canInsertInstrumentChange() const
+{
+    const auto* chord = canEditInstruments() ? m_score->selection().firstChordRest() : nullptr;
+    return chord && !chord->isGrace() && !chord->measure()->isMMRest() && !chord->tick().isZero()
+           && !chord->staff()->isTabStaff(chord->tick());
+}
+
+bool ScoreSession::replaceInstrument(size_t partIndex, size_t catalog, bool atSelection)
+{
+    const auto instruments = resolveInstruments(std::span<const size_t>(&catalog, 1));
+    if (!canEditInstruments() || instruments.empty() || (atSelection ? !canInsertInstrumentChange() : partIndex >= m_score->parts().size())) {
+        return false;
+    }
+    const auto* entry = instruments.front();
+    const Instrument replacement = Instrument::fromTemplate(entry);
+    if (atSelection) {
+        auto* chord = m_score->selection().firstChordRest();
+        auto* segment = chord->segment();
+        auto* part = chord->part();
+        const auto tick = chord->tick();
+        return edit("Change instrument here", [&] {
+            if (!EditPart::replaceInstrumentAtTick(m_score, part, tick, replacement)) {
+                auto* change = Factory::createInstrumentChange(segment);
+                change->setParent(segment);
+                change->setTrack(chord->track() - chord->voice());
+                m_score->undoAddElement(change);
+                change->setInit(true);
+                change->setupInstrument(&replacement);
+            }
+            m_score->setPlaylistDirty();
+        });
+    }
+    auto* part = m_score->parts()[partIndex];
+    const auto previous = part->instrument()->transpose();
+    return edit("Replace instrument", [&] {
+        for (auto* score : m_score->scoreList()) {
+            if (auto* linked = score->partById(part->id())) {
+                const auto* preset = entry->staffTypePreset;
+                EditPart::replacePartInstrument(score, linked, replacement, preset);
+                score->setLayoutAll();
+            }
+        }
+        Transpose::transpositionChanged(m_score, part, Part::MAIN_INSTRUMENT_TICK, previous);
+        StringList existingNames;
+        for (const auto* excerpt : m_masterScore->excerpts()) {
+            if (excerpt->initialPartId() != part->id()) {
+                existingNames.push_back(excerpt->name().toLower());
+            }
+        }
+        for (auto* excerpt : m_masterScore->excerpts()) {
+            if (excerpt->initialPartId() == part->id()) {
+                const auto name = formatUniqueExcerptName(part->partName(), existingNames);
+                excerpt->excerptScore()->undo(new ChangeExcerptTitle(excerpt, name));
+                existingNames.push_back(name.toLower());
+            }
+        }
+        m_masterScore->rebuildMidiMapping();
+        m_score->setPlaylistDirty();
+    });
+}
+
+String ScoreSession::instrumentName(size_t index, bool shortName) const
+{
+    if (!m_score || index >= m_score->parts().size()) {
+        return {};
+    }
+    const auto* part = m_score->parts()[index];
+    return shortName ? part->shortName() : part->longName();
+}
+
+bool ScoreSession::setInstrumentName(size_t index, bool shortName, const String& name)
+{
+    if (!canEditInstruments() || index >= m_score->parts().size()) {
+        return false;
+    }
+    const auto id = m_score->parts()[index]->id();
+    if (instrumentName(index, shortName) == name) {
+        return true;
+    }
+    return edit(shortName ? "Edit short instrument name" : "Edit long instrument name", [&] {
+        for (auto* score : m_score->scoreList()) {
+            if (auto* part = score->partById(id)) {
+                if (shortName) {
+                    EditPart::setInstrumentAbbreviature(score, part, Fraction(-1, 1), name.toXmlEscaped());
+                } else {
+                    EditPart::setInstrumentName(score, part, Fraction(-1, 1), name.toXmlEscaped());
+                }
+            }
+        }
+    });
+}
+
+std::vector<StaffSummary> ScoreSession::instrumentStaves(size_t index) const
+{
+    std::vector<StaffSummary> result;
+    if (m_score && index < m_score->parts().size()) {
+        for (const auto* staff : m_score->parts()[index]->staves()) {
+            const auto* type = staff->staffType(Fraction(0, 1));
+            StaffSummary summary { type->name(), staff->visible(), staff->barLineSpan(), staff->id().toUint64(),
+                                   static_cast<int>(type->type()), static_cast<int>(staff->bracketType(0)), {} };
+            for (size_t voice = 0; voice < summary.voices.size(); ++voice) {
+                summary.voices[voice] = staff->isVoiceVisible(voice);
+            }
+            result.push_back(std::move(summary));
+        }
+    }
+    return result;
+}
+
+std::vector<std::pair<int, String>> ScoreSession::instrumentStaffTypes(size_t index) const
+{
+    std::vector<std::pair<int, String>> result;
+    if (!m_score || index >= m_score->parts().size()) {
+        return result;
+    }
+    const auto count = m_score->parts()[index]->instrument()->stringData()->strings();
+    for (int index = 0; index < int(StaffTypes::STAFF_TYPES); ++index) {
+        const auto* type = StaffType::preset(static_cast<StaffTypes>(index));
+        if (type && (!type->isTabStaff() || (count > 0 && count == static_cast<size_t>(type->lines())))) {
+            result.emplace_back(index, type->name());
+        }
+    }
+    return result;
+}
+
+bool ScoreSession::editInstrumentStaff(size_t index, size_t staffIndex, StaffEdit action, int value)
+{
+    if (!canEditInstruments() || index >= m_score->parts().size()) {
+        return false;
+    }
+    auto* part = m_score->parts()[index];
+    if (staffIndex >= part->nstaves()) {
+        return false;
+    }
+    auto* staff = part->staff(staffIndex);
+    const auto id = staff->id();
+    switch (action) {
+    case StaffEdit::Append: case StaffEdit::AppendLinked: {
+        endNoteInput();
+        return edit(action == StaffEdit::Append ? "Add staff" : "Add linked staff", [&] {
+            const auto oldStaves = m_score->nstaves();
+            auto* added = action == StaffEdit::Append ? EditPart::appendStaff(m_score, part)
+                          : EditPart::appendLinkedStaff(m_score, staff, part);
+            if (!added) {
+                return;
+            }
+            for (auto* score : m_score->scoreList()) {
+                if (score == m_score) {
+                    continue;
+                }
+                if (auto* linked = score->partById(part->id())) {
+                    auto* copy = Factory::createStaff(linked);
+                    copy->setScore(score);
+                    copy->setId(added->id());
+                    copy->init(added);
+                    score->undoInsertStaff(copy, linked->nstaves(), false);
+                    score->undo(new Link(copy, added));
+                    Excerpt::cloneStaff2(added, copy, Fraction(0, 1), score->endTick());
+                    score->remapBracketsAndBarlines();
+                    score->setLayoutAll();
+                }
+            }
+            if (m_score->nstaves() != oldStaves) {
+                m_score->setLayoutAll();
+            }
+        });
+    }
+    case StaffEdit::Remove:
+        if (part->nstaves() <= 1) {
+            return false;
+        }
+        endNoteInput();
+        m_score->deselectAll();
+        return edit("Remove staff", [&] {
+            const auto scores = m_score->scoreList();
+            for (auto it = scores.rbegin(); it != scores.rend(); ++it) {
+                if (auto* linked = (*it)->staffById(id)) {
+                    EditPart::removeStaves(*it, { linked });
+                    (*it)->setLayoutAll();
+                }
+            }
+        });
+    case StaffEdit::ToggleVisible:
+        return edit("Toggle staff visibility", [&] { EditPart::setStaffVisible(m_score, staff, !staff->visible()); });
+    case StaffEdit::ToggleBarline:
+        if (staff->idx() + 1 >= m_score->nstaves()) {
+            return false;
+        }
+        return edit("Toggle connected barlines", [&] { staff->undoChangeProperty(Pid::STAFF_BARLINE_SPAN, !staff->barLineSpan()); });
+    case StaffEdit::SetType: {
+        const auto types = instrumentStaffTypes(index);
+        if (std::none_of(types.begin(), types.end(), [&](const auto& type) { return type.first == value; })) {
+            return false;
+        }
+        endNoteInput();
+        return edit("Change staff type", [&] {
+            EditPart::setStaffType(m_score, staff, static_cast<StaffTypes>(value));
+        });
+    }
+    case StaffEdit::SetBracket: {
+        const auto type = static_cast<BracketType>(value);
+        if (type < BracketType::NO_BRACKET || type > BracketType::LINE || (type != BracketType::NO_BRACKET && part->nstaves() < 2)) {
+            return false;
+        }
+        return edit("Change staff bracket", [&] {
+            auto* first = part->staff(0);
+            if (first->bracketType(0) != BracketType::NO_BRACKET) {
+                m_score->undo(new RemoveBracket(first, 0, first->bracketType(0), first->bracketSpan(0)));
+            }
+            if (type != BracketType::NO_BRACKET) {
+                m_score->undoAddBracket(first, 0, type, part->nstaves());
+            }
+        });
+    }
+    }
+    return false;
+}
+
+bool ScoreSession::selectInstrumentStaff(size_t index, size_t staffIndex)
+{
+    if (!m_score || index >= m_score->parts().size() || staffIndex >= m_score->parts()[index]->nstaves()) {
+        return false;
+    }
+    const auto* staff = m_score->parts()[index]->staff(staffIndex);
+    auto* element = m_score->searchNote(Fraction(0, 1), staff->idx() * VOICES);
+    if (!element) {
+        return false;
+    }
+    endNoteInput();
+    m_score->select(element, SelectType::SINGLE);
+    ++m_paintRevision;
+    return true;
+}
+
+std::optional<String> ScoreSession::instrumentTuning(size_t index) const
+{
+    if (!m_score || index >= m_score->parts().size()) {
+        return {};
+    }
+    const auto* strings = m_score->parts()[index]->instrument()->stringData();
+    if (!strings->strings()) {
+        return {};
+    }
+    String text;
+    for (const auto& string : strings->stringList()) {
+        if (!text.empty()) {
+            text += u",";
+        }
+        text += String::number(string.pitch);
+    }
+    return text;
+}
+
+bool ScoreSession::setInstrumentTuning(size_t index, const String& tuning)
+{
+    if (!canEditInstruments() || !instrumentTuning(index)) {
+        return false;
+    }
+    auto* part = m_score->parts()[index];
+    const auto* old = part->instrument()->stringData();
+    auto strings = old->stringList();
+    const auto pitches = tuning.split(u',');
+    if (pitches.size() != strings.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < pitches.size(); ++i) {
+        bool ok = false;
+        const int pitch = pitches[i].trimmed().toInt(&ok);
+        if (!ok || pitch < 0 || pitch > 127) {
+            return false;
+        }
+        strings[i].pitch = pitch;
+    }
+    if (strings == old->stringList()) {
+        return true;
+    }
+    const StringData replacement(old->frets(), strings);
+    return edit("Edit instrument string tuning", [&] {
+        for (auto* score : m_score->scoreList()) {
+            if (auto* linked = score->partById(part->id())) {
+                score->undo(new ChangeStringData(linked->instrument(), replacement));
+                score->setLayoutAll();
+            }
+        }
+    });
 }
 }

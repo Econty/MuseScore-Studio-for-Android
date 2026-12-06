@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -66,6 +67,7 @@ struct CatalogEntry {
     String group;
     String name;
     std::string identifier;
+    std::vector<String> filters;
 };
 
 
@@ -75,11 +77,23 @@ struct ScoreInstrument {
     bool visible;
     size_t staffCount;
     uint64_t id;
+    bool soloist = false;
 
     bool operator==(const ScoreInstrument&) const = default;
 };
 
-enum class InstrumentEdit { ShowHide, MoveUp, MoveDown, Remove };
+enum class InstrumentEdit { ShowHide, MoveUp, MoveDown, Remove, Soloist };
+enum class StaffEdit { Append, AppendLinked, Remove, ToggleVisible, ToggleBarline, SetType, SetBracket };
+
+struct StaffSummary {
+    String name;
+    bool visible;
+    bool barline;
+    uint64_t id;
+    int type;
+    int bracket;
+    std::array<bool, 4> voices;
+};
 enum class ScoreUtility {
     ResetBeams, ResetTextOverrides, RegroupRhythms, ResequenceRehearsalMarks, RemoveEmptyTail, FillSlashes, SlashRhythm, SpellPitches
 };
@@ -94,6 +108,8 @@ struct NewScoreSettings {
     int keyFifths = 0;
     int pickupBeats = 0;
     int bpm = 0;
+    int tempoBeatUnit = 4;
+    bool dottedTempo = false;
 };
 
 const std::vector<CatalogEntry>& scoreTemplates();
@@ -127,18 +143,28 @@ public:
     Ret openExample();
     void closeScore();
     Ret newScore(ScoreTemplate scoreTemplate);
-    Ret newScoreFromTemplate(size_t index, const ScoreMetadata& metadata = {});
+    Ret newScoreFromTemplate(size_t index, const ScoreMetadata& metadata = {}, const NewScoreSettings* settings = nullptr);
     Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings,
-                                const ScoreMetadata& metadata = {});
+                                const ScoreMetadata& metadata = {}, std::span<const size_t> soloists = {});
     ScoreMetadata metadata() const;
     bool setMetadata(const ScoreMetadata& info);
     std::vector<ScoreInstrument> scoreInstruments() const;
     TimelineData timelineData() const;
     std::optional<TimelineSelection> timelineSelection() const;
     bool selectTimelineRange(TimelineCell first, TimelineCell last);
-    bool addInstruments(std::span<const size_t> instruments);
+    bool addInstruments(std::span<const size_t> instruments, std::span<const size_t> soloists = {});
     bool editInstrument(size_t index, InstrumentEdit action);
     bool canEditInstruments() const;
+    bool canInsertInstrumentChange() const;
+    bool replaceInstrument(size_t part, size_t catalog, bool atSelection);
+    String instrumentName(size_t part, bool shortName) const;
+    bool setInstrumentName(size_t part, bool shortName, const String& name);
+    std::vector<StaffSummary> instrumentStaves(size_t part) const;
+    std::vector<std::pair<int, String>> instrumentStaffTypes(size_t part) const;
+    bool editInstrumentStaff(size_t part, size_t staff, StaffEdit action, int value = 0);
+    bool selectInstrumentStaff(size_t part, size_t staff);
+    std::optional<String> instrumentTuning(size_t part) const;
+    bool setInstrumentTuning(size_t part, const String& tuning);
     std::vector<String> partNames() const;
     std::vector<ScoreInstrument> availableParts() const;
     std::optional<size_t> activePart() const;
@@ -148,6 +174,17 @@ public:
     bool createParts(std::optional<uint64_t> instrumentId = {});
     bool removePart(size_t index);
     bool canChangeParts() const;
+    std::vector<ScoreInstrument> masterInstruments() const;
+    std::vector<uint64_t> partInstrumentIds(size_t index) const;
+    bool createCustomPart(const String& name, std::span<const uint64_t> instruments = {});
+    bool renamePart(size_t index, const String& name);
+    bool copyPart(size_t index, const String& name);
+    bool resetPart(size_t index);
+    bool changePartInstrument(size_t index, uint64_t instrument, bool included);
+    std::vector<StaffSummary> partStaves(size_t index) const;
+    bool setPartStaffVisible(size_t index, uint64_t staffId, std::optional<size_t> voice = {});
+    bool openPartTab(size_t index);
+    void openAllParts();
     size_t pageCount() const;
     SizeF pageSize(size_t index) const;
     SizeF paperSize() const;
@@ -302,6 +339,8 @@ public:
 private:
     Ret open(const std::string& path);
     Ret openTemplate(const std::string& path);
+    static bool validNewScoreSettings(const NewScoreSettings& settings);
+    void applyNewScoreSettings(const NewScoreSettings& settings);
     void applyNewScoreMetadata(const ScoreMetadata& info);
     void applyMetadata(const ScoreMetadata& info, bool newScore);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);

@@ -124,7 +124,7 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
         std::istringstream columns(row);
         std::string group, name, path;
         if (std::getline(columns, group, '\t') && std::getline(columns, name, '\t') && std::getline(columns, path)) {
-            engine.templates.push_back({ String::fromStdString(group), String::fromStdString(name), ":/" + path });
+            engine.templates.push_back({ String::fromStdString(group), String::fromStdString(name), ":/" + path, {} });
         }
     }
 
@@ -236,13 +236,20 @@ Ret ScoreSession::newScore(ScoreTemplate scoreTemplate)
                         : ":/templates/01-General/01-Treble_Clef/01-Treble_Clef.mscz");
 }
 
-Ret ScoreSession::newScoreFromTemplate(size_t index, const ScoreMetadata& metadata)
+Ret ScoreSession::newScoreFromTemplate(size_t index, const ScoreMetadata& metadata, const NewScoreSettings* settings)
 {
     if (index >= scoreTemplates().size()) {
         return make_ret(Ret::Code::UnknownError, "Choose a score template");
     }
+    if (settings && !validNewScoreSettings(*settings)) {
+        return make_ret(Ret::Code::UnknownError, "Choose valid template settings");
+    }
     const Ret opened = openTemplate(scoreTemplates()[index].identifier);
     if (opened) {
+        if (settings) {
+            applyNewScoreSettings(*settings);
+            markSaved();
+        }
         applyNewScoreMetadata(metadata);
     }
     return opened;

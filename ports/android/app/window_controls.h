@@ -11,10 +11,13 @@ inline constexpr int defaultInterfaceScale = 90;
 inline constexpr int minInterfaceScale = 80;
 inline constexpr int maxInterfaceScale = 120;
 inline constexpr int interfaceScaleStep = 5;
+inline constexpr int defaultSplashSeconds = 5;
+inline constexpr int maxSplashSeconds = 15;
 
 struct InterfacePreferences {
     int scale = defaultInterfaceScale;
     bool windowGestures = true;
+    int splashSeconds = defaultSplashSeconds;
 
     bool operator==(const InterfacePreferences&) const = default;
 };
@@ -25,7 +28,7 @@ int interfaceScaleAt(const RectF& track, double x);
 
 bool isUpwardTabSwipe(const PointF& delta, double threshold = 43.);
 
-enum class PreferencesTab { Appearance, Windows };
+enum class PreferencesTab { Appearance, Windows, Startup, Count };
 struct WindowOverviewControls {
     RectF scrollArea;
     RectF panelScrollArea;
