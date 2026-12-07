@@ -333,7 +333,7 @@ public:
     std::optional<String> selectedRehearsalMark() const;
     std::optional<String> repeatField(RepeatField field) const;
     bool setRepeatField(RepeatField field, const String& value);
-    ByteArray saveUnrolledScore() const;
+    ByteArray saveUnrolledScore(bool createThumbnail = false) const;
     void flipSelection();
     void deleteSelection();
     void appendMeasure();
@@ -380,8 +380,8 @@ public:
     String selectedItemName() const;
     String selectedNoteDescription() const;
     String selectedBraille() const;
-    ByteArray saveScore() const;
-    ByteArray exportPart() const;
+    ByteArray saveScore(bool createThumbnail = false) const;
+    ByteArray exportPart(bool createThumbnail = false) const;
     ByteArray exportMusicXml(bool compressed = false) const;
     ByteArray exportMei() const;
     ByteArray exportLyrics() const;

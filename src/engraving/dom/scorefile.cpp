@@ -24,6 +24,7 @@
 
 #include "io/file.h"
 #include "io/fileinfo.h"
+#include "global/defer.h"
 
 #include "draw/painter.h"
 
@@ -75,32 +76,43 @@ std::shared_ptr<Pixmap> Score::createThumbnail()
 {
     TRACEFUNC;
 
-    LayoutMode mode = layoutMode();
+    const LayoutMode mode = layoutMode();
+    DEFER {
+        if (layoutMode() != mode) {
+            setLayoutMode(mode);
+            doLayout();
+        }
+    };
     switchToPageMode();
 
-    Page* page = pages().at(0);
-    RectF fr = page->pageBoundingRect();
-    double mag = 512.0 / std::max(fr.width(), fr.height());
-    int w = int(fr.width() * mag);
-    int h = int(fr.height() * mag);
+    if (pages().empty()) {
+        return {};
+    }
+    const RectF fr = pages().front()->pageBoundingRect();
+    const double longestEdge = std::max(fr.width(), fr.height());
+    if (!fr.isValid() || !std::isfinite(longestEdge)) {
+        return {};
+    }
+    const double mag = 512.0 / longestEdge;
+    const int w = std::max(1, int(std::lround(fr.width() * mag)));
+    const int h = std::max(1, int(std::lround(fr.height() * mag)));
 
     int dpm = lrint(DPMM * 1000.0);
 
     auto pixmap = imageProvider()->createPixmap(w, h, dpm, configuration()->thumbnailBackgroundColor());
-
+    if (!pixmap || pixmap->isNull()) {
+        return {};
+    }
     auto painterProvider = imageProvider()->painterForImage(pixmap);
+    if (!painterProvider) {
+        return {};
+    }
     Painter p(painterProvider, "thumbnail");
 
     p.setAntialiasing(true);
     p.scale(mag, mag);
     print(&p, 0);
-    p.endDraw();
-
-    if (layoutMode() != mode) {
-        setLayoutMode(mode);
-        doLayout();
-    }
-    return pixmap;
+    return p.endDraw() ? pixmap : nullptr;
 }
 
 //---------------------------------------------------------

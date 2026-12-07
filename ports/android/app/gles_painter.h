@@ -12,9 +12,7 @@
 #include "interface_preferences.h"
 
 namespace muse::android {
-void registerImageProvider();
-
-class GlesPainter final : public draw::IPaintProvider
+class GlesPainter : public draw::IPaintProvider
 {
 public:
     explicit GlesPainter(bool loadFonts = true);
@@ -67,6 +65,9 @@ public:
     void setClipRect(const RectF& rect) override;
     void setMask(const RectF& background, const std::vector<RectF>& rectangles) override;
     void setClipping(bool enabled) override;
+
+protected:
+    void releaseGlResources();
 
 private:
     InterfaceTheme m_theme = InterfaceTheme::Light;

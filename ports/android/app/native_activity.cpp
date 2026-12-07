@@ -47,6 +47,7 @@
 #include "midi_input.h"
 #include "catalog_picker.h"
 
+#include "gles_image_provider.h"
 #include "gles_painter.h"
 #include "home_screen.h"
 #include "openal_playback.h"
@@ -707,11 +708,11 @@ public:
             }
             break;
         case FileRequest::SaveUnrolled:
-            m_notice = saveDocument(m_activity, destination, m_score.saveUnrolledScore(), scoreMime)
+            m_notice = saveDocument(m_activity, destination, m_score.saveUnrolledScore(true), scoreMime)
                        ? u"Saved an unrolled copy" : u"Could not save the unrolled score";
             break;
         case FileRequest::Part:
-            m_notice = saveDocument(m_activity, destination, m_score.exportPart(), scoreMime)
+            m_notice = saveDocument(m_activity, destination, m_score.exportPart(true), scoreMime)
                        ? u"Part exported" : u"Could not export the part";
             break;
         case FileRequest::ExportFile:
@@ -3678,7 +3679,7 @@ private:
 
     bool saveScoreTo(const DocumentDestination& destination, bool copy)
     {
-        const ByteArray archive = m_score.saveScore();
+        const ByteArray archive = m_score.saveScore(true);
         const bool saved = saveDocument(m_activity, destination, archive, scoreMime);
         if (saved) {
             const auto id = m_recentScores.remember(archive, m_score.title(), RecentScores::importedId(destination.uri));
@@ -3696,7 +3697,7 @@ private:
         if (!m_score.pageCount()) {
             return false;
         }
-        const auto archive = m_score.saveScore();
+        const auto archive = m_score.saveScore(true);
         const auto id = m_scoreLibrary.remember(archive, m_score.title(), m_libraryId);
         if (id.empty()) {
             m_notice = u"Could not save to Library. Check available storage.";

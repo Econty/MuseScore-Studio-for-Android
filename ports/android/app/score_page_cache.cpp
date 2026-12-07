@@ -7,6 +7,7 @@
 #include "draw/painter.h"
 
 #include "gles_painter.h"
+#include "gles_raster.h"
 #include "page_export.h"
 #include "score_session.h"
 
@@ -125,26 +126,13 @@ RasterPage ScorePageCache::capturePrintedPage(const std::shared_ptr<GlesPainter>
             const RectF visible(x / scale, y / scale, tileWidth / scale, tileHeight / scale);
             score.paintPrintedPage(painter, page, visible);
             painter.endDraw();
-            glReadPixels(0, 0, tileWidth, tileHeight, GL_RGBA, GL_UNSIGNED_BYTE, tile.data());
-            if (glGetError() != GL_NO_ERROR) {
+            if (!readFramebufferTile(raster, Rect(x, y, tileWidth, tileHeight), tile)) {
                 return {};
-            }
-            for (int row = 0; row < tileHeight; ++row) {
-                auto* destination = raster.rgba.data() + (static_cast<size_t>(y + row) * width + x) * 4;
-                const auto* source = tile.data() + static_cast<size_t>(tileHeight - row - 1) * tileWidth * 4;
-                std::copy_n(source, static_cast<size_t>(tileWidth) * 4, destination);
             }
         }
     }
     if (transparent) {
-        for (size_t i = 0; i < raster.rgba.size(); i += 4) {
-            const unsigned alpha = raster.rgba[i + 3];
-            if (alpha > 0 && alpha < 255) {
-                for (size_t channel = 0; channel < 3; ++channel) {
-                    raster.rgba[i + channel] = std::min(255u, (raster.rgba[i + channel] * 255u + alpha / 2) / alpha);
-                }
-            }
-        }
+        unpremultiplyRaster(raster);
     }
     return raster;
 }

@@ -143,14 +143,14 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
 
     // Write thumbnail
     {
-        if (createThumbnail && !score->pages().empty()) {
-            auto pixmap = score->createThumbnail();
-
+        if (const auto pixmap = createThumbnail && !score->pages().empty() ? score->createThumbnail() : nullptr) {
             ByteArray ba;
             Buffer b(&ba);
             b.open(IODevice::WriteOnly);
             imageProvider()->saveAsPng(pixmap, &b);
-            mscWriter.writeThumbnailFile(ba);
+            if (!ba.empty()) {
+                mscWriter.writeThumbnailFile(ba);
+            }
         }
     }
 
@@ -209,14 +209,14 @@ bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter, bool createThu
 
     // Write thumbnail
     {
-        if (createThumbnail && !partScore->pages().empty()) {
-            auto pixmap = partScore->createThumbnail();
-
+        if (const auto pixmap = createThumbnail && !partScore->pages().empty() ? partScore->createThumbnail() : nullptr) {
             ByteArray ba;
             Buffer b(&ba);
             b.open(IODevice::WriteOnly);
             imageProvider()->saveAsPng(pixmap, &b);
-            mscWriter.writeThumbnailFile(ba);
+            if (!ba.empty()) {
+                mscWriter.writeThumbnailFile(ba);
+            }
         }
     }
 

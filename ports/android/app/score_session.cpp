@@ -571,7 +571,7 @@ void ScoreSession::undoRedo(bool undo)
     }
 }
 
-ByteArray ScoreSession::saveUnrolledScore() const
+ByteArray ScoreSession::saveUnrolledScore(bool createThumbnail) const
 {
     if (!m_masterScore || !m_masterScore->firstMeasure()) {
         return {};
@@ -588,14 +588,14 @@ ByteArray ScoreSession::saveUnrolledScore() const
     params.device = &output;
     params.mainFileName = u"score.mscx";
     MscWriter writer(params);
-    if (!writer.open() || !MscSaver(nullptr).writeMscz(expanded.get(), writer, false)) {
+    if (!writer.open() || !MscSaver(nullptr).writeMscz(expanded.get(), writer, createThumbnail)) {
         return {};
     }
     writer.close();
     return writer.hasError() ? ByteArray() : bytes;
 }
 
-ByteArray ScoreSession::saveScore() const
+ByteArray ScoreSession::saveScore(bool createThumbnail) const
 {
     if (!m_score) {
         return {};
@@ -609,7 +609,7 @@ ByteArray ScoreSession::saveScore() const
     params.device = &output;
     params.mainFileName = u"score.mscx";
     MscWriter writer(params);
-    if (!writer.open() || !MscSaver(nullptr).writeMscz(m_masterScore.get(), writer, false)) {
+    if (!writer.open() || !MscSaver(nullptr).writeMscz(m_masterScore.get(), writer, createThumbnail)) {
         return {};
     }
     if (!m_savedArchive.empty()) {
@@ -694,7 +694,7 @@ ByteArray ScoreSession::exportMei() const
     return exporter.write(data) ? ByteArray(reinterpret_cast<const uint8_t*>(data.data()), data.size()) : ByteArray();
 }
 
-ByteArray ScoreSession::exportPart() const
+ByteArray ScoreSession::exportPart(bool createThumbnail) const
 {
     if (!activePart()) {
         return {};
@@ -705,7 +705,7 @@ ByteArray ScoreSession::exportPart() const
     params.device = &output;
     params.mainFileName = u"score.mscx";
     MscWriter writer(params);
-    if (!writer.open() || !MscSaver(nullptr).exportPart(m_score, writer, false)) {
+    if (!writer.open() || !MscSaver(nullptr).exportPart(m_score, writer, createThumbnail)) {
         return {};
     }
     writer.close();

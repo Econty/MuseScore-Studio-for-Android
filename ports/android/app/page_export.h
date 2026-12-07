@@ -25,6 +25,7 @@ struct PdfPage {
 };
 
 ByteArray encodePng(const RasterPage& image, unsigned dpi);
+ByteArray encodePngAtResolution(const RasterPage& image, unsigned dotsPerMeter);
 ByteArray renderSvgPage(const ScoreSession& score, size_t page, bool transparent);
 PdfPage renderPdfPage(const ScoreSession& score, size_t page);
 

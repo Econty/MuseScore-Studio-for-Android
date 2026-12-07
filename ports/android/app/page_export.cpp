@@ -65,6 +65,11 @@ std::ostringstream pdfText()
 
 ByteArray encodePng(const RasterPage& image, unsigned dpi)
 {
+    return encodePngAtResolution(image, static_cast<unsigned>(std::lround(dpi / 0.0254)));
+}
+
+ByteArray encodePngAtResolution(const RasterPage& image, unsigned dotsPerMeter)
+{
     if (!validRaster(image)) {
         return {};
     }
@@ -114,12 +119,13 @@ ByteArray encodePng(const RasterPage& image, unsigned dpi)
     constexpr uint8_t rgba[] { 8, 6, 0, 0, 0 };
     header.push_back(rgba, sizeof(rgba));
     pngChunk(png, "IHDR", header);
-    ByteArray resolution;
-    const auto pixelsPerMetre = static_cast<uint32_t>(std::lround(dpi / 0.0254));
-    appendUint32(resolution, pixelsPerMetre);
-    appendUint32(resolution, pixelsPerMetre);
-    resolution.push_back(1);
-    pngChunk(png, "pHYs", resolution);
+    if (dotsPerMeter) {
+        ByteArray resolution;
+        appendUint32(resolution, dotsPerMeter);
+        appendUint32(resolution, dotsPerMeter);
+        resolution.push_back(1);
+        pngChunk(png, "pHYs", resolution);
+    }
     pngChunk(png, "IDAT", compressed);
     pngChunk(png, "IEND", {});
     return png;

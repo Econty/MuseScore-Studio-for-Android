@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "gles_painter.h"
+#include "gles_image_provider.h"
 
 #include <algorithm>
 #include <array>
@@ -7,11 +8,8 @@
 #include <cstddef>
 #include <numbers>
 
-#include <android/bitmap.h>
-#include <android/imagedecoder.h>
 #include <android/log.h>
 
-#include "draw/iimageprovider.h"
 #include "global/modularity/ioc.h"
 
 namespace muse::android {
@@ -19,36 +17,6 @@ using namespace draw;
 namespace {
 constexpr GLuint clipBit = 0x80;
 constexpr GLuint fillBits = 0x7f;
-
-using ImageDecoder = std::unique_ptr<AImageDecoder, decltype(&AImageDecoder_delete)>;
-
-ImageDecoder openImage(const ByteArray& data)
-{
-    AImageDecoder* decoder = nullptr;
-    if (!data.empty() && AImageDecoder_createFromBuffer(data.constData(), data.size(), &decoder) != ANDROID_IMAGE_DECODER_SUCCESS) {
-        return ImageDecoder(nullptr, AImageDecoder_delete);
-    }
-    return ImageDecoder(decoder, AImageDecoder_delete);
-}
-
-class ImageProvider final : public IImageProvider
-{
-public:
-    std::shared_ptr<Pixmap> createPixmap(const ByteArray& data) const override
-    {
-        const auto decoder = openImage(data);
-        if (!decoder) {
-            return std::make_shared<Pixmap>();
-        }
-        const auto* header = AImageDecoder_getHeaderInfo(decoder.get());
-        return std::make_shared<Pixmap>(data, Size(AImageDecoderHeaderInfo_getWidth(header), AImageDecoderHeaderInfo_getHeight(header)));
-    }
-
-    std::shared_ptr<Pixmap> createPixmap(int, int, int, const Color&) const override { return std::make_shared<Pixmap>(); }
-    Pixmap scaled(const Pixmap& image, const Size& size) const override { return Pixmap(image.data(), size); }
-    IPaintProviderPtr painterForImage(std::shared_ptr<Pixmap>) override { return {}; }
-    void saveAsPng(std::shared_ptr<Pixmap>, io::IODevice*) override {}
-};
 
 GLuint compileShader(GLenum type, const char* text)
 {
@@ -135,15 +103,6 @@ GLuint makeProgram()
 }
 }
 
-void registerImageProvider()
-{
-    static const bool registered = [] {
-        modularity::globalIoc()->registerExport<IImageProvider>("android", new ImageProvider());
-        return true;
-    }();
-    (void)registered;
-}
-
 GlesPainter::GlesPainter(bool withFonts)
     : m_program(makeProgram())
 {
@@ -167,14 +126,28 @@ void GlesPainter::loadFonts()
 
 GlesPainter::~GlesPainter()
 {
+    releaseGlResources();
+}
+
+void GlesPainter::releaseGlResources()
+{
     for (const auto& [key, entry] : m_textures) {
         glDeleteTextures(1, &entry.id);
     }
     for (const AtlasPage& atlas : m_atlases) {
         glDeleteTextures(1, &atlas.id);
     }
-    glDeleteBuffers(1, &m_vertexBuffer);
-    glDeleteProgram(m_program);
+    m_textures.clear();
+    m_glyphTextures.clear();
+    m_atlases.clear();
+    if (m_vertexBuffer) {
+        glDeleteBuffers(1, &m_vertexBuffer);
+        m_vertexBuffer = 0;
+    }
+    if (m_program) {
+        glDeleteProgram(m_program);
+        m_program = 0;
+    }
 }
 
 void GlesPainter::startFrame(int width, int height, const Color& background)
@@ -686,26 +659,12 @@ GLuint GlesPainter::pixmapTexture(const Pixmap& pixmap)
     if (cached != m_textures.end()) {
         return cached->second.id;
     }
-    const auto decoder = openImage(bytes);
-    if (!decoder) {
-        return 0;
-    }
-    auto* raw = decoder.get();
-    const auto* header = AImageDecoder_getHeaderInfo(raw);
-    const int width = AImageDecoderHeaderInfo_getWidth(header);
-    const int height = AImageDecoderHeaderInfo_getHeight(header);
     const int limit = std::min(m_textureLimit, 4096);
-    if (width <= 0 || height <= 0 || width > limit || height > limit) {
+    const auto raster = decodeRasterImage(bytes, limit);
+    if (raster.rgba.empty()) {
         return 0;
     }
-    AImageDecoder_setAndroidBitmapFormat(raw, ANDROID_BITMAP_FORMAT_RGBA_8888);
-    AImageDecoder_setUnpremultipliedRequired(raw, true);
-    const size_t stride = AImageDecoder_getMinimumStride(raw);
-    std::vector<uint8_t> pixels(stride * height);
-    if (AImageDecoder_decodeImage(raw, pixels.data(), stride, pixels.size()) != ANDROID_IMAGE_DECODER_SUCCESS) {
-        return 0;
-    }
-    return texture(bytes, pixels.data(), width, height, GL_RGBA);
+    return texture(bytes, raster.rgba.data(), raster.size.width(), raster.size.height(), GL_RGBA);
 }
 
 void GlesPainter::drawPixmap(const PointF& point, const Pixmap& pixmap)

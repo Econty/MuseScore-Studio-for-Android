@@ -40,21 +40,25 @@ public:
     Pixmap() = default;
     Pixmap(Size size)
         : m_size(size) {}
-    Pixmap(const ByteArray& data, Size size)
-        : m_size(size) { setData(data); }
+    Pixmap(const ByteArray& data, Size size, unsigned dotsPerMeter = 0)
+        : m_size(size), m_dotsPerMeter(dotsPerMeter) { setData(data); }
     Pixmap(int w, int h)
         : m_size(Size(w, h)) {}
 
     int width() const { return m_size.width(); }
     int height() const { return m_size.height(); }
     Size size() const { return m_size; }
+    unsigned dotsPerMeter() const { return m_dotsPerMeter; }
     ByteArray data() const { return m_data; }
 
     bool isNull() const { return m_data.empty(); }
 
     unsigned int key() const { return m_key; }
 
-    bool operator==(const Pixmap& o) const { return m_size == o.m_size && m_key == o.m_key && m_data == o.m_data; }
+    bool operator==(const Pixmap& o) const
+    {
+        return m_size == o.m_size && m_dotsPerMeter == o.m_dotsPerMeter && m_key == o.m_key && m_data == o.m_data;
+    }
     bool operator!=(const Pixmap& o) const { return !this->operator==(o); }
 
 #ifndef NO_QT_SUPPORT
@@ -124,6 +128,7 @@ private:
     }
 
     Size m_size;
+    unsigned m_dotsPerMeter = 0;
     ByteArray m_data; //! usually png
     unsigned int m_key = 0;
 };
