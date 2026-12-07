@@ -90,12 +90,17 @@ void FretDataChange::redo(EditData*)
 {
     m_undoData = FretUndoData(m_diagram);
 
-    m_diagram->updateDiagram(m_harmonyName);
+    if (m_diagramInfo) {
+        m_diagram->updateDiagram(*m_diagramInfo);
+    } else {
+        m_diagram->updateDiagram(m_harmonyName);
+    }
 }
 
 void FretDataChange::undo(EditData*)
 {
     m_undoData.updateDiagram();
+    m_diagram->triggerLayout();
 }
 
 //---------------------------------------------------------

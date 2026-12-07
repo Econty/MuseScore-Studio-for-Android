@@ -24,6 +24,8 @@
 
 #include "undo.h"
 
+#include <optional>
+
 #include "../dom/fret.h"
 
 namespace mu::engraving {
@@ -58,6 +60,7 @@ class FretDataChange : public UndoCommand
     FretDiagram* m_diagram = nullptr;
     FretUndoData m_undoData;
     String m_harmonyName;
+    std::optional<DiagramInfo> m_diagramInfo;
 
     void redo(EditData*) override;
     void undo(EditData*) override;
@@ -65,6 +68,9 @@ class FretDataChange : public UndoCommand
 public:
     FretDataChange(FretDiagram* d, const String& harmonyName)
         : m_diagram(d), m_harmonyName(harmonyName) {}
+
+    FretDataChange(FretDiagram* d, const DiagramInfo& diagram)
+        : m_diagram(d), m_diagramInfo(diagram) {}
 
     UNDO_TYPE(CommandType::FretDataChange)
 

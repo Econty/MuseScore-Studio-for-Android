@@ -239,12 +239,14 @@ Segment* FretDiagram::segment() const
 void FretDiagram::updateDiagram(const String& harmonyName)
 {
     std::vector<DiagramInfo> availableDiagrams = patternsFromHarmony(harmonyName);
-    if (availableDiagrams.empty()) {
-        return;
+    if (!availableDiagrams.empty()) {
+        updateDiagram(resolveDiagram(availableDiagrams));
     }
+}
 
-    String diagramXml = resolveDiagram(availableDiagrams).diagramXml;
-
+void FretDiagram::updateDiagram(const DiagramInfo& diagram)
+{
+    const String& diagramXml = diagram.diagramXml;
     if (diagramXml.empty()) {
         return;
     }

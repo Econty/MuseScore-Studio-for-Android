@@ -4627,7 +4627,7 @@ void Score::cmdRealizeChordSymbols(bool literal, Voicing voicing, HDuration dura
             continue;
         }
         Harmony* h = toHarmony(e);
-        if (!h->isRealizable()) {
+        if (h->isInFretBox() || !h->isRealizable()) {
             continue;
         }
         const RealizedHarmony& r = h->getRealizedHarmony();

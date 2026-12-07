@@ -30,6 +30,7 @@
 #include "draw/painter.h"
 #include "draw/types/pixmap.h"
 #include "engraving/dom/drumset.h"
+#include "engraving/dom/fret.h"
 #include "engraving/dom/score.h"
 
 #include "editor_controls.h"
@@ -1552,6 +1553,8 @@ private:
             .canEditText = !m_home && m_score.canAddScoreText(ScoreTextKind::Edit),
             .canAddFret = !m_home && m_menu == Menu::Add && m_score.canAddFretDiagram(),
             .canEditFret = !m_home && m_menu == Menu::Format && m_score.fretDiagramState().has_value(),
+            .canEditFretLegend = !m_home && m_menu == Menu::Format && !m_score.fretLegendOrder().empty(),
+            .canRealizeHarmony = !m_home && m_menu == Menu::Tools && m_score.canRealizeHarmony(),
             .concertPitch = m_score.concertPitch(),
         });
         for (auto& choice : choices) {
@@ -4092,8 +4095,30 @@ private:
         }
         const auto dotRadius = std::max(2., std::min({ 5., dx * 0.28, dy * 0.35 }));
         painter.setBrush(Brush(foreground));
-        for (const auto& [string, fret] : state->dots) {
-            painter.drawEllipse(PointF(stringX(string), fretY(fret)), dotRadius, dotRadius);
+        for (const auto& [string, fret, type] : state->dots) {
+            const PointF center(stringX(string), fretY(fret));
+            const RectF mark(center.x() - dotRadius, center.y() - dotRadius, 2. * dotRadius, 2. * dotRadius);
+            switch (type) {
+            case FretDotType::NORMAL:
+                painter.drawEllipse(mark);
+                break;
+            case FretDotType::CROSS:
+                painter.drawLine(mark.topLeft(), mark.bottomRight());
+                painter.drawLine(mark.bottomLeft(), mark.topRight());
+                break;
+            case FretDotType::SQUARE:
+                painter.fillRect(mark, foreground);
+                break;
+            case FretDotType::TRIANGLE: {
+                PainterPath triangle;
+                triangle.moveTo(center.x(), mark.top());
+                triangle.lineTo(mark.bottomRight());
+                triangle.lineTo(mark.bottomLeft());
+                triangle.closeSubpath();
+                painter.drawPath(triangle);
+                break;
+            }
+            }
         }
         for (const auto& [first, last, fret] : state->barres) {
             painter.fillRect(RectF(stringX(first) - dotRadius, fretY(fret) - dotRadius,
@@ -4102,19 +4127,24 @@ private:
         label(painter, RectF(left, gridY + 1., 24., dy), String::number(state->offset + 1), 12, foreground, AlignCenter);
 
         const double toolsX = panel.right() - toolsWidth - 8.;
-        const double row = std::min(26., (bottom - top) / 6.);
+        const double row = std::min(26., (bottom - top) / 8.);
         const auto stepper = [&](double y, const String& title, FretEdit operation, bool down, bool up) {
             label(painter, RectF(toolsX, y, toolsWidth - 50., row), title, 11, foreground);
             button(painter, RectF(toolsX + toolsWidth - 49., y, 23., row - 1.), u"−", Action::FretAdjust, false, -int(operation), down);
             button(painter, RectF(toolsX + toolsWidth - 24., y, 23., row - 1.), u"+", Action::FretAdjust, false, int(operation), up);
         };
         button(painter, RectF(toolsX, top, toolsWidth, row - 1.), state->chord.empty() ? String(u"Chord label…") : state->chord,
-               Action::FretLabel);
+               Action::FretLabel, false, 0, m_score.canAddScoreText(ScoreTextKind::Chord));
         stepper(top + row, String(u"First fret %1").arg(state->offset + 1), FretEdit::Offset, state->offset > 0, state->offset < 24);
         stepper(top + 2. * row, String(u"Strings %1").arg(state->strings), FretEdit::Strings, state->strings > 3, state->strings < 12);
         stepper(top + 3. * row, String(u"Frets %1").arg(state->frets), FretEdit::Frets, state->frets > 3, state->frets < 8);
         button(painter, RectF(toolsX, top + 4. * row, toolsWidth, row - 1.), u"Barre", Action::FretBarre, m_fretBarreMode);
-        button(painter, RectF(toolsX, top + 5. * row, toolsWidth, row - 1.), u"Clear", Action::FretClear);
+        constexpr const char16_t* dotNames[] { u"Circle", u"Cross", u"Square", u"Triangle" };
+        button(painter, RectF(toolsX, top + 5. * row, toolsWidth, row - 1.), dotNames[static_cast<size_t>(m_fretDotType)], Action::FretDotType);
+        const String shape = state->shapeIndex ? String(u"Shape %1 of %2").arg(*state->shapeIndex + 1, state->shapeCount) : String(u"Choose chord shape");
+        button(painter, RectF(toolsX, top + 6. * row, toolsWidth, row - 1.), shape, Action::FretShape, false, 0,
+               state->shapeCount && (!state->shapeIndex || state->shapeCount > 1));
+        button(painter, RectF(toolsX, top + 7. * row, toolsWidth, row - 1.), u"Clear", Action::FretClear);
         button(painter, RectF(panel.right() - 69., bottom, 61., 26.), u"Done", close, true);
     }
 
@@ -4494,6 +4524,8 @@ private:
                 || (kind == LayoutDialogKind::Strings && !m_score.stringTuningSettings())
                 || (kind == LayoutDialogKind::Drums && !m_score.drumset())
                 || (kind == LayoutDialogKind::Capo && !m_score.capoSettings())
+                || (kind == LayoutDialogKind::Harmony && !m_score.canRealizeHarmony())
+                || (kind == LayoutDialogKind::FretLegend && m_score.fretLegendOrder().empty())
                 || (kind == LayoutDialogKind::Elements && !m_score.hasSelection())) {
                 break;
             }
@@ -5450,9 +5482,17 @@ private:
         case Action::FretOpen:
             m_fretEditor = m_score.fretDiagramState().has_value();
             m_fretBarreMode = false;
+            m_fretDotType = FretDotType::NORMAL;
             break;
         case Action::FretClose: m_fretEditor = false; break;
-        case Action::FretDot: m_score.editFretDiagram(m_fretBarreMode ? FretEdit::Barre : FretEdit::Dot, argument / 10, argument % 10); break;
+        case Action::FretDot:
+            m_score.editFretDiagram(m_fretBarreMode ? FretEdit::Barre : FretEdit::Dot, argument / 10, argument % 10, m_fretDotType);
+            break;
+        case Action::FretDotType:
+            m_fretDotType = static_cast<FretDotType>((static_cast<int>(m_fretDotType) + 1) % 4);
+            m_fretBarreMode = false;
+            break;
+        case Action::FretShape: m_score.cycleFretShape(); break;
         case Action::FretMarker: m_score.editFretDiagram(FretEdit::Marker, argument); break;
         case Action::FretBarre: m_fretBarreMode = !m_fretBarreMode; break;
         case Action::FretAdjust: m_score.editFretDiagram(static_cast<FretEdit>(std::abs(argument)), argument < 0 ? -1 : 1); break;
@@ -6583,6 +6623,7 @@ private:
     bool m_inlineDrag = false;
     bool m_fretEditor = false;
     bool m_fretBarreMode = false;
+    FretDotType m_fretDotType = FretDotType::NORMAL;
     std::optional<ScoreMetadata> m_projectMetadata;
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;

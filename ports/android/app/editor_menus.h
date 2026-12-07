@@ -86,6 +86,8 @@ struct EditorMenuState {
     bool canEditText = false;
     bool canAddFret = false;
     bool canEditFret = false;
+    bool canEditFretLegend = false;
+    bool canRealizeHarmony = false;
     bool concertPitch = false;
 };
 
@@ -205,6 +207,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Style…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Style) },
             { u"Edit Fretboard Diagram…", Action::FretOpen, state.canEditFret },
+            { u"Fretboard Diagram Legend…", Action::LayoutDialog, state.canEditFretLegend, u"", false, int(LayoutDialogKind::FretLegend) },
             { u"Text Styles…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::TextStyles) },
             { u"Page Settings…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Page) },
             { u"System Layout…", Action::LayoutDialog, state.canLockSystems, u"", false, int(LayoutDialogKind::Systems) },
@@ -249,7 +252,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Enharmonic Spelling", Action::ScoreUtility, note, u"", false, int(ScoreUtility::Enharmonic) },
             { u"Explode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Explode) },
             { u"Implode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Implode) },
-            { u"Realize Chord Symbols", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::RealizeHarmony) },
+            { u"Realize Chord Symbols…", Action::LayoutDialog, state.canRealizeHarmony, u"", false, int(LayoutDialogKind::Harmony) },
             { u"Fill with Slashes", Action::ScoreUtility, range, u"", false, int(ScoreUtility::FillSlashes) },
             { u"Toggle Rhythmic Slash Notation", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::SlashRhythm) },
             { u"Regroup Rhythms", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RegroupRhythms) },

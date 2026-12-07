@@ -36,6 +36,9 @@ enum class NoteType : unsigned char;
 enum class BeamMode : signed char;
 enum class MarkerType : unsigned char;
 enum class JumpType : unsigned char;
+enum class FretDotType : signed char;
+enum class Voicing : signed char;
+enum class HDuration : signed char;
 }
 
 #include "score_inline_text.h"
@@ -92,7 +95,14 @@ struct FretDiagramState {
     int offset;
     String chord;
     std::vector<int> markers;
-    std::vector<std::pair<int, int>> dots;
+    struct Dot {
+        int string;
+        int fret;
+        mu::engraving::FretDotType type;
+    };
+    std::vector<Dot> dots;
+    size_t shapeCount = 0;
+    std::optional<size_t> shapeIndex;
     std::vector<std::array<int, 3>> barres; // First string, last string and fret
 };
 
@@ -249,7 +259,13 @@ public:
     bool canAddFretDiagram() const;
     bool addFretDiagram();
     std::optional<FretDiagramState> fretDiagramState() const;
-    bool editFretDiagram(FretEdit command, int string = 0, int fret = 0);
+    bool editFretDiagram(FretEdit command, int string = 0, int fret = 0,
+                         mu::engraving::FretDotType type = static_cast<mu::engraving::FretDotType>(0));
+    bool cycleFretShape();
+    StringList fretLegendOrder() const;
+    bool reorderFretLegend(const StringList& order);
+    bool canRealizeHarmony() const;
+    bool realizeHarmony(bool literal, mu::engraving::Voicing voicing, mu::engraving::HDuration duration);
     bool concertPitch() const;
 
     void undoRedo(bool undo);

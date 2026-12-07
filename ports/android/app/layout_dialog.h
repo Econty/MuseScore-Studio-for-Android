@@ -9,7 +9,7 @@
 #include "score_text_styles.h"
 
 namespace muse::android {
-enum class LayoutDialogKind { Page, Style, Measure, Elements, Systems, Transpose, Staff, Harp, Strings, Drums, TextStyles, Capo };
+enum class LayoutDialogKind { Page, Style, Measure, Elements, Systems, Transpose, Staff, Harp, Strings, Drums, TextStyles, Capo, Harmony, FretLegend };
 
 class LayoutDialog
 {
@@ -56,6 +56,11 @@ private:
     std::optional<ItemProperty> m_itemChoice;
     int m_propertyPage = 0;
     TransposeSettings m_transpose;
+    bool m_useChordSettings = true;
+    bool m_harmonyLiteral = true;
+    int m_harmonyVoicing = 0;
+    int m_harmonyDuration = 0;
+    StringList m_legendOrder;
     int m_measuresPerSystem = 4;
     int m_tab = 0;
     int m_firstPage = 0;

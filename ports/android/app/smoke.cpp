@@ -12,7 +12,10 @@
 #include "draw/painter.h"
 #include "global/modularity/ioc.h"
 #include "global/io/buffer.h"
+#include "engraving/dom/box.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/fret.h"
+#include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/score.h"
@@ -1683,6 +1686,7 @@ static bool testInlineScoreText()
     if (!score.newScore(ScoreTemplate::TrebleClef) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
         return false;
     }
+    auto* engraving = score.inputState()->cr()->score();
     score.padNote(Pad::NOTE4);
     for (int pitch = 0; pitch < 4; ++pitch) {
         score.enterNote(pitch, false, 0);
@@ -1732,6 +1736,18 @@ static bool testInlineScoreText()
         return false;
     }
     score.finishScoreText(true);
+    if (!expect(score.addFretDiagram() && score.fretDiagramState()->shapeCount > 0, "lookup shape for selected chord")) {
+        return false;
+    }
+    if (!expect(score.editFretDiagram(FretEdit::Offset, 24) && !score.fretDiagramState()->shapeIndex
+                && score.cycleFretShape() && score.fretDiagramState()->shapeIndex, "choose a fretboard shape")) {
+        return false;
+    }
+    score.undoRedo(true);
+    if (!expect(score.fretDiagramState() && !score.fretDiagramState()->shapeIndex && score.fretDiagramState()->offset == 24,
+                "undo fretboard shape")) {
+        return false;
+    }
     if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::Roman) && type(u"V7"), "Roman analysis")) {
         return false;
     }
@@ -1744,7 +1760,8 @@ static bool testInlineScoreText()
         return false;
     }
     score.finishScoreText(true);
-    if (!expect(selectFirst() && score.addFretDiagram() && score.editFretDiagram(FretEdit::Dot, 1, 2)
+    if (!expect(selectFirst() && score.addFretDiagram() && score.editFretDiagram(FretEdit::Dot, 1, 2, FretDotType::SQUARE)
+                && !score.fretDiagramState()->dots.empty() && score.fretDiagramState()->dots.front().type == FretDotType::SQUARE
                 && score.editFretDiagram(FretEdit::Marker, 0) && score.editFretDiagram(FretEdit::Barre, 2, 1)
                 && score.editFretDiagram(FretEdit::Offset, 1) && score.beginScoreText(ScoreTextKind::Chord)
                 && type(u"Cmaj7"), "fretboard diagram editing")) {
@@ -1757,6 +1774,22 @@ static bool testInlineScoreText()
         return false;
     }
     if (!expect(selectFirst() && score.runLayoutCommand(LayoutCommand::FretFrame), "fretboard legend")) {
+        return false;
+    }
+    const auto* frame = engraving->selection().element();
+    if (!expect(frame && frame->isFBox(), "select the inserted fretboard legend")) {
+        return false;
+    }
+    const auto* legend = toFBox(frame);
+    const auto originalOrder = score.fretLegendOrder();
+    auto newOrder = originalOrder;
+    std::reverse(newOrder.begin(), newOrder.end());
+    if (!expect(newOrder.size() >= 2 && score.reorderFretLegend(newOrder) && score.fretLegendOrder() == newOrder,
+                "reorder fretboard legend")) {
+        return false;
+    }
+    score.undoRedo(true);
+    if (!expect(legend->diagramsOrder() == originalOrder, "undo fretboard legend order")) {
         return false;
     }
     ScoreSession reloaded;
@@ -1776,7 +1809,15 @@ static bool testInlineScoreText()
     const auto beforeRealization = reloaded.noteEvents().size();
     reloaded.selectAll();
     reloaded.runUtility(ScoreUtility::RealizeHarmony);
-    return expect(reloaded.noteEvents().size() > beforeRealization, "realize chord symbols as notes");
+    if (!expect(reloaded.noteEvents().size() > beforeRealization, "realize chord symbols as notes")) {
+        return false;
+    }
+    reloaded.undoRedo(true);
+    reloaded.selectAll();
+    if (!expect(reloaded.realizeHarmony(true, Voicing::ROOT_ONLY, HDuration::SEGMENT_DURATION), "realize chord symbols with overrides")) {
+        return false;
+    }
+    return true;
 }
 
 int main(int argc, char** argv)

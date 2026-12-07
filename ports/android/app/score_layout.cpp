@@ -386,7 +386,11 @@ bool ScoreSession::runLayoutCommand(LayoutCommand command)
         case LayoutCommand::HorizontalFrame: m_score->insertBox(ElementType::HBOX, selection.startMeasureBase()); break;
         case LayoutCommand::VerticalFrame: m_score->insertBox(ElementType::VBOX, selection.startMeasureBase()); break;
         case LayoutCommand::TextFrame: m_score->insertBox(ElementType::TBOX, selection.startMeasureBase()); break;
-        case LayoutCommand::FretFrame: m_score->insertBox(ElementType::FBOX, selection.startMeasureBase()); break;
+        case LayoutCommand::FretFrame:
+            if (auto* frame = m_score->insertBox(ElementType::FBOX, selection.startMeasureBase())) {
+                m_score->select(frame, SelectType::SINGLE);
+            }
+            break;
         case LayoutCommand::LockSelectedSystems: EditSystemLocks::toggleSystemLock(m_score, selection.selectedSystems()); break;
         case LayoutCommand::LockAllSystems: EditSystemLocks::toggleScoreLock(m_score); break;
         case LayoutCommand::MakeSystem: EditSystemLocks::makeIntoSystem(m_score, selection.startMeasureBase(), selection.endMeasureBase()); break;

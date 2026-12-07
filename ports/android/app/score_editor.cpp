@@ -24,6 +24,8 @@
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/partialtie.h"
+#include "engraving/dom/harmony.h"
+#include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/rehearsalmark.h"
 #include "engraving/dom/repeatlist.h"
 #include "engraving/dom/segment.h"
@@ -340,15 +342,7 @@ void ScoreSession::runUtility(ScoreUtility command)
         }
         break;
     case ScoreUtility::RealizeHarmony:
-        if (hasSelection()) {
-            const auto& selected = m_score->selection().elements();
-            const bool hasLegendChord = std::any_of(selected.begin(), selected.end(), [](const EngravingItem* item) {
-                return item->isHarmony() && item->findAncestor(ElementType::FBOX);
-            });
-            if (!hasLegendChord) {
-                edit("Realize chord symbols", [&] { m_score->cmdRealizeChordSymbols(); });
-            }
-        }
+        realizeHarmony(true, Voicing::INVALID, HDuration::INVALID);
         break;
     case ScoreUtility::Enharmonic:
         if (hasSelection()) {
@@ -359,6 +353,22 @@ void ScoreSession::runUtility(ScoreUtility command)
         edit("Toggle concert pitch", [&] { m_score->cmdConcertPitchChanged(!concertPitch()); });
         break;
     }
+}
+
+bool ScoreSession::canRealizeHarmony() const
+{
+    if (!canChangeLayout() || !hasSelection()) {
+        return false;
+    }
+    const auto& selected = m_score->selection().elements();
+    return std::any_of(selected.begin(), selected.end(), [](const EngravingItem* item) {
+        return item->isHarmony() && !toHarmony(item)->isInFretBox() && toHarmony(item)->isRealizable();
+    });
+}
+
+bool ScoreSession::realizeHarmony(bool literal, Voicing voicing, HDuration duration)
+{
+    return canRealizeHarmony() && edit("Realize chord symbols", [&] { m_score->cmdRealizeChordSymbols(literal, voicing, duration); });
 }
 
 bool ScoreSession::concertPitch() const

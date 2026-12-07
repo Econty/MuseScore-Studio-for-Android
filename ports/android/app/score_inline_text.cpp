@@ -24,6 +24,7 @@
 #include "engraving/dom/text.h"
 #include "engraving/dom/textbase.h"
 #include "engraving/editing/editdata.h"
+#include "engraving/editing/editfretboarddiagram.h"
 #include "engraving/editing/undo.h"
 
 namespace muse::android {
@@ -87,7 +88,7 @@ Lyrics* lyricAt(ChordRest* chord, int verse)
 TextBase* existingText(EngravingItem* item)
 {
     // Instrument changes use the instrument chooser and store more than a label.
-    return item && item->isTextBase() && !item->isInstrumentChange() ? toTextBase(item) : nullptr;
+    return item && item->isTextBase() && item->isEditable() && !item->isInstrumentChange() ? toTextBase(item) : nullptr;
 }
 
 ScoreTextKind textKind(const TextBase& text, ScoreTextKind requested)
@@ -189,14 +190,15 @@ bool ScoreSession::canAddScoreText(ScoreTextKind kind) const
     }
     auto* item = m_score->selection().element();
     switch (kind) {
-    case ScoreTextKind::Edit: return canEditScoreText() || (item && item->isFretDiagram() && toFretDiagram(item)->harmony());
+    case ScoreTextKind::Edit:
+        return canEditScoreText() || (item && item->isFretDiagram() && !toFretDiagram(item)->isInFretBox() && toFretDiagram(item)->harmony());
     case ScoreTextKind::Title: case ScoreTextKind::Subtitle: case ScoreTextKind::Composer: case ScoreTextKind::Lyricist: return true;
     case ScoreTextKind::Frame: return item && item->isBox() && !item->isFBox();
     case ScoreTextKind::Fingering: case ScoreTextKind::GuitarLeft: case ScoreTextKind::GuitarRight: case ScoreTextKind::StringNumber:
         return item && item->isNote() && (!item->staff()->isTabStaff(item->tick()) || item->staff()->staffType(item->tick())->showTabFingering());
     case ScoreTextKind::Chord: case ScoreTextKind::Roman: case ScoreTextKind::Nashville:
         if (item && item->isFretDiagram()) {
-            return true;
+            return kind == ScoreTextKind::Chord && !toFretDiagram(item)->isInFretBox();
         }
         break;
     default: break;
@@ -504,6 +506,42 @@ void ScoreSession::finishScoreText(bool commit)
     m_playbackEvents.reset();
 }
 
+namespace {
+std::vector<DiagramInfo> fretShapes(FretDiagram& diagram)
+{
+    auto name = diagram.harmonyPlainText();
+    if (name.empty() && diagram.segment()) {
+        for (const auto* item : diagram.segment()->annotations()) {
+            if (item->isHarmony() && item->track() == diagram.track() && toHarmony(item)->harmonyType() == HarmonyType::STANDARD) {
+                name = toHarmony(item)->harmonyName();
+                break;
+            }
+        }
+    }
+    if (name.empty()) {
+        return {};
+    }
+    auto shapes = diagram.patternsFromHarmony(name);
+    std::sort(shapes.begin(), shapes.end(), [](const auto& a, const auto& b) {
+        return a.diagramPattern < b.diagramPattern;
+    });
+    shapes.erase(std::unique(shapes.begin(), shapes.end(), [](const auto& a, const auto& b) {
+        return a.diagramPattern == b.diagramPattern;
+    }), shapes.end());
+    return shapes;
+}
+
+FBox* selectedFretLegend(Score* score)
+{
+    auto* item = score && !score->readOnly() ? score->selection().element() : nullptr;
+    if (!item) {
+        return nullptr;
+    }
+    auto* frame = item->isFBox() ? item : item->findAncestor(ElementType::FBOX);
+    return frame ? toFBox(frame) : nullptr;
+}
+}
+
 bool ScoreSession::canAddFretDiagram() const
 {
     if (!canChangeLayout()) {
@@ -549,14 +587,27 @@ std::optional<FretDiagramState> ScoreSession::fretDiagramState() const
     if (!item || !item->isFretDiagram() || m_score->readOnly()) {
         return {};
     }
-    const auto* diagram = toFretDiagram(item);
-    FretDiagramState state { diagram->strings(), diagram->frets(), diagram->fretOffset(), diagram->harmonyPlainText(), {}, {}, {} };
+    auto* diagram = toFretDiagram(item);
+    FretDiagramState state {};
+    state.strings = diagram->strings();
+    state.frets = diagram->frets();
+    state.offset = diagram->fretOffset();
+    state.chord = diagram->harmonyPlainText();
+    const auto shapes = fretShapes(*diagram);
+    if (!shapes.empty()) {
+        state.shapeCount = shapes.size();
+        const auto pattern = diagram->patternFromDiagram();
+        const auto index = std::find_if(shapes.begin(), shapes.end(), [&](const auto& shape) { return shape.diagramPattern == pattern; });
+        if (index != shapes.end()) {
+            state.shapeIndex = static_cast<size_t>(index - shapes.begin());
+        }
+    }
     for (int i = 0; i < state.strings; ++i) {
         state.markers.push_back(static_cast<int>(diagram->marker(i).mtype));
     }
     for (const auto& [string, dots] : diagram->dots()) {
         for (const auto& dot : dots) {
-            state.dots.emplace_back(string, dot.fret);
+            state.dots.push_back({ string, dot.fret, dot.dtype });
         }
     }
     for (const auto& [fret, barre] : diagram->barres()) {
@@ -567,7 +618,7 @@ std::optional<FretDiagramState> ScoreSession::fretDiagramState() const
     return state;
 }
 
-bool ScoreSession::editFretDiagram(FretEdit command, int string, int fret)
+bool ScoreSession::editFretDiagram(FretEdit command, int string, int fret, FretDotType type)
 {
     const auto state = fretDiagramState();
     if (!state) {
@@ -582,9 +633,9 @@ bool ScoreSession::editFretDiagram(FretEdit command, int string, int fret)
         switch (command) {
         case FretEdit::Dot: {
             const bool placed = std::any_of(state->dots.begin(), state->dots.end(), [&](const auto& dot) {
-                return dot.first == string && dot.second == fret;
+                return dot.string == string && dot.fret == fret && dot.type == type;
             });
-            diagram->undoSetFretDot(string, placed ? 0 : fret);
+            diagram->undoSetFretDot(string, fret, placed, type);
             break;
         }
         case FretEdit::Marker:
@@ -598,4 +649,43 @@ bool ScoreSession::editFretDiagram(FretEdit command, int string, int fret)
         }
     });
 }
+bool ScoreSession::cycleFretShape()
+{
+    const auto state = fretDiagramState();
+    if (!state || !state->shapeCount) {
+        return false;
+    }
+    auto* diagram = toFretDiagram(m_score->selection().element());
+    const auto shapes = fretShapes(*diagram);
+    const auto next = state->shapeIndex ? (*state->shapeIndex + 1) % shapes.size() : 0;
+    return edit("Change fretboard shape", [&] {
+        for (auto* item : diagram->linkList()) {
+            auto* linked = toFretDiagram(item);
+            linked->score()->undo(new FretDataChange(linked, shapes[next]));
+        }
+    });
+}
+
+StringList ScoreSession::fretLegendOrder() const
+{
+    const auto* legend = selectedFretLegend(m_score);
+    return legend ? legend->diagramsOrder() : StringList();
+}
+
+bool ScoreSession::reorderFretLegend(const StringList& order)
+{
+    auto* legend = selectedFretLegend(m_score);
+    if (!legend) {
+        return false;
+    }
+    const auto previous = legend->diagramsOrder();
+    if (!std::is_permutation(previous.begin(), previous.end(), order.begin(), order.end())) {
+        return false;
+    }
+    if (previous != order) {
+        return edit("Reorder fretboard legend", [&] { legend->undoReorderElements(order); });
+    }
+    return true;
+}
+
 }

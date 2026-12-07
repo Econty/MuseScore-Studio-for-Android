@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "engraving/dom/articulation.h"
+#include "engraving/dom/realizedharmony.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
 #include "score_session.h"
@@ -21,6 +22,8 @@ using mu::engraving::SymId;
 using mu::engraving::SymNames;
 using mu::engraving::TConv;
 using mu::engraving::TremoloType;
+using mu::engraving::Voicing;
+using mu::engraving::HDuration;
 
 enum DrumTab { DrumSoundsTab, DrumSoundTab, DrumVariantsTab, DrumKitTab };
 enum DrumField {
@@ -250,6 +253,8 @@ const char16_t* title(LayoutDialogKind kind)
     case LayoutDialogKind::Drums: return u"Drumset";
     case LayoutDialogKind::TextStyles: return u"Text Styles";
     case LayoutDialogKind::Capo: return u"Capo Settings";
+    case LayoutDialogKind::Harmony: return u"Realize Chord Symbols";
+    case LayoutDialogKind::FretLegend: return u"Fretboard Diagram Legend";
     }
     return u"";
 }
@@ -267,6 +272,9 @@ LayoutDialog::LayoutDialog(LayoutDialogKind kind, const ScoreSession& score)
     m_strings(score.stringTuningSettings().value_or(StringTuningSettings{}))
 {
     m_transpose.interval = 4;
+    if (kind == LayoutDialogKind::FretLegend) {
+        m_legendOrder = score.fretLegendOrder();
+    }
     if (kind == LayoutDialogKind::Elements) {
         readElementProperties(score);
     } else if (kind == LayoutDialogKind::Drums && score.drumset()) {
@@ -867,6 +875,23 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         rows.push_back({ u"Move selection to next system", u"Move", Action::RunLayoutCommand, int(LayoutCommand::NextSystem),
                          Control::Pick, score.canRunLayoutCommand(LayoutCommand::NextSystem) });
         break;
+    case LayoutDialogKind::Harmony: {
+        constexpr const char16_t* voicings[] { u"Auto", u"Root only", u"Close", u"Drop two", u"Six note", u"Four note", u"Three note" };
+        constexpr const char16_t* durations[] { u"Until next chord", u"Until measure end", u"Attached duration" };
+        toggleRow(rows, u"Use chord symbol settings", m_useChordSettings, Action::LayoutPick, 0);
+        if (!m_useChordSettings) {
+            rows.push_back({ u"Interpretation", m_harmonyLiteral ? u"Literal" : u"Jazz", Action::LayoutPick, 1 });
+            rows.push_back({ u"Voicing", voicings[m_harmonyVoicing], Action::LayoutAdjust, 1, Control::Step });
+            rows.push_back({ u"Duration", durations[m_harmonyDuration], Action::LayoutAdjust, 2, Control::Step });
+        }
+        break;
+    }
+    case LayoutDialogKind::FretLegend:
+        for (size_t index = 0; index < m_legendOrder.size(); ++index) {
+            const auto position = String::number(index + 1);
+            rows.push_back({ m_legendOrder[index], position, Action::LayoutAdjust, static_cast<int>(index + 1), Control::Step });
+        }
+        break;
     case LayoutDialogKind::Transpose:
         rows.push_back({ u"Transpose", m_transpose.byKey ? u"To key" : u"By interval", Action::LayoutPick, 0 });
         rows.push_back({ u"Direction", directions[m_transpose.direction], Action::LayoutPick, 1 });
@@ -1385,6 +1410,22 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
             score.setMeasuresPerSystem(0);
         }
         break;
+    case LayoutDialogKind::Harmony:
+        if (adjust && id == 0) {
+            m_harmonyVoicing = std::clamp(m_harmonyVoicing + sign, 0, static_cast<int>(Voicing::THREE_NOTE));
+        } else if (adjust && id == 1) {
+            m_harmonyDuration = std::clamp(m_harmonyDuration + sign, 0, static_cast<int>(HDuration::SEGMENT_DURATION));
+        } else if (id == 0) {
+            m_useChordSettings = !m_useChordSettings;
+        } else if (id == 1) {
+            m_harmonyLiteral = !m_harmonyLiteral;
+        }
+        break;
+    case LayoutDialogKind::FretLegend:
+        if (adjust && id >= 0 && id + sign >= 0 && static_cast<size_t>(std::max(id, id + sign)) < m_legendOrder.size()) {
+            std::swap(m_legendOrder[id], m_legendOrder[id + sign]);
+        }
+        break;
     case LayoutDialogKind::Transpose:
         if (adjust) {
             if (m_transpose.byKey) {
@@ -1544,6 +1585,17 @@ bool LayoutDialog::apply(ScoreSession& score)
         }
         m_error = u"Check drumset mappings";
         return false;
+    case LayoutDialogKind::Harmony: {
+        const auto voicing = m_useChordSettings ? Voicing::INVALID : static_cast<Voicing>(m_harmonyVoicing);
+        const auto duration = m_useChordSettings ? HDuration::INVALID : static_cast<HDuration>(m_harmonyDuration);
+        if (score.realizeHarmony(m_harmonyLiteral, voicing, duration)) {
+            return true;
+        }
+        m_error = u"Select one or more chord symbols";
+        return false;
+    }
+    case LayoutDialogKind::FretLegend:
+        return score.reorderFretLegend(m_legendOrder);
     case LayoutDialogKind::Transpose:
         if (score.transposeScore(m_transpose)) {
             return true;

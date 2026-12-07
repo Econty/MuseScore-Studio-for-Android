@@ -21,7 +21,7 @@ enum class Action {
     CustomizeToolbar, ToolbarToggle, ToolbarDefaults, ToolbarClose,
     ScoreUtility, ExchangeVoices,
     ScoreText, InlineDone, InlineCancel, InlineFormat, InlineAdvance, InlineKeyboard,
-    FretAdd, FretOpen, FretClose, FretDot, FretMarker, FretBarre, FretAdjust, FretClear, FretLabel,
+    FretAdd, FretOpen, FretClose, FretDot, FretMarker, FretBarre, FretAdjust, FretClear, FretLabel, FretShape, FretDotType,
     PluginManager, PluginToggleColorNotes, PluginColorNotes,
     OpenDownloads, DownloadScore, DownloadListClose,
     EditPanel, EditPanelClose, EditPanelPage, SelectMode, SelectSimilar, SelectionFilterToggle, SelectionFilterReset,

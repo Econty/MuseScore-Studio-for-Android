@@ -148,6 +148,7 @@ public:
     std::vector<DiagramInfo> patternsFromHarmony(const String& harmonyName);
 
     void updateDiagram(const String& harmonyName);
+    void updateDiagram(const DiagramInfo& diagram);
 
     std::vector<LineF> dragAnchorLines() const override;
     double mainWidth() const;
