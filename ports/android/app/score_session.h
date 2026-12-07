@@ -372,6 +372,7 @@ public:
     bool changeItemPropertyText(ItemProperty property, const String& text);
     bool transposeScore(const TransposeSettings& settings);
     void toggleVisibility();
+    bool applyPaletteElement(mu::engraving::EngravingItem& prototype);
     void applyClef(mu::engraving::ClefType clef);
     void applyKeySignature(int fifths);
     void applyTimeSignature(int numerator, int denominator);

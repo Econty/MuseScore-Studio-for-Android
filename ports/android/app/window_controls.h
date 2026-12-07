@@ -28,7 +28,7 @@ int interfaceScaleAt(const RectF& track, double x);
 
 bool isUpwardTabSwipe(const PointF& delta, double threshold = 43.);
 
-enum class PreferencesTab { Appearance, Windows, Startup, Count };
+enum class PreferencesTab { Appearance, Windows, Startup, Sounds, Count };
 struct WindowOverviewControls {
     RectF scrollArea;
     RectF panelScrollArea;
@@ -48,7 +48,7 @@ struct WindowPanel {
 };
 
 RectF drawPreferences(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences);
+                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences, bool allSoundsInstalled = false);
 WindowOverviewControls drawWindowOverview(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
                                  double& scroll, double& panelScroll, const RectF& panel);

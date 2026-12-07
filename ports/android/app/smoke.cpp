@@ -26,6 +26,7 @@
 
 #include "midi_input.h"
 #include "score_session.h"
+#include "score_palettes.h"
 #include "score_drumset.h"
 #include "score_timeline.h"
 
@@ -1820,6 +1821,82 @@ static bool testInlineScoreText()
     return true;
 }
 
+static bool testPalettes()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    using Group = ScorePalettes::Group;
+    const auto expect = [](bool value, const char* step) {
+        if (!value) {
+            std::cerr << "Palette regression: " << step << '\n';
+        }
+        return value;
+    };
+    ScorePalettes palettes;
+    const auto& master = palettes.groups(true);
+    if (!expect(master.size() == 29 && palettes.groups(false).size() == master.size(), "desktop palette families")) {
+        return false;
+    }
+    const auto find = [&](Group::Type group) {
+        return *std::find_if(master.begin(), master.end(), [group](const auto& value) { return value->type == group; });
+    };
+    if (!expect(find(Group::Type::KeySig)->cells.size() == 16 && find(Group::Type::TimeSig)->cells.size() == 19
+                && find(Group::Type::Dynamic)->cells.size() > 30, "expanded key, meter and dynamics palettes")) {
+        return false;
+    }
+    const auto symbols = palettes.search(u"gClef", true);
+    auto provider = std::make_shared<draw::BufferedPaintProvider>();
+    draw::Painter painter(provider, "Android palette previews");
+    for (const auto& group : master) {
+        for (const auto& cell : group->cells) {
+            ScorePalettes::paint(painter, *cell, RectF(0, 0, 100, 38));
+        }
+    }
+    painter.endDraw();
+    if (!expect(provider->drawData() && !symbols.empty(), "preview drawing and SMuFL search")) {
+        return false;
+    }
+
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::TrebleClef) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    const auto* selected = score.inputState()->cr();
+    auto* core = selected ? selected->score() : nullptr;
+    score.padNote(Pad::NOTE4);
+    score.enterNote(0, false, 0);
+    score.enterNote(2, false, 0);
+    score.endNoteInput();
+    if (!core) {
+        return false;
+    }
+    const auto note = [&] {
+        return score.selectItem(0, PointF(0, 0), score.pageSize(0).height(), true);
+    };
+    const auto meter = find(Group::Type::TimeSig)->cells[3];
+    const auto breath = find(Group::Type::Breath)->cells.front();
+    const auto grace = find(Group::Type::GraceNote)->cells.front();
+    const auto bend = find(Group::Type::Guitar);
+    const auto bendCell = std::find_if(bend->cells.begin(), bend->cells.end(), [](const auto& cell) { return cell->name == u"standard bend"; });
+    if (!expect(note() && score.applyPaletteElement(*meter->element) && note() && score.applyPaletteElement(*breath->element)
+                && note() && score.applyPaletteElement(*grace->element), "apply and lay out meter, breath and grace note")) {
+        return false;
+    }
+    if (!expect(bendCell != bend->cells.end() && note() && score.applyPaletteElement(*(*bendCell)->element), "apply a guitar bend")) {
+        return false;
+    }
+    if (!expect(palettes.add(meter) && palettes.add(breath) && palettes.add(grace) && palettes.add(symbols.front()),
+                "add entries to a custom palette")) {
+        return false;
+    }
+    ScorePalettes reloaded;
+    if (!expect(reloaded.read(palettes.write()) && reloaded.personal().cells.size() == 4
+                && reloaded.personal().cells[2]->element->isActionIcon(), "desktop-format MPAL round-trip")) {
+        return false;
+    }
+    return expect(reloaded.remove(1) && reloaded.personal().cells.size() == 3, "remove a custom palette entry");
+}
+
 int main(int argc, char** argv)
 {
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
@@ -1896,7 +1973,7 @@ int main(int argc, char** argv)
     if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
-        || !testElementInspector() || !testInlineScoreText()) {
+        || !testElementInspector() || !testInlineScoreText() || !testPalettes()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

@@ -31,6 +31,7 @@
 #include "draw/types/pixmap.h"
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/fret.h"
+#include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/score.h"
 
 #include "editor_controls.h"
@@ -48,6 +49,7 @@
 #include "openal_playback.h"
 #include "page_export.h"
 #include "score_session.h"
+#include "score_palettes.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
 #include "audio_export.h"
@@ -643,15 +645,25 @@ public:
             requestFrame();
             return;
         }
-        if (request == FileRequest::ImportStyle || request == FileRequest::ImportDrumset) {
+        if (request == FileRequest::ImportStyle || request == FileRequest::ImportDrumset || request == FileRequest::ImportPalette) {
             const JniFrame frame(m_activity->env);
             const auto source = frame.ready() ? parseDocumentUri(m_activity->env, uri) : nullptr;
             std::string origin;
-            const size_t limit = request == FileRequest::ImportStyle ? 2 * 1024 * 1024 : maxDrumsetFileSize;
+            const size_t limit = request == FileRequest::ImportDrumset ? maxDrumsetFileSize : 2 * 1024 * 1024;
             const auto contents = readScoreUri(m_activity->env, source ? contentResolver(m_activity) : nullptr, source, origin, limit);
             if (request == FileRequest::ImportStyle) {
                 stopAudio();
                 m_notice = m_score.importStyle(contents) ? u"Style loaded" : u"Could not load the selected style";
+            } else if (request == FileRequest::ImportPalette) {
+                if (palettes().read(contents) && palettes().persist()) {
+                    m_palette = 0;
+                    m_paletteQuery.clear();
+                    m_paletteSymbols = false;
+                    refreshPaletteSearch();
+                    m_notice = u"Palette imported";
+                } else {
+                    m_notice = u"Could not import the selected palette";
+                }
             } else if (m_layoutDialog) {
                 m_layoutDialog->importDrumset(contents);
             }
@@ -687,6 +699,11 @@ public:
             m_notice = m_layoutDialog && saveDocument(m_activity, destination, m_layoutDialog->exportDrumset(), "application/octet-stream")
                        ? u"Drumset saved" : u"Could not save the drumset";
             break;
+        case FileRequest::SavePalette:
+            m_notice = saveDocument(m_activity, destination, palettes().write(), "application/octet-stream")
+                       ? u"Palette exported" : u"Could not export the palette";
+            break;
+        case FileRequest::ImportPalette:
         case FileRequest::ImportStyle:
         case FileRequest::ImportDrumset:
         case FileRequest::Open:
@@ -892,6 +909,7 @@ public:
         m_drawnDialog.reset();
         m_noteToolbar = {};
         m_paletteViewport = {};
+        m_paletteHits.clear();
         m_instrumentViewport = {};
         m_partTabs = {};
         m_partViewport = {};
@@ -1008,12 +1026,17 @@ public:
             m_layoutDialog->paint(painter, m_buttons, screen, panel, m_score);
 
         }
+        if (m_soundLibraryOpen) {
+            renderSoundLibrary(painter, screen);
+        }
         if (m_textPurpose != TextPurpose::None) {
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
                                  : m_textPurpose == TextPurpose::Rehearsal ? u"Find rehearsal mark"
                                  : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
                                  : m_textPurpose == TextPurpose::CatalogSearch ? u"Search instruments or templates"
+                                 : m_textPurpose == TextPurpose::SoundLibrarySearch ? u"Search instruments"
+                                 : m_textPurpose == TextPurpose::PaletteSearch ? u"Search palette elements"
                                  : m_textPurpose == TextPurpose::InstrumentName ? (m_shortInstrumentName ? u"Short instrument name" : u"Long instrument name")
                                  : m_textPurpose == TextPurpose::InstrumentTuning ? u"String pitches (MIDI numbers)"
                                  : m_textPurpose == TextPurpose::NewPart ? u"New part name"
@@ -1028,7 +1051,8 @@ public:
                                ? dialogBounds(screen, Action::TextCancel, { 532., 105. }, { 275., 89. }, true)
                                : dialogBounds(screen, Action::TextCancel, { 532., 270. }, { 282., 185. });
             m_textEntry.paint(painter, m_buttons, screen, panel, title,
-                              (m_textPurpose == TextPurpose::SearchLibrary || m_textPurpose == TextPurpose::CatalogSearch) ? u"Search" : u"Done", m_textError, m_imeActive,
+                              (m_textPurpose == TextPurpose::SearchLibrary || m_textPurpose == TextPurpose::CatalogSearch
+                               || m_textPurpose == TextPurpose::SoundLibrarySearch || m_textPurpose == TextPurpose::PaletteSearch) ? u"Search" : u"Done", m_textError, m_imeActive,
                               m_textPurpose == TextPurpose::TupletRatio || m_textPurpose == TextPurpose::InstrumentTuning
                               || (m_textPurpose == TextPurpose::RepeatProperty && m_repeatField == RepeatField::Endings));
         }
@@ -1047,7 +1071,9 @@ public:
             painter.scale(scale, scale);
             const RectF preferencesScreen(0., 0., width / scale, height / scale);
             const auto panel = dialogBounds(preferencesScreen, Action::PreferencesDone, { 548., 228. }, { 305., 185. });
-            m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesTab, m_preferences);
+            const bool allSoundsInstalled = m_preferencesTab == PreferencesTab::Sounds
+                                            && missingSoundPacks(m_soundCache, allSoundPacks()).empty();
+            m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesTab, m_preferences, allSoundsInstalled);
             if (const auto* window = activeDialog()) {
                 drawDockCue(painter, window->stage(), window->bounds(), window->candidate());
             }
@@ -1061,6 +1087,11 @@ public:
         }
         if (const auto inlineText = m_score.scoreTextState()) {
             renderInlineToolbar(painter, screen, *inlineText);
+        }
+        if (m_paletteDrop && m_palettePress) {
+            const RectF preview(m_paletteDrop->x() + 9., m_paletteDrop->y() - 29., 108., 26.);
+            painter.fillRect(preview, Color("#E5EFFD"));
+            label(painter, preview.adjusted(4., 0., -4., 0.), m_palettePress->name, 12, Color("#111132"), AlignCenter);
         }
         painter.endDraw();
         if (!m_surface.swap()) {
@@ -1104,7 +1135,7 @@ private:
         double offset = 0.;
     };
     enum class FileRequest {
-        Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle, ImportDrumset, SaveDrumset, SaveUnrolled
+        Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle, ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette
     };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct PendingSounds {
@@ -1318,7 +1349,7 @@ private:
     }
 
     enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, TupletRatio, RehearsalLabel, RepeatProperty,
-                             CatalogSearch, InstrumentName, InstrumentTuning, NewPart, RenamePart, CopyPart };
+                             CatalogSearch, SoundLibrarySearch, PaletteSearch, InstrumentName, InstrumentTuning, NewPart, RenamePart, CopyPart };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     struct PageExportJob {
         ~PageExportJob()
@@ -1360,7 +1391,6 @@ private:
         { u"SVG vector image (.svg)", "MuseScore score.svg", "image/svg+xml" },
     };
     using Menu = EditorMenu;
-    enum class Palette { Clefs, Keys, Time, Dynamics, Articulations, Tremolos };
     struct ViewModeChoice {
         LayoutMode mode;
         const char16_t* name;
@@ -1907,9 +1937,129 @@ private:
         }
     }
 
+    static SoundPlan allSoundPacks()
+    {
+        SoundPlan plan;
+        plan.packs.fill(true);
+        return plan;
+    }
+
+    static const std::vector<std::vector<size_t>>& instrumentSoundPacks()
+    {
+        static const auto packs = [] {
+            std::vector<std::vector<size_t>> result;
+            for (const auto& entry : instrumentCatalog()) {
+                auto& indices = result.emplace_back();
+                const auto* instrument = searchTemplateIndexForId(String::fromStdString(entry.identifier)).instrTemplate;
+                if (!instrument) {
+                    continue;
+                }
+                const auto playable = Instrument::fromTemplate(instrument);
+                for (const auto* channel : playable.channel()) {
+                    if (const auto* preset = soundPreset(channel->bank(), channel->program());
+                        preset && std::find(indices.begin(), indices.end(), preset->pack) == indices.end()) {
+                        indices.push_back(preset->pack);
+                    }
+                }
+            }
+            return result;
+        }();
+        return packs;
+    }
+
+    SoundPlan selectedSoundPacks() const
+    {
+        SoundPlan plan;
+        const auto& packs = instrumentSoundPacks();
+        for (const auto index : m_soundSelection) {
+            if (index < packs.size()) {
+                for (const auto pack : packs[index]) {
+                    plan.packs[pack] = true;
+                }
+            }
+        }
+        return plan;
+    }
+
+    void startLibraryDownload(SoundPlan plan)
+    {
+        if (m_pendingSounds) {
+            return;
+        }
+        m_soundLibraryOpen = false;
+        PendingSounds pending;
+        pending.plan = std::move(plan);
+        m_pendingSounds = std::move(pending);
+        downloadSounds();
+    }
+
+    void renderSoundLibrary(Painter& painter, const RectF& screen)
+    {
+        constexpr auto close = Action::SoundLibraryClose;
+        const auto panel = dialogBounds(screen, close, { 550., 390. }, { 292., 183. });
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        windowTheme::frame(painter, panel);
+        m_buttons.clear();
+        m_buttons.push_back({ screen, close });
+        m_buttons.push_back({ panel, Action::BlockInput });
+        const Color ink("#111132");
+        const auto left = panel.left() + 9.;
+        const auto width = panel.width() - 18.;
+        const auto top = panel.top() + 37.;
+        const auto footer = panel.bottom() - 36.;
+        label(painter, RectF(left, panel.top() + 7., width, 25.), u"Choose instruments", 16, ink);
+        button(painter, RectF(left, top, width, 26.), m_soundLibraryQuery.empty() ? String(u"Search instruments…") : m_soundLibraryQuery,
+               Action::SoundLibrarySearch, false, 0, true, true);
+
+        const auto& catalog = instrumentCatalog();
+        const auto& packs = instrumentSoundPacks();
+        std::array<bool, soundPackCount> installed {};
+        for (size_t pack = 0; pack < installed.size(); ++pack) {
+            installed[pack] = soundPackInstalled(m_soundCache, pack);
+        }
+        std::vector<size_t> matches;
+        for (size_t i = 0; i < packs.size(); ++i) {
+            if (!packs[i].empty() && (m_soundLibraryQuery.empty() || catalog[i].name.contains(m_soundLibraryQuery, CaseInsensitive)
+                                      || catalog[i].group.contains(m_soundLibraryQuery, CaseInsensitive))) {
+                matches.push_back(i);
+            }
+        }
+        constexpr double rowHeight = 25.;
+        const auto listTop = top + 28.;
+        const int capacity = std::max(1, static_cast<int>((footer - listTop) / rowHeight));
+        const int last = matches.empty() ? 0 : static_cast<int>((matches.size() - 1) / capacity);
+        m_soundLibraryPage = std::clamp(m_soundLibraryPage, 0, last);
+        const auto start = static_cast<size_t>(m_soundLibraryPage * capacity);
+        if (matches.empty()) {
+            label(painter, RectF(left, listTop, width, rowHeight), u"No instruments found", 13, ink);
+        }
+        for (size_t row = start; row < std::min(matches.size(), start + capacity); ++row) {
+            const auto index = matches[row];
+            const bool ready = std::all_of(packs[index].begin(), packs[index].end(), [&](size_t pack) { return installed[pack]; });
+            const bool selected = m_soundSelection.contains(index);
+            const auto name = catalog[index].name + (ready ? u"  ·  Installed" : selected ? u"  ·  Selected" : u"");
+            button(painter, RectF(left, listTop + (row - start) * rowHeight, width, rowHeight - 1.), name,
+                   Action::SoundLibraryToggle, selected && !ready, static_cast<int>(index), !ready, true);
+        }
+        button(painter, RectF(left, footer, 30., 28.), u"‹", Action::SoundLibraryPage, false, -1, m_soundLibraryPage > 0);
+        button(painter, RectF(left + 32., footer, 30., 28.), u"›", Action::SoundLibraryPage, false, 1, m_soundLibraryPage < last);
+        const auto missing = missingSoundPacks(m_soundCache, selectedSoundPacks());
+        uint64_t bytes = 0;
+        for (const auto pack : missing) {
+            bytes += soundPacks[pack].bytes;
+        }
+        const uint64_t tenths = (bytes * 10 + 524288) / 1048576;
+        const String action = missing.empty() ? String(u"Download selected")
+                              : String(u"Download selected · %1.%2 MiB").arg(tenths / 10, tenths % 10);
+        button(painter, RectF(left + 66., footer, width - 125., 28.), action, Action::SoundLibrarySelected, true, 0, !missing.empty());
+        button(painter, RectF(panel.right() - 65., footer, 56., 28.), u"Close", close);
+    }
+
     void startPreparedAudio(PendingSounds pending)
     {
-        if (pending.exportFormat) {
+        if (!pending.playback) {
+            m_notice = u"Sounds installed for offline use";
+        } else if (pending.exportFormat) {
             startAudioExport(std::move(pending.playback), std::move(pending.plan), *pending.exportFormat,
                              std::move(pending.destination));
         } else {
@@ -1927,6 +2077,9 @@ private:
         for (const auto pack : pending.missing) {
             missing[pack] = true;
             pending.bytes += soundPacks[pack].bytes;
+        }
+        if (!pending.playback) {
+            return;
         }
         std::vector<bool> affected(pending.playback->trackNames.size());
         for (const auto& change : pending.plan.changes) {
@@ -2030,7 +2183,8 @@ private:
         const double height = panel.height();
         windowTheme::frame(painter, panel);
         const Color ink("#111132");
-        label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 28.), u"Missing sounds", 18, ink);
+        label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 28.),
+              pending.playback ? u"Missing sounds" : u"Sound library download", 18, ink);
         const auto tenthsMiB = std::max<uint64_t>(1, (pending.bytes * 10 + 524288) / 1048576);
         String summary = String::number(static_cast<int>(tenthsMiB / 10)) + u"." + String::number(static_cast<int>(tenthsMiB % 10)) + u" MiB";
         if (running) {
@@ -2041,19 +2195,20 @@ private:
 
         constexpr double rowHeight = 21.;
         m_soundTrackViewport = RectF(panel.left() + 14., panel.top() + 63., panel.width() - 28., std::max(0., height - 142.));
-        const auto& tracks = pending.playback->trackNames;
-        const double trackHeight = pending.tracks.size() * rowHeight;
+        const size_t rowCount = pending.playback ? pending.tracks.size() : pending.missing.size();
+        const double trackHeight = rowCount * rowHeight;
         pending.scroll = std::clamp(pending.scroll, 0., std::max(0., trackHeight - m_soundTrackViewport.height()));
         if (m_soundTrackViewport.isValid()) {
             painter.save();
             painter.setClipRect(m_soundTrackViewport);
-            for (size_t row = static_cast<size_t>(pending.scroll / rowHeight); row < pending.tracks.size(); ++row) {
+            for (size_t row = static_cast<size_t>(pending.scroll / rowHeight); row < rowCount; ++row) {
                 const double top = m_soundTrackViewport.top() + row * rowHeight - pending.scroll;
                 if (top >= m_soundTrackViewport.bottom()) {
                     break;
                 }
                 const RectF line(m_soundTrackViewport.left(), top, m_soundTrackViewport.width() - 10., rowHeight);
-                label(painter, line, String::fromStdString(tracks[pending.tracks[row]]), 13, ink);
+                const auto name = pending.playback ? pending.playback->trackNames[pending.tracks[row]] : soundPacks[pending.missing[row]].label;
+                label(painter, line, String::fromStdString(name), 13, ink);
             }
             if (trackHeight > m_soundTrackViewport.height()) {
                 const double step = m_soundTrackViewport.height() / trackHeight;
@@ -2068,9 +2223,9 @@ private:
 
         String message;
         switch (status) {
-        case Status::Running: message = u"Downloading…"; break;
+        case Status::Running: message = pending.download->reconnecting() ? u"Reconnecting… Progress saved" : u"Downloading…"; break;
         case Status::Ready: message = u"Sounds downloaded"; break;
-        case Status::NetworkError: message = u"Download failed. Check your connection."; break;
+        case Status::NetworkError: message = u"Server unavailable. Progress saved."; break;
         case Status::StorageError: message = u"Could not save the sounds. Check storage."; break;
         case Status::IntegrityError: message = u"Downloaded sounds failed verification."; break;
         case Status::Cancelled: break;
@@ -2078,9 +2233,12 @@ private:
         label(painter, RectF(panel.left() + 14., panel.bottom() - 72., panel.width() - 28., 25.), message, 13, ink);
         const double buttonWidth = std::min(190., panel.width() - 108.);
         button(painter, RectF(panel.right() - buttonWidth - 11., panel.bottom() - 40., buttonWidth, 30.),
-               pending.download && !running && !ready ? u"Retry download" : u"Download missing sounds",
+               pending.download && !running && !ready ? u"Resume download" : u"Download missing sounds",
                Action::SoundDownload, true, 0, !running && !ready);
-        button(painter, RectF(panel.left() + 11., panel.bottom() - 40., 77., 30.), u"Cancel", Action::SoundCancel);
+        button(painter, RectF(panel.left() + 11., panel.bottom() - 40., 77., 30.), running ? u"Pause" : u"Close", Action::SoundCancel);
+        if (running && m_audioNotification < 0) {
+            requestFrame(100);
+        }
     }
 
     void renderViewModeMenu(Painter& painter, double width, double height)
@@ -2797,75 +2955,126 @@ private:
         painter.restore();
     }
 
+    ScorePalettes& palettes()
+    {
+        if (!m_scorePalettes) {
+            m_scorePalettes.emplace(std::filesystem::path(m_activity->internalDataPath) / "personal.mpal");
+        }
+        return *m_scorePalettes;
+    }
+
+    void refreshPaletteSearch()
+    {
+        m_paletteScroll = 0.;
+        m_paletteMatches = m_paletteSymbols || !m_paletteQuery.empty()
+                           ? palettes().search(m_paletteQuery, m_paletteSymbols) : std::vector<ScorePalettes::CellPtr>();
+    }
+
     void renderPalettes(Painter& painter, const RectF& panel)
     {
-        const double width = panel.width();
         painter.fillRect(panel, Color("#F5F5F6"));
-        painter.fillRect(RectF(width - 1., panel.top(), 1., panel.height()), Color("#CED1D4"));
-        label(painter, RectF(12, panel.top(), width - 21., 32.), u"Palettes", 15, Color("#111132"));
-        m_paletteViewport = panel.adjusted(0, 33., 0, 0);
+        const Color ink("#111132");
+        const int columns = std::clamp(static_cast<int>(panel.width() / 76.), 2, 5);
+        const auto controls = [&](double y, const auto& items) {
+            const double width = (panel.width() - 8.) / items.size();
+            for (size_t i = 0; i < items.size(); ++i) {
+                const auto& item = items[i];
+                button(painter, RectF(4. + i * width, y, width - 1., 26.), item.label, item.action, item.checked);
+            }
+        };
+        struct Control { String label; Action action; bool checked = false; };
+        const std::array top {
+            Control { m_paletteQuery.empty() ? String(u"Search") : m_paletteQuery, Action::PaletteSearch },
+            Control { u"Master", Action::PaletteMaster, m_masterPalette },
+            Control { u"Symbols", Action::PaletteSymbols, m_paletteSymbols },
+        };
+        const std::array bottom {
+            Control { u"Edit mine", Action::PaletteEdit, m_paletteEditing },
+            Control { u"Import", Action::PaletteImport },
+            Control { u"Export", Action::PaletteExport },
+        };
+        controls(panel.top() + 3., top);
+        controls(panel.top() + 31., bottom);
+        m_paletteViewport = panel.adjusted(0., 60., 0., 0.);
         if (!m_paletteViewport.isValid()) {
             return;
         }
+
+        auto& library = palettes();
+        const auto& groups = library.groups(m_masterPalette);
+        constexpr double groupHeight = 28.;
+        constexpr double cellHeight = 47.;
+        const bool filtered = m_paletteSymbols || !m_paletteQuery.empty();
+        const auto cellRows = [&](size_t count) { return (count + columns - 1) / columns; };
+        const auto expanded = m_palette.value_or(groups.size() + 1);
+        const auto expandedCount = expanded == 0 ? library.personal().cells.size()
+                                   : expanded <= groups.size() ? groups[expanded - 1]->cells.size() : 0;
+        const bool offerMore = !filtered && !m_masterPalette && expanded > 0 && expanded <= groups.size()
+                               && library.groups(true)[expanded - 1]->cells.size() > expandedCount;
+        const double total = filtered ? cellRows(m_paletteMatches.size()) * cellHeight
+                             : (groups.size() + 1 + offerMore) * groupHeight + cellRows(expandedCount) * cellHeight;
+        m_paletteScroll = std::clamp(m_paletteScroll, 0., std::max(0., total - m_paletteViewport.height()));
+        double y = m_paletteViewport.top() - m_paletteScroll;
         painter.save();
         painter.setClipRect(m_paletteViewport);
-        constexpr const char16_t* groups[] { u"Clefs", u"Key signatures", u"Time signatures", u"Dynamics", u"Articulations", u"Tremolos" };
-        constexpr double row = 28.;
-        constexpr int paletteRows[] { 2, 3, 2, 3, 2, 3 };
-        const int expandedRows = m_palette ? paletteRows[static_cast<size_t>(*m_palette)] : 0;
-        const double maxScroll = std::max(0., (std::size(groups) + expandedRows) * row - m_paletteViewport.height());
-        m_paletteScroll = std::clamp(m_paletteScroll, 0., maxScroll);
-        double y = m_paletteViewport.top() - m_paletteScroll;
-        for (size_t group = 0; group < std::size(groups); ++group) {
-            const bool expanded = m_palette == static_cast<Palette>(group);
-            painter.fillRect(RectF(5, y, width - 10., row - 2), Color("#E6E9ED"));
-            button(painter, RectF(5, y, width - 10., row - 2.), groups[group], Action::PaletteGroup,
-                   expanded, static_cast<int>(group), true, true, m_paletteViewport);
-            y += row;
-            if (!expanded) {
-                continue;
+        const auto renderCells = [&](const auto& cells, bool personal) {
+            const double width = (panel.width() - 10.) / columns;
+            const auto rows = cellRows(cells.size());
+            const auto firstRow = std::max(0, static_cast<int>((m_paletteViewport.top() - y) / cellHeight));
+            for (size_t index = size_t(firstRow) * columns; index < cells.size(); ++index) {
+                const RectF rect(5. + (index % columns) * width, y + (index / columns) * cellHeight, width - 2., cellHeight - 2.);
+                if (rect.top() >= m_paletteViewport.bottom()) {
+                    break;
+                }
+                const int argument = static_cast<int>(m_paletteHits.size());
+                m_paletteHits.push_back({ cells[index], personal ? std::optional<size_t>(index) : std::nullopt });
+                button(painter, rect, {}, Action::PaletteApply, false, argument, true, false, m_paletteViewport);
+                const auto title = m_paletteEditing ? (personal ? String(u"− ") : String(u"+ ")) + cells[index]->name : cells[index]->name;
+                const bool painted = ScorePalettes::paint(painter, *cells[index], rect.adjusted(5., 3., -5., -15.));
+                painter.save();
+                painter.setClipRect(rect.intersected(m_paletteViewport));
+                label(painter, painted ? rect.adjusted(3., cellHeight - 19., -3., 0.) : rect.adjusted(3., 0., -3., 0.),
+                      title, painted ? 10 : 12, ink, AlignCenter);
+                painter.restore();
             }
-            struct Item { const char16_t* label; Action action; int argument; };
-            std::vector<Item> items;
-            switch (*m_palette) {
-            case Palette::Clefs:
-                items = { { u"Treble", Action::Clef, int(ClefType::G) }, { u"Bass", Action::Clef, int(ClefType::F) },
-                          { u"Alto", Action::Clef, int(ClefType::C3) }, { u"Tenor", Action::Clef, int(ClefType::C4) } };
-                break;
-            case Palette::Keys:
-                items = { { u"C", Action::KeySignature, 0 }, { u"G", Action::KeySignature, 1 }, { u"D", Action::KeySignature, 2 },
-                          { u"A", Action::KeySignature, 3 }, { u"F", Action::KeySignature, -1 }, { u"B♭", Action::KeySignature, -2 } };
-                break;
-            case Palette::Time:
-                items = { { u"2/4", Action::TimeSignature, 24 }, { u"3/4", Action::TimeSignature, 34 },
-                          { u"4/4", Action::TimeSignature, 44 }, { u"6/8", Action::TimeSignature, 68 } };
-                break;
-            case Palette::Dynamics:
-                items = { { u"pp", Action::Dynamic, int(DynamicType::PP) }, { u"p", Action::Dynamic, int(DynamicType::P) },
-                          { u"mp", Action::Dynamic, int(DynamicType::MP) }, { u"mf", Action::Dynamic, int(DynamicType::MF) },
-                          { u"f", Action::Dynamic, int(DynamicType::F) }, { u"ff", Action::Dynamic, int(DynamicType::FF) } };
-                break;
-            case Palette::Articulations:
-                items = { { u"Accent", Action::Articulation, int(SymId::articAccentAbove) },
-                          { u"Staccato", Action::Articulation, int(SymId::articStaccatoAbove) },
-                          { u"Tenuto", Action::Articulation, int(SymId::articTenutoAbove) },
-                          { u"Marcato", Action::Articulation, int(SymId::articMarcatoAbove) } };
-                break;
-            case Palette::Tremolos:
-                items = { { u"1 stroke", Action::Tremolo, int(TremoloType::R8) }, { u"2 strokes", Action::Tremolo, int(TremoloType::R16) },
-                          { u"3 strokes", Action::Tremolo, int(TremoloType::R32) }, { u"4 strokes", Action::Tremolo, int(TremoloType::R64) },
-                          { u"Buzz roll", Action::Tremolo, int(TremoloType::BUZZ_ROLL) } };
-                break;
+            y += rows * cellHeight;
+        };
+        if (filtered) {
+            if (m_paletteMatches.empty()) {
+                label(painter, RectF(5., y, panel.width() - 10., groupHeight), u"No matching elements", 13, ink);
+            } else {
+                renderCells(m_paletteMatches, false);
             }
-            const double cell = (width - 16.) / 2.;
-            for (size_t i = 0; i < items.size(); ++i) {
-                const RectF rect(7. + (i % 2) * cell, y + (i / 2) * row, cell, row - 1.);
-                button(painter, rect, items[i].label, items[i].action, false, items[i].argument, m_score.hasSelection(), false,
-                       m_paletteViewport);
+        } else {
+            for (size_t index = 0; index <= groups.size() && y < m_paletteViewport.bottom(); ++index) {
+                const auto& group = index == 0 ? library.personal() : *groups[index - 1];
+                const RectF header(5., y, panel.width() - 10., groupHeight - 2.);
+                if (header.bottom() >= m_paletteViewport.top()) {
+                    button(painter, header, group.name, Action::PaletteGroup, expanded == index, static_cast<int>(index),
+                           true, true, m_paletteViewport);
+                }
+                y += groupHeight;
+                if (expanded == index) {
+                    renderCells(group.cells, index == 0);
+                    if (offerMore) {
+                        button(painter, RectF(5., y, panel.width() - 10., groupHeight - 2.), u"More elements…",
+                               Action::PaletteMore, false, 0, true, true, m_paletteViewport);
+                        y += groupHeight;
+                    }
+                }
             }
-            y += ((items.size() + 1) / 2) * row;
         }
         painter.restore();
+    }
+
+    void applyPaletteCell(const ScorePalettes::CellPtr& cell)
+    {
+        if (cell && m_score.hasSelection()) {
+            stopAudio();
+            if (!m_score.applyPaletteElement(*cell->element)) {
+                m_notice = u"This element cannot be applied to the selection";
+            }
+        }
     }
 
     void renderProperties(Painter& painter, const RectF& panel)
@@ -3660,6 +3869,14 @@ private:
             break;
         case TextPurpose::SearchLibrary:
             m_homeScreen.setLibraryQuery(value);
+            break;
+        case TextPurpose::PaletteSearch:
+            m_paletteQuery = value;
+            refreshPaletteSearch();
+            break;
+        case TextPurpose::SoundLibrarySearch:
+            m_soundLibraryQuery = value;
+            m_soundLibraryPage = 0;
             break;
         case TextPurpose::CatalogSearch:
             m_catalog.setQuery(value);
@@ -5041,10 +5258,50 @@ private:
             m_mixerFirst = static_cast<size_t>(std::max(0, static_cast<int>(m_mixerFirst) + argument));
             break;
         case Action::PaletteGroup: {
-            const auto selected = static_cast<Palette>(argument);
+            const auto selected = static_cast<size_t>(argument);
             m_palette = m_palette == selected ? std::nullopt : std::optional(selected);
             break;
         }
+        case Action::PaletteSearch: openTextEntry(TextPurpose::PaletteSearch, m_paletteQuery); break;
+        case Action::PaletteMaster:
+            m_masterPalette = !m_masterPalette;
+            m_paletteSymbols = false;
+            m_paletteQuery.clear();
+            m_palette.reset();
+            refreshPaletteSearch();
+            break;
+        case Action::PaletteMore:
+            m_masterPalette = true;
+            break;
+        case Action::PaletteSymbols:
+            m_paletteSymbols = !m_paletteSymbols;
+            refreshPaletteSearch();
+            break;
+        case Action::PaletteEdit:
+            m_paletteEditing = !m_paletteEditing;
+            break;
+        case Action::PaletteImport: requestFile(FileRequest::ImportPalette, DocumentPicker::Open); break;
+        case Action::PaletteExport:
+            if (palettes().personal().cells.empty()) {
+                m_notice = u"Add elements to My palette before exporting";
+            } else {
+                requestFile(FileRequest::SavePalette, DocumentPicker::Create, "application/octet-stream", u"MuseScore palette.mpal");
+            }
+            break;
+        case Action::PaletteApply:
+            if (argument >= 0 && static_cast<size_t>(argument) < m_paletteHits.size()) {
+                const auto hit = m_paletteHits[argument];
+                if (m_paletteEditing) {
+                    if (hit.personal) {
+                        palettes().remove(*hit.personal);
+                    } else {
+                        palettes().add(hit.cell);
+                    }
+                } else {
+                    applyPaletteCell(hit.cell);
+                }
+            }
+            break;
         case Action::CatalogSearch:
             openTextEntry(TextPurpose::CatalogSearch, m_catalog.query());
             break;
@@ -5171,6 +5428,29 @@ private:
             break;
         case Action::SoundDownload: downloadSounds(); break;
         case Action::SoundCancel: closeSoundDialog(); break;
+        case Action::SoundLibrary:
+            if (m_preferencesOpen) {
+                finishPreferences(true);
+            }
+            m_soundLibraryOpen = true;
+            m_soundLibraryPage = 0;
+            break;
+        case Action::SoundLibraryClose: m_soundLibraryOpen = false; break;
+        case Action::SoundLibrarySearch: openTextEntry(TextPurpose::SoundLibrarySearch, m_soundLibraryQuery); break;
+        case Action::SoundLibraryPage: m_soundLibraryPage = std::max(0, m_soundLibraryPage + argument); break;
+        case Action::SoundLibraryToggle:
+            if (argument >= 0 && static_cast<size_t>(argument) < instrumentCatalog().size()) {
+                if (!m_soundSelection.insert(static_cast<size_t>(argument)).second) {
+                    m_soundSelection.erase(static_cast<size_t>(argument));
+                }
+            }
+            break;
+        case Action::SoundLibraryAll: case Action::SoundLibrarySelected:
+            if (m_preferencesOpen) {
+                finishPreferences(true);
+            }
+            startLibraryDownload(action == Action::SoundLibraryAll ? allSoundPacks() : selectedSoundPacks());
+            break;
         case Action::ViewModeMenu: m_viewModeMenu = !m_viewModeMenu && m_score.pageCount() > 0; break;
         case Action::ViewMode:
             m_viewModeMenu = false;
@@ -5551,6 +5831,7 @@ private:
             { m_pageExport.has_value(), Action::PageExportCancel },
             { m_audioExport.has_value(), Action::AudioExportCancel },
             { m_pendingSounds.has_value(), Action::SoundCancel },
+            { m_soundLibraryOpen, Action::SoundLibraryClose },
             { m_pendingDocument.has_value(), Action::Cancel },
             { m_exportOpen, Action::ExportCancel },
             { m_catalog.isOpen(), m_catalog.editingDetails() ? Action::CatalogDetailsBack : Action::CatalogCancel },
@@ -5770,6 +6051,12 @@ private:
         if (m_zoomOptions || m_viewModeMenu || m_pageExport || m_audioExport || m_libraryRemoving) {
             return true;
         }
+        if (m_soundLibraryOpen) {
+            if (key == AKEYCODE_PAGE_UP || key == AKEYCODE_PAGE_DOWN) {
+                activate(Action::SoundLibraryPage, key == AKEYCODE_PAGE_UP ? -1 : 1);
+            }
+            return true;
+        }
         if (m_pendingSounds) {
             if (key == AKEYCODE_ENTER) {
                 activate(Action::SoundDownload);
@@ -5951,6 +6238,35 @@ private:
         const auto second = [&] {
             return PointF(AMotionEvent_getX(event, 1) / density, AMotionEvent_getY(event, 1) / density);
         };
+        if (m_palettePress) {
+            if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && *mode == PanelDeck::Mode::Body
+                && (m_paletteDrop || (m_canvas.contains(point) && m_deck.hit(point) != Panel::Palettes))) {
+                m_scrollPanel.reset();
+                m_scrollFling.reset();
+                m_paletteDrop = point;
+                requestFrame();
+                return true;
+            }
+            if (action == AMOTION_EVENT_ACTION_UP && m_paletteDrop) {
+                const auto cell = std::exchange(m_palettePress, {});
+                m_paletteDrop.reset();
+                m_deck.finish(point, now, true);
+                m_scrollPanel.reset();
+                if (m_canvas.contains(point) && !m_deck.hit(point)) {
+                    const double scale = pageScale();
+                    const PointF local = (point - m_pageOffset) * (1. / scale);
+                    if (m_score.selectItem(m_page, local, 14. / scale, false)) {
+                        applyPaletteCell(cell);
+                    }
+                }
+                requestFrame();
+                return true;
+            }
+            if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                m_palettePress.reset();
+                m_paletteDrop.reset();
+            }
+        }
         if (action == AMOTION_EVENT_ACTION_POINTER_DOWN && count == 2 && m_deckTouch) {
             m_scrollPanel.reset();
             m_draggingSeek = false;
@@ -6174,6 +6490,8 @@ private:
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_DOWN) {
+            m_palettePress.reset();
+            m_paletteDrop.reset();
             m_pressed = point;
             m_last = point;
             m_dragging = false;
@@ -6214,6 +6532,15 @@ private:
                     const auto mode = m_deck.begin(*panel, point, !mouse, m_scrollSample);
                     m_scrolling = false;
                     if (mode == PanelDeck::Mode::Body) {
+                        if (*panel == Panel::Palettes && !m_paletteEditing) {
+                            const auto hit = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const EditorButton& entry) {
+                                return entry.bounds.contains(point);
+                            });
+                            if (hit != m_buttons.rend() && hit->action == Action::PaletteApply
+                                && hit->argument >= 0 && static_cast<size_t>(hit->argument) < m_paletteHits.size()) {
+                                m_palettePress = m_paletteHits[hit->argument].cell;
+                            }
+                        }
                         if (panelCanScroll(*panel, point)) {
                             m_scrollPanel = panel;
                         }
@@ -6641,6 +6968,10 @@ private:
     size_t m_downloadPage = 0;
     std::vector<DownloadedScore> m_downloads;
     std::optional<PendingSounds> m_pendingSounds;
+    std::unordered_set<size_t> m_soundSelection;
+    String m_soundLibraryQuery;
+    int m_soundLibraryPage = 0;
+    bool m_soundLibraryOpen = false;
     std::optional<AudioExportJob> m_audioExport;
     RectF m_soundTrackViewport;
     bool m_paused = true;
@@ -6713,7 +7044,20 @@ private:
     double m_toolbarScroll = 0.;
     double m_paletteScroll = 0.;
     double m_menuX = 0.;
-    std::optional<Palette> m_palette = Palette::Clefs;
+    struct PaletteHit {
+        ScorePalettes::CellPtr cell;
+        std::optional<size_t> personal;
+    };
+    std::optional<ScorePalettes> m_scorePalettes;
+    std::optional<size_t> m_palette = 1;
+    std::vector<PaletteHit> m_paletteHits;
+    std::vector<ScorePalettes::CellPtr> m_paletteMatches;
+    ScorePalettes::CellPtr m_palettePress;
+    std::optional<PointF> m_paletteDrop;
+    String m_paletteQuery;
+    bool m_masterPalette = false;
+    bool m_paletteSymbols = false;
+    bool m_paletteEditing = false;
     Menu m_menu = Menu::None;
     RectF m_menuViewport;
     double m_menuScroll = 0.;

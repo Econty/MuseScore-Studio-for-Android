@@ -93,7 +93,23 @@ using namespace mu;
 using namespace mu::palette;
 using namespace mu::engraving;
 
-static const qreal FRAME_MAG = 1.25;
+#ifdef NO_QT_SUPPORT
+using PalettePoint = muse::PointF;
+
+PaletteCellPtr Palette::appendActionIcon(ActionIconType kind, const char* code, double scale)
+{
+    auto icon = std::make_shared<ActionIcon>(gpaletteScore->dummy());
+    icon->setActionType(kind);
+    icon->setAction(code, u'\0');
+    auto text = muse::String::fromUtf8(code);
+    text.replace(u'-', u' ');
+    return appendElement(icon, text, scale);
+}
+#else
+using PalettePoint = QPointF;
+#endif
+
+static constexpr double FRAME_MAG = 1.25;
 
 // Default wrapper...
 template<class C>
@@ -272,10 +288,10 @@ PalettePtr PaletteCreator::newDynamicsPalette(bool defaultPalette)
     for (HairpinType hairpinType : hairpins) {
         auto hairpin = Factory::makeHairpin(gpaletteScore->dummy());
         hairpin->setHairpinType(hairpinType);
-        qreal mag = (hairpinType == HairpinType::CRESC_LINE || hairpinType == HairpinType::DIM_LINE) ? 1 : 0.9;
-        const QPointF offset = hairpinType == HairpinType::CRESC_LINE ? QPointF(1, 0.25)
-                               : hairpinType == HairpinType::DIM_LINE ? QPointF(1, 0.0)
-                               : QPointF(0, 0);
+        double mag = (hairpinType == HairpinType::CRESC_LINE || hairpinType == HairpinType::DIM_LINE) ? 1 : 0.9;
+        const PalettePoint offset = hairpinType == HairpinType::CRESC_LINE ? PalettePoint(1, 0.25)
+                               : hairpinType == HairpinType::DIM_LINE ? PalettePoint(1, 0.0)
+                               : PalettePoint(0, 0);
         sp->appendElement(hairpin, hairpin->subtypeUserName(), mag, offset);
     }
 
@@ -582,7 +598,7 @@ PalettePtr PaletteCreator::newFingeringPalette(bool defaultPalette)
     const char* finger = "012345";
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
-        f->setXmlText(QString(finger[i]));
+        f->setXmlText(String::fromUtf8(finger[i]));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "Fingering %1"));
     }
 
@@ -590,7 +606,7 @@ PalettePtr PaletteCreator::newFingeringPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::RH_GUITAR_FINGERING);
-        f->setXmlText(QString(finger[i]));
+        f->setXmlText(String::fromUtf8(finger[i]));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "RH guitar fingering %1"));
     }
 
@@ -598,14 +614,14 @@ PalettePtr PaletteCreator::newFingeringPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::LH_GUITAR_FINGERING);
-        f->setXmlText(QString(finger[i]));
+        f->setXmlText(String::fromUtf8(finger[i]));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "LH guitar fingering %1"));
     }
     finger = defaultPalette ? "123456" : "0123456789";
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->initTextStyleType(TextStyleType::STRING_NUMBER);
-        f->setXmlText(QString(finger[i]));
+        f->setXmlText(String::fromUtf8(finger[i]));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "String number %1"));
     }
 
@@ -816,7 +832,7 @@ PalettePtr PaletteCreator::newOrnamentsPalette(bool defaultPalette)
     for (auto ornamentType : defaultPalette ? defaultOrnaments : masterOrnaments) {
         auto ornament = Factory::makeOrnament(gpaletteScore->dummy()->chord());
         ornament->setSymId(ornamentType);
-        qreal mag = ornament->symId() == SymId::ornamentTrill ? 1.0 : 1.2;
+        double mag = ornament->symId() == SymId::ornamentTrill ? 1.0 : 1.2;
         sp->appendElement(ornament, ornament->subtypeUserName(), mag);
     }
 
@@ -828,7 +844,7 @@ PalettePtr PaletteCreator::newOrnamentsPalette(bool defaultPalette)
         auto trill = makeElement<Trill>(gpaletteScore);
         trill->setTrillType(trillType);
 
-        qreal mag = (trillType == TrillType::TRILL_LINE || trillType == TrillType::PRALLPRALL_LINE) ? 1.0 : 0.8;
+        double mag = (trillType == TrillType::TRILL_LINE || trillType == TrillType::PRALLPRALL_LINE) ? 1.0 : 0.8;
         sp->appendElement(trill, TConv::userName(trillType), mag);
     }
 
@@ -931,6 +947,7 @@ PalettePtr PaletteCreator::newBracketsPalette()
         { BracketType::LINE,   QT_TRANSLATE_NOOP("palette", "Line") }
     } };
 
+    // The owner supplies BracketItems to the palette entries.
     static Part* bracketItemOwnerPart = new Part(gpaletteScore);
     static Staff* bracketItemOwner = Factory::createStaff(bracketItemOwnerPart);
     bracketItemOwner->setBracketType(types.size() - 1, BracketType::NORMAL);
@@ -1326,7 +1343,7 @@ PalettePtr PaletteCreator::newLinesPalette(bool defaultPalette)
     auto pm = makeElement<PalmMute>(gpaletteScore);
     sp->appendElement(pm, QT_TRANSLATE_NOOP("palette", "Palm mute"));
 
-    std::array<QString, 3> names = { QT_TRANSLATE_NOOP("palette", "Chord bracket"),
+    std::array<const char*, 3> names = { QT_TRANSLATE_NOOP("palette", "Chord bracket"),
                                      QT_TRANSLATE_NOOP("palette", "Chord bracket (play with left hand)"),
                                      QT_TRANSLATE_NOOP("palette", "Chord bracket (play with right hand)") };
     for (int i = 0; i < 3; ++i) {
@@ -1348,7 +1365,7 @@ PalettePtr PaletteCreator::newTempoPalette(bool defaultPalette)
     sp->setDrawGrid(true);
 
     struct TempoPattern {
-        QString pattern;
+        String pattern;
         const char* name;
         double f;
         bool relative;
@@ -1357,8 +1374,8 @@ PalettePtr PaletteCreator::newTempoPalette(bool defaultPalette)
         bool basic;
         bool masterOnly;
 
-        TempoPattern(const QString& s, const char* n, double v, bool r, bool i, bool f, bool b, bool m)
-            : pattern(s), name(n), f(v), relative(r), italian(i), followText(f), basic(b), masterOnly(m) {}
+        TempoPattern(const char* s, const char* n, double v, bool r, bool i, bool f, bool b, bool m)
+            : pattern(String::fromUtf8(s)), name(n), f(v), relative(r), italian(i), followText(f), basic(b), masterOnly(m) {}
     };
 
     static const TempoPattern tps[] = {
@@ -1467,14 +1484,14 @@ PalettePtr PaletteCreator::newTempoPalette(bool defaultPalette)
     const char* aTempoStr = QT_TRANSLATE_NOOP("palette", "a tempo");
     auto aTempoTxt = makeElement<TempoText>(gpaletteScore);
     aTempoTxt->setFollowText(true);
-    aTempoTxt->setXmlText(aTempoStr);
+    aTempoTxt->setXmlText(String::fromUtf8(aTempoStr));
     aTempoTxt->setATempo();
     sp->appendElement(aTempoTxt, aTempoStr, 1.3);
 
     const char* tempoPrimoStr = QT_TRANSLATE_NOOP("palette", "tempo primo");
     auto tempoPrimoTxt = makeElement<TempoText>(gpaletteScore);
     tempoPrimoTxt->setFollowText(true);
-    tempoPrimoTxt->setXmlText(tempoPrimoStr);
+    tempoPrimoTxt->setXmlText(String::fromUtf8(tempoPrimoStr));
     tempoPrimoTxt->setTempoPrimo();
     sp->appendElement(tempoPrimoTxt, tempoPrimoStr, 1.3);
 
@@ -1489,7 +1506,7 @@ PalettePtr PaletteCreator::newTempoPalette(bool defaultPalette)
     stxt = makeElement<SystemText>(gpaletteScore);
     stxt->initTextStyleType(TextStyleType::TEMPO);
     /*: System text to switch from swing rhythm back to straight rhythm */
-    stxt->setXmlText(QT_TRANSLATE_NOOP("palette", "Straight"));
+    stxt->setXmlText(String::fromUtf8(QT_TRANSLATE_NOOP("palette", "Straight")));
     // need to be true to enable the "Off" option
     stxt->setSwing(true);
     // 0 (swingUnit) turns of swing; swingRatio is set to default
@@ -1510,7 +1527,7 @@ PalettePtr PaletteCreator::newTextPalette(bool defaultPalette)
     sp->setDrawGrid(true);
 
     auto st = makeElement<StaffText>(gpaletteScore);
-    st->setXmlText(QT_TRANSLATE_NOOP("palette", "Staff text"));
+    st->setXmlText(String::fromUtf8(QT_TRANSLATE_NOOP("palette", "Staff text")));
     sp->appendElement(st, QT_TRANSLATE_NOOP("palette", "Staff text"))->setElementTranslated(true);
 
     auto staffTextLine = makeElement<TextLine>(gpaletteScore);
@@ -1519,7 +1536,7 @@ PalettePtr PaletteCreator::newTextPalette(bool defaultPalette)
     sp->appendElement(staffTextLine, QT_TRANSLATE_NOOP("palette", "Staff text line"));
 
     auto stxt = makeElement<SystemText>(gpaletteScore);
-    stxt->setXmlText(QT_TRANSLATE_NOOP("palette", "System text"));
+    stxt->setXmlText(String::fromUtf8(QT_TRANSLATE_NOOP("palette", "System text")));
     sp->appendElement(stxt, QT_TRANSLATE_NOOP("palette", "System text"))->setElementTranslated(true);
 
     auto systemTextLine = makeElement<TextLine>(gpaletteScore, true);
@@ -1530,16 +1547,16 @@ PalettePtr PaletteCreator::newTextPalette(bool defaultPalette)
 
     auto expressionText = makeElement<Expression>(gpaletteScore);
     expressionText->setTextStyleType(TextStyleType::EXPRESSION);
-    expressionText->setXmlText(QT_TRANSLATE_NOOP("palette", "expression"));
+    expressionText->setXmlText(String::fromUtf8(QT_TRANSLATE_NOOP("palette", "expression")));
     expressionText->setPlacement(PlacementV::BELOW);
     sp->appendElement(expressionText, QT_TRANSLATE_NOOP("palette", "Expression text"))->setElementTranslated(true);
 
     auto is = makeElement<InstrumentChange>(gpaletteScore);
-    is->setXmlText(QT_TRANSLATE_NOOP("palette", "Change instr."));
+    is->setXmlText(String::fromUtf8(QT_TRANSLATE_NOOP("palette", "Change instr.")));
     sp->appendElement(is, QT_TRANSLATE_NOOP("palette", "Instrument change"))->setElementTranslated(true);
 
     auto rhm = makeElement<RehearsalMark>(gpaletteScore);
-    rhm->setXmlText("B1");
+    rhm->setXmlText(String::fromUtf8("B1"));
     sp->appendElement(rhm, QT_TRANSLATE_NOOP("palette", "Rehearsal mark"));
 
     struct PlayTechAnnotationInfo {
@@ -1582,7 +1599,7 @@ PalettePtr PaletteCreator::newTextPalette(bool defaultPalette)
         // Because of that, the element shown in the palettes does not have to have any particular formatting.
         auto meaNum = makeElement<MeasureNumber>(gpaletteScore);
         meaNum->setProperty(Pid::TEXT_STYLE, TextStyleType::STAFF);       // Make the element bigger in the palettes (using the default measure number style makes it too small)
-        meaNum->setXmlText(QT_TRANSLATE_NOOP("palette", "Measure number"));
+        meaNum->setXmlText(String::fromUtf8(QT_TRANSLATE_NOOP("palette", "Measure number")));
         sp->appendElement(meaNum, QT_TRANSLATE_NOOP("palette", "Measure number"))->setElementTranslated(true);
 
         static const std::vector<PlayTechAnnotationInfo> playTechAnnotationsMaster = {
@@ -1782,7 +1799,7 @@ PalettePtr PaletteCreator::newGuitarPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::RH_GUITAR_FINGERING);
-        f->setXmlText(QString(finger[i]));
+        f->setXmlText(String::fromUtf8(finger[i]));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "RH guitar fingering %1"));
     }
 
@@ -1790,14 +1807,14 @@ PalettePtr PaletteCreator::newGuitarPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::LH_GUITAR_FINGERING);
-        f->setXmlText(QString(finger[i]));
+        f->setXmlText(String::fromUtf8(finger[i]));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "LH guitar fingering %1"));
     }
     finger = defaultPalette ? "123456" : "0123456789";
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->initTextStyleType(TextStyleType::STRING_NUMBER);
-        f->setXmlText(QString(finger[i]));
+        f->setXmlText(String::fromUtf8(finger[i]));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "String number %1"));
     }
 
@@ -1912,7 +1929,7 @@ PalettePtr PaletteCreator::newKeyboardPalette()
     pedal->setEndText(pedal->propertyDefault(Pid::END_TEXT).value<String>());
     sp->appendElement(pedal, QT_TRANSLATE_NOOP("palette", "Pedal (angled start hook)"));
 
-    std::array<QString, 3> names = { QT_TRANSLATE_NOOP("palette", "Chord bracket"),
+    std::array<const char*, 3> names = { QT_TRANSLATE_NOOP("palette", "Chord bracket"),
                                      QT_TRANSLATE_NOOP("palette", "Chord bracket (play with left hand)"),
                                      QT_TRANSLATE_NOOP("palette", "Chord bracket (play with right hand)") };
     for (int i = 0; i < 3; ++i) {

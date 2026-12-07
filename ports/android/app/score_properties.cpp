@@ -46,6 +46,8 @@ constexpr const char16_t* verticalAlign[] { u"Top", u"Center", u"Bottom", u"Base
 constexpr const char16_t* frames[] { u"None", u"Rectangle", u"Circle" };
 constexpr const char16_t* speeds[] { u"Slow", u"Normal", u"Fast" };
 constexpr const char16_t* curves[] { u"Linear", u"Exponential", u"Ease in", u"Ease out", u"Ease in and out" };
+constexpr const char16_t* slideLines[] { u"Straight", u"Wavy" };
+constexpr const char16_t* slideStyles[] { u"Chromatic", u"White keys", u"Black keys", u"Diatonic", u"Portamento" };
 constexpr const char16_t* scopes[] { u"All instrument voices", u"All staff voices", u"Selected voice" };
 
 constexpr ItemPropertySpec toggle(const char16_t* label, Section section)
@@ -144,6 +146,11 @@ constexpr Binding bindings[] {
     { Pid::VELO_CHANGE_METHOD, choice(u"Hairpin velocity curve", Section::Playback, curves), Target::Spanner },
     { Pid::SINGLE_NOTE_DYNAMICS, toggle(u"Shape sustained notes", Section::Playback), Target::Spanner },
     { Pid::VOICE_ASSIGNMENT, choice(u"Apply to voices", Section::Playback, scopes), Target::Spanner },
+    { Pid::BEND_START_TIME_FACTOR, number(u"Bend start (fraction of note)", Section::Playback, .05, 0., 1.), Target::Spanner },
+    { Pid::BEND_END_TIME_FACTOR, number(u"Bend end (fraction of note)", Section::Playback, .05, 0., 1.), Target::Spanner },
+    { Pid::GLISS_TYPE, choice(u"Slide line", Section::Notation, slideLines), Target::Spanner },
+    { Pid::GLISS_STYLE, choice(u"Slide playback", Section::Playback, slideStyles), Target::Spanner },
+    { Pid::GLISS_SHOW_TEXT, toggle(u"Show glissando text", Section::Notation), Target::Spanner },
 };
 static_assert(std::size(bindings) == static_cast<size_t>(ItemProperty::Reset));
 
@@ -260,6 +267,8 @@ PropertyValue choiceValue(ItemProperty field, const PropertyValue& before, int v
     case P_TYPE::DYNAMIC_SPEED: return static_cast<DynamicSpeed>(value);
     case P_TYPE::CHANGE_METHOD: return static_cast<ChangeMethod>(value);
     case P_TYPE::VOICE_ASSIGNMENT: return static_cast<VoiceAssignment>(value);
+    case P_TYPE::GLISS_TYPE: return static_cast<GlissandoType>(value);
+    case P_TYPE::GLISS_STYLE: return static_cast<GlissandoStyle>(value);
     case P_TYPE::ALIGN: {
         auto alignment = before.value<Align>();
         if (field == ItemProperty::TextAlignH) {
@@ -317,7 +326,12 @@ PropertyValue adjustedValue(ItemProperty field, const Binding& binding, const It
     }
     case Control::Number: {
         const double oldValue = numericProperty(field, binding, before, item);
-        const double next = std::clamp(oldValue + change, spec.minimum, spec.maximum);
+        double next = std::clamp(oldValue + change, spec.minimum, spec.maximum);
+        if (field == ItemProperty::BendStart) {
+            next = std::min(next, item.getProperty(Pid::BEND_END_TIME_FACTOR).toReal());
+        } else if (field == ItemProperty::BendEnd) {
+            next = std::max(next, item.getProperty(Pid::BEND_START_TIME_FACTOR).toReal());
+        }
         switch (before.type()) {
         case P_TYPE::POINT: {
             auto point = before.value<PointF>();

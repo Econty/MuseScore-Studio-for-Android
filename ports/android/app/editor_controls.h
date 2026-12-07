@@ -14,7 +14,7 @@ enum class Action {
     Menu, Home, Score, NewTreble, NewPiano, Example, OpenScore, Save, SaveCopy, Export, ExportFormat, ExportRepeats, ExportSubmit, ExportCancel, ConfirmSave,
     AudioExportCancel, PageExportCancel, ExportPageScope, ExportDpi, ExportTransparency, Discard, Cancel,
     PanelToggle, PianoOctave, PianoKey, PercussionPad,
-    Pages, Palettes, Properties, PaletteGroup, Clef, KeySignature, TimeSignature, Dynamic,
+    Pages, Palettes, Properties, PaletteGroup, PaletteSearch, PaletteMaster, PaletteMore, PaletteSymbols, PaletteEdit, PaletteImport, PaletteExport, PaletteApply, Clef, KeySignature, TimeSignature, Dynamic,
     Mixer, MixerMute, MixerSolo, MixerScroll,
     GoToMeasure, MeasureDigit, MeasureErase, MeasureGo, MeasureCancel,
     ZoomOptions, ZoomPreset, ZoomCancel, Workspace, ResetWorkspace, SwapDocks, ShowNoteToolbar, ShowInvisible, ShowUnprintable, Timeline, TimelineMeasure, TimelineMetadata, TimelineSelect,
@@ -44,7 +44,7 @@ enum class Action {
     CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo, CatalogTempoUnit, CatalogTempoDot,
     BlockInput,
     ViewMode, ViewModeMenu,
-    Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, SoundDownload, SoundCancel, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
+    Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, SoundDownload, SoundCancel, SoundLibrary, SoundLibraryClose, SoundLibrarySearch, SoundLibraryPage, SoundLibraryToggle, SoundLibrarySelected, SoundLibraryAll, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
     NoteInput, RealtimeAdvance, MidiConnect, MidiLearn, MidiClear, RepeatBarline, RepeatEnding, RepeatMarker, RepeatJump, RepeatEdit, RehearsalMark, SaveUnrolled, Pad, Accidental, Tie, PartialTie, LaissezVibrer, Slur, Articulation, Tremolo, Triplet, Tuplet, CustomTuplet, GraceNote, BeamMode, Flip, Voice, Delete, AppendMeasure, MeasureEdit, Visibility, MeasureStretch
 };
 

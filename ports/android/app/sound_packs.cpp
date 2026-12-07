@@ -35,6 +35,11 @@ const SoundPreset* resolvePreset(int bank, int program, bool drums)
 }
 }
 
+const SoundPreset* soundPreset(int bank, int program)
+{
+    return resolvePreset(bank, program, bank == 128);
+}
+
 SoundPlan planSounds(const ScorePlayback& playback)
 {
     struct Channel {

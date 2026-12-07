@@ -23,16 +23,17 @@
 #ifndef MU_PALETTE_PALETTECREATOR_H
 #define MU_PALETTE_PALETTECREATOR_H
 
+#ifdef NO_QT_SUPPORT
+#include "headlesspalette.h"
+#else
 #include "palettetree.h"
+#endif
 
 #include "modularity/ioc.h"
-#include "ipaletteconfiguration.h"
 
 namespace mu::palette {
 class PaletteCreator : public muse::Contextable
 {
-    muse::GlobalInject<IPaletteConfiguration> configuration;
-
 public:
 
     PaletteCreator(const muse::modularity::ContextPtr& iocCtx)

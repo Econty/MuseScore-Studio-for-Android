@@ -171,7 +171,7 @@ enum class ItemProperty {
     TextAlignH, TextAlignV, FrameType, FrameWidth, FramePadding, FrameRound, FrameBorder, FrameFill,
     DynamicSymbolScale, DynamicAvoidBarlines, DynamicCenter, DynamicAtPrevious, DynamicSpeed,
     NoteTuning, NoteVelocity, WrittenTempo, Tempo, FermataStretch, BreathPause, HairpinMethod, HairpinSingleNote,
-    VoiceScope, Reset
+    VoiceScope, BendStart, BendEnd, SlideLine, SlidePlayback, SlideText, Reset
 };
 enum class ItemPropertySection { General, Notation, Text, Playback, Count };
 enum class ItemPropertyControl { Toggle, Number, Choice, Color, Text };

@@ -115,15 +115,15 @@ bool isUpwardTabSwipe(const PointF& delta, double threshold)
 }
 
 RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences)
+                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences, bool allSoundsInstalled)
 {
     openDialog(painter, buttons, screen, panel, u"Preferences", Action::PreferencesDone);
     const double menuWidth = std::clamp(panel.width() * .30, 133., 154.);
     const double mainTop = panel.top() + 45., footerTop = panel.bottom() - 43.;
     painter.fillRect(RectF(panel.left() + 1., mainTop, menuWidth, footerTop - mainTop), Color("#E9EDF3"));
     painter.fillRect(RectF(panel.left() + menuWidth, mainTop, 1., footerTop - mainTop), rule);
-    const double rowHeight = std::min(32., std::max(20., (footerTop - mainTop - 14.) / 3.));
-    constexpr const char16_t* tabs[] { u"Appearance", u"Windows & tabs", u"Startup" };
+    constexpr const char16_t* tabs[] { u"Appearance", u"Windows & tabs", u"Startup", u"Sounds" };
+    const double rowHeight = std::clamp((footerTop - mainTop - 14.) / std::size(tabs), 16., 32.);
     static_assert(std::size(tabs) == static_cast<size_t>(PreferencesTab::Count));
     for (size_t i = 0; i < std::size(tabs); ++i) {
         const RectF menu(panel.left() + 8., mainTop + 6. + i * (rowHeight + 2.), menuWidth - 16., rowHeight);
@@ -168,6 +168,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         if (preferences.splashSeconds > 0) {
             textButton(painter, buttons, RectF(left, top + 32., content, 26.), u"Turn off", Action::SplashDuration, 0);
         }
+    } else if (tab == PreferencesTab::Sounds) {
+        textButton(painter, buttons, RectF(left, mainTop + 8., content, 30.),
+                   allSoundsInstalled ? u"All sounds installed" : u"Download all sounds", Action::SoundLibraryAll, 0, false, !allSoundsInstalled);
+        textButton(painter, buttons, RectF(left, mainTop + 43., content, 30.), u"Choose instruments…", Action::SoundLibrary);
     } else {
         textButton(painter, buttons, RectF(left, mainTop + 9., content, 32.),
                    preferences.windowGestures ? u"Swipe tabs to close  ·  On" : u"Swipe tabs to close  ·  Off",

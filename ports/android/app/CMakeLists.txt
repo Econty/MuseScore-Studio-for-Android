@@ -2,6 +2,9 @@
 add_library(android_score STATIC
     score_session.cpp
     score_editor.cpp
+    score_palettes.cpp
+    "${MU_ROOT}/src/palette/internal/palettecreator.cpp"
+    "${MU_ROOT}/src/notationscene/utilities/engravingitempreviewpainter.cpp"
     score_selection.cpp
     score_navigation.cpp
     score_instruments.cpp

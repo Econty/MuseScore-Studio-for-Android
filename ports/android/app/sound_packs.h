@@ -39,6 +39,7 @@ struct SoundPlan {
     std::array<bool, soundPackCount> packs {};
 };
 
+const SoundPreset* soundPreset(int bank, int program);
 SoundPlan planSounds(const ScorePlayback& playback);
 std::filesystem::path soundPackPath(const std::filesystem::path& cache, size_t pack);
 bool soundPackInstalled(const std::filesystem::path& cache, size_t pack);

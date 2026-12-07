@@ -18,16 +18,18 @@ public:
     ~SoundDownload();
     void cancel() { m_cancelled = true; }
     Status status() const { return m_status.load(); }
+    bool reconnecting() const { return m_waiting.load() > 0; }
     uint64_t received() const { return m_received.load(); }
 
 private:
     explicit SoundDownload(int frameFd);
     void notifyFrame() const;
-    Status run(JNIEnv* env, const std::filesystem::path& cache, const std::vector<size_t>& packs);
-    Status download(JNIEnv* env, const std::filesystem::path& cache, size_t pack, uint64_t completed);
+    Status run(JavaVM* vm, const std::filesystem::path& cache, std::vector<size_t>& packs);
+    Status download(JNIEnv* env, const std::filesystem::path& cache, size_t pack);
 
     const int m_frameFd;
     std::atomic<bool> m_cancelled = false;
+    std::atomic<int> m_waiting = 0;
     std::atomic<uint64_t> m_received = 0;
     std::atomic<Status> m_status = Status::Running;
 };
