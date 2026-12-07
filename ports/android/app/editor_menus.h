@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "editor_controls.h"
+#include "interface_preferences.h"
 #include "layout_dialog.h"
 #include "workspace_layout.h"
 #include "score_session.h"
@@ -79,6 +80,7 @@ struct EditorMenuState {
     bool showInvisible = false;
     bool showUnprintable = false;
     bool noteToolbar = true;
+    bool braille = false;
     size_t workspace = 0;
     bool floatSidebar = false;
     bool floatProperties = false;
@@ -171,6 +173,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Show Invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },
             { u"Show Unprintable", Action::ShowUnprintable, state.scoreVisible, u"", state.showUnprintable },
             { u"Note Input Toolbar", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
+            { u"Braille", Action::BrailleToggle, state.scoreVisible, u"", state.braille },
             { u"Extensions Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Extensions)].open, int(Panel::Extensions) },
             { u"Customize Note Input Toolbar…", Action::CustomizeToolbar, state.scoreVisible },
             { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
@@ -266,13 +269,15 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         };
     case EditorMenu::Plugins:
         return {
-            { u"Manage Built-in Extensions…", Action::PluginManager },
+            { u"Manage Extensions…", Action::PluginManager },
             { u"Color Notes", Action::PluginColorNotes, state.scoreVisible && state.colorNotesEnabled },
         };
     case EditorMenu::Help:
         return {
             { u"Getting Started", Action::HomeHelp, true, u"F1" },
             { u"MuseScore Studio Handbook", Action::Handbook },
+            { u"Diagnostics…", Action::Diagnostics },
+            { u"Check for updates…", Action::CheckUpdate },
         };
     }
     return {};
@@ -319,7 +324,7 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
             label(painter, RectF(row.right() - 80., y, 75., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);
         }
         if (choice.enabled) {
-            buttons.push_back({ hit, choice.action, choice.argument });
+            buttons.push_back({ hit, choice.action, choice.argument, uiText(choice.title), choice.checked });
         }
     }
     const double listHeight = choices.size() * editorMenuRowHeight + 2. * editorMenuPadding;

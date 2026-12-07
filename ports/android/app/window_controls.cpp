@@ -60,44 +60,6 @@ void openDialog(Painter& painter, std::vector<EditorButton>& buttons, const Rect
 }
 }
 
-InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
-{
-    std::ifstream file(path);
-    int version = 0, scale = 0, gestures = 0;
-    int splash = defaultSplashSeconds;
-    if (file >> version >> scale >> gestures && (version == 1 || version == 2) && scale >= minInterfaceScale && scale <= maxInterfaceScale
-        && scale % interfaceScaleStep == 0 && (gestures == 0 || gestures == 1)) {
-        int savedSplash = 0;
-        if (version == 2 && file >> savedSplash && savedSplash >= 0 && savedSplash <= maxSplashSeconds) {
-            splash = savedSplash;
-        }
-        return { scale, gestures == 1, splash };
-    }
-    return {};
-}
-
-bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePreferences preferences)
-{
-    std::string temporary = path.string() + ".XXXXXX";
-    const int fd = mkstemp(temporary.data());
-    if (fd < 0) {
-        return false;
-    }
-    FILE* file = fdopen(fd, "w");
-    bool written = false;
-    if (file) {
-        written = std::fprintf(file, "2 %d %d %d\n", preferences.scale, preferences.windowGestures, preferences.splashSeconds) > 0;
-        written = std::fclose(file) == 0 && written;
-    } else {
-        close(fd);
-    }
-    const bool saved = written && std::rename(temporary.c_str(), path.c_str()) == 0;
-    if (!saved) {
-        unlink(temporary.c_str());
-    }
-    return saved;
-}
-
 int interfaceScaleAt(const RectF& track, double x)
 {
     if (!track.isValid()) {
@@ -122,8 +84,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const double mainTop = panel.top() + 45., footerTop = panel.bottom() - 43.;
     painter.fillRect(RectF(panel.left() + 1., mainTop, menuWidth, footerTop - mainTop), Color("#E9EDF3"));
     painter.fillRect(RectF(panel.left() + menuWidth, mainTop, 1., footerTop - mainTop), rule);
-    constexpr const char16_t* tabs[] { u"Appearance", u"Windows & tabs", u"Startup", u"Sounds" };
-    const double rowHeight = std::clamp((footerTop - mainTop - 14.) / std::size(tabs), 16., 32.);
+    constexpr const char16_t* tabs[] { u"Appearance", u"Windows & tabs", u"Startup", u"Sounds", u"Editing", u"Services" };
+    const double rowHeight = std::clamp((footerTop - mainTop - 13.) / std::size(tabs), 12., 28.);
     static_assert(std::size(tabs) == static_cast<size_t>(PreferencesTab::Count));
     for (size_t i = 0; i < std::size(tabs); ++i) {
         const RectF menu(panel.left() + 8., mainTop + 6. + i * (rowHeight + 2.), menuWidth - 16., rowHeight);
@@ -135,10 +97,11 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const double content = right - left;
     const bool compact = footerTop - mainTop < 106.;
     if (tab == PreferencesTab::Appearance) {
-        label(painter, RectF(left, mainTop + 9., content - 45., 28.), u"Interface scale", 15, ink);
-        label(painter, RectF(right - 49., mainTop + 9., 49., 28.), String::number(preferences.scale) + u"%", 15, blue,
+        const double step = std::clamp((footerTop - mainTop - 8.) / 5., 20., 28.);
+        label(painter, RectF(left, mainTop + 2., content - 45., step), u"Interface scale", 14, ink);
+        label(painter, RectF(right - 49., mainTop + 2., 49., step), String::number(preferences.scale) + u"%", 14, blue,
               AlignVCenter | AlignRight);
-        slider = RectF(left + 7., mainTop + (compact ? 33. : 43.), content - 14., 35.);
+        slider = RectF(left + 7., mainTop + step, content - 14., step);
         const double fraction = static_cast<double>(preferences.scale - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
         const double x = slider.left() + slider.width() * fraction;
         const RectF track(slider.left(), slider.center().y() - 2., slider.width(), 4.);
@@ -146,16 +109,15 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         if (x > track.left()) {
             rounded(painter, RectF(track.left(), track.top(), x - track.left(), 4.), 2., blue);
         }
-        rounded(painter, RectF(x - 8., track.center().y() - 8., 16., 16.), 8., blue);
-        if (footerTop - mainTop >= 87.) {
-            const double ends = slider.bottom();
-            label(painter, RectF(left, ends, 42., 19.), String::number(minInterfaceScale) + u"%", 11, quiet);
-            label(painter, RectF(right - 43., ends, 43., 19.), String::number(maxInterfaceScale) + u"%", 11, quiet,
-                  AlignVCenter | AlignRight);
-        }
-        if (footerTop - mainTop > 117.) {
-            label(painter, RectF(left, mainTop + 102., content, 19.), u"Score zoom has its own control.", 12, quiet);
-        }
+        rounded(painter, RectF(x - 7., track.center().y() - 7., 14., 14.), 7., blue);
+        constexpr const char16_t* languages[] { u"System", u"English", u"Russian" };
+        constexpr const char16_t* themes[] { u"Light", u"Dark", u"High contrast" };
+        textButton(painter, buttons, RectF(left, mainTop + 2. * step, content, step - 1.),
+                   uiText(u"Interface language") + u" · " + uiText(languages[static_cast<size_t>(preferences.language)]), Action::PreferencesLanguage);
+        textButton(painter, buttons, RectF(left, mainTop + 3. * step, content, step - 1.),
+                   uiText(u"Theme") + u" · " + uiText(themes[static_cast<size_t>(preferences.theme)]), Action::PreferencesTheme);
+        textButton(painter, buttons, RectF(left, mainTop + 4. * step, content, step - 1.),
+                   u"Warm paper", Action::PreferencesPaper, 0, preferences.warmPaper);
     } else if (tab == PreferencesTab::Startup) {
         label(painter, RectF(left, mainTop + 3., content, 24.), u"Splash screen", 15, ink);
         const double top = mainTop + 32.;
@@ -172,6 +134,14 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         textButton(painter, buttons, RectF(left, mainTop + 8., content, 30.),
                    allSoundsInstalled ? u"All sounds installed" : u"Download all sounds", Action::SoundLibraryAll, 0, false, !allSoundsInstalled);
         textButton(painter, buttons, RectF(left, mainTop + 43., content, 30.), u"Choose instruments…", Action::SoundLibrary);
+    } else if (tab == PreferencesTab::Editing) {
+        textButton(painter, buttons, RectF(left, mainTop + 2., content, 27.), u"Audition notes", Action::PreferencesAudition, 0, preferences.auditionNotes);
+        textButton(painter, buttons, RectF(left, mainTop + 32., content, 27.), u"Follow playback", Action::PreferencesFollow, 0, preferences.followPlayback);
+        textButton(painter, buttons, RectF(left, mainTop + 62., content, 27.), u"MIDI input…", Action::PreferencesMidi);
+    } else if (tab == PreferencesTab::Services) {
+        textButton(painter, buttons, RectF(left, mainTop + 2., content, 27.), u"Diagnostics…", Action::Diagnostics);
+        textButton(painter, buttons, RectF(left, mainTop + 32., content, 27.), u"Check for updates…", Action::CheckUpdate);
+        textButton(painter, buttons, RectF(left, mainTop + 62., content, 27.), u"MuseScore Studio Handbook", Action::Handbook);
     } else {
         textButton(painter, buttons, RectF(left, mainTop + 9., content, 32.),
                    preferences.windowGestures ? u"Swipe tabs to close  ·  On" : u"Swipe tabs to close  ·  Off",

@@ -15,6 +15,7 @@
 
 #include <EGL/egl.h>
 #include <android/asset_manager.h>
+#include <android/api-level.h>
 #include <android/configuration.h>
 #include <android/choreographer.h>
 #include <android/input.h>
@@ -27,6 +28,7 @@
 #include <fcntl.h>
 
 #include "android_documents.h"
+#include "braille_music.h"
 #include "draw/painter.h"
 #include "draw/types/pixmap.h"
 #include "engraving/dom/drumset.h"
@@ -49,6 +51,7 @@
 #include "openal_playback.h"
 #include "page_export.h"
 #include "score_session.h"
+#include "score_extension.h"
 #include "score_palettes.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
@@ -64,6 +67,8 @@ using namespace draw;
 using namespace mu::engraving;
 using Icon = ui::IconCode::Code;
 constexpr auto logTag = "MuseScoreAndroid";
+constexpr auto portVersion = ANDROID_PORT_VERSION;
+constexpr auto releasePage = "https://github.com/Econty/MuseScore-Studio-for-Android/releases";
 
 constexpr std::array repeatFieldTitles {
     u"Repeat display text", u"Marker label", u"Jump to label", u"Play until label", u"Continue at label", u"Ending numbers (1,2…)"
@@ -124,7 +129,7 @@ char32_t unicodeKey(ANativeActivity* activity, AInputEvent* event)
     return env->ExceptionCheck() || value < 0 ? 0 : static_cast<char32_t>(value);
 }
 
-bool openHandbook(ANativeActivity* activity)
+bool openWebPage(ANativeActivity* activity, const char* address)
 {
     auto* env = activity->env;
     const JniFrame frame(env);
@@ -136,7 +141,7 @@ bool openHandbook(ANativeActivity* activity)
         return false;
     }
     const auto parse = env->GetStaticMethodID(uriClass, "parse", "(Ljava/lang/String;)Landroid/net/Uri;");
-    const auto url = env->NewStringUTF("https://handbook.musescore.org/");
+    const auto url = env->NewStringUTF(address);
     if (!parse || !url || env->ExceptionCheck()) {
         return false;
     }
@@ -448,12 +453,18 @@ public:
         m_interfacePreferencesPath(std::filesystem::path(activity->internalDataPath) / "interface.cfg"),
         m_shortcutPath(std::filesystem::path(activity->internalDataPath) / "editor-shortcuts.cfg"),
         m_midiRemotePath(std::filesystem::path(activity->internalDataPath) / "midi-remote.cfg"),
-        m_colorNotesDisabledPath(std::filesystem::path(activity->internalDataPath) / "color-notes.disabled")
+        m_colorNotesDisabledPath(std::filesystem::path(activity->internalDataPath) / "color-notes.disabled"),
+        m_extensionPath(std::filesystem::path(activity->internalDataPath) / "imported.msplugin")
     {
         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
         m_preferences = loadInterfacePreferences(m_interfacePreferencesPath);
+        char language[2] {};
+        AConfiguration_getLanguage(config.get(), language);
+        m_systemRussian = language[0] == 'r' && language[1] == 'u';
+        setInterfaceLanguage(m_preferences.language, m_systemRussian);
+        m_followPlayback = m_preferences.followPlayback;
         m_shortcuts = readEditorShortcuts(m_shortcutPath);
         std::ifstream bindings(m_midiRemotePath);
         m_midiRemote.fill(-1);
@@ -494,6 +505,11 @@ public:
         applyWorkspace(m_workspaces.current());
         std::error_code pluginStatus;
         m_colorNotesEnabled = !std::filesystem::exists(m_colorNotesDisabledPath, pluginStatus);
+        if (std::filesystem::file_size(m_extensionPath, pluginStatus) <= maxExtensionBytes && !pluginStatus) {
+            std::ifstream input(m_extensionPath, std::ios::binary);
+            std::string contents { std::istreambuf_iterator<char>(input), {} };
+            m_scoreExtension = readScoreExtension(contents);
+        }
         bool external = false;
         std::string origin;
         const auto bytes = readLaunchScore(activity, external, origin);
@@ -594,6 +610,7 @@ public:
         m_realtimeDue.reset();
         m_score.clearMidiNotes();
         m_midiControllerHigh.fill(false);
+        m_brailleHeld = m_braillePattern = 0;
         m_audition.stop();
         m_scoreDrag.reset();
         m_score.finishScoreText(true);
@@ -645,13 +662,21 @@ public:
             requestFrame();
             return;
         }
-        if (request == FileRequest::ImportStyle || request == FileRequest::ImportDrumset || request == FileRequest::ImportPalette) {
+        if (request == FileRequest::ImportStyle || request == FileRequest::ImportDrumset
+            || request == FileRequest::ImportPalette || request == FileRequest::ImportExtension) {
             const JniFrame frame(m_activity->env);
             const auto source = frame.ready() ? parseDocumentUri(m_activity->env, uri) : nullptr;
             std::string origin;
-            const size_t limit = request == FileRequest::ImportDrumset ? maxDrumsetFileSize : 2 * 1024 * 1024;
+            size_t limit = 2 * 1024 * 1024;
+            if (request == FileRequest::ImportDrumset) {
+                limit = maxDrumsetFileSize;
+            } else if (request == FileRequest::ImportExtension) {
+                limit = maxExtensionBytes;
+            }
             const auto contents = readScoreUri(m_activity->env, source ? contentResolver(m_activity) : nullptr, source, origin, limit);
-            if (request == FileRequest::ImportStyle) {
+            if (request == FileRequest::ImportExtension) {
+                installScoreExtension(contents);
+            } else if (request == FileRequest::ImportStyle) {
                 stopAudio();
                 m_notice = m_score.importStyle(contents) ? u"Style loaded" : u"Could not load the selected style";
             } else if (request == FileRequest::ImportPalette) {
@@ -703,6 +728,7 @@ public:
             m_notice = saveDocument(m_activity, destination, palettes().write(), "application/octet-stream")
                        ? u"Palette exported" : u"Could not export the palette";
             break;
+        case FileRequest::ImportExtension:
         case FileRequest::ImportPalette:
         case FileRequest::ImportStyle:
         case FileRequest::ImportDrumset:
@@ -756,6 +782,51 @@ public:
         } else {
             requestFrame();
         }
+    }
+
+    void onUpdateResult(JNIEnv* env, jlong request, jstring tag)
+    {
+        if (request != m_updateRequest || !tag) {
+            return;
+        }
+        const auto* value = env->GetStringUTFChars(tag, nullptr);
+        if (!value) {
+            return;
+        }
+        m_latestUpdate = value;
+        env->ReleaseStringUTFChars(tag, value);
+        m_checkingUpdate = false;
+        requestFrame();
+    }
+
+    void onAccessibilityChanged(bool enabled)
+    {
+        m_accessibilityEnabled = enabled;
+        if (!enabled) {
+            m_a11yFocus = -1;
+        }
+        requestFrame();
+    }
+
+    bool onAccessibleAction(int id, bool perform)
+    {
+        if (!m_accessibilityEnabled || m_imeActive || m_filePicker || !m_launchFinished) {
+            return false;
+        }
+        if (!perform) {
+            m_a11yFocus = id;
+            requestFrame();
+            return true;
+        }
+        const auto entry = std::find_if(m_semanticControls.begin(), m_semanticControls.end(), [id](const auto& control) {
+            return control.id == id;
+        });
+        if (entry == m_semanticControls.end()) {
+            return false;
+        }
+        const auto button = entry->button;
+        activate(button.action, button.argument);
+        return true;
     }
 
     void onMidiBytes(JNIEnv* env, jbyteArray packet)
@@ -899,6 +970,12 @@ public:
         if (paintStartup(size)) {
             return;
         }
+        m_provider->setInterfaceTheme(InterfaceTheme::Light);
+        if (m_graphicsRenderer.empty()) {
+            if (const auto* renderer = glGetString(GL_RENDERER)) {
+                m_graphicsRenderer = String::fromUtf8(reinterpret_cast<const char*>(renderer));
+            }
+        }
         finishSoundDownload();
         updateRealtime();
         finishAudioExport();
@@ -921,7 +998,7 @@ public:
         m_mixerFaders.clear();
         m_panelBodies.fill({});
         const double now = windowClock();
-        m_canvas = m_home ? RectF() : RectF(0., m_headerHeight, width, std::max(0., height - m_headerHeight - footerHeight));
+        m_canvas = m_home ? RectF() : RectF(0., m_headerHeight, width, std::max(0., height - m_headerHeight - footerHeight - (m_brailleOpen ? brailleHeight : 0.)));
         if (!m_home) {
             m_deck.setStage(m_canvas);
             m_deck.advance(now);
@@ -950,21 +1027,30 @@ public:
             m_pageNavigator.release();
         }
 
+        m_provider->setInterfaceTheme(m_preferences.theme);
         preparePanelImages(frames, playback, position.value_or(0.));
         m_transportTrack = {};
         m_timelineViewport = {};
         m_mixerFaders.clear();
+        m_provider->setInterfaceTheme(m_preferences.theme);
         m_provider->startFrame(size.width(), size.height(), Color("#E6E9ED"));
         m_buttons.clear();
         Painter painter(m_provider, "MuseScore Studio Android");
         painter.scale(m_density, m_density);
         if (m_home) {
             m_homeScreen.paint(painter, m_buttons, RectF(0., m_headerHeight, width, height - m_headerHeight),
-                               m_recentScores.entries(), m_scoreLibrary.entries(), bool(m_initError), m_notice.empty() ? m_error : m_notice);
+                               m_recentScores.entries(), m_scoreLibrary.entries(), bool(m_initError), uiMessage(m_notice.empty() ? m_error : m_notice));
         } else {
+            m_provider->setInterfaceTheme(InterfaceTheme::Light);
+            m_provider->setPageTint(m_preferences.warmPaper ? Color("#FFF4DB") : Color::WHITE);
             renderScore(painter, visible, pageCached);
+            m_provider->setPageTint(Color::WHITE);
+            m_provider->setInterfaceTheme(m_preferences.theme);
             renderPanelDeck(painter, frames, playback, position.value_or(0.));
             renderFooter(painter, width, height);
+            if (m_brailleOpen) {
+                renderBraille(painter, RectF(0., height - footerHeight - brailleHeight, width, brailleHeight));
+            }
         }
         const RectF screen(0., 0., width, height);
         renderHeader(painter, width);
@@ -1062,6 +1148,9 @@ public:
         if (m_fretEditor) {
             renderFretEditor(painter, screen);
         }
+        if (m_supportOpen) {
+            renderSupport(painter, screen);
+        }
         if (m_windowOverview) {
             renderWindowOverview(painter, RectF(0., 0., width, height));
         }
@@ -1070,7 +1159,7 @@ public:
             const double scale = m_preferencesDensity / m_density;
             painter.scale(scale, scale);
             const RectF preferencesScreen(0., 0., width / scale, height / scale);
-            const auto panel = dialogBounds(preferencesScreen, Action::PreferencesDone, { 548., 228. }, { 305., 185. });
+            const auto panel = dialogBounds(preferencesScreen, Action::PreferencesDone, { 568., 280. }, { 305., 216. });
             const bool allSoundsInstalled = m_preferencesTab == PreferencesTab::Sounds
                                             && missingSoundPacks(m_soundCache, allSoundPacks()).empty();
             m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesTab, m_preferences, allSoundsInstalled);
@@ -1093,6 +1182,7 @@ public:
             painter.fillRect(preview, Color("#E5EFFD"));
             label(painter, preview.adjusted(4., 0., -4., 0.), m_palettePress->name, 12, Color("#111132"), AlignCenter);
         }
+        renderSemanticFocus(painter);
         painter.endDraw();
         if (!m_surface.swap()) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
@@ -1135,7 +1225,8 @@ private:
         double offset = 0.;
     };
     enum class FileRequest {
-        Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle, ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette
+        Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle,
+        ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette, ImportExtension
     };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct PendingSounds {
@@ -1186,8 +1277,152 @@ private:
     static constexpr double toolbarBottom = 63.;
     static constexpr double partTabHeight = 27.;
     static constexpr double footerHeight = 33.;
+    static constexpr double brailleHeight = 49.;
     static constexpr double pageMargin = 20.;
 
+
+    struct SemanticControl {
+        int id;
+        EditorButton button;
+    };
+
+    void collectSemanticControls()
+    {
+        m_semanticControls.clear();
+        if (m_imeActive || m_filePicker) {
+            return;
+        }
+        std::vector<RectF> covering;
+        std::unordered_set<int> ids;
+        for (auto it = m_buttons.rbegin(); it != m_buttons.rend(); ++it) {
+            if (!it->bounds.isValid()) {
+                continue;
+            }
+            if (std::any_of(covering.begin(), covering.end(), [&](const RectF& bounds) { return bounds.contains(it->bounds.center()); })) {
+                continue;
+            }
+            covering.push_back(it->bounds);
+            if (it->action == Action::BlockInput) {
+                continue;
+            }
+            EditorButton button = *it;
+            if (button.title.empty()) {
+                button.title = actionTitle(button.action, button.argument);
+            }
+            if (button.title.empty()) {
+                continue;
+            }
+            auto key = static_cast<unsigned>(button.action) * 0x100000u + (static_cast<unsigned>(button.argument) & 0xfffffu);
+            while (!ids.insert(static_cast<int>(key & 0x7fffffffu)).second) {
+                ++key;
+            }
+            m_semanticControls.push_back({ static_cast<int>(key & 0x7fffffffu), std::move(button) });
+        }
+        std::stable_sort(m_semanticControls.begin(), m_semanticControls.end(), [](const auto& a, const auto& b) {
+            const auto first = a.button.bounds.center(), second = b.button.bounds.center();
+            const auto rowA = static_cast<int>(first.y() / 12.), rowB = static_cast<int>(second.y() / 12.);
+            return rowA != rowB ? rowA < rowB : first.x() < second.x();
+        });
+    }
+
+    void renderSemanticFocus(Painter& painter)
+    {
+        if (!m_accessibilityEnabled && !m_keyboardNavigation) {
+            return;
+        }
+        collectSemanticControls();
+        const double density = m_preferencesOpen ? m_preferencesDensity : m_density;
+        const auto outline = std::find_if(m_semanticControls.begin(), m_semanticControls.end(), [&](const auto& control) {
+            return control.id == (m_keyboardNavigation ? m_keyboardFocus : m_a11yFocus);
+        });
+        if (outline != m_semanticControls.end()) {
+            const auto rect = outline->button.bounds.scaled(SizeF(density / m_density, density / m_density));
+            const Color ink("#0076DD");
+            painter.fillRect(RectF(rect.left(), rect.top(), rect.width(), 2.), ink);
+            painter.fillRect(RectF(rect.left(), rect.bottom() - 2., rect.width(), 2.), ink);
+            painter.fillRect(RectF(rect.left(), rect.top(), 2., rect.height()), ink);
+            painter.fillRect(RectF(rect.right() - 2., rect.top(), 2., rect.height()), ink);
+        }
+        if (!m_accessibilityEnabled) {
+            return;
+        }
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto update = type ? env->GetMethodID(type, "updateAccessibleControls", "([I[Ljava/lang/String;)V") : nullptr;
+        const auto stringClass = update ? env->FindClass("java/lang/String") : nullptr;
+        if (!stringClass) {
+            return;
+        }
+        const auto size = static_cast<jsize>(m_semanticControls.size());
+        const auto info = env->NewIntArray(size * 6);
+        const auto names = env->NewObjectArray(size, stringClass, nullptr);
+        if (!info || !names || env->ExceptionCheck()) {
+            return;
+        }
+        for (jsize i = 0; i < size; ++i) {
+            const auto& item = m_semanticControls[i];
+            const auto& bounds = item.button.bounds;
+            const jint data[] { item.id, static_cast<jint>(std::floor(bounds.left() * density)),
+                                static_cast<jint>(std::floor(bounds.top() * density)),
+                                static_cast<jint>(std::ceil(bounds.right() * density)),
+                                static_cast<jint>(std::ceil(bounds.bottom() * density)), item.button.active };
+            env->SetIntArrayRegion(info, i * 6, 6, data);
+            const auto text = item.button.title.toStdU16String();
+            const auto name = env->NewString(reinterpret_cast<const jchar*>(text.data()), static_cast<jsize>(text.size()));
+            if (!name || env->ExceptionCheck()) {
+                return;
+            }
+            env->SetObjectArrayElement(names, i, name);
+            env->DeleteLocalRef(name);
+        }
+        env->CallVoidMethod(m_activity->clazz, update, info, names);
+    }
+
+    bool handleControlFocus(int key, int modifiers)
+    {
+        if (key == AKEYCODE_F6) {
+            m_keyboardNavigation = !m_keyboardNavigation;
+            m_keyboardFocus = -1;
+            if (!m_keyboardNavigation) {
+                requestFrame();
+                return true;
+            }
+        } else if (!m_keyboardNavigation) {
+            return false;
+        }
+        if (key == AKEYCODE_ESCAPE) {
+            m_keyboardNavigation = false;
+            m_keyboardFocus = -1;
+            requestFrame();
+            return true;
+        }
+        if (key != AKEYCODE_F6 && key != AKEYCODE_TAB && key != AKEYCODE_ENTER && key != AKEYCODE_NUMPAD_ENTER && key != AKEYCODE_SPACE) {
+            return false;
+        }
+        collectSemanticControls();
+        if (m_semanticControls.empty()) {
+            return false;
+        }
+        const auto active = std::find_if(m_semanticControls.begin(), m_semanticControls.end(), [&](const auto& control) {
+            return control.id == m_keyboardFocus;
+        });
+        if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER || key == AKEYCODE_SPACE) {
+            if (active != m_semanticControls.end()) {
+                const auto button = active->button;
+                activate(button.action, button.argument);
+                return true;
+            }
+            return false;
+        }
+        const auto size = m_semanticControls.size();
+        const bool backwards = (modifiers & AMETA_SHIFT_ON) != 0;
+        const auto index = active == m_semanticControls.end() ? (backwards ? size - 1 : 0)
+                           : (static_cast<size_t>(active - m_semanticControls.begin()) + (backwards ? size - 1 : 1)) % size;
+        m_keyboardFocus = m_semanticControls[index].id;
+        requestFrame();
+        return true;
+    }
 
     double partTabTop() const { return toolbarBottom; }
 
@@ -1214,6 +1449,8 @@ private:
         } else if (m_preferences != m_originalPreferences && !saveInterfacePreferences(m_interfacePreferencesPath, m_preferences)) {
             m_notice = u"Could not save interface preferences";
         }
+        setInterfaceLanguage(m_preferences.language, m_systemRussian);
+        m_followPlayback = m_preferences.followPlayback;
         m_preferencesOpen = false;
     }
 
@@ -1418,6 +1655,12 @@ private:
         textButton(painter, m_buttons, rect, title, action, argument, active, enabled, leftAligned, clip);
     }
 
+    void button(Painter& painter, const RectF& rect, const char16_t* title, Action action, bool active = false,
+                int argument = 0, bool enabled = true, bool leftAligned = false, const RectF& clip = {})
+    {
+        textButton(painter, m_buttons, rect, title, action, argument, active, enabled, leftAligned, clip);
+    }
+
     void tool(Painter& painter, const RectF& rect, Icon icon, Action action, bool active = false, bool enabled = true)
     {
         iconButton(painter, m_buttons, rect, icon, action, 0, active, enabled);
@@ -1426,15 +1669,20 @@ private:
     void renderHeader(Painter& painter, double width)
     {
         painter.fillRect(RectF(0, 0, width, m_headerHeight), Color("#F5F5F6"));
+        const auto tabLabel = [](const EditorMenuTab& menu) {
+            const auto title = uiText(menu.title);
+            return std::pair(title, std::max(menu.width, 13. + title.size() * 7.5));
+        };
         double nominalWidth = 0.;
         for (const auto& menu : editorMenuTabs) {
-            nominalWidth += menu.width;
+            nominalWidth += tabLabel(menu).second;
         }
         const double scale = std::clamp((width - 48.) / nominalWidth, 0., 1.);
         double menuX = 5.;
         for (const auto& menu : editorMenuTabs) {
-            const double tabWidth = menu.width * scale;
-            button(painter, RectF(menuX, 1, tabWidth, menuHeight - 2.), menu.title,
+            const auto [title, nominal] = tabLabel(menu);
+            const double tabWidth = nominal * scale;
+            button(painter, RectF(menuX, 1, tabWidth, menuHeight - 2.), title,
                    Action::Menu, m_menu == menu.menu, static_cast<int>(menu.menu));
             if (m_menu == menu.menu) {
                 m_menuX = menuX;
@@ -1576,6 +1824,7 @@ private:
             .showInvisible = m_score.showsInvisible(),
             .showUnprintable = m_score.showsUnprintable(),
             .noteToolbar = panelOpen(Panel::NoteInput),
+            .braille = m_brailleOpen,
             .workspace = m_workspaces.active(),
             .floatSidebar = m_deck.layout()[panelIndex(Panel::Palettes)].edge == DockEdge::None,
             .floatProperties = m_deck.layout()[panelIndex(Panel::Properties)].edge == DockEdge::None,
@@ -2327,6 +2576,118 @@ private:
         }
     }
 
+    void drawBrailleCell(Painter& painter, const PointF& origin, unsigned dots, const Color& color)
+    {
+        painter.save();
+        painter.setPen(PenStyle::NoPen);
+        painter.setBrush(color);
+        for (unsigned dot = 0; dot < 6; ++dot) {
+            if (dots & (1u << dot)) {
+                painter.drawEllipse(RectF(origin.x() + (dot / 3) * 5., origin.y() + (dot % 3) * 5., 3., 3.));
+            }
+        }
+        painter.restore();
+    }
+
+    void renderBraille(Painter& painter, const RectF& bounds)
+    {
+        const auto y = bounds.top();
+        const auto width = bounds.width();
+        const Color ink("#111132");
+        painter.fillRect(bounds, Color("#F5F5F6"));
+        painter.fillRect(RectF(0., y, width, 1.), Color("#CED1D4"));
+        const auto cells = m_score.selectedBraille();
+        const auto description = m_score.selectedNoteDescription();
+        button(painter, RectF(5., y + 3., 24., 22.), u"‹", Action::NavNote, false, -1);
+        m_buttons.back().title = uiText(u"Previous note") + (description.empty() ? String() : u" · " + description);
+        button(painter, RectF(31., y + 3., 24., 22.), u"›", Action::NavNote, false, 1);
+        m_buttons.back().title = uiText(u"Next note") + (description.empty() ? String() : u" · " + description);
+        constexpr double noteLeft = 61.;
+        double labelLeft = noteLeft;
+        for (size_t i = 0; i < cells.size() && labelLeft + 14. < width - 113.; ++i) {
+            drawBrailleCell(painter, PointF(labelLeft, y + 7.), cells[i] - 0x2800u, ink);
+            labelLeft += 14.;
+        }
+        label(painter, RectF(labelLeft, y + 1., std::max(0., width - labelLeft - 113.), 23.),
+              cells.empty() ? uiText(u"Select a note or rest") : description, 15, ink);
+        button(painter, RectF(width - 110., y + 3., 79., 22.), u"Braille input", Action::BrailleInput, m_brailleInput,
+               0, m_score.canChangeLayout());
+        button(painter, RectF(width - 29., y + 3., 25., 22.), u"×", Action::BrailleToggle);
+        if (!m_brailleInput) {
+            return;
+        }
+        constexpr const char16_t* names[] { u"1", u"2", u"3", u"4", u"5", u"6" };
+        double x = 5.;
+        for (int dot = 0; dot < 6; ++dot) {
+            button(painter, RectF(x, y + 26., 25., 20.), uiText(names[dot]), Action::BrailleDot,
+                   (m_braillePattern & (1u << dot)) != 0, dot);
+            x += 27.;
+        }
+        button(painter, RectF(x, y + 26., 40., 20.), u"", Action::BrailleClear, false, 0, m_braillePattern != 0);
+        m_buttons.back().title = uiText(u"Clear cell");
+        drawBrailleCell(painter, PointF(x + 16., y + 29.), m_braillePattern, ink);
+        x += 42.;
+        button(painter, RectF(x, y + 26., 67., 20.), u"Insert cell", Action::BrailleCommit, true, 0, m_braillePattern != 0);
+        x += 69.;
+        button(painter, RectF(x, y + 26., 62., 20.), u"Short values", Action::BrailleShort, m_brailleShortValues);
+    }
+
+    void insertBrailleCell()
+    {
+        const auto pattern = std::exchange(m_braillePattern, 0u);
+        if (!m_brailleInput || !m_score.canChangeLayout() || !pattern) {
+            return;
+        }
+        const auto cell = decodeBrailleMusic(pattern, m_brailleShortValues);
+        if (!cell) {
+            m_notice = u"No supported Braille cell";
+            return;
+        }
+        const auto* input = m_score.inputState();
+        if ((!input || !input->noteEntryMode() || !input->usingNoteEntryMethod(NoteEntryMethod::BY_NOTE_NAME))
+            && !m_score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, m_page)) {
+            return;
+        }
+        stopAudio();
+        m_score.padNote(cell->duration);
+        if (cell->step < 0) {
+            m_score.enterRest(m_page);
+        } else {
+            m_score.enterNote(cell->step, false, m_page);
+            audition();
+        }
+        m_notice.clear();
+        followInput();
+    }
+
+    bool handleBrailleKeys(int key, int action, int modifiers)
+    {
+        if (!m_brailleInput || !m_brailleOpen || m_home || dismissAction()
+            || (modifiers & (AMETA_CTRL_ON | AMETA_ALT_ON | AMETA_META_ON))) {
+            return false;
+        }
+        constexpr int keys[] { AKEYCODE_F, AKEYCODE_D, AKEYCODE_S, AKEYCODE_J, AKEYCODE_K, AKEYCODE_L };
+        const auto dot = std::find(std::begin(keys), std::end(keys), key);
+        if (dot == std::end(keys)) {
+            return false;
+        }
+        const unsigned bit = 1u << (dot - std::begin(keys));
+        if (action == AKEY_EVENT_ACTION_DOWN) {
+            if (!m_brailleHeld) {
+                m_braillePattern = 0;
+            }
+            m_brailleHeld |= bit;
+            m_braillePattern |= bit;
+        } else if (action == AKEY_EVENT_ACTION_UP && (m_brailleHeld & bit)) {
+            m_brailleHeld &= ~bit;
+            if (!m_brailleHeld) {
+                insertBrailleCell();
+            }
+        }
+        requestFrame();
+        return true;
+    }
+
     void renderFooter(Painter& painter, double width, double height)
     {
         const double top = height - footerHeight;
@@ -2336,7 +2697,7 @@ private:
         tool(painter, RectF(6, top + 4, 29, 25), Icon::CHEVRON_LEFT, Action::Previous, false, m_page > 0);
         label(painter, RectF(38, top, 67, footerHeight), pageNumber, 12, Color("#111132"), AlignCenter);
         tool(painter, RectF(108, top + 4, 29, 25), Icon::CHEVRON_RIGHT, Action::Next, false, m_page + 1 < m_score.pageCount());
-        const String status = m_audio.failed() ? String(u"Audio playback unavailable") : m_notice;
+        const String status = m_audio.failed() ? uiText(u"Audio playback unavailable") : uiMessage(m_notice);
         const double statusRight = width - (width >= 385. ? 167. : 122.);
         label(painter, RectF(145, top, std::max(0., statusRight - 145.), footerHeight), status, 12, Color("#111132"));
         if (width >= 385.) {
@@ -3225,7 +3586,8 @@ private:
         if (cached) {
             m_pageCache.paint(*m_provider);
         } else {
-            m_score.paintPage(painter, m_page, visible);
+            painter.fillRect(visible, Color(m_preferences.warmPaper ? "#FFF4DB" : "#FFFFFF"));
+            m_score.paintPage(painter, m_page, visible, !m_preferences.warmPaper);
         }
         if (m_playbackCursor && m_playbackCursor->page == m_page) {
             const RectF& line = m_playbackCursor->rect;
@@ -3684,19 +4046,124 @@ private:
         button(painter, RectF(panel.right() - 100., panel.bottom() - 39., 92., 31.), u"Remove", Action::LibraryConfirmRemove);
     }
 
+    std::vector<String> diagnostics() const
+    {
+        const auto packs = soundPackCount - missingSoundPacks(m_soundCache, allSoundPacks()).size();
+        std::error_code error;
+        const auto storage = std::filesystem::space(m_activity->internalDataPath, error);
+        std::vector<String> report {
+            String(u"MuseScore Studio Android %1").arg(String::fromUtf8(portVersion)),
+            String(u"Android API %1").arg(android_get_device_api_level()),
+            String(u"OpenGL ES · %1").arg(m_graphicsRenderer),
+            uiText(u"Sounds installed") + u" · " + String(u"%1/%2").arg(packs, soundPackCount),
+        };
+        if (!error) {
+            report.push_back(uiText(u"Available storage") + u" · " + String(u"%1 MiB").arg(storage.available / 1048576));
+        }
+        return report;
+    }
+
+    void startUpdateCheck()
+    {
+        m_supportOpen = true;
+        m_supportUpdate = true;
+        if (m_checkingUpdate) {
+            return;
+        }
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto method = type ? env->GetMethodID(type, "checkPortUpdate", "(J)V") : nullptr;
+        m_latestUpdate.clear();
+        if (method) {
+            m_checkingUpdate = true;
+            env->CallVoidMethod(m_activity->clazz, method, ++m_updateRequest);
+            if (env->ExceptionCheck()) {
+                m_checkingUpdate = false;
+            }
+        }
+    }
+
+    void renderSupport(Painter& painter, const RectF& screen)
+    {
+        const auto panel = dialogBounds(screen, Action::SupportClose, { 530., 243. }, { 300., 192. });
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({ screen, Action::SupportClose });
+        m_buttons.push_back({ panel, Action::BlockInput });
+        windowTheme::frame(painter, panel);
+        const Color ink("#111132");
+        const auto left = panel.left() + 12.;
+        const auto width = panel.width() - 24.;
+        label(painter, RectF(left, panel.top() + 6., width, 28.), m_supportUpdate ? u"Check for updates" : u"Diagnostics", 16, ink);
+        if (m_supportUpdate) {
+            const auto installed = String::fromUtf8(portVersion);
+            label(painter, RectF(left, panel.top() + 42., width, 29.), uiText(u"Installed version") + u" · " + installed, 13, ink);
+            const String status = m_checkingUpdate ? uiText(u"Checking GitHub…")
+                                  : m_latestUpdate.empty() ? uiText(u"Could not check GitHub")
+                                  : m_latestUpdate > portVersion ? uiText(u"Update available") + u" · " + String::fromUtf8(m_latestUpdate)
+                                  : uiText(u"Up to date");
+            label(painter, RectF(left, panel.top() + 76., width, 29.), status, 14, ink);
+            button(painter, RectF(left, panel.bottom() - 39., 141., 28.), u"View releases", Action::ReleasePage);
+        } else {
+            const auto report = diagnostics();
+            for (size_t i = 0; i < report.size(); ++i) {
+                label(painter, RectF(left, panel.top() + 36. + 21. * i, width, 21.), report[i], 12, ink);
+            }
+            button(painter, RectF(left, panel.bottom() - 39., 152., 28.), u"Copy diagnostics", Action::CopyDiagnostics);
+        }
+        button(painter, RectF(panel.right() - 80., panel.bottom() - 39., 68., 28.), u"Done", Action::SupportClose, true);
+    }
+
     void renderPluginManager(Painter& painter, const RectF& screen)
     {
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const auto panel = dialogBounds(screen, Action::PluginManager, { 382., 146. }, { 245., 146. });
+        const auto panel = dialogBounds(screen, Action::PluginManager, { 408., 204. }, { 268., 204. });
         windowTheme::frame(painter, panel);
-        label(painter, panel.adjusted(11., 4., -9., -112.), u"Built-in extensions", 17, Color("#111132"));
-        button(painter, panel.adjusted(8., 39., -8., -74.), m_colorNotesEnabled ? u"✓  Color Notes" : u"Color Notes",
+        label(painter, RectF(panel.left() + 11., panel.top() + 4., panel.width() - 22., 30.), u"Extensions", 17, Color("#111132"));
+        button(painter, RectF(panel.left() + 8., panel.top() + 39., panel.width() - 16., 30.), u"Color Notes",
                Action::PluginToggleColorNotes, m_colorNotesEnabled, 0, true, true);
-        label(painter, panel.adjusted(11., 75., -9., -47.), u"Color the notes by pitch.", 13, Color("#111132"));
+        label(painter, RectF(panel.left() + 11., panel.top() + 76., panel.width() - 22., 25.),
+              m_scoreExtension ? m_scoreExtension->name : uiText(u"No imported extension"), 13, Color("#111132"));
+        const double actionWidth = (panel.width() - 24.) / 3.;
+        const double y = panel.top() + 110.;
+        button(painter, RectF(panel.left() + 8., y, actionWidth, 30.), m_scoreExtension ? u"Replace…" : u"Import…", Action::PluginImport);
+        button(painter, RectF(panel.left() + 12. + actionWidth, y, actionWidth, 30.), u"Run", Action::PluginRun,
+               false, 0, m_scoreExtension.has_value() && !m_home && m_score.canChangeLayout());
+        button(painter, RectF(panel.left() + 16. + 2. * actionWidth, y, actionWidth, 30.), u"Remove", Action::PluginRemove,
+               false, 0, m_scoreExtension.has_value());
+        if (!m_notice.empty()) {
+            label(painter, RectF(panel.left() + 11., y + 33., panel.width() - 104., 44.),
+                  uiMessage(m_notice), 12, Color("#505361"));
+        }
         button(painter, RectF(panel.right() - 86., panel.bottom() - 36., 78., 29.), u"Done", Action::PluginManager, true);
+    }
 
+    void installScoreExtension(const ByteArray& bytes)
+    {
+        if (bytes.empty()) {
+            m_notice = u"Invalid extension file";
+            return;
+        }
+        const std::string_view contents(reinterpret_cast<const char*>(bytes.constData()), bytes.size());
+        auto extension = readScoreExtension(contents);
+        if (!extension) {
+            m_notice = u"Invalid extension file";
+            return;
+        }
+        const auto temporary = m_extensionPath.string() + ".tmp";
+        std::ofstream output(temporary, std::ios::binary);
+        output << contents;
+        output.close();
+        if (!output || std::rename(temporary.c_str(), m_extensionPath.c_str()) != 0) {
+            unlink(temporary.c_str());
+            m_notice = u"Could not save extension settings";
+            return;
+        }
+        m_scoreExtension = std::move(extension);
+        m_notice = u"Extension imported";
     }
 
     void toggleColorNotes()
@@ -4076,7 +4543,7 @@ private:
 
     void audition(std::optional<int> pitch = {}, int velocity = 90)
     {
-        if (m_audio.active() || m_audioExport || m_paused) {
+        if (!m_preferences.auditionNotes || m_audio.active() || m_audioExport || m_paused) {
             return;
         }
         if (auto playback = m_score.auditionNotes(pitch, velocity)) {
@@ -4816,16 +5283,64 @@ private:
                 m_libraryRemoving = false;
             }
             break;
-        case Action::PluginManager: m_pluginManagerOpen = !m_pluginManagerOpen; break;
+        case Action::PluginManager:
+            m_notice.clear();
+            m_pluginManagerOpen = !m_pluginManagerOpen;
+            break;
         case Action::PluginToggleColorNotes: toggleColorNotes(); break;
+        case Action::PluginImport: requestFile(FileRequest::ImportExtension, DocumentPicker::Open); break;
+        case Action::PluginRemove:
+            if (unlink(m_extensionPath.c_str()) == 0 || errno == ENOENT) {
+                m_scoreExtension.reset();
+            } else {
+                m_notice = u"Could not save extension settings";
+            }
+            break;
+        case Action::PluginRun:
+            if (m_scoreExtension && !m_home && m_score.canChangeLayout()) {
+                stopAudio();
+                if (m_scoreExtension->utility) {
+                    m_score.runUtility(*m_scoreExtension->utility);
+                } else if (!m_score.colorNotesByPitch()) {
+                    m_notice = u"No notes to color";
+                }
+                m_pluginManagerOpen = false;
+            }
+            break;
         case Action::PluginColorNotes:
             if (m_colorNotesEnabled) {
                 stopAudio();
                 m_notice = m_score.colorNotesByPitch() ? String() : String(u"No notes to color");
             }
             break;
+        case Action::Diagnostics: case Action::CheckUpdate:
+            if (m_preferencesOpen) {
+                finishPreferences(true);
+            }
+            if (action == Action::CheckUpdate) {
+                startUpdateCheck();
+            } else {
+                m_supportOpen = true;
+                m_supportUpdate = false;
+            }
+            break;
+        case Action::SupportClose: m_supportOpen = false; break;
+        case Action::CopyDiagnostics: {
+            String report;
+            for (const auto& line : diagnostics()) {
+                report += line + u"\n";
+            }
+            if (writeSystemClipboard("text/plain", report.toUtf8())) {
+                m_privateClipboard = false;
+                m_notice = u"Diagnostics copied";
+            }
+            break;
+        }
+        case Action::ReleasePage:
+            openWebPage(m_activity, releasePage);
+            break;
         case Action::Handbook:
-            if (!openHandbook(m_activity)) {
+            if (!openWebPage(m_activity, "https://handbook.musescore.org/")) {
                 m_notice = u"Could not open the handbook";
             }
             break;
@@ -4954,12 +5469,49 @@ private:
         case Action::SplashDuration:
             m_preferences.splashSeconds = argument == 0 ? 0 : std::clamp(m_preferences.splashSeconds + argument, 0, maxSplashSeconds);
             break;
+        case Action::BrailleToggle:
+            if (!m_home && m_score.pageCount()) {
+                m_brailleOpen = !m_brailleOpen;
+                if (!m_brailleOpen) {
+                    m_brailleInput = false;
+                    m_braillePattern = m_brailleHeld = 0;
+                }
+            }
+            break;
+        case Action::BrailleInput:
+            m_brailleInput = m_brailleOpen && m_score.canChangeLayout() && !m_brailleInput;
+            m_braillePattern = m_brailleHeld = 0;
+            break;
+        case Action::BrailleShort: m_brailleShortValues = !m_brailleShortValues; break;
+        case Action::BrailleDot:
+            if (m_brailleInput && argument >= 0 && argument < 6) {
+                m_braillePattern ^= 1u << argument;
+            }
+            break;
+        case Action::BrailleCommit: insertBrailleCell(); break;
+        case Action::BrailleClear: m_braillePattern = m_brailleHeld = 0; break;
+        case Action::NavNote: navigateSelection(argument, false); break;
+        case Action::PreferencesLanguage:
+            m_preferences.language = static_cast<InterfaceLanguage>((static_cast<int>(m_preferences.language) + 1) % 3);
+            setInterfaceLanguage(m_preferences.language, m_systemRussian);
+            break;
+        case Action::PreferencesTheme:
+            m_preferences.theme = static_cast<InterfaceTheme>((static_cast<int>(m_preferences.theme) + 1) % 3);
+            break;
+        case Action::PreferencesPaper: m_preferences.warmPaper = !m_preferences.warmPaper; break;
+        case Action::PreferencesAudition: m_preferences.auditionNotes = !m_preferences.auditionNotes; break;
+        case Action::PreferencesFollow: m_preferences.followPlayback = !m_preferences.followPlayback; break;
+        case Action::PreferencesMidi:
+            finishPreferences(true);
+            m_editPanel = EditPanel::Midi;
+            m_editPage = 0;
+            break;
         case Action::PreferencesDone: finishPreferences(true); break;
         case Action::PreferencesCancel: finishPreferences(false); break;
         case Action::PreferencesReset:
             setInterfaceScale(defaultInterfaceScale);
-            m_preferences.windowGestures = true;
-            m_preferences.splashSeconds = defaultSplashSeconds;
+            m_preferences = {};
+            setInterfaceLanguage(m_preferences.language, m_systemRussian);
             break;
         case Action::ToggleWindowGestures: m_preferences.windowGestures = !m_preferences.windowGestures; break;
         case Action::WindowOverview:
@@ -5412,7 +5964,13 @@ private:
             m_recentDocument.reset();
             break;
         case Action::PlaybackControls: togglePanel(Panel::Playback); break;
-        case Action::PlaybackFollow: m_followPlayback = !m_followPlayback; break;
+        case Action::PlaybackFollow:
+            m_followPlayback = !m_followPlayback;
+            m_preferences.followPlayback = m_followPlayback;
+            if (!saveInterfacePreferences(m_interfacePreferencesPath, m_preferences)) {
+                m_notice = u"Could not save interface preferences";
+            }
+            break;
         case Action::PlaybackStop: stopAudio(); break;
         case Action::PlayFromSelection:
             if (m_score.playbackEvents()) {
@@ -5815,6 +6373,7 @@ private:
         const std::pair<bool, Action> layers[] {
             { m_preferencesOpen, Action::PreferencesDone },
             { m_windowOverview, Action::WindowOverviewClose },
+            { m_supportOpen, Action::SupportClose },
             { m_textPurpose != TextPurpose::None, Action::TextCancel },
             { m_score.scoreTextActive(), Action::InlineDone },
             { m_fretEditor, Action::FretClose },
@@ -5857,8 +6416,15 @@ private:
         }
         const int key = AKeyEvent_getKeyCode(event);
         const int action = AKeyEvent_getAction(event);
+        if (handleBrailleKeys(key, action, AKeyEvent_getMetaState(event))) {
+            return true;
+        }
         if (action != AKEY_EVENT_ACTION_DOWN) {
             return key == AKEYCODE_BACK && action == AKEY_EVENT_ACTION_UP && std::exchange(m_consumedBack, false);
+        }
+        if (m_textPurpose == TextPurpose::None && !m_score.scoreTextActive() && !m_shortcutCapture
+            && handleControlFocus(key, AKeyEvent_getMetaState(event))) {
+            return true;
         }
         if (key == AKEYCODE_BACK || key == AKEYCODE_ESCAPE) {
             if (key == AKEYCODE_BACK && AKeyEvent_getRepeatCount(event) > 0) {
@@ -6004,6 +6570,9 @@ private:
             if (key == AKEYCODE_PAGE_UP || key == AKEYCODE_PAGE_DOWN) {
                 activate(Action::OpenDownloads, key == AKEYCODE_PAGE_UP ? -1 : 1);
             }
+            return true;
+        }
+        if (m_supportOpen) {
             return true;
         }
         if (m_pluginManagerOpen) {
@@ -6910,6 +7479,20 @@ private:
     size_t m_editPage = 0;
     RectF m_editList;
     const std::filesystem::path m_colorNotesDisabledPath;
+    const std::filesystem::path m_extensionPath;
+    std::optional<ScoreExtension> m_scoreExtension;
+    bool m_brailleOpen = false;
+    bool m_brailleInput = false;
+    bool m_brailleShortValues = false;
+    unsigned m_braillePattern = 0;
+    unsigned m_brailleHeld = 0;
+    bool m_systemRussian = false;
+    bool m_supportOpen = false;
+    bool m_supportUpdate = false;
+    bool m_checkingUpdate = false;
+    jlong m_updateRequest = 0;
+    std::string m_latestUpdate;
+    String m_graphicsRenderer;
     InterfacePreferences m_preferences;
     InterfacePreferences m_originalPreferences;
     PreferencesTab m_preferencesTab = PreferencesTab::Appearance;
@@ -7027,6 +7610,11 @@ private:
     bool m_zoomOptions = false;
     std::optional<size_t> m_measureEntry;
     std::vector<EditorButton> m_buttons;
+    std::vector<SemanticControl> m_semanticControls;
+    bool m_accessibilityEnabled = false;
+    bool m_keyboardNavigation = false;
+    int m_a11yFocus = -1;
+    int m_keyboardFocus = -1;
     PointF m_pan;
     PointF m_pageOffset;
     PointF m_lastScoreTap;
@@ -7105,6 +7693,25 @@ void JNICALL onMidiStatus(JNIEnv* env, jobject, jlong handle, jstring status)
     }
 }
 
+void JNICALL onUpdateResult(JNIEnv* env, jobject, jlong handle, jlong request, jstring tag)
+{
+    if (handle != 0) {
+        reinterpret_cast<ScoreActivity*>(handle)->onUpdateResult(env, request, tag);
+    }
+}
+
+void JNICALL onAccessibilityChanged(JNIEnv*, jobject, jlong handle, jboolean enabled)
+{
+    if (handle != 0) {
+        reinterpret_cast<ScoreActivity*>(handle)->onAccessibilityChanged(enabled);
+    }
+}
+
+jboolean JNICALL onAccessibleAction(JNIEnv*, jobject, jlong handle, jint id, jboolean perform)
+{
+    return handle != 0 && reinterpret_cast<ScoreActivity*>(handle)->onAccessibleAction(id, perform);
+}
+
 void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
 {
     auto* env = activity->env;
@@ -7116,6 +7723,9 @@ void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
     }
     if (controller) {
         const JNINativeMethod methods[] {
+            { const_cast<char*>("onUpdateResult"), const_cast<char*>("(JJLjava/lang/String;)V"), reinterpret_cast<void*>(onUpdateResult) },
+            { const_cast<char*>("onAccessibilityChanged"), const_cast<char*>("(JZ)V"), reinterpret_cast<void*>(onAccessibilityChanged) },
+            { const_cast<char*>("onAccessibleAction"), const_cast<char*>("(JIZ)Z"), reinterpret_cast<void*>(onAccessibleAction) },
             { const_cast<char*>("onFileResult"), const_cast<char*>("(JIILandroid/content/Intent;)V"), reinterpret_cast<void*>(onFileResult) },
             { const_cast<char*>("onMidiBytes"), const_cast<char*>("(J[B)V"), reinterpret_cast<void*>(onMidiBytes) },
             { const_cast<char*>("onMidiStatus"), const_cast<char*>("(JLjava/lang/String;)V"), reinterpret_cast<void*>(onMidiStatus) },

@@ -9,6 +9,7 @@
 
 #include "draw/internal/ifontsengine.h"
 #include "draw/ipaintprovider.h"
+#include "interface_preferences.h"
 
 namespace muse::android {
 void registerImageProvider();
@@ -19,6 +20,8 @@ public:
     explicit GlesPainter(bool loadFonts = true);
     void loadFonts();
     ~GlesPainter() override;
+    void setInterfaceTheme(InterfaceTheme theme) { m_theme = theme; }
+    void setPageTint(const draw::Color& tint) { m_pageTint = tint; }
     void setOpacity(double opacity) { m_state.opacity = opacity; }
     bool ready() const { return m_program != 0; }
     void startFrame(int width, int height, const draw::Color& background);
@@ -66,6 +69,8 @@ public:
     void setClipping(bool enabled) override;
 
 private:
+    InterfaceTheme m_theme = InterfaceTheme::Light;
+    draw::Color m_pageTint = draw::Color::WHITE;
     struct Vertex {
         GLfloat x, y, u, v;
         std::array<GLubyte, 4> color {};

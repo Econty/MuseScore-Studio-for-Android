@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 add_library(android_score STATIC
     score_session.cpp
+    interface_preferences.cpp
+    braille_music.cpp
     score_editor.cpp
     score_palettes.cpp
     "${MU_ROOT}/src/palette/internal/palettecreator.cpp"

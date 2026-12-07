@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
 #include "editor_controls.h"
+#include "interface_preferences.h"
 
 #include <algorithm>
 #include <array>
@@ -28,8 +29,14 @@ void textButton(Painter& painter, std::vector<EditorButton>& buttons, const Rect
     label(painter, leftAligned ? bounds.adjusted(9, 0, -5, 0) : bounds, title, 13,
           enabled ? Color("#111132") : Color("#A1A4B0"), leftAligned ? AlignVCenter : AlignCenter);
     if (enabled) {
-        buttons.push_back({ hitArea, action, argument });
+        buttons.push_back({ hitArea, action, argument, title, active });
     }
+}
+
+void textButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
+                const char16_t* title, Action action, int argument, bool active, bool enabled, bool leftAligned, const RectF& clip)
+{
+    textButton(painter, buttons, bounds, title ? uiText(title) : String(), action, argument, active, enabled, leftAligned, clip);
 }
 
 namespace {
@@ -153,8 +160,44 @@ void label(Painter& painter, const RectF& bounds, const String& value, int fontS
     painter.drawText(bounds, alignment, value);
 }
 
+void label(Painter& painter, const RectF& bounds, const char16_t* value, int fontSize, Color color, int alignment)
+{
+    if (value) {
+        label(painter, bounds, uiText(value), fontSize, color, alignment);
+    }
+}
+
+String actionTitle(Action action, int argument)
+{
+    for (const auto& item : items) {
+        if (item.icon != Icon::NONE && item.action == action && item.argument == argument) {
+            return uiText(item.name);
+        }
+    }
+    switch (action) {
+    case Action::Preferences: return uiText(u"Preferences");
+    case Action::Undo: return uiText(u"Undo");
+    case Action::Redo: return uiText(u"Redo");
+    case Action::Play: return uiText(u"Play");
+    case Action::PlaybackStop: return uiText(u"Stop Playback");
+    case Action::Previous: return uiText(u"Previous page");
+    case Action::Next: return uiText(u"Next page");
+    case Action::NavNote: return uiText(argument < 0 ? u"Previous note" : u"Next note");
+    case Action::Enlarge: return uiText(u"Zoom in");
+    case Action::Shrink: return uiText(u"Zoom out");
+    case Action::Fit: return uiText(u"Fit");
+    case Action::Save: return uiText(u"Save As…");
+    case Action::OpenScore: return uiText(u"Open…");
+    case Action::PanelToggle: return uiText(u"Toggle panels");
+    case Action::PlaybackControls: return uiText(u"Playback controls");
+    case Action::ZoomOptions: return uiText(u"Zoom…");
+    case Action::NewScore: return uiText(u"New Score");
+    default: return {};
+    }
+}
+
 void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
-                Icon icon, Action action, int argument, bool active, bool enabled, const RectF& clip)
+                Icon icon, Action action, int argument, bool active, bool enabled, const RectF& clip, const String& title)
 {
     if (active) {
         painter.fillRect(bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
@@ -166,7 +209,7 @@ void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const Rect
     painter.drawText(bounds, AlignCenter, String::fromUcs4(static_cast<char32_t>(icon)));
     const RectF hitArea = clip.isValid() ? bounds.intersected(clip) : bounds;
     if (enabled && hitArea.isValid()) {
-        buttons.push_back({ hitArea, action, argument });
+        buttons.push_back({ hitArea, action, argument, title.empty() ? actionTitle(action, argument) : title, active });
     }
 }
 
@@ -235,7 +278,7 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
             }
             const RectF bounds(list.left() + (row % columns) * colWidth, list.top() + (row / columns) * rowHeight - scroll,
                                colWidth - 2., rowHeight - 2.);
-            textButton(painter, buttons, bounds, String(visible & toolbarBit(index) ? u"✓  " : u"     ") + item.name,
+            textButton(painter, buttons, bounds, String(visible & toolbarBit(index) ? u"✓  " : u"     ") + uiText(item.name),
                        Action::ToolbarToggle, static_cast<int>(index), (visible & toolbarBit(index)) != 0, true, true, list);
             if (focused == static_cast<int>(index) && bounds.intersects(list)) {
                 painter.fillRect(RectF(bounds.left(), bounds.bottom() - 2., bounds.width(), 2.), Color("#0065BF"));

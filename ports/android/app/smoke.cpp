@@ -6,6 +6,11 @@
 #include <fstream>
 #include <iostream>
 #include <string_view>
+#include <unistd.h>
+
+#include "braille_music.h"
+#include "interface_preferences.h"
+#include "score_extension.h"
 
 #include "draw/bufferedpaintprovider.h"
 #include "draw/internal/ifontsengine.h"
@@ -1897,6 +1902,79 @@ static bool testPalettes()
     return expect(reloaded.remove(1) && reloaded.personal().cells.size() == 3, "remove a custom palette entry");
 }
 
+static bool expectAndroidFeature(bool passed, const char* feature)
+{
+    if (!passed) {
+        std::cerr << "Android feature failed: " << feature << '\n';
+    }
+    return passed;
+}
+
+static bool testAndroidPreferencesAndExtensions()
+{
+    using namespace android;
+    auto directory = (std::filesystem::temp_directory_path() / "musescore-prefs-XXXXXX").string();
+    if (!mkdtemp(directory.data())) {
+        return expectAndroidFeature(false, "create a temporary preferences directory");
+    }
+    const auto path = std::filesystem::path(directory) / "interface.cfg";
+    std::ofstream(path) << "1 115 0\n";
+    const auto first = loadInterfacePreferences(path);
+    std::ofstream(path) << "2 100 1 0\n";
+    const auto second = loadInterfacePreferences(path);
+    auto changed = second;
+    changed.language = InterfaceLanguage::Russian;
+    changed.theme = InterfaceTheme::Dark;
+    changed.warmPaper = true;
+    changed.auditionNotes = false;
+    changed.followPlayback = false;
+    const bool saved = saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed;
+    std::error_code error;
+    std::filesystem::remove_all(directory, error);
+    setInterfaceLanguage(changed.language, false);
+    const bool translated = uiText(u"Preferences") == u"Настройки" && uiText(u"Example Score") == u"Example Score";
+    setInterfaceLanguage(InterfaceLanguage::English, true);
+    const auto extension = readScoreExtension("MuseScore Android Extension 1\r\nSpell pitches\r\nspell-pitches\r\n");
+    return expectAndroidFeature(first.scale == 115 && !first.windowGestures && first.splashSeconds == 5, "read v1 interface preferences")
+           && expectAndroidFeature(second.scale == 100 && second.windowGestures && second.splashSeconds == 0, "read v2 interface preferences")
+           && expectAndroidFeature(saved, "persist and restore current preferences")
+           && expectAndroidFeature(translated, "switch locale and fall back")
+           && expectAndroidFeature(uiText(u"Preferences") == u"Preferences", "explicit language overrides device language")
+           && expectAndroidFeature(interfaceColor(draw::Color("#FAFAFA"), InterfaceTheme::Dark).red() < 60, "dark canvas color")
+           && expectAndroidFeature(interfaceColor(draw::Color("#111132"), InterfaceTheme::HighContrast).red() == 0, "high contrast ink")
+           && expectAndroidFeature(extension && extension->name == u"Spell pitches" && extension->utility == ScoreUtility::SpellPitches,
+                                   "read a supported score extension")
+           && expectAndroidFeature(!readScoreExtension("MuseScore Android Extension 1\nInvalid\nexec\n"), "reject unknown extension commands")
+           && expectAndroidFeature(!readScoreExtension("MuseScore Android Extension 1\nValid\nspell-pitches\nexec\n"), "reject extra extension input");
+}
+
+static bool testMusicBraille()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto quarter = decodeBrailleMusic(brailleDots("1456"), false);
+    const auto sixtyFourth = decodeBrailleMusic(brailleDots("1456"), true);
+    const auto rest = decodeBrailleMusic(brailleDots("1236"), false);
+    if (!expectAndroidFeature(quarter && quarter->step == 0 && quarter->duration == Pad::NOTE4
+                              && sixtyFourth && sixtyFourth->duration == Pad::NOTE64 && rest && rest->step < 0
+                              && rest->duration == Pad::NOTE4 && !decodeBrailleMusic(0, false), "decode Music Braille notes and rests")) {
+        return false;
+    }
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::TrebleClef) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        return false;
+    }
+    score.padNote(quarter->duration);
+    score.enterNote(quarter->step, false, 0);
+    score.endNoteInput();
+    if (!score.selectItem(0, PointF(0, 0), score.pageSize(0).height(), true)) {
+        return false;
+    }
+    const auto braille = score.selectedBraille();
+    return expectAndroidFeature(!braille.empty() && braille[braille.size() - 1] == brailleCharacter(brailleDots("1456")),
+                                "read the entered score note as Music Braille");
+}
+
 int main(int argc, char** argv)
 {
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
@@ -1973,7 +2051,8 @@ int main(int argc, char** argv)
     if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
-        || !testElementInspector() || !testInlineScoreText() || !testPalettes()) {
+        || !testElementInspector() || !testInlineScoreText() || !testPalettes()
+        || !testAndroidPreferencesAndExtensions() || !testMusicBraille()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

@@ -14,6 +14,9 @@ FetchContent_MakeAvailable(openal_soft)
 add_library(musescore_android SHARED native_activity.cpp android_documents.cpp editor_controls.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
     openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp window_controls.cpp
     panel_deck.cpp recent_scores.cpp)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidManifest.xml" android_port_version_line REGEX "android:versionName")
+string(REGEX MATCH "v[0-9]+\\.[0-9]+\\.[0-9]+" android_port_version "${android_port_version_line}")
+target_compile_definitions(musescore_android PRIVATE ANDROID_PORT_VERSION="${android_port_version}")
 target_link_libraries(musescore_android PRIVATE android_score android_soundfont OpenAL::OpenAL android log EGL GLESv2 jnigraphics)
 target_link_options(musescore_android PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL)
 set_target_properties(musescore_android PROPERTIES CXX_VISIBILITY_PRESET hidden)

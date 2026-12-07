@@ -1,34 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <filesystem>
 #include <span>
 
 #include "editor_controls.h"
+#include "interface_preferences.h"
 
 namespace muse::android {
-inline constexpr int defaultInterfaceScale = 90;
-inline constexpr int minInterfaceScale = 80;
-inline constexpr int maxInterfaceScale = 120;
-inline constexpr int interfaceScaleStep = 5;
-inline constexpr int defaultSplashSeconds = 5;
-inline constexpr int maxSplashSeconds = 15;
-
-struct InterfacePreferences {
-    int scale = defaultInterfaceScale;
-    bool windowGestures = true;
-    int splashSeconds = defaultSplashSeconds;
-
-    bool operator==(const InterfacePreferences&) const = default;
-};
-
-InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path);
-bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePreferences preferences);
 int interfaceScaleAt(const RectF& track, double x);
 
 bool isUpwardTabSwipe(const PointF& delta, double threshold = 43.);
 
-enum class PreferencesTab { Appearance, Windows, Startup, Sounds, Count };
+enum class PreferencesTab { Appearance, Windows, Startup, Sounds, Editing, Services, Count };
 struct WindowOverviewControls {
     RectF scrollArea;
     RectF panelScrollArea;

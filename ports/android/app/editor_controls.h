@@ -22,12 +22,12 @@ enum class Action {
     ScoreUtility, ExchangeVoices,
     ScoreText, InlineDone, InlineCancel, InlineFormat, InlineAdvance, InlineKeyboard,
     FretAdd, FretOpen, FretClose, FretDot, FretMarker, FretBarre, FretAdjust, FretClear, FretLabel, FretShape, FretDotType,
-    PluginManager, PluginToggleColorNotes, PluginColorNotes,
+    PluginManager, PluginToggleColorNotes, PluginColorNotes, PluginImport, PluginRemove, PluginRun,
     OpenDownloads, DownloadScore, DownloadListClose,
     EditPanel, EditPanelClose, EditPanelPage, SelectMode, SelectSimilar, SelectionFilterToggle, SelectionFilterReset,
     RehearsalFind, RehearsalJump, HistoryJump, ShortcutPick, ShortcutReset, CopyLyrics,
     CloseScore, SelectAll, SelectSection, ClearSelection, Copy, Cut, Paste, Handbook,
-    Preferences, PreferencesPage, PreferencesReset, SplashDuration, PreferencesDone, PreferencesCancel, ToggleWindowGestures,
+    Preferences, PreferencesPage, PreferencesReset, PreferencesLanguage, PreferencesTheme, PreferencesPaper, PreferencesAudition, PreferencesFollow, PreferencesMidi, Diagnostics, CheckUpdate, SupportClose, CopyDiagnostics, ReleasePage, BrailleToggle, BrailleInput, BrailleShort, BrailleDot, BrailleCommit, BrailleClear, NavNote, SplashDuration, PreferencesDone, PreferencesCancel, ToggleWindowGestures,
     WindowOverview, WindowOverviewClose, WindowScoreClose, WindowSidebar, WindowPartOpen, PartTabClose,
     ProjectProperties, ProjectPropertiesSave, ProjectPropertiesCancel, MetadataField, CatalogDetails, CatalogDetailsBack,
     LayoutDialog, LayoutPick, LayoutAdjust, LayoutMore, LayoutTab, LayoutApply, LayoutCancel, LayoutReset, LayoutText,
@@ -52,6 +52,8 @@ struct EditorButton {
     RectF bounds;
     Action action;
     int argument = 0;
+    String title {};
+    bool active = false;
 };
 
 void label(draw::Painter& painter, const RectF& bounds, const String& value, int fontSize,
@@ -61,7 +63,13 @@ void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, cons
                 bool enabled = true, bool leftAligned = false, const RectF& clip = {});
 void iconButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 ui::IconCode::Code icon, Action action, int argument = 0, bool active = false, bool enabled = true,
-                const RectF& clip = {});
+                const RectF& clip = {}, const String& title = {});
+void label(draw::Painter& painter, const RectF& bounds, const char16_t* value, int fontSize,
+           draw::Color color, int alignment = draw::AlignVCenter);
+void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
+                const char16_t* title, Action action, int argument = 0, bool active = false,
+                bool enabled = true, bool leftAligned = false, const RectF& clip = {});
+String actionTitle(Action action, int argument = 0);
 inline constexpr uint64_t defaultNoteToolbar = ~uint64_t{0};
 double noteInputToolbarWidth(uint64_t visible = defaultNoteToolbar);
 uint64_t toggleNoteToolbarItem(uint64_t visible, int index);

@@ -395,7 +395,7 @@ String ScoreSession::composer() const
     return m_score ? m_score->metaTag(u"composer") : String();
 }
 
-void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& visible) const
+void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& visible, bool background) const
 {
     if (index >= pageCount()) {
         return;
@@ -404,6 +404,7 @@ void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& 
     auto renderer = modularity::globalIoc()->resolve<Renderer>("android");
     Renderer::ScorePaintOptions options;
     options.isSetViewport = false;
+    options.printPageBackground = background;
     options.fromPage = static_cast<int>(index);
     options.toPage = options.fromPage;
     if (visible.isValid()) {

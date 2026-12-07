@@ -223,7 +223,7 @@ public:
     bool showsUnprintable() const;
     void toggleShowInvisible();
     void toggleShowUnprintable();
-    void paintPage(draw::Painter& painter, size_t index, const RectF& visible = {}) const;
+    void paintPage(draw::Painter& painter, size_t index, const RectF& visible = {}, bool background = true) const;
     void paintPrintedPage(draw::Painter& painter, size_t index, const RectF& visible = {}) const;
     uint64_t paintRevision() const { return m_paintRevision; }
     std::vector<NoteEvent> noteEvents() const;
@@ -378,6 +378,8 @@ public:
     void applyTimeSignature(int numerator, int denominator);
     void applyDynamic(mu::engraving::DynamicType dynamic);
     String selectedItemName() const;
+    String selectedNoteDescription() const;
+    String selectedBraille() const;
     ByteArray saveScore() const;
     ByteArray exportPart() const;
     ByteArray exportMusicXml(bool compressed = false) const;

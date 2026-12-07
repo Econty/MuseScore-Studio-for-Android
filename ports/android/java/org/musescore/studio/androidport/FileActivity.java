@@ -11,6 +11,12 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -23,6 +29,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -32,6 +39,16 @@ import android.window.SplashScreenView;
 public final class FileActivity extends NativeActivity {
     private long nativeHandle;
     private AndroidMidiInput midiInput;
+    private ScoreAccessibilityView accessibilityView;
+    private AccessibilityManager accessibilityManager;
+    private final AccessibilityManager.AccessibilityStateChangeListener accessibilityListener =
+            new AccessibilityManager.AccessibilityStateChangeListener() {
+        @Override public void onAccessibilityStateChanged(boolean enabled) {
+            if (nativeHandle != 0) {
+                onAccessibilityChanged(nativeHandle, enabled);
+            }
+        }
+    };
     private ScoreEditText textInput;
     private int previousSoftInputMode;
 
@@ -41,6 +58,14 @@ public final class FileActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        accessibilityManager = getSystemService(AccessibilityManager.class);
+        if (accessibilityManager != null) {
+            accessibilityView = new ScoreAccessibilityView(this);
+            addContentView(accessibilityView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            accessibilityManager.addAccessibilityStateChangeListener(accessibilityListener);
+            accessibilityListener.onAccessibilityStateChanged(accessibilityManager.isEnabled());
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             getSplashScreen().setOnExitAnimationListener(new SplashScreen.OnExitAnimationListener() {
                 @Override
@@ -81,6 +106,9 @@ public final class FileActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        if (accessibilityManager != null) {
+            accessibilityManager.removeAccessibilityStateChangeListener(accessibilityListener);
+        }
         if (midiInput != null) {
             midiInput.stop();
         }
@@ -310,6 +338,85 @@ public final class FileActivity extends NativeActivity {
         return !ValueAnimator.areAnimatorsEnabled();
     }
 
+    private static final String RELEASES_API =
+            "https://api.github.com/repos/Econty/MuseScore-Studio-for-Android/releases?per_page=20";
+
+    private void checkPortUpdate(final long request) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String candidate = "";
+                HttpsURLConnection connection = null;
+                try {
+                    connection = (HttpsURLConnection) new URL(RELEASES_API).openConnection();
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setConnectTimeout(7000);
+                    connection.setReadTimeout(7000);
+                    connection.setRequestProperty("Accept", "application/vnd.github+json");
+                    connection.setRequestProperty("User-Agent", "MuseScore-Studio-Android");
+                    if (connection.getResponseCode() == 200) {
+                        try (InputStream stream = connection.getInputStream()) {
+                            ByteArrayOutputStream body = new ByteArrayOutputStream();
+                            byte[] buffer = new byte[8192];
+                            for (int count; (count = stream.read(buffer)) > 0; ) {
+                                if (body.size() + count > 512 * 1024) {
+                                    returnResult(request, "");
+                                    return;
+                                }
+                                body.write(buffer, 0, count);
+                            }
+                            JSONArray releases = new JSONArray(body.toString("UTF-8"));
+                            for (int i = 0; i < releases.length(); ++i) {
+                                JSONObject release = releases.getJSONObject(i);
+                                String tag = release.optString("tag_name");
+                                if (!release.optBoolean("draft") && tag.matches("v[0-9]{4}\\.(0[1-9]|1[0-2])\\.[0-9]{2}")
+                                        && tag.compareTo(candidate) > 0) {
+                                    candidate = tag;
+                                }
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                    candidate = "";
+                } finally {
+                    if (connection != null) {
+                        connection.disconnect();
+                    }
+                }
+                returnResult(request, candidate);
+            }
+        }, "MuseScore update check").start();
+    }
+
+    private void returnResult(final long request, final String tag) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (nativeHandle != 0) {
+                    onUpdateResult(nativeHandle, request, tag);
+                }
+            }
+        });
+    }
+
+    private native void onUpdateResult(long handle, long request, String tag);
+
+    private void updateAccessibleControls(int[] controls, String[] names) {
+        if (accessibilityView != null) {
+            accessibilityView.update(controls, names);
+        }
+    }
+
+    boolean activateAccessibleControl(int id) {
+        return nativeHandle != 0 && onAccessibleAction(nativeHandle, id, true);
+    }
+
+    void focusAccessibleControl(int id) {
+        if (nativeHandle != 0) {
+            onAccessibleAction(nativeHandle, id, false);
+        }
+    }
+
+    private native void onAccessibilityChanged(long handle, boolean enabled);
+    private native boolean onAccessibleAction(long handle, int id, boolean activate);
     private native void onMidiBytes(long handle, byte[] bytes);
     private native void onMidiStatus(long handle, String status);
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);

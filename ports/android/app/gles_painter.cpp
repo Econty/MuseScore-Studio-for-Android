@@ -197,7 +197,8 @@ void GlesPainter::startFrame(int width, int height, const Color& background)
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    glClearColor(background.red() / 255.f, background.green() / 255.f, background.blue() / 255.f, background.alpha() / 255.f);
+    const auto clear = interfaceColor(background, m_theme);
+    glClearColor(clear.red() / 255.f, clear.green() / 255.f, clear.blue() / 255.f, clear.alpha() / 255.f);
     glStencilMask(0xff);
     glClearStencil(0);
     glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
@@ -257,8 +258,9 @@ void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const 
     if (textureId) {
         m_batchTexture = textureId;
     }
-    const std::array<GLubyte, 4> tint { static_cast<GLubyte>(color.red()), static_cast<GLubyte>(color.green()),
-                                     static_cast<GLubyte>(color.blue()), static_cast<GLubyte>(color.alpha() * m_state.opacity) };
+    const auto ink = mode <= 1 ? interfaceColor(color, m_theme) : color;
+    const std::array<GLubyte, 4> tint { static_cast<GLubyte>(ink.red()), static_cast<GLubyte>(ink.green()),
+                                     static_cast<GLubyte>(ink.blue()), static_cast<GLubyte>(ink.alpha() * m_state.opacity) };
     auto append = [&](Vertex value) {
         value.color = tint;
         value.mode = static_cast<GLfloat>(mode);
@@ -299,7 +301,7 @@ bool GlesPainter::endTarget(bool)
 
 void GlesPainter::drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv)
 {
-    blit(bounds, Color::WHITE, texture, 2, uv);
+    blit(bounds, m_pageTint, texture, 2, uv);
 }
 
 void GlesPainter::drawPanelTexture(const RectF& bounds, GLuint texture, double blur)

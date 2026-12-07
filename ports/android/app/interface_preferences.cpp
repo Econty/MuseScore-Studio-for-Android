@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "interface_preferences.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <utility>
+
+#include <unistd.h>
+
+namespace muse::android {
+namespace {
+bool russian = false;
+
+constexpr std::pair<std::u16string_view, const char16_t*> russianMessages[] {
+#include "interface_ru.inc"
+};
+
+int setting(std::istream& input, int minimum, int maximum, int fallback)
+{
+    int value = fallback;
+    return input >> value && value >= minimum && value <= maximum ? value : fallback;
+}
+}
+
+InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
+{
+    std::ifstream file(path);
+    const int version = setting(file, 1, 3, 0);
+    if (!version) {
+        return {};
+    }
+    InterfacePreferences result;
+    result.scale = setting(file, minInterfaceScale, maxInterfaceScale, defaultInterfaceScale);
+    if (result.scale % interfaceScaleStep != 0) {
+        result.scale = defaultInterfaceScale;
+    }
+    result.windowGestures = setting(file, 0, 1, 1);
+    if (version >= 2) {
+        result.splashSeconds = setting(file, 0, maxSplashSeconds, defaultSplashSeconds);
+    }
+    if (version >= 3) {
+        result.language = static_cast<InterfaceLanguage>(setting(file, 0, 2, 0));
+        result.theme = static_cast<InterfaceTheme>(setting(file, 0, 2, 0));
+        result.warmPaper = setting(file, 0, 1, 0);
+        result.auditionNotes = setting(file, 0, 1, 1);
+        result.followPlayback = setting(file, 0, 1, 1);
+    }
+    return result;
+}
+
+bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePreferences preferences)
+{
+    std::string temporary = path.string() + ".XXXXXX";
+    const int fd = mkstemp(temporary.data());
+    if (fd < 0) {
+        return false;
+    }
+    FILE* file = fdopen(fd, "w");
+    bool written = false;
+    if (file) {
+        written = std::fprintf(file, "3 %d %d %d %d %d %d %d %d\n", preferences.scale, preferences.windowGestures,
+                               preferences.splashSeconds, static_cast<int>(preferences.language), static_cast<int>(preferences.theme),
+                               preferences.warmPaper, preferences.auditionNotes, preferences.followPlayback) > 0;
+        written = std::fclose(file) == 0 && written;
+    } else {
+        close(fd);
+    }
+    const bool saved = written && std::rename(temporary.c_str(), path.c_str()) == 0;
+    if (!saved) {
+        unlink(temporary.c_str());
+    }
+    return saved;
+}
+
+void setInterfaceLanguage(InterfaceLanguage language, bool systemRussian)
+{
+    russian = language == InterfaceLanguage::Russian || (language == InterfaceLanguage::System && systemRussian);
+}
+
+bool russianInterface()
+{
+    return russian;
+}
+
+String uiText(std::u16string_view text)
+{
+    if (russian) {
+        const auto match = std::lower_bound(std::begin(russianMessages), std::end(russianMessages), text,
+                                           [](const auto& entry, auto query) { return entry.first < query; });
+        if (match != std::end(russianMessages) && match->first == text) {
+            return String(match->second);
+        }
+    }
+    return String(std::u16string(text).c_str());
+}
+
+String uiMessage(const String& source)
+{
+    if (!russian || source.empty()) {
+        return source;
+    }
+    return uiText(source.toStdU16String());
+}
+
+draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme)
+{
+    using draw::Color;
+    if (theme == InterfaceTheme::Light) {
+        return color;
+    }
+    const double luminance = .2126 * color.red() + .7152 * color.green() + .0722 * color.blue();
+    const int alpha = color.alpha();
+    if (theme == InterfaceTheme::HighContrast) {
+        if (luminance < 110.) {
+            return Color(0, 0, 0, alpha);
+        }
+        if (luminance < 174.) {
+            return Color(72, 79, 91, alpha);
+        }
+        return color.blue() - color.red() >= 30 ? Color(164, 211, 255, alpha) : Color(255, 255, 255, alpha);
+    }
+    if (luminance < 93.) {
+        return Color(236, 239, 246, alpha);
+    }
+    if (luminance < 181.) {
+        if (color.blue() - color.red() >= 40 && luminance < 145.) {
+            return Color(136, 190, 255, alpha);
+        }
+        return Color(176, 185, 200, alpha);
+    }
+    if (color.blue() - color.red() >= 30) {
+        return Color(49, 81, 114, alpha);
+    }
+    const int shade = static_cast<int>(std::clamp(253. - luminance, 22., 66.));
+    return Color(shade, shade + 3, shade + 9, alpha);
+}
+}
