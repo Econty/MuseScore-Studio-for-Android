@@ -48,25 +48,49 @@ static inline RectF fromFBBox(const FBBox& bb, double scale)
                  from_f26d6(bb.width()) * scale, from_f26d6(bb.height()) * scale);
 }
 
-static const IFontFace* findSubtitutionFont(char32_t ch, const std::vector<IFontFace*>& subtitutionFaces)
+const IFontFace* FontsEngine::faceForGlyph(const RequireFace& required, char32_t character) const
 {
-    const IFontFace* founded = nullptr;
-    for (const IFontFace* subFace : subtitutionFaces) {
-        if (subFace->glyphIndex(ch) != 0) {
-            founded = subFace;
+    if ((!required.subtitutionFaces.empty() || m_systemFontResolver) && !required.face->glyphIndex(character)) {
+        if (const auto* system = systemFaceForGlyph(required, character)) {
+            return system;
+        }
+        for (auto fallback = required.subtitutionFaces.rbegin(); fallback != required.subtitutionFaces.rend(); ++fallback) {
+            if ((*fallback)->glyphIndex(character) != 0) {
+                return *fallback;
+            }
         }
     }
-    return founded;
+    return required.face;
 }
 
-const IFontFace* FontsEngine::RequireFace::faceForGlyph(char32_t glyph) const
+const IFontFace* FontsEngine::systemFaceForGlyph(const RequireFace& required, char32_t character) const
 {
-    if (!subtitutionFaces.empty() && !face->glyphIndex(glyph)) {
-        if (const IFontFace* fallback = findSubtitutionFont(glyph, subtitutionFaces)) {
-            return fallback;
+    if (!m_systemFontResolver || required.requireKey.type != Font::Type::Text || required.isSymbolMode()) {
+        return nullptr;
+    }
+    const auto& fontKey = required.requireKey.dataKey;
+    const uint32_t cacheKey = uint32_t(character) << 2 | (fontKey.bold() ? 2u : 0u) | (fontKey.italic() ? 1u : 0u);
+    if (const auto cached = m_systemGlyphs.find(cacheKey); cached != m_systemGlyphs.end()) {
+        return cached->second;
+    }
+
+    const IFontFace* result = nullptr;
+    const SystemFont source = m_systemFontResolver(character, fontKey.bold(), fontKey.italic());
+    if (!source.path.empty()) {
+        auto [entry, inserted] = m_systemFaces.try_emplace({ source.path, source.faceIndex });
+        if (inserted) {
+            auto face = std::make_shared<FontFaceFT>();
+            const FaceKey key(fontKey, Font::Type::Text, LOADED_PIXEL_SIZE);
+            if (face->loadFile(key, source.path, source.faceIndex)) {
+                entry->second = std::move(face);
+            }
+        }
+        if (entry->second && entry->second->glyphIndex(character)) {
+            result = entry->second.get();
         }
     }
-    return face;
+    m_systemGlyphs.emplace(cacheKey, result);
+    return result;
 }
 
 bool FontsEngine::RequireFace::isSymbolMode() const
@@ -166,7 +190,7 @@ bool FontsEngine::inFont(const Font& f, char32_t ucs4) const
         return false;
     }
 
-    return rf->face->glyphIndex(ucs4) != 0;
+    return rf->face->glyphIndex(ucs4) != 0 || systemFaceForGlyph(*rf, ucs4);
 }
 
 double FontsEngine::horizontalAdvance(const Font& f, const char32_t& ch) const
@@ -176,7 +200,7 @@ double FontsEngine::horizontalAdvance(const Font& f, const char32_t& ch) const
         return 0.0;
     }
 
-    const auto* face = rf->faceForGlyph(ch);
+    const auto* face = faceForGlyph(*rf, ch);
     return from_f26d6(face->glyphAdvance(face->glyphIndex(ch))) * rf->pixelScale();
 }
 
@@ -208,7 +232,7 @@ RectF FontsEngine::boundingRect(const Font& f, const char32_t& ch) const
         return RectF();
     }
 
-    const auto* face = rf->faceForGlyph(ch);
+    const auto* face = faceForGlyph(*rf, ch);
     return fromFBBox(face->glyphBbox(face->glyphIndex(ch)), rf->pixelScale());
 }
 
@@ -509,6 +533,13 @@ void FontsEngine::setFontFaceFactory(const FontFaceFactory& f)
     m_fontFaceFactory = f;
 }
 
+void FontsEngine::setSystemFontResolver(SystemFontResolver resolver)
+{
+    m_systemFontResolver = std::move(resolver);
+    m_systemGlyphs.clear();
+    m_systemFaces.clear();
+}
+
 IFontFace* FontsEngine::createFontFace(const io::path_t& path) const
 {
     if (m_fontFaceFactory) {
@@ -655,7 +686,7 @@ std::vector<FontsEngine::TextBlock> FontsEngine::splitTextByFontFaces(const Requ
 {
     std::vector<TextBlock> blocks;
     for (int index = 0; index < text.lenght; ++index) {
-        const IFontFace* face = rf->faceForGlyph(text.text[index]);
+        const IFontFace* face = faceForGlyph(*rf, text.text[index]);
         if (blocks.empty() || blocks.back().face != face) {
             blocks.push_back({ text.text + index, 0, face });
         }

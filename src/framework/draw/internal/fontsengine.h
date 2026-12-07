@@ -23,6 +23,9 @@
 
 #include <vector>
 #include <functional>
+#include <map>
+#include <memory>
+#include <unordered_map>
 
 #include "ifontsengine.h"
 
@@ -71,6 +74,13 @@ public:
     using FontFaceFactory = std::function<IFontFace* (const io::path_t&)>;
     void setFontFaceFactory(const FontFaceFactory& f);
 
+    struct SystemFont {
+        io::path_t path;
+        long faceIndex = 0;
+    };
+    using SystemFontResolver = std::function<SystemFont(char32_t, bool bold, bool italic)>;
+    void setSystemFontResolver(SystemFontResolver resolver);
+
 private:
 #ifdef MUSE_MODULE_DRAW_USE_FT_BITMAP
     template<typename Emit>
@@ -90,16 +100,20 @@ private:
 
         bool isSymbolMode() const;
         double pixelScale() const;
-        const IFontFace* faceForGlyph(char32_t glyph) const;
     };
 
     IFontFace* createFontFace(const io::path_t& path) const;
     RequireFace* fontFace(const Font& f, bool isSymbolMode = false) const;
+    const IFontFace* faceForGlyph(const RequireFace& required, char32_t character) const;
+    const IFontFace* systemFaceForGlyph(const RequireFace& required, char32_t character) const;
 
     std::vector<TextBlock> splitTextByLines(const std::u32string& text) const;
     std::vector<TextBlock> splitTextByFontFaces(const RequireFace* rf, const TextBlock& text) const;
 
     FontFaceFactory m_fontFaceFactory;
+    SystemFontResolver m_systemFontResolver;
+    mutable std::map<std::pair<io::path_t, long>, std::shared_ptr<IFontFace>> m_systemFaces;
+    mutable std::unordered_map<uint32_t, const IFontFace*> m_systemGlyphs;
 
     mutable std::vector<IFontFace*> m_loadedFaces;
     mutable std::vector<RequireFace*> m_requiredFaces;

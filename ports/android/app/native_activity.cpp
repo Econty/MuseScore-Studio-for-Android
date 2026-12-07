@@ -28,6 +28,7 @@
 #include <fcntl.h>
 
 #include "android_documents.h"
+#include "android_font_fallback.h"
 #include "braille_music.h"
 #include "draw/painter.h"
 #include "draw/types/pixmap.h"
@@ -502,6 +503,7 @@ public:
             report(m_initError);
             return;
         }
+        installSystemFontFallback(activity->assetManager);
         applyWorkspace(m_workspaces.current());
         std::error_code pluginStatus;
         m_colorNotesEnabled = !std::filesystem::exists(m_colorNotesDisabledPath, pluginStatus);

@@ -35,6 +35,7 @@ public:
     ~FontFaceFT();
 
     bool load(const FaceKey& key, const io::path_t& path, bool isSymbolMode) override;
+    bool loadFile(const FaceKey& key, const io::path_t& path, long faceIndex);
 
     const FaceKey& key() const override;
     bool isSymbolMode() const override;
@@ -63,6 +64,7 @@ public:
 #endif
 
 private:
+    void initializeSize();
 
     GlyphMetrics* glyphMetrics(glyph_idx_t idx) const;
     SymbolMetrics* symbolMetrics(glyph_idx_t idx) const;

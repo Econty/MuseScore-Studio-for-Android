@@ -140,6 +140,23 @@ bool FontFaceFT::load(const FaceKey& key, const io::path_t& path, bool isSymbolM
         return false;
     }
 
+    initializeSize();
+    return true;
+}
+
+bool FontFaceFT::loadFile(const FaceKey& key, const io::path_t& path, long faceIndex)
+{
+    // Open system font collections directly so each face can share the file's backing storage.
+    if (!_init_ft() || FT_New_Face(ftlib, path.c_str(), faceIndex, &m_data->face)) {
+        return false;
+    }
+    m_key = key;
+    initializeSize();
+    return true;
+}
+
+void FontFaceFT::initializeSize()
+{
     if (m_isSymbolMode) {
         FT_Set_Pixel_Sizes(m_data->face, 0, int(m_key.pixelSize + .5));
     } else {
@@ -156,8 +173,6 @@ bool FontFaceFT::load(const FaceKey& key, const io::path_t& path, bool isSymbolM
     }
 
     m_data->metrics = m_data->face->size->metrics;
-
-    return true;
 }
 
 const FaceKey& FontFaceFT::key() const

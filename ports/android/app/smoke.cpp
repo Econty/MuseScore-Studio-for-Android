@@ -13,7 +13,7 @@
 #include "score_extension.h"
 
 #include "draw/bufferedpaintprovider.h"
-#include "draw/internal/ifontsengine.h"
+#include "draw/internal/fontsengine.h"
 #include "draw/painter.h"
 #include "global/modularity/ioc.h"
 #include "global/io/buffer.h"
@@ -30,6 +30,7 @@
 #include "engraving/infrastructure/mscreader.h"
 
 #include "midi_input.h"
+#include "page_export.h"
 #include "score_session.h"
 #include "score_palettes.h"
 #include "score_drumset.h"
@@ -1975,11 +1976,70 @@ static bool testMusicBraille()
                                 "read the entered score note as Music Braille");
 }
 
+static bool testEastAsianFallback(const std::string& collection)
+{
+    using namespace android;
+    const auto fonts = std::static_pointer_cast<draw::FontsEngine>(
+        modularity::globalIoc()->resolve<draw::IFontsEngine>("android"));
+    draw::Font text(u"FreeSans", draw::Font::Type::Text);
+    text.setPixelSize(16);
+    constexpr char32_t sample[] { U'谱', U'あ', U'악', U'𠮷' };
+    for (char32_t character : sample) {
+        if (!expectAndroidFeature(!fonts->inFont(text, character), "test character requires font fallback")) {
+            return false;
+        }
+    }
+    int matches = 0;
+    fonts->setSystemFontResolver([&](char32_t character, bool, bool) -> draw::FontsEngine::SystemFont {
+        for (char32_t candidate : sample) {
+            if (candidate == character) {
+                ++matches;
+                return { collection, character == U'악' ? 1 : character == U'谱' ? 2 : 0 };
+            }
+        }
+        return {};
+    });
+    const bool drawn = [&] {
+        for (char32_t character : sample) {
+            const std::u32string value(1, character);
+            const auto bitmaps = fonts->renderBitmaps(text, value);
+            const auto paths = fonts->renderOutlines(text, value);
+            if (!expectAndroidFeature(fonts->inFont(text, character) && fonts->horizontalAdvance(text, character) > 0.
+                                      && bitmaps.size() == 1 && !bitmaps.front().alpha.empty()
+                                      && paths.size() == 1 && paths.front().path.elementCount() > 10,
+                                      "system glyph has metrics, a bitmap and a non-placeholder outline")) {
+                return false;
+            }
+        }
+        const auto mixed = fonts->renderOutlines(text, U"A谱あ악𠮷B");
+        if (!expectAndroidFeature(mixed.size() == 6 && mixed.back().position.x() > mixed[1].position.x()
+                                  && matches == 4, "mixed font runs retain glyph order and reuse the matched font")) {
+            return false;
+        }
+
+        ScoreSession score;
+        const size_t instrument = 0;
+        ScoreMetadata metadata;
+        metadata.title = u"曲谱 あ 악 𠮷";
+        if (!score.newScoreFromInstruments({ &instrument, 1 }, { .measures = 4 }, metadata)) {
+            return false;
+        }
+        const auto svg = renderSvgPage(score, 0, false);
+        const auto pdf = renderPdfPage(score, 0);
+        ScoreSession reopened;
+        return expectAndroidFeature(reopened.openScore("cjk.mscz", score.saveScore()) && reopened.metadata() == metadata
+                                    && !svg.empty() && !pdf.commands.empty() && !pdf.needsRaster, "CJK score persists and exports as vectors");
+    }();
+    fonts->setSystemFontResolver({});
+    return drawn;
+}
+
 int main(int argc, char** argv)
 {
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
-    if (argc != 2 && argc != 3 && !testTablature) {
-        std::cerr << "Usage: android_score_smoke ASSETS [SCORE | --tablature SRC/IMPORTEXPORT]\n";
+    const bool testCjk = argc == 4 && std::string_view(argv[2]) == "--cjk-font";
+    if (argc != 2 && argc != 3 && !testTablature && !testCjk) {
+        std::cerr << "Usage: android_score_smoke ASSETS [SCORE | --tablature SRC/IMPORTEXPORT | --cjk-font NOTO_SANS_CJK_TTC]\n";
         return 2;
     }
     const std::filesystem::path assets(argv[1]);
@@ -1990,6 +2050,9 @@ int main(int argc, char** argv)
     }
     if (testTablature) {
         return testTablatureImport(argv[3]) ? 0 : 1;
+    }
+    if (testCjk) {
+        return testEastAsianFallback(argv[3]) ? 0 : 1;
     }
     android::ScoreSession score;
     const std::filesystem::path file = argc == 3 ? argv[2] : "";
@@ -2043,9 +2106,12 @@ int main(int argc, char** argv)
     const ByteArray saved = score.saveScore();
     android::ScoreSession roundTrip;
     const Ret reopened = roundTrip.openScore("round-trip.mscz", saved);
-    if (!reopened || roundTrip.noteEvents().size() != notes.size()) {
+    const auto reopenedNotes = roundTrip.noteEvents();
+    if (!reopened || reopenedNotes.size() != notes.size() || pitches(reopenedNotes) != pitches(notes)
+        || roundTrip.measureCount() != score.measureCount() || roundTrip.partNames() != score.partNames()
+        || roundTrip.metadata() != score.metadata()) {
         std::cerr << "MSCZ save and reload failed. Bytes " << saved.size() << ", return code " << reopened.code()
-                  << ", original events " << notes.size() << ", reopened events " << roundTrip.noteEvents().size() << '\n';
+                  << ", original events " << notes.size() << ", reopened events " << reopenedNotes.size() << '\n';
         return 1;
     }
     if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
