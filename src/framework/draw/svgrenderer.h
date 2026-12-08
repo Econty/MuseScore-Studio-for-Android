@@ -22,12 +22,12 @@
 #ifndef MUSE_DRAW_SVGRENDERER_H
 #define MUSE_DRAW_SVGRENDERER_H
 
+#include <memory>
+
 #include "global/types/bytearray.h"
 
 #include "types/geometry.h"
 #include "painter.h"
-
-class QSvgRenderer;
 
 namespace muse::draw {
 class SvgRenderer
@@ -41,7 +41,8 @@ public:
     void render(Painter* painter, const RectF& rect);
 
 private:
-    QSvgRenderer* m_qSvgRenderer = nullptr;
+    struct Data;
+    std::unique_ptr<Data> m_data;
 };
 }
 

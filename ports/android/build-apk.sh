@@ -54,6 +54,8 @@ cp "$port_dir/../../src/framework/audio/thirdparty/opusenc/libopusenc-0.2.1/COPY
 cp "$port_dir/../../share/sound/MS Basic_License.md" "$asset_dir/notices/MS_Basic_License.md"
 harfbuzz_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_HARFBUZZ:PATH=//p' "$project/CMakeCache.txt")
 cp "${harfbuzz_source:-$project/_deps/harfbuzz-src}/COPYING" "$asset_dir/notices/HarfBuzz.txt"
+nanosvg_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_NANOSVG:PATH=//p' "$project/CMakeCache.txt")
+cp "${nanosvg_source:-$project/_deps/nanosvg-src}/LICENSE.txt" "$asset_dir/notices/NanoSVG.txt"
 ndk_bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt"
 for host_dir in "$ndk_bin"/*; do
     if [[ -x $host_dir/bin/llvm-strip ]]; then

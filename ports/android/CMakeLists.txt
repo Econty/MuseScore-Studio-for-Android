@@ -43,6 +43,13 @@ FetchContent_Declare(harfbuzz
 FetchContent_MakeAvailable(harfbuzz)
 set(MUSE_HARFBUZZ_SOURCE_DIR "${harfbuzz_SOURCE_DIR}")
 
+FetchContent_Declare(nanosvg
+    URL https://codeload.github.com/memononen/nanosvg/tar.gz/239e102ec2c691f2902e20ace2ed36ee4a35cfe6
+    URL_HASH SHA256=2bc68bdb518d7800252042e5cad50a0ab321596f0cbf49ef2a752926329063d2
+    SOURCE_SUBDIR unused)
+FetchContent_MakeAvailable(nanosvg)
+set(MUSE_NANOSVG_SOURCE_DIR "${nanosvg_SOURCE_DIR}")
+
 include_directories("${THIRDPARTY_DIR}/dtl")
 add_subdirectory("${MU_ROOT}/src/framework/global" global)
 add_subdirectory("${MU_ROOT}/src/framework/draw" draw)

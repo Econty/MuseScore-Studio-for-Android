@@ -7,6 +7,7 @@
 #include <iostream>
 #include <string_view>
 #include <unistd.h>
+#include <zlib.h>
 
 #include "braille_music.h"
 #include "interface_preferences.h"
@@ -15,11 +16,13 @@
 #include "draw/bufferedpaintprovider.h"
 #include "draw/internal/fontsengine.h"
 #include "draw/painter.h"
+#include "draw/svgrenderer.h"
 #include "global/modularity/ioc.h"
 #include "global/io/buffer.h"
 #include "engraving/dom/box.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/fret.h"
+#include "engraving/dom/imageStore.h"
 #include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
@@ -28,6 +31,7 @@
 #include "engraving/dom/stafftype.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/infrastructure/mscreader.h"
+#include "engraving/infrastructure/mscwriter.h"
 
 #include "midi_input.h"
 #include "page_export.h"
@@ -2034,6 +2038,122 @@ static bool testEastAsianFallback(const std::string& collection)
     return drawn;
 }
 
+static bool testEmbeddedSvg()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    constexpr std::string_view svg = R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 60">
+        <g transform="translate(5, 4)">
+            <path fill="#993366" fill-opacity="0.5" fill-rule="evenodd"
+                  d="M0 0h72v42H0z M12 8h30v20H12z"/>
+            <path fill="none" stroke="#1eaf70" stroke-width="2" stroke-dasharray="3 1 2"
+                  d="M0 40 C24 24 48 55 72 38"/>
+        </g>
+    </svg>)svg";
+    constexpr std::string_view malformed = "<svg><rect></svg>";
+    const auto image = ByteArray::fromRawData(svg.data(), svg.size());
+    z_stream compressor {};
+    if (deflateInit2(&compressor, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) {
+        return false;
+    }
+    ByteArray compressed(compressBound(image.size()) + 32);
+    compressor.next_in = const_cast<Bytef*>(image.constData());
+    compressor.avail_in = static_cast<uInt>(image.size());
+    compressor.next_out = compressed.data();
+    compressor.avail_out = static_cast<uInt>(compressed.size());
+    const bool gzipOk = deflate(&compressor, Z_FINISH) == Z_STREAM_END;
+    compressed.resize(compressor.total_out);
+    deflateEnd(&compressor);
+    if (!expectAndroidFeature(gzipOk
+                              && draw::SvgRenderer(image).defaultSize() == SizeF(96., 60.)
+                              && draw::SvgRenderer(compressed).defaultSize() == SizeF(96., 60.)
+                              && draw::SvgRenderer(ByteArray::fromRawData(malformed.data(), malformed.size())).defaultSize() == SizeF(),
+                              "validate SVG viewport, SVGZ and malformed XML")) {
+        return false;
+    }
+    if (!expectAndroidFeature(imageStore.add("known.svg", ByteArray("abc", 3))->hashName()
+                              == "a448017aaf21d8525fc10ae87aa6729d.svg", "match desktop image hashes")) {
+        return false;
+    }
+    const auto svgName = imageStore.add("figure.svg", image)->hashName();
+    const auto svgzName = imageStore.add("figure.svgz", compressed)->hashName();
+
+    ScoreSession seed;
+    const size_t instrument = 0;
+    ScoreMetadata metadata;
+    metadata.title = u"Embedded SVG test";
+    if (!seed.newScoreFromInstruments({ &instrument, 1 }, { .measures = 4 }, metadata)) {
+        return false;
+    }
+    auto source = seed.saveScore();
+    io::Buffer original(&source);
+    MscReader::Params readParams;
+    readParams.device = &original;
+    MscReader reader(readParams);
+    if (!reader.open()) {
+        return false;
+    }
+    const auto scoreXml = reader.readScoreFile();
+    const auto style = reader.readStyleFile();
+    std::string withImage(scoreXml.constChar(), scoreXml.size());
+    const auto frameEnd = withImage.find("</VBox>");
+    if (!expectAndroidFeature(frameEnd != std::string::npos, "find the title frame for the SVG fixture")) {
+        return false;
+    }
+    for (const auto& name : { svgName, svgzName }) {
+        withImage.insert(frameEnd, "<Image><path>" + name + R"(</path><size w="9" h="5.625"/></Image>)");
+    }
+    ByteArray archive;
+    io::Buffer output(&archive);
+    MscWriter::Params writeParams;
+    writeParams.device = &output;
+    writeParams.mainFileName = u"figure.mscx";
+    MscWriter writer(writeParams);
+    if (!writer.open()) {
+        return false;
+    }
+    writer.writeStyleFile(style);
+    writer.writeScoreFile(ByteArray(reinterpret_cast<const uint8_t*>(withImage.data()), withImage.size()));
+    writer.addImageFile(String::fromStdString(svgName), image);
+    writer.addImageFile(String::fromStdString(svgzName), compressed);
+    writer.close();
+    if (writer.hasError()) {
+        return false;
+    }
+
+    ScoreSession score;
+    if (!expectAndroidFeature(bool(score.openScore("figure.mscz", archive)), "open embedded SVG and SVGZ from an MSCZ archive")) {
+        return false;
+    }
+    const auto exported = renderSvgPage(score, 0, false);
+    const std::string_view vector(exported.constChar(), exported.size());
+    const auto pdf = renderPdfPage(score, 0);
+    if (!expectAndroidFeature(vector.find("fill=\"rgb(153,51,102)\"") != std::string_view::npos
+                              && vector.find("fill-rule=\"evenodd\"") != std::string_view::npos
+                              && vector.find("stroke=\"rgb(30,175,112)\"") != std::string_view::npos
+                              && vector.find("stroke-dasharray=") != std::string_view::npos
+                              && pdf.commands.find("0.6000 0.2000 0.4000 rg") != std::string::npos
+                              && !pdf.needsRaster, "retain SVG fill, stroke and paths in SVG and PDF export")) {
+        return false;
+    }
+
+    metadata.title = u"Saved embedded SVG";
+    if (!score.setMetadata(metadata)) {
+        return false;
+    }
+    auto saved = score.saveScore();
+    io::Buffer savedBuffer(&saved);
+    readParams.device = &savedBuffer;
+    MscReader reopened(readParams);
+    if (!reopened.open()) {
+        return false;
+    }
+    const auto images = reopened.imageFileNames();
+    return expectAndroidFeature(images.size() == 2 && reopened.readImageFile(String::fromStdString(svgName)) == image
+                                && reopened.readImageFile(String::fromStdString(svgzName)) == compressed,
+                                "preserve the original SVG and SVGZ when saving an edited score");
+}
+
 int main(int argc, char** argv)
 {
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
@@ -2118,7 +2238,7 @@ int main(int argc, char** argv)
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector() || !testInlineScoreText() || !testPalettes()
-        || !testAndroidPreferencesAndExtensions() || !testMusicBraille()) {
+        || !testAndroidPreferencesAndExtensions() || !testMusicBraille() || !testEmbeddedSvg()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";

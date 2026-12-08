@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 add_library(android_score STATIC
     score_session.cpp
+    score_image_hash.cpp
     interface_preferences.cpp
     braille_music.cpp
     score_editor.cpp

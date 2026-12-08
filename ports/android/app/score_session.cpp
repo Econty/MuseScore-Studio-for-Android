@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_session.h"
+#include "score_image_hash.h"
 
 #include <algorithm>
 #include <cmath>
@@ -130,6 +131,7 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
 
     auto ioc = modularity::globalIoc();
     ioc->registerExport<IApplication>("android", new AndroidApplication());
+    ioc->registerExport<ICryptographicHash>("android", new ScoreImageHash());
     ioc->registerExport<io::IFileSystem>("android", files);
     ioc->registerExport<mu::iex::musicxml::IMusicXmlConfiguration>("android", new MusicXmlConfiguration());
     ioc->registerExport<mu::iex::mei::IMeiConfiguration>("android", new MeiConfiguration());

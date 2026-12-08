@@ -122,6 +122,13 @@ else()
 
 endif()
 
+if (MUSE_NANOSVG_SOURCE_DIR AND NOT MUSE_QT_SUPPORT)
+    target_compile_definitions(muse_draw PRIVATE MUSE_DRAW_USE_NANOSVG)
+    target_include_directories(muse_draw SYSTEM PRIVATE "${MUSE_NANOSVG_SOURCE_DIR}/src")
+    target_link_libraries(muse_draw PRIVATE z)
+    set_source_files_properties(svgrenderer.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE)
+endif()
+
 if (MUSE_MODULE_DRAW_TRACE)
     target_compile_definitions(muse_draw PUBLIC MUSE_MODULE_DRAW_TRACE)
 endif()
