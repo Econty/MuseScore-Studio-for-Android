@@ -23,6 +23,33 @@ String librarySortKey(String title)
     return title;
 }
 
+void scoreRow(Painter& painter, std::vector<EditorButton>& buttons, const RecentScores::Entry& entry,
+              const RectF& row, const RectF& viewport, Action action, size_t index, bool enabled)
+{
+    painter.fillRect(row, Color::WHITE);
+    const RectF cover(row.left() + 5., row.top() + 3., 29., row.height() - 6.);
+    if (entry.preview.isNull()) {
+        painter.fillRect(cover.adjusted(5., 0., -5., 0.), Color("#E6EBF3"));
+        label(painter, cover, u"♪", 14, Color("#5D6F8A"), AlignCenter);
+    } else {
+        const auto& preview = entry.preview;
+        const auto scale = std::min(cover.width() / preview.width(), cover.height() / preview.height());
+        painter.save();
+        painter.translate(cover.center() - PointF(preview.width(), preview.height()) * (scale / 2.));
+        painter.scale(scale, scale);
+        painter.drawPixmap(PointF(), preview);
+        painter.restore();
+    }
+    const RectF title = row.adjusted(41., 0., -7., 0.);
+    painter.save();
+    painter.setClipRect(title);
+    label(painter, title, entry.title, 13, enabled ? Color("#111132") : Color("#A1A4B0"), AlignVCenter);
+    painter.restore();
+    if (enabled) {
+        buttons.push_back({ row.intersected(viewport), action, static_cast<int>(index), entry.title });
+    }
+}
+
 struct HelpTopic {
     const char16_t* title;
     std::array<const char16_t*, 3> lines;
@@ -162,10 +189,8 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         for (size_t row = 0; row < matches.size(); ++row) {
             const RectF bounds(left, body + 47. + row * rowHeight, contentWidth, rowHeight - 3.);
             if (bounds.intersects(m_viewport)) {
-                painter.fillRect(bounds, Color::WHITE);
                 const size_t index = matches[row].index;
-                textButton(painter, buttons, bounds, library[index].title, Action::LibraryScore, static_cast<int>(index),
-                           false, scoreOperationsAvailable, true, m_viewport);
+                scoreRow(painter, buttons, library[index], bounds, m_viewport, Action::LibraryScore, index, scoreOperationsAvailable);
             }
         }
     } else {
@@ -189,9 +214,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             if (!bounds.intersects(m_viewport)) {
                 continue;
             }
-            painter.fillRect(bounds, Color::WHITE);
-            textButton(painter, buttons, bounds, recent[i].title, Action::RecentScore, static_cast<int>(i),
-                       false, scoreOperationsAvailable, true, m_viewport);
+            scoreRow(painter, buttons, recent[i], bounds, m_viewport, Action::RecentScore, i, scoreOperationsAvailable);
         }
     }
     painter.restore();

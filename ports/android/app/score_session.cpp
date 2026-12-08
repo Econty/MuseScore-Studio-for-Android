@@ -32,6 +32,7 @@
 #include "engraving/rw/mscsaver.h"
 #include "engraving/rendering/iscorerenderer.h"
 #include "global/io/buffer.h"
+#include "global/defer.h"
 #include "global/io/internal/memfilesystem.h"
 #include "global/modularity/ioc.h"
 #include "global/serialization/xmlstreamreader.h"
@@ -333,6 +334,7 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
     score->setPlaylistDirty();
     m_score = score.get();
     m_masterScore = std::move(score);
+    m_masterScore->setExpandRepeats(m_playbackRepeats);
     m_playbackEvents.reset();
     ++m_paintRevision;
 }
@@ -451,12 +453,26 @@ std::vector<NoteEvent> ScoreSession::noteEvents() const
 
 std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
 {
-    if (m_playbackEvents || !m_score) {
-        return m_playbackEvents;
+    if (!m_playbackEvents && m_score) {
+        m_playbackEvents = buildPlayback(m_playbackRepeats);
     }
+    return m_playbackEvents;
+}
+
+std::shared_ptr<const ScorePlayback> ScoreSession::playbackEventsForAudioExport() const
+{
+    if (!m_score || m_playbackRepeats) {
+        return playbackEvents();
+    }
+    DEFER { m_masterScore->setExpandRepeats(m_playbackRepeats); };
+    return buildPlayback(true);
+}
+
+std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepeats) const
+{
     m_masterScore->rebuildMidiMapping();
     EventsHolder musicalEvents;
-    CompatMidiRender::renderScore(m_score, musicalEvents, {}, true);
+    CompatMidiRender::renderScore(m_score, musicalEvents, {}, expandRepeats);
 
     auto playback = std::make_shared<ScorePlayback>();
     const auto& midiMapping = m_masterScore->midiMapping();
@@ -536,8 +552,19 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
     if (!playback->events.empty()) {
         playback->durationSeconds = std::max(playback->durationSeconds, playback->events.back().seconds);
     }
-    m_playbackEvents = std::move(playback);
-    return m_playbackEvents;
+    return playback;
+}
+
+void ScoreSession::setPlaybackRepeats(bool enabled)
+{
+    if (m_playbackRepeats == enabled) {
+        return;
+    }
+    m_playbackRepeats = enabled;
+    m_playbackEvents.reset();
+    if (m_masterScore) {
+        m_masterScore->setExpandRepeats(enabled);
+    }
 }
 
 bool ScoreSession::hasSelectedNote() const
@@ -719,6 +746,9 @@ ByteArray ScoreSession::exportLyrics() const
     if (!m_score) {
         return {};
     }
+    const bool previousExpandRepeats = m_masterScore->expandRepeats();
+    DEFER { m_masterScore->setExpandRepeats(previousExpandRepeats); };
+    m_masterScore->setExpandRepeats(true);
     const auto lyrics = mu::iex::lrcexport::lrcLyrics(*m_score, false);
     return lyrics.empty() ? ByteArray() : (mu::iex::lrcexport::lrcMetadata(*m_score) + lyrics).toUtf8();
 }

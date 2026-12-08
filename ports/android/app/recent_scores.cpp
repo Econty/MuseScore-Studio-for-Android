@@ -6,11 +6,16 @@
 #include <charconv>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 
 #include <fcntl.h>
 #include <sys/file.h>
 #include <unistd.h>
+
+#include "gles_image_provider.h"
+#include "global/io/buffer.h"
+#include "global/serialization/zipreader.h"
 
 namespace muse::android {
 namespace {
@@ -20,6 +25,10 @@ constexpr size_t maxLibraryEntries = 128;
 constexpr uintmax_t maxStoredBytes = 128 * 1024 * 1024;
 constexpr uintmax_t maxLibraryBytes = 512 * 1024 * 1024;
 constexpr size_t maxTitleBytes = 4096;
+constexpr uint32_t previewFlag = 1u << 31;
+constexpr size_t maxPreviewBytes = 96 * 1024;
+constexpr int previewSide = 128;
+constexpr char archivePreviewPath[] = "Thumbnails/thumbnail.png";
 constexpr auto extension = ".recent";
 
 struct Record
@@ -28,19 +37,85 @@ struct Record
     String title;
     fs::file_time_type modified;
     uintmax_t bytes = 0;
+    draw::Pixmap preview;
 };
 
-String readTitle(std::ifstream& file)
+struct RecordHeader {
+    String title;
+    draw::Pixmap preview;
+};
+
+Size pngSize(const ByteArray& png, uint32_t limit)
+{
+    if (png.size() < 24 || std::memcmp(png.constData(), "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR", 16) != 0) {
+        return {};
+    }
+    const auto sizeAt = [&](size_t index) -> uint32_t {
+        const auto* p = png.constData() + index;
+        return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+    };
+    const auto width = sizeAt(16), height = sizeAt(20);
+    return width && height && width <= limit && height <= limit ? Size(int(width), int(height)) : Size();
+}
+
+ByteArray archivePreview(const ByteArray& contents)
+{
+    if (contents.size() < 4 || contents.size() > maxRecentScoreSize || std::memcmp(contents.constData(), "PK\x03\x04", 4) != 0) {
+        return {};
+    }
+    io::Buffer input(ByteArray::fromRawData(contents.constData(), contents.size()));
+    if (!input.open(io::IODevice::ReadOnly)) {
+        return {};
+    }
+    ZipReader archive(&input);
+    for (const auto& entry : archive.fileInfoList()) {
+        if (entry.filePath == archivePreviewPath) {
+            if (!entry.isFile || entry.size > 1024 * 1024) {
+                return {};
+            }
+            const auto png = archive.fileData(archivePreviewPath);
+            return pngSize(png, 4096).width() ? encodeScorePreview(png, previewSide) : ByteArray();
+        }
+    }
+    return {};
+}
+
+RecordHeader readHeader(std::ifstream& file, bool loadPreview)
 {
     uint32_t size = 0;
-    if (!file.read(reinterpret_cast<char*>(&size), sizeof(size)) || !size || size > maxTitleBytes) {
+    if (!file.read(reinterpret_cast<char*>(&size), sizeof(size))) {
+        return {};
+    }
+    const bool hasPreview = (size & previewFlag) != 0;
+    size &= ~previewFlag;
+    if (!size || size > maxTitleBytes) {
         return {};
     }
     std::string text(size, '\0');
-    return file.read(text.data(), size) ? String::fromUtf8(text) : String();
+    if (!file.read(text.data(), size)) {
+        return {};
+    }
+    RecordHeader header { String::fromUtf8(text), {} };
+    if (hasPreview) {
+        uint32_t previewSize = 0;
+        if (!file.read(reinterpret_cast<char*>(&previewSize), sizeof(previewSize)) || !previewSize || previewSize > maxPreviewBytes) {
+            return {};
+        }
+        if (!loadPreview) {
+            return file.seekg(previewSize, std::ios::cur) ? header : RecordHeader {};
+        }
+        ByteArray data(previewSize);
+        if (!file.read(reinterpret_cast<char*>(data.data()), previewSize)) {
+            return {};
+        }
+        if (const auto bounds = pngSize(data, previewSide); bounds.width() > 0) {
+            header.preview = draw::Pixmap(data, bounds);
+        }
+    }
+    return header;
 }
 
-std::vector<Record> records(const fs::path& directory)
+std::vector<Record> records(const fs::path& directory, bool loadPreviews = false)
 {
     std::vector<Record> result;
     std::error_code error;
@@ -58,7 +133,8 @@ std::vector<Record> records(const fs::path& directory)
             continue;
         }
         std::ifstream file(item->path(), std::ios::binary);
-        result.push_back({ item->path().stem().string(), readTitle(file), modified, bytes });
+        auto header = readHeader(file, loadPreviews);
+        result.push_back({ item->path().stem().string(), std::move(header.title), modified, bytes, std::move(header.preview) });
     }
     std::sort(result.begin(), result.end(), [](const auto& first, const auto& second) {
         return first.modified != second.modified ? first.modified > second.modified : first.id > second.id;
@@ -113,9 +189,9 @@ void RecentScores::refresh()
         return;
     }
     const auto maxEntries = m_storage == Storage::Library ? maxLibraryEntries : maxRecentEntries;
-    for (auto& record : records(m_directory)) {
+    for (auto& record : records(m_directory, true)) {
         if (validId(record.id) && !record.title.empty()) {
-            m_entries.push_back({ std::move(record.id), std::move(record.title) });
+            m_entries.push_back({ std::move(record.id), std::move(record.title), std::move(record.preview), record.modified });
             if (m_entries.size() == maxEntries) {
                 break;
             }
@@ -130,11 +206,11 @@ ByteArray RecentScores::read(const Entry& entry) const
     }
     std::ifstream file(m_directory / (entry.id + extension), std::ios::binary | std::ios::ate);
     const auto end = file.tellg();
-    if (end < 0 || end > std::streamoff(maxRecentScoreSize + sizeof(uint32_t) + maxTitleBytes)) {
+    if (end < 0 || end > std::streamoff(maxRecentScoreSize + 2 * sizeof(uint32_t) + maxTitleBytes + maxPreviewBytes)) {
         return {};
     }
     file.seekg(0);
-    if (readTitle(file).empty()) {
+    if (readHeader(file, false).title.empty()) {
         return {};
     }
     const auto bytes = end - file.tellg();
@@ -148,8 +224,17 @@ ByteArray RecentScores::read(const Entry& entry) const
 
 std::string RecentScores::remember(const ByteArray& contents, const String& title, std::string_view id)
 {
+    return rememberRecord(contents, title, id, archivePreview(contents));
+}
+
+std::string RecentScores::rememberRecord(const ByteArray& contents, const String& title, std::string_view id,
+                                         ByteArray preview, const Entry* expected)
+{
     if (m_directory.empty() || contents.empty() || contents.size() > maxRecentScoreSize || (!id.empty() && !validId(id))) {
         return {};
+    }
+    if (preview.size() > maxPreviewBytes) {
+        preview.clear();
     }
     std::error_code error;
     fs::create_directories(m_directory, error);
@@ -159,6 +244,12 @@ std::string RecentScores::remember(const ByteArray& contents, const String& titl
     const CacheLock lock(m_directory);
     if (!lock) {
         return {};
+    }
+    if (expected) {
+        const auto modified = fs::last_write_time(m_directory / (expected->id + extension), error);
+        if (error || modified != expected->modified) {
+            return {};
+        }
     }
 
     // Writers hold the same lock across Activities. A leftover temporary file
@@ -175,7 +266,8 @@ std::string RecentScores::remember(const ByteArray& contents, const String& titl
         label = "Untitled score";
     }
     if (m_storage == Storage::Library) {
-        const uintmax_t available = maxLibraryBytes - sizeof(uint32_t) - label.size() - contents.size();
+        const uintmax_t available = maxLibraryBytes - sizeof(uint32_t) - label.size() - contents.size()
+                                    - (preview.empty() ? 0 : sizeof(uint32_t) + preview.size());
         uintmax_t total = 0;
         size_t count = 0;
         for (const auto& record : records(m_directory)) {
@@ -196,11 +288,14 @@ std::string RecentScores::remember(const ByteArray& contents, const String& titl
     }
     const std::string storedId = id.empty() ? fs::path(temporary).filename().string().substr(5) : std::string(id);
     const fs::path destination = m_directory / (storedId + extension);
-    const auto size = static_cast<uint32_t>(label.size());
+    const auto size = static_cast<uint32_t>(label.size()) | (preview.empty() ? 0u : previewFlag);
+    const auto previewSize = static_cast<uint32_t>(preview.size());
     bool written = false;
     if (std::FILE* file = fdopen(fd, "wb")) {
         written = std::fwrite(&size, sizeof(size), 1, file) == 1
-                  && std::fwrite(label.data(), 1, size, file) == size
+                  && std::fwrite(label.data(), 1, label.size(), file) == label.size()
+                  && (preview.empty() || (std::fwrite(&previewSize, sizeof(previewSize), 1, file) == 1
+                                          && std::fwrite(preview.constData(), 1, preview.size(), file) == preview.size()))
                   && std::fwrite(contents.constData(), 1, contents.size(), file) == contents.size();
         written = std::fclose(file) == 0 && written;
     } else {
@@ -231,10 +326,16 @@ std::string RecentScores::remember(const ByteArray& contents, const String& titl
     return storedId;
 }
 
-bool RecentScores::touch(const Entry& entry)
+bool RecentScores::touch(const Entry& entry, const ByteArray& openedScore)
 {
     if (m_directory.empty() || !validId(entry.id)) {
         return false;
+    }
+    if (entry.preview.isNull()) {
+        auto preview = archivePreview(openedScore);
+        if (!preview.empty() && !rememberRecord(openedScore, entry.title, entry.id, std::move(preview), &entry).empty()) {
+            return true;
+        }
     }
     const CacheLock lock(m_directory);
     if (!lock) {

@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <functional>
 #include <fstream>
+#include <numeric>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
@@ -43,6 +44,7 @@
 #include "timeline_pane.h"
 #include "editor_menus.h"
 #include "editor_shortcuts.h"
+#include "export_page_range.h"
 #include "layout_dialog.h"
 #include "midi_input.h"
 #include "catalog_picker.h"
@@ -651,6 +653,10 @@ public:
         const auto request = *m_filePicker;
         m_filePicker.reset();
         if (resultCode != -1) { // Activity.RESULT_OK
+            if (request == FileRequest::ExportFile || request == FileRequest::ExportFolder) {
+                m_exportPageSelection.clear();
+                m_exportOpen = true;
+            }
             requestFrame();
             return;
         }
@@ -1132,6 +1138,7 @@ public:
                                  : m_textPurpose == TextPurpose::RenamePart ? u"Rename part"
                                  : m_textPurpose == TextPurpose::CopyPart ? u"Name the part copy"
                                  : m_textPurpose == TextPurpose::MeasureCount ? u"Number of measures"
+                                 : m_textPurpose == TextPurpose::ExportPages ? uiText(u"Pages, e.g. 1,3-5")
                                  : m_textPurpose == TextPurpose::TupletRatio ? u"Tuplet ratio (actual:normal)"
                                  : m_textPurpose == TextPurpose::RehearsalLabel ? u"Rehearsal mark"
                                  : m_textPurpose == TextPurpose::RepeatProperty ? repeatFieldTitles[static_cast<size_t>(m_repeatField)]
@@ -1142,8 +1149,10 @@ public:
             m_textEntry.paint(painter, m_buttons, screen, panel, title,
                               (m_textPurpose == TextPurpose::SearchLibrary || m_textPurpose == TextPurpose::CatalogSearch
                                || m_textPurpose == TextPurpose::SoundLibrarySearch || m_textPurpose == TextPurpose::PaletteSearch) ? u"Search" : u"Done", m_textError, m_imeActive,
-                              m_textPurpose == TextPurpose::TupletRatio || m_textPurpose == TextPurpose::InstrumentTuning
-                              || (m_textPurpose == TextPurpose::RepeatProperty && m_repeatField == RepeatField::Endings));
+                              m_textPurpose == TextPurpose::ExportPages ? u"1234567890,-"
+                              : (m_textPurpose == TextPurpose::TupletRatio || m_textPurpose == TextPurpose::InstrumentTuning
+                                 || (m_textPurpose == TextPurpose::RepeatProperty && m_repeatField == RepeatField::Endings))
+                              ? u"1234567890,:" : u"");
         }
         if (m_editPanel && m_textPurpose == TextPurpose::None) {
             renderEditPanel(painter, screen);
@@ -1588,9 +1597,10 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, TupletRatio, RehearsalLabel, RepeatProperty,
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, ExportPages, TupletRatio, RehearsalLabel, RepeatProperty,
                              CatalogSearch, SoundLibrarySearch, PaletteSearch, InstrumentName, InstrumentTuning, NewPart, RenamePart, CopyPart };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
+    enum class ExportPageScope { Current, All, Range };
     struct PageExportJob {
         ~PageExportJob()
         {
@@ -1602,9 +1612,8 @@ private:
         ExportFormat format = ExportFormat::Pdf;
         LayoutMode previousLayout = LayoutMode::PAGE;
         size_t previousPage = 0;
-        size_t first = 0;
+        std::vector<size_t> pages;
         size_t next = 0;
-        size_t end = 0;
         unsigned dpi = 300;
         bool transparent = false;
         int fd = -1;
@@ -1824,6 +1833,7 @@ private:
             .playbackActive = m_audio.active(),
             .transport = panelOpen(Panel::Playback),
             .followPlayback = m_followPlayback,
+            .playbackRepeats = m_score.playbackRepeats(),
             .showInvisible = m_score.showsInvisible(),
             .showUnprintable = m_score.showsUnprintable(),
             .noteToolbar = panelOpen(Panel::NoteInput),
@@ -2026,11 +2036,10 @@ private:
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
         const size_t rows = (std::size(exportOptions) + 1) / 2;
-        const bool pageExport = m_exportFormat == ExportFormat::Pdf || m_exportFormat == ExportFormat::Png
-                                || m_exportFormat == ExportFormat::Svg;
-        const bool settings = pageExport || m_exportFormat == ExportFormat::Midi;
-        const size_t count = rows + (settings ? 1 : 0);
-        const auto panel = dialogBounds(screen, Action::ExportCancel, { 525., 88. + 29. * count }, { 300., 88. + 18. * (rows + 1) });
+        const bool pageExport = isPageExport();
+        const bool images = pageExport && m_exportFormat != ExportFormat::Pdf;
+        const size_t count = rows + (pageExport || m_exportFormat == ExportFormat::Midi ? 1 : 0) + (images ? 1 : 0);
+        const auto panel = dialogBounds(screen, Action::ExportCancel, { 525., 88. + 29. * count }, { 300., 88. + 18. * count });
         const double rowHeight = std::max(1., (panel.height() - 88.) / count);
         windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 12., panel.top() + 6., panel.width() - 24., 33.), u"Export", 18, Color("#111132"));
@@ -2047,21 +2056,29 @@ private:
                    m_expandMidiRepeats, 0, true, true);
         }
         if (pageExport) {
-            const bool pdf = m_exportFormat == ExportFormat::Pdf;
-            const bool all = pdf ? m_exportPdfAllPages : m_exportImagesAllPages;
+            const auto scope = exportPageScope();
             const double cell = (panel.width() - 18.) / 3.;
-            button(painter, RectF(panel.left() + 9., settingsTop, cell, rowHeight), all ? u"All pages" : u"Current page",
-                   Action::ExportPageScope, all, 0, true, true);
+            button(painter, RectF(panel.left() + 9., settingsTop, cell, rowHeight), u"Current page", Action::ExportPageScope,
+                   scope == ExportPageScope::Current, int(ExportPageScope::Current));
+            button(painter, RectF(panel.left() + 9. + cell, settingsTop, cell, rowHeight), u"All pages", Action::ExportPageScope,
+                   scope == ExportPageScope::All, int(ExportPageScope::All));
+            const RectF range(panel.left() + 9. + 2. * cell, settingsTop, cell, rowHeight);
+            painter.save();
+            painter.setClipRect(range);
+            button(painter, range, scope == ExportPageScope::Range ? m_exportPageRange : uiText(u"Select pages…"),
+                   Action::ExportPageRange, scope == ExportPageScope::Range, 0, true, true);
+            painter.restore();
             if (m_exportFormat == ExportFormat::Png) {
-                button(painter, RectF(panel.left() + 9. + cell, settingsTop, cell, rowHeight), m_exportDpi == 300 ? u"300 dpi" : u"150 dpi",
+                button(painter, RectF(panel.left() + 9., settingsTop + rowHeight, cell, rowHeight), m_exportDpi == 300 ? u"300 dpi" : u"150 dpi",
                        Action::ExportDpi, false, 0, true, true);
             }
-            if (!pdf) {
-                button(painter, RectF(panel.left() + 9. + 2. * cell, settingsTop, cell, rowHeight),
+            if (images) {
+                button(painter, RectF(panel.left() + 9. + cell, settingsTop + rowHeight, 2. * cell, rowHeight),
                        m_exportTransparent ? u"Transparent" : u"White background", Action::ExportTransparency,
                        m_exportTransparent, 0, true, true);
             }
         }
+        label(painter, RectF(panel.left() + 9., panel.bottom() - 40., panel.width() - 173., 30.), m_exportPageError, 11, Color("#B53232"));
         button(painter, RectF(panel.right() - 157., panel.bottom() - 40., 70., 30.), u"Cancel", Action::ExportCancel);
         button(painter, RectF(panel.right() - 81., panel.bottom() - 40., 70., 30.), u"Export", Action::ExportSubmit, true);
 
@@ -2353,7 +2370,7 @@ private:
     void prepareAudio(double start = 0., bool paused = false, std::optional<AudioExportFormat> exportFormat = std::nullopt,
                       DocumentDestination destination = {})
     {
-        auto playback = m_score.playbackEvents();
+        auto playback = exportFormat ? m_score.playbackEventsForAudioExport() : m_score.playbackEvents();
         if (!playback || playback->events.empty()) {
             if (exportFormat) {
                 discardOutput(destination);
@@ -2532,7 +2549,12 @@ private:
         const double buttonTop = panel.center().y() - buttonHeight / 2.;
         tool(painter, RectF(panel.left() + 5., buttonTop, 38., buttonHeight), m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play);
         tool(painter, RectF(panel.left() + 47., buttonTop, 38., buttonHeight), Icon::STOP, Action::PlaybackStop);
-        const bool details = panel.width() >= 445.;
+        const bool showRepeats = panel.width() >= 345.;
+        if (showRepeats) {
+            button(painter, RectF(panel.left() + 90., buttonTop, 82., buttonHeight), u"Play repeats",
+                   Action::PlaybackRepeats, m_score.playbackRepeats());
+        }
+        const bool details = panel.width() >= 520.;
         String status = transportTime(std::min(position, duration)) + u" / " + transportTime(duration);
         if (details && m_playbackCursor) {
             status += u"   " + m_score.playbackBeat(m_playbackCursor->tick);
@@ -2540,7 +2562,8 @@ private:
         const double statusWidth = details ? 141. : 102.;
         label(painter, RectF(panel.right() - statusWidth, panel.top(), statusWidth - 4., panel.height()),
               status, 12, Color("#111132"), AlignCenter);
-        m_transportTrack = RectF(panel.left() + 97., panel.top() + 4., panel.width() - 109. - statusWidth, panel.height() - 8.);
+        const double trackLeft = showRepeats ? 183. : 97.;
+        m_transportTrack = RectF(panel.left() + trackLeft, panel.top() + 4., panel.width() - trackLeft - 12. - statusWidth, panel.height() - 8.);
         if (m_transportTrack.isValid() && duration > 0.) {
             const double progress = std::clamp(position / duration, 0., 1.);
             const auto left = m_transportTrack.left();
@@ -3712,16 +3735,61 @@ private:
         return true;
     }
 
+    bool isPageExport() const
+    {
+        return m_exportFormat == ExportFormat::Pdf || m_exportFormat == ExportFormat::Png || m_exportFormat == ExportFormat::Svg;
+    }
+
+    ExportPageScope& exportPageScope()
+    {
+        return m_exportFormat == ExportFormat::Pdf ? m_exportPdfScope : m_exportImageScope;
+    }
+
+    size_t printedPageCount()
+    {
+        const auto layout = m_score.layoutMode();
+        m_score.setLayoutMode(LayoutMode::PAGE);
+        const auto count = m_score.pageCount();
+        m_score.setLayoutMode(layout);
+        return count;
+    }
+
     void chooseExportDestination()
     {
+        m_exportPageError.clear();
+        m_exportPageSelection.clear();
+        if (isPageExport()) {
+            const auto pages = printedPageCount();
+            if (!pages) {
+                m_exportPageError = uiText(u"No pages to export");
+                return;
+            }
+            switch (exportPageScope()) {
+            case ExportPageScope::All:
+                m_exportPageSelection.resize(pages);
+                std::iota(m_exportPageSelection.begin(), m_exportPageSelection.end(), size_t(0));
+                break;
+            case ExportPageScope::Current:
+                m_exportPageSelection.push_back(std::min(m_page, pages - 1));
+                break;
+            case ExportPageScope::Range:
+                if (auto range = parseExportPageRange(m_exportPageRange.toStdU16String(), pages)) {
+                    m_exportPageSelection = std::move(*range);
+                } else {
+                    m_exportPageError = uiText(u"Page numbers must be between 1 and %1").arg(pages);
+                    return;
+                }
+                break;
+            }
+        }
         stopAudio();
-        m_exportOpen = false;
-        if ((m_exportFormat == ExportFormat::Png || m_exportFormat == ExportFormat::Svg) && m_exportImagesAllPages) {
-            requestFile(FileRequest::ExportFolder, DocumentPicker::Folder);
+        const bool images = isPageExport() && m_exportFormat != ExportFormat::Pdf;
+        if (images && m_exportPageSelection.size() > 1) {
+            m_exportOpen = !requestFile(FileRequest::ExportFolder, DocumentPicker::Folder);
             return;
         }
         const auto& option = exportOptions[static_cast<size_t>(m_exportFormat)];
-        requestFile(FileRequest::ExportFile, DocumentPicker::Create, option.mimeType, String::fromUtf8(option.filename).toStdU16String());
+        m_exportOpen = !requestFile(FileRequest::ExportFile, DocumentPicker::Create, option.mimeType, String::fromUtf8(option.filename).toStdU16String());
     }
 
     void exportScore(DocumentDestination destination)
@@ -3763,6 +3831,7 @@ private:
         job.format = m_exportFormat;
         job.previousLayout = m_score.layoutMode();
         job.previousPage = m_page;
+        job.pages = std::exchange(m_exportPageSelection, {});
         job.dpi = m_exportDpi;
         job.transparent = m_exportTransparent;
         job.destination = std::move(destination);
@@ -3777,15 +3846,10 @@ private:
             job.pdf = std::make_unique<PdfWriter>(job.fd);
         }
         m_score.setLayoutMode(LayoutMode::PAGE);
-        const size_t pages = m_score.pageCount();
-        if (!pages) {
+        if (job.pages.empty() || job.pages.back() >= m_score.pageCount()) {
             finishPageExport(u"No pages to export");
             return;
         }
-        const bool all = pdf ? m_exportPdfAllPages : m_exportImagesAllPages;
-        job.first = all ? 0 : std::min(m_page, pages - 1);
-        job.next = job.first;
-        job.end = all ? pages : job.first + 1;
         m_notice.clear();
     }
 
@@ -3809,24 +3873,25 @@ private:
         }
         auto& job = *m_pageExport;
         const auto& option = exportOptions[static_cast<size_t>(job.format)];
+        const auto page = job.pages[job.next];
         bool saved = false;
         try {
             if (job.pdf) {
-                const auto vector = renderPdfPage(m_score, job.next);
+                const auto vector = renderPdfPage(m_score, page);
                 RasterPage image;
                 if (vector.needsRaster) {
-                    image = ScorePageCache::capturePrintedPage(m_provider, m_score, job.next, 300, false);
+                    image = ScorePageCache::capturePrintedPage(m_provider, m_score, page, 300, false);
                 }
-                saved = job.pdf->addPage(m_score.pageSize(job.next), vector, vector.needsRaster ? &image : nullptr);
+                saved = job.pdf->addPage(m_score.pageSize(page), vector, vector.needsRaster ? &image : nullptr);
             } else {
                 const bool svg = job.format == ExportFormat::Svg;
-                const auto contents = svg ? renderSvgPage(m_score, job.next, job.transparent)
-                                      : encodePng(ScorePageCache::capturePrintedPage(m_provider, m_score, job.next, job.dpi,
+                const auto contents = svg ? renderSvgPage(m_score, page, job.transparent)
+                                      : encodePng(ScorePageCache::capturePrintedPage(m_provider, m_score, page, job.dpi,
                                                                                    job.transparent), job.dpi);
-                const std::string name = "MuseScore page " + std::to_string(job.next + 1) + (svg ? ".svg" : ".png");
+                const std::string name = "MuseScore page " + std::to_string(page + 1) + (svg ? ".svg" : ".png");
                 saved = saveDocument(m_activity, job.destination, contents, option.mimeType, name.c_str());
             }
-            if (saved && ++job.next == job.end) {
+            if (saved && ++job.next == job.pages.size()) {
                 if (job.pdf) {
                     saved = job.pdf->finish() && copyDocument(m_activity->env, m_activity->clazz, job.destination, job.fd);
                 }
@@ -3856,7 +3921,7 @@ private:
         const auto panel = dialogBounds(screen, Action::PageExportCancel, { 360., 112. }, { 224., 106. });
         windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export pages", 18, Color("#111132"));
-        const auto progress = String(u"%1 of %2 pages").arg(job.next - job.first, job.end - job.first);
+        const auto progress = uiText(u"%1 of %2 pages").arg(job.next, job.pages.size());
         label(painter, RectF(panel.left() + 14., panel.top() + 41., panel.width() - 28., 24.), progress, 13, Color("#111132"));
         button(painter, RectF(panel.right() - 88., panel.bottom() - 41., 75., 30.), u"Cancel", Action::PageExportCancel);
         if (!m_paused) {
@@ -3919,13 +3984,13 @@ private:
                 m_recentId = m_recentScores.remember(document.contents, m_score.title(), document.entry.id);
             } else if (opened && action == Action::LibraryScore) {
                 m_libraryId = document.entry.id;
-                m_scoreLibrary.touch(document.entry);
+                m_scoreLibrary.touch(document.entry, document.contents);
                 m_recentId = m_recentScores.remember(document.contents, m_score.title(),
                                                       RecentScores::importedId("library:" + m_libraryId));
             } else if (opened) {
                 m_libraryId.clear();
                 m_recentId = document.entry.id;
-                if (!m_recentScores.touch(document.entry)) {
+                if (!m_recentScores.touch(document.entry, document.contents)) {
                     m_recentScores.remember(document.contents, m_score.title(), m_recentId);
                 }
             }
@@ -4226,7 +4291,7 @@ private:
     {
         m_textPurpose = purpose;
         m_textEntry.open(initial, purpose == TextPurpose::Layout ? 1024 : purpose == TextPurpose::Metadata || purpose == TextPurpose::InstrumentName
-                         || purpose == TextPurpose::InstrumentTuning ? 256 : 48);
+                         || purpose == TextPurpose::InstrumentTuning || purpose == TextPurpose::ExportPages ? 256 : 48);
         m_textError.clear();
         showAndroidKeyboard();
     }
@@ -4318,6 +4383,17 @@ private:
     {
         const auto value = m_textEntry.value().trimmed();
         switch (m_textPurpose) {
+        case TextPurpose::ExportPages: {
+            const auto pages = printedPageCount();
+            if (!parseExportPageRange(value.toStdU16String(), pages)) {
+                m_textError = uiText(u"Page numbers must be between 1 and %1").arg(pages);
+                return;
+            }
+            m_exportPageRange = value;
+            exportPageScope() = ExportPageScope::Range;
+            m_exportPageError.clear();
+            break;
+        }
         case TextPurpose::NewWorkspace:
         case TextPurpose::RenameWorkspace: {
             const bool creating = m_textPurpose == TextPurpose::NewWorkspace;
@@ -5975,6 +6051,10 @@ private:
             }
             break;
         case Action::PlaybackStop: stopAudio(); break;
+        case Action::PlaybackRepeats:
+            stopAudio();
+            m_score.setPlaybackRepeats(!m_score.playbackRepeats());
+            break;
         case Action::PlayFromSelection:
             if (m_score.playbackEvents()) {
                 prepareAudio(m_score.selectionPlaybackSeconds().value_or(0.));
@@ -6145,19 +6225,23 @@ private:
         }
         case Action::Save: chooseSaveLocation(FileRequest::Save); break;
         case Action::SaveCopy: chooseSaveLocation(FileRequest::SaveCopy); break;
-        case Action::Export: m_exportOpen = m_score.pageCount() > 0; break;
+        case Action::Export:
+            m_exportPageError.clear();
+            m_exportOpen = m_score.pageCount() > 0;
+            break;
         case Action::ExportFormat:
             if (static_cast<size_t>(argument) < std::size(exportOptions)) {
                 m_exportFormat = static_cast<ExportFormat>(argument);
+                m_exportPageError.clear();
             }
             break;
         case Action::ExportRepeats: m_expandMidiRepeats = !m_expandMidiRepeats; break;
         case Action::ExportPageScope:
-            if (m_exportFormat == ExportFormat::Pdf) {
-                m_exportPdfAllPages = !m_exportPdfAllPages;
-            } else {
-                m_exportImagesAllPages = !m_exportImagesAllPages;
-            }
+            exportPageScope() = static_cast<ExportPageScope>(argument);
+            m_exportPageError.clear();
+            break;
+        case Action::ExportPageRange:
+            openTextEntry(TextPurpose::ExportPages, m_exportPageRange.empty() ? u"1" : m_exportPageRange);
             break;
         case Action::ExportDpi: m_exportDpi = m_exportDpi == 300 ? 150 : 300; break;
         case Action::ExportTransparency: m_exportTransparent = !m_exportTransparent; break;
@@ -7574,8 +7658,11 @@ private:
     bool m_viewModeMenu = false;
     ExportFormat m_exportFormat = ExportFormat::MusicXml;
     bool m_expandMidiRepeats = true;
-    bool m_exportPdfAllPages = true;
-    bool m_exportImagesAllPages = false;
+    ExportPageScope m_exportPdfScope = ExportPageScope::All;
+    ExportPageScope m_exportImageScope = ExportPageScope::Current;
+    String m_exportPageRange;
+    String m_exportPageError;
+    std::vector<size_t> m_exportPageSelection;
     bool m_exportTransparent = false;
     unsigned m_exportDpi = 300;
     std::optional<PageExportJob> m_pageExport;

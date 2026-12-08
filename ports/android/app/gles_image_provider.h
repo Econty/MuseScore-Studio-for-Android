@@ -6,4 +6,5 @@
 namespace muse::android {
 void registerImageProvider();
 RasterPage decodeRasterImage(const ByteArray& data, int dimensionLimit);
+ByteArray encodeScorePreview(const ByteArray& png, int dimensionLimit);
 }

@@ -228,6 +228,9 @@ public:
     uint64_t paintRevision() const { return m_paintRevision; }
     std::vector<NoteEvent> noteEvents() const;
     std::shared_ptr<const ScorePlayback> playbackEvents() const;
+    std::shared_ptr<const ScorePlayback> playbackEventsForAudioExport() const;
+    bool playbackRepeats() const { return m_playbackRepeats; }
+    void setPlaybackRepeats(bool enabled);
     std::optional<PlaybackCursor> playbackCursor(double seconds) const;
     std::optional<double> selectionPlaybackSeconds() const;
     String playbackBeat(int tick) const;
@@ -388,6 +391,7 @@ public:
     ByteArray exportMidi(bool expandRepeats) const;
 
 private:
+    std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats) const;
     Ret open(const std::string& path);
     Ret openTemplate(const std::string& path);
     static bool validNewScoreSettings(const NewScoreSettings& settings);
@@ -408,5 +412,6 @@ private:
     std::string m_clipboardType;
     uint64_t m_paintRevision = 0;
     mutable std::shared_ptr<const ScorePlayback> m_playbackEvents;
+    bool m_playbackRepeats = true;
 };
 }

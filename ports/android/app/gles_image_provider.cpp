@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <memory>
 
@@ -44,11 +45,11 @@ bool validRasterSize(const Size& size, int limit = imageDimensionLimit)
     return size.width() > 0 && size.height() > 0 && size.width() <= limit && size.height() <= limit;
 }
 
-RasterPage decodeImage(const ImageDecoder& decoder, const Size& size)
+RasterPage decodeImage(const ImageDecoder& decoder, const Size& size, bool straightAlpha = true)
 {
     const size_t stride = static_cast<size_t>(size.width()) * 4;
     if (AImageDecoder_setAndroidBitmapFormat(decoder.get(), ANDROID_BITMAP_FORMAT_RGBA_8888) != ANDROID_IMAGE_DECODER_SUCCESS
-        || AImageDecoder_setUnpremultipliedRequired(decoder.get(), true) != ANDROID_IMAGE_DECODER_SUCCESS
+        || (straightAlpha && AImageDecoder_setUnpremultipliedRequired(decoder.get(), true) != ANDROID_IMAGE_DECODER_SUCCESS)
         || AImageDecoder_getMinimumStride(decoder.get()) > stride) {
         return {};
     }
@@ -266,6 +267,28 @@ RasterPage decodeRasterImage(const ByteArray& data, int dimensionLimit)
     const auto decoder = openImage(data);
     const auto size = imageSize(decoder);
     return validRasterSize(size, dimensionLimit) ? decodeImage(decoder, size) : RasterPage {};
+}
+
+ByteArray encodeScorePreview(const ByteArray& png, int dimensionLimit)
+{
+    const auto decoder = openImage(png);
+    const auto source = imageSize(decoder);
+    if (!validRasterSize(source) || dimensionLimit < 1) {
+        return {};
+    }
+    const int longestSide = std::max(source.width(), source.height());
+    if (longestSide <= dimensionLimit) {
+        return png;
+    }
+    const double scale = double(dimensionLimit) / longestSide;
+    const Size size(std::max(1, int(std::lround(source.width() * scale))),
+                    std::max(1, int(std::lround(source.height() * scale))));
+    if (AImageDecoder_setTargetSize(decoder.get(), size.width(), size.height()) != ANDROID_IMAGE_DECODER_SUCCESS) {
+        return {};
+    }
+    RasterPage preview = decodeImage(decoder, size, false);
+    unpremultiplyRaster(preview);
+    return encodePngAtResolution(preview, 0);
 }
 
 void registerImageProvider()

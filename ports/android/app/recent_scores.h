@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "draw/types/pixmap.h"
 #include "types/bytearray.h"
 #include "types/string.h"
 
@@ -18,6 +19,8 @@ public:
     struct Entry {
         std::string id;
         String title;
+        draw::Pixmap preview {};
+        std::filesystem::file_time_type modified {};
     };
 
     enum class Storage { Recent, Library };
@@ -26,12 +29,14 @@ public:
     const std::vector<Entry>& entries() const { return m_entries; }
     ByteArray read(const Entry& entry) const;
     std::string remember(const ByteArray& contents, const String& title, std::string_view id = {});
-    bool touch(const Entry& entry);
+    bool touch(const Entry& entry, const ByteArray& openedScore);
     bool removeLibraryScore(std::string_view id);
 
     static std::string importedId(std::string_view uri);
 
 private:
+    std::string rememberRecord(const ByteArray& contents, const String& title, std::string_view id,
+                               ByteArray preview, const Entry* expected = nullptr);
     const Storage m_storage;
     std::filesystem::path m_directory;
     std::vector<Entry> m_entries;

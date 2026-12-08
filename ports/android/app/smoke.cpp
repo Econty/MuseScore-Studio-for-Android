@@ -34,6 +34,7 @@
 #include "engraving/infrastructure/mscwriter.h"
 
 #include "midi_input.h"
+#include "export_page_range.h"
 #include "page_export.h"
 #include "score_session.h"
 #include "score_palettes.h"
@@ -1377,6 +1378,27 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "MIDI export did not handle repeat options, track length or UTF-8 lyric events\n";
         return false;
     }
+    const auto expanded = score.playbackEvents();
+    score.setPlaybackRepeats(false);
+    const auto linear = score.playbackEvents();
+    const auto exportAudio = score.playbackEventsForAudioExport();
+    const auto linearCursor = score.playbackCursor(2.25);
+    if (!linear || linear == expanded || std::abs(linear->durationSeconds - 4.) > 1e-6 || score.noteEvents().size() != 4
+        || !exportAudio || std::abs(exportAudio->durationSeconds - 8.) > 1e-6 || !linearCursor || linearCursor->tick != second->tick
+        || score.playbackEvents() != linear || score.exportLyrics() != lyrics
+        || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 2.) > 1e-6 || score.hasUnsavedChanges()) {
+        std::cerr << "Repeat switch did not keep playback timing, cursor and exports independent. Preview duration "
+                  << (linear ? linear->durationSeconds : -1.) << ", note events " << score.noteEvents().size()
+                  << ", audio export duration " << (exportAudio ? exportAudio->durationSeconds : -1.)
+                  << ", matched cursor " << (linearCursor && linearCursor->tick == second->tick)
+                  << ", matched lyrics " << (score.exportLyrics() == lyrics) << '\n';
+        return false;
+    }
+    score.setPlaybackRepeats(true);
+    if (score.noteEvents().size() != 8) {
+        std::cerr << "Re-enabling playback repeats did not restore the full performance\n";
+        return false;
+    }
     const std::array exports { score.saveScore(), score.exportMusicXml(true), score.exportMei() };
     for (size_t i = 0; i < exports.size(); ++i) {
         ScoreSession imported;
@@ -2154,6 +2176,23 @@ static bool testEmbeddedSvg()
                                 "preserve the original SVG and SVGZ when saving an edited score");
 }
 
+static bool testPageExportRange()
+{
+    using android::parseExportPageRange;
+    if (!expectAndroidFeature(parseExportPageRange(u" 7, 1, 3–5, 4-6 , 7 ", 7) == std::vector<size_t> { 0, 2, 3, 4, 5, 6 }
+                              && parseExportPageRange(u"2", 2) == std::vector<size_t> { 1 }
+                              && parseExportPageRange(u"18—20", 20) == std::vector<size_t> { 17, 18, 19 },
+                              "select individual pages and merge overlapping ranges in score order")) {
+        return false;
+    }
+    for (const auto invalid : { u"", u"0", u"8", u"4-3", u"2,", u",2", u"1,,2", u"1 2", u"3-", u"1-9", u"1;3", u"99999999999999999999999999" }) {
+        if (!expectAndroidFeature(!parseExportPageRange(invalid, 7), "reject malformed or out-of-range export pages")) {
+            return false;
+        }
+    }
+    return expectAndroidFeature(!parseExportPageRange(u"1", 0), "reject a page selection when there are no pages");
+}
+
 int main(int argc, char** argv)
 {
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
@@ -2238,7 +2277,7 @@ int main(int argc, char** argv)
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector() || !testInlineScoreText() || !testPalettes()
-        || !testAndroidPreferencesAndExtensions() || !testMusicBraille() || !testEmbeddedSvg()) {
+        || !testAndroidPreferencesAndExtensions() || !testMusicBraille() || !testEmbeddedSvg() || !testPageExportRange()) {
         return 1;
     }
     std::cout << "Verified note entry, rest, accidental, undo, redo, palette edits and MusicXML round-trip\n";
