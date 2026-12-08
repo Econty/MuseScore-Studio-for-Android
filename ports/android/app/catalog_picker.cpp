@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
 #include "catalog_picker.h"
+#include "interface_preferences.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,7 @@ constexpr double rowHeight = 30.;
 }
 
 RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                        const ScoreMetadata& metadata, bool newScore, const RectF& panel)
+                        const ScoreMetadata& metadata, bool newScore, const RectF& panel, const ScoreProjectDetails* details)
 {
     painter.fillRect(screen, Color(17, 17, 50, 85));
     buttons.clear();
@@ -24,16 +25,18 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
           newScore ? u"Score details" : u"Project Properties", 17, Color("#111132"));
     constexpr double gap = 10.;
     const double column = (right - left - gap) / 2.;
-    const double row = std::min(48., (panel.height() - 81.) / 4.);
+    const double row = std::min(48., (panel.height() - 81.) / (details ? 6. : 4.));
     const bool compact = row < 38.;
-    for (size_t i = 0; i < std::size(scoreMetadataFields); ++i) {
-        const auto& field = scoreMetadataFields[i];
+    const auto drawField = [&](size_t i, const char16_t* captionText, const String& value) {
         const double x = left + (i % 2) * (column + gap);
         const double y = panel.top() + 39. + (i / 2) * row;
-        const auto& value = metadata.*(field.value);
-        const double caption = compact ? std::min(72., column * .45) : 0.;
+        const double caption = compact ? std::min(112., column * .54) : 0.;
         const RectF fieldRect(x + caption, y + (compact ? 1. : 14.), column - caption, row - (compact ? 2. : 15.));
-        label(painter, RectF(x + 3., y, (compact ? caption : column) - 6., compact ? row : 15.), field.label, 11, Color("#435168"));
+        const RectF captionRect(x + 3., y, (compact ? caption : column) - 6., compact ? row : 15.);
+        painter.save();
+        painter.setClipRect(captionRect);
+        label(painter, captionRect, captionText, 11, Color("#435168"));
+        painter.restore();
         painter.fillRect(fieldRect, Color::WHITE);
         painter.save();
         painter.setClipRect(fieldRect);
@@ -41,6 +44,17 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
               value.empty() ? Color("#536073") : Color("#111132"));
         painter.restore();
         buttons.push_back({ RectF(x, y, column, row - 1.), Action::MetadataField, static_cast<int>(i) });
+        buttons.back().title = uiText(captionText) + (value.empty() ? String() : u" · " + value);
+    };
+    for (size_t i = 0; i < std::size(scoreMetadataFields); ++i) {
+        const auto& field = scoreMetadataFields[i];
+        drawField(i, field.label, metadata.*(field.value));
+    }
+    if (details) {
+        for (size_t i = 0; i < std::size(scoreProjectDetailFields); ++i) {
+            const auto& field = scoreProjectDetailFields[i];
+            drawField(std::size(scoreMetadataFields) + i, field.label, details->*(field.value));
+        }
     }
     const double bottom = panel.bottom() - 35.;
     textButton(painter, buttons, RectF(left, bottom, 82., 29.), newScore ? u"Back" : u"Cancel",

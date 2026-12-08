@@ -151,6 +151,8 @@ constexpr Binding bindings[] {
     { Pid::GLISS_TYPE, choice(u"Slide line", Section::Notation, slideLines), Target::Spanner },
     { Pid::GLISS_STYLE, choice(u"Slide playback", Section::Playback, slideStyles), Target::Spanner },
     { Pid::GLISS_SHOW_TEXT, toggle(u"Show glissando text", Section::Notation), Target::Spanner },
+    { Pid::TEXT_STYLE, { u"Text style", Section::Text, Control::Choice, 0., int(TextStyleType::DEFAULT) + 1.,
+                        int(TextStyleType::TEXT_TYPES) - 1., {} }, Target::Text },
 };
 static_assert(std::size(bindings) == static_cast<size_t>(ItemProperty::Reset));
 
@@ -188,6 +190,9 @@ EngravingItem* propertyTarget(EngravingItem* item, ItemProperty field, bool rang
         return nullptr;
     }
     switch (field) {
+    case ItemProperty::TextStyle:
+        return item->type() == ElementType::TEXT || item->type() == ElementType::STAFF_TEXT
+               || item->type() == ElementType::SYSTEM_TEXT ? item : nullptr;
     case ItemProperty::NoteParentheses: return item->isNote() ? item : nullptr;
     case ItemProperty::StemWidth: case ItemProperty::StemLength: return item->isStem() ? item : nullptr;
     case ItemProperty::HairpinLineWidth: return item->isHairpin() ? item : nullptr;
@@ -254,6 +259,7 @@ double numericProperty(ItemProperty field, const Binding& binding, const Propert
 PropertyValue choiceValue(ItemProperty field, const PropertyValue& before, int value)
 {
     switch (before.type()) {
+    case P_TYPE::TEXT_STYLE: return static_cast<TextStyleType>(value);
     case P_TYPE::PLACEMENT_V: return static_cast<PlacementV>(value);
     case P_TYPE::DIRECTION_V: return static_cast<DirectionV>(value);
     case P_TYPE::DIRECTION_H: return static_cast<DirectionH>(value);
@@ -371,10 +377,24 @@ struct PropertyChange {
     PropertyValue value;
 };
 
+void rememberTextFormatting(EngravingItem& item)
+{
+    // Applying a text style replaces character formatting as well as element properties.
+    for (auto* linked : item.linkListForPropertyPropagation()) {
+        if (linked == &item || (linked->isEngravingItem()
+                               && item.propertyPropagation(toEngravingItem(linked), Pid::TEXT_STYLE) == PropertyPropagation::PROPAGATE)) {
+            linked->undoPushProperty(Pid::TEXT);
+        }
+    }
+}
+
 void applyChanges(Pid pid, const std::vector<PropertyChange>& changes)
 {
     for (const auto& change : changes) {
         if (change.item->getProperty(pid) != change.value) {
+            if (pid == Pid::TEXT_STYLE) {
+                rememberTextFormatting(*change.item);
+            }
             const auto flags = change.item->propertyFlags(pid);
             change.item->undoChangeProperty(pid, change.value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
         }
@@ -387,9 +407,13 @@ const ItemPropertySpec& itemPropertySpec(ItemProperty property)
     return bindings[static_cast<size_t>(property)].spec;
 }
 
-String itemPropertyChoice(ItemProperty property, int value)
+String ScoreSession::itemPropertyChoice(ItemProperty property, int value) const
 {
     const auto& spec = itemPropertySpec(property);
+    if (property == ItemProperty::TextStyle && value >= int(TextStyleType::DEFAULT) && value < int(TextStyleType::TEXT_TYPES)) {
+        const auto style = static_cast<TextStyleType>(value);
+        return m_score ? m_score->getTextStyleUserName(style).translated() : TConv::translatedUserName(style);
+    }
     if (value < spec.minimum || value > spec.maximum) {
         return u"Custom";
     }
@@ -435,6 +459,9 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
         if (!reset.empty()) {
             edit("Reset element properties", [&] {
                 for (const auto& [item, pid] : reset) {
+                    if (pid == Pid::TEXT_STYLE && item->getProperty(pid) != item->propertyDefault(pid)) {
+                        rememberTextFormatting(*item);
+                    }
                     item->undoResetProperty(pid);
                 }
             });

@@ -454,25 +454,26 @@ std::vector<NoteEvent> ScoreSession::noteEvents() const
 std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
 {
     if (!m_playbackEvents && m_score) {
-        m_playbackEvents = buildPlayback(m_playbackRepeats);
+        m_playbackEvents = buildPlayback(m_playbackRepeats, m_playbackTempo);
     }
     return m_playbackEvents;
 }
 
 std::shared_ptr<const ScorePlayback> ScoreSession::playbackEventsForAudioExport() const
 {
-    if (!m_score || m_playbackRepeats) {
+    if (!m_score || (m_playbackRepeats && m_playbackTempo == 100)) {
         return playbackEvents();
     }
     DEFER { m_masterScore->setExpandRepeats(m_playbackRepeats); };
-    return buildPlayback(true);
+    return buildPlayback(true, 100);
 }
 
-std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepeats) const
+std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepeats, int percent) const
 {
     m_masterScore->rebuildMidiMapping();
     EventsHolder musicalEvents;
     CompatMidiRender::renderScore(m_score, musicalEvents, {}, expandRepeats);
+    const double secondsScale = 100. / percent;
 
     auto playback = std::make_shared<ScorePlayback>();
     const auto& midiMapping = m_masterScore->midiMapping();
@@ -515,7 +516,7 @@ std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepe
             if (event.discard() || event.isMuted()) {
                 continue;
             }
-            const double seconds = m_score->utick2utime(tick);
+            const double seconds = m_score->utick2utime(tick) * secondsScale;
             if (!std::isfinite(seconds) || seconds < 0.) {
                 continue;
             }
@@ -545,7 +546,7 @@ std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepe
         return lhs.seconds < rhs.seconds;
     });
     const auto& repeats = m_score->repeatList();
-    const double duration = repeats.utick2utime(repeats.ticks());
+    const double duration = repeats.utick2utime(repeats.ticks()) * secondsScale;
     if (std::isfinite(duration) && duration >= 0.) {
         playback->durationSeconds = duration;
     }
@@ -565,6 +566,18 @@ void ScoreSession::setPlaybackRepeats(bool enabled)
     if (m_masterScore) {
         m_masterScore->setExpandRepeats(enabled);
     }
+}
+
+bool ScoreSession::setPlaybackTempo(int percent)
+{
+    if (percent < 25 || percent > 200) {
+        return false;
+    }
+    if (percent != m_playbackTempo) {
+        m_playbackTempo = percent;
+        m_playbackEvents.reset();
+    }
+    return true;
 }
 
 bool ScoreSession::hasSelectedNote() const

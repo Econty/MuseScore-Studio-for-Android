@@ -535,21 +535,28 @@ static bool testProjectMetadata()
             std::cerr << "The project metadata did not survive reopening or switching to a part\n";
             return false;
         }
-        auto edited = info;
-        edited.title = u"Updated work title";
-        edited.composer.clear();
-        if (!reopened.setMetadata(edited) || reopened.metadata() != edited || !reopened.hasUnsavedChanges()) {
+        const auto before = reopened.projectMetadata();
+        auto edited = before;
+        edited.basic.title = u"Updated work title";
+        edited.basic.composer.clear();
+        edited.details = { u"2023-02-29", u"Op. 12", u"Весна & лето", u"Ⅱ" };
+        if (reopened.setProjectMetadata(edited) || reopened.projectMetadata() != before) {
+            std::cerr << "An invalid creation date changed project properties\n";
+            return false;
+        }
+        edited.details.creationDate = u"2024-02-29";
+        if (!reopened.setProjectMetadata(edited) || reopened.projectMetadata() != edited || !reopened.hasUnsavedChanges()) {
             std::cerr << "Editing the project properties from a linked part failed\n";
             return false;
         }
         reopened.undoRedo(true);
-        if (reopened.metadata() != info || reopened.activePart() != 0) {
+        if (reopened.projectMetadata() != before || reopened.activePart() != 0) {
             std::cerr << "Undo did not restore the project properties\n";
             return false;
         }
         reopened.undoRedo(false);
         ScoreSession saved;
-        if (!saved.openScore("updated.mscz", reopened.saveScore()) || saved.metadata() != edited || saved.partNames().empty()) {
+        if (!saved.openScore("updated.mscz", reopened.saveScore()) || saved.projectMetadata() != edited || saved.partNames().empty()) {
             std::cerr << "The updated project properties or parts did not survive saving\n";
             return false;
         }
@@ -1399,6 +1406,26 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "Re-enabling playback repeats did not restore the full performance\n";
         return false;
     }
+    const auto originalNotes = score.noteEvents();
+    score.setPlaybackTempo(50);
+    const auto slowCursor = score.playbackCursor(4.5);
+    const auto slowNotes = score.noteEvents();
+    const auto scaledPitchAndTime = [](const NoteEvent& original, const NoteEvent& slow) {
+        return original.pitch == slow.pitch && original.velocity == slow.velocity && original.channel == slow.channel
+               && std::abs(original.seconds * 2. - slow.seconds) <= 1e-6;
+    };
+    if (score.setPlaybackTempo(24) || score.playbackTempo() != 50
+        || !std::equal(originalNotes.begin(), originalNotes.end(), slowNotes.begin(), slowNotes.end(), scaledPitchAndTime)
+        || !slowCursor || slowCursor->tick != second->tick
+        || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 4.) > 1e-6
+        || std::abs(score.playbackEvents()->durationSeconds - 16.) > 1e-6
+        || std::abs(score.playbackEventsForAudioExport()->durationSeconds - 8.) > 1e-6
+        || score.exportLyrics() != lyrics || midiLyrics(score.exportMidi(true)) != 2 || score.hasUnsavedChanges()
+        || !score.setPlaybackTempo(200) || std::abs(score.playbackEvents()->durationSeconds - 4.) > 1e-6) {
+        std::cerr << "Listening tempo did not preserve note pitch, align cursor and selection, or retain export timing\n";
+        return false;
+    }
+    score.setPlaybackTempo(100);
     const std::array exports { score.saveScore(), score.exportMusicXml(true), score.exportMei() };
     for (size_t i = 0; i < exports.size(); ++i) {
         ScoreSession imported;
@@ -1750,6 +1777,20 @@ static bool testInlineScoreText()
     score.finishScoreText(false);
     if (!expect(has(score.exportMusicXml(), "Più mosso") && !has(score.exportMusicXml(), "Discard this"),
                 "cancel direct text edit")) {
+        return false;
+    }
+    const auto staffStyle = score.itemProperty(ItemProperty::TextStyle);
+    const int expression = static_cast<int>(TextStyleType::EXPRESSION);
+    if (!expect(staffStyle.supported && staffStyle.number != expression
+                && !score.itemPropertyChoice(ItemProperty::TextStyle, expression).empty(), "staff text style choices")) {
+        return false;
+    }
+    score.changeItemProperty(ItemProperty::TextStyle, expression - staffStyle.number);
+    if (!expect(score.itemProperty(ItemProperty::TextStyle).number == expression, "apply text style to selected staff text")) {
+        return false;
+    }
+    score.undoRedo(true);
+    if (!expect(score.itemProperty(ItemProperty::TextStyle).number == staffStyle.number, "undo text style change")) {
         return false;
     }
     if (!expect(selectFirst() && score.beginScoreText(ScoreTextKind::Lyrics) && type(u"Al")

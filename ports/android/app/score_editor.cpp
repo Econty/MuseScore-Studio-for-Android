@@ -501,7 +501,8 @@ std::optional<PlaybackCursor> ScoreSession::playbackCursor(double seconds) const
     }
     const auto& repeats = m_score->repeatList();
     const auto lastTick = m_score->lastMeasure()->endTick().ticks() - 1;
-    const int tick = std::clamp(repeats.utick2tick(repeats.utime2utick(seconds)), 0, std::max(0, lastTick));
+    const double scoreSeconds = seconds * (m_playbackTempo / 100.);
+    const int tick = std::clamp(repeats.utick2tick(repeats.utime2utick(scoreSeconds)), 0, std::max(0, lastTick));
     const Fraction position = Fraction::fromTicks(tick);
     const auto* measure = m_score->tick2measureMM(position);
     const auto* system = measure ? measure->system() : nullptr;
@@ -548,7 +549,7 @@ std::optional<double> ScoreSession::selectionPlaybackSeconds() const
 {
     if (const auto selection = timelineSelection()) {
         const auto& repeats = m_score->repeatList();
-        const double seconds = repeats.utick2utime(repeats.tick2utick(selection->firstTick));
+        const double seconds = repeats.utick2utime(repeats.tick2utick(selection->firstTick)) * (100. / m_playbackTempo);
         if (std::isfinite(seconds) && seconds >= 0.) {
             return seconds;
         }

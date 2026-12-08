@@ -1112,8 +1112,8 @@ public:
             renderWorkspaceList(painter, RectF(0., 0., width, height));
         }
         if (m_projectMetadata) {
-            const auto panel = dialogBounds(screen, Action::ProjectPropertiesCancel, { 650., 294. }, { 320., 207. });
-            drawScoreMetadata(painter, m_buttons, screen, *m_projectMetadata, false, panel);
+            const auto panel = dialogBounds(screen, Action::ProjectPropertiesCancel, { 650., 326. }, { 320., 222. });
+            drawScoreMetadata(painter, m_buttons, screen, m_projectMetadata->basic, false, panel, &m_projectMetadata->details);
 
         }
         if (m_layoutDialog) {
@@ -1127,7 +1127,7 @@ public:
         if (m_textPurpose != TextPurpose::None) {
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
                                  : m_textPurpose == TextPurpose::Rehearsal ? u"Find rehearsal mark"
-                                 : m_textPurpose == TextPurpose::Metadata ? scoreMetadataFields[m_metadataField].label
+                                 : m_textPurpose == TextPurpose::Metadata ? metadataFieldTitle()
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
                                  : m_textPurpose == TextPurpose::CatalogSearch ? u"Search instruments or templates"
                                  : m_textPurpose == TextPurpose::SoundLibrarySearch ? u"Search instruments"
@@ -1138,6 +1138,7 @@ public:
                                  : m_textPurpose == TextPurpose::RenamePart ? u"Rename part"
                                  : m_textPurpose == TextPurpose::CopyPart ? u"Name the part copy"
                                  : m_textPurpose == TextPurpose::MeasureCount ? u"Number of measures"
+                                 : m_textPurpose == TextPurpose::PlaybackTempo ? uiText(u"Playback tempo (25–200%)")
                                  : m_textPurpose == TextPurpose::ExportPages ? uiText(u"Pages, e.g. 1,3-5")
                                  : m_textPurpose == TextPurpose::TupletRatio ? u"Tuplet ratio (actual:normal)"
                                  : m_textPurpose == TextPurpose::RehearsalLabel ? u"Rehearsal mark"
@@ -1597,7 +1598,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, ExportPages, TupletRatio, RehearsalLabel, RepeatProperty,
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, ExportPages, PlaybackTempo, TupletRatio, RehearsalLabel, RepeatProperty,
                              CatalogSearch, SoundLibrarySearch, PaletteSearch, InstrumentName, InstrumentTuning, NewPart, RenamePart, CopyPart };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     enum class ExportPageScope { Current, All, Range };
@@ -2550,11 +2551,17 @@ private:
         tool(painter, RectF(panel.left() + 5., buttonTop, 38., buttonHeight), m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play);
         tool(painter, RectF(panel.left() + 47., buttonTop, 38., buttonHeight), Icon::STOP, Action::PlaybackStop);
         const bool showRepeats = panel.width() >= 345.;
+        const bool showTempo = panel.width() >= 420.;
         if (showRepeats) {
             button(painter, RectF(panel.left() + 90., buttonTop, 82., buttonHeight), u"Play repeats",
                    Action::PlaybackRepeats, m_score.playbackRepeats());
         }
-        const bool details = panel.width() >= 520.;
+        if (showTempo) {
+            button(painter, RectF(panel.left() + 177., buttonTop, 62., buttonHeight),
+                   String::number(m_score.playbackTempo()) + u"%", Action::PlaybackTempo, m_score.playbackTempo() != 100);
+            m_buttons.back().title = uiText(u"Playback Tempo…") + u" " + String::number(m_score.playbackTempo()) + u"%";
+        }
+        const bool details = panel.width() >= 586.;
         String status = transportTime(std::min(position, duration)) + u" / " + transportTime(duration);
         if (details && m_playbackCursor) {
             status += u"   " + m_score.playbackBeat(m_playbackCursor->tick);
@@ -2562,7 +2569,7 @@ private:
         const double statusWidth = details ? 141. : 102.;
         label(painter, RectF(panel.right() - statusWidth, panel.top(), statusWidth - 4., panel.height()),
               status, 12, Color("#111132"), AlignCenter);
-        const double trackLeft = showRepeats ? 183. : 97.;
+        const double trackLeft = showTempo ? 250. : showRepeats ? 183. : 97.;
         m_transportTrack = RectF(panel.left() + trackLeft, panel.top() + 4., panel.width() - trackLeft - 12. - statusWidth, panel.height() - 8.);
         if (m_transportTrack.isValid() && duration > 0.) {
             const double progress = std::clamp(position / duration, 0., 1.);
@@ -4379,10 +4386,32 @@ private:
         closeAndroidKeyboard();
     }
 
+    String metadataFieldTitle() const
+    {
+        if (m_metadataField < std::size(scoreMetadataFields)) {
+            return uiText(scoreMetadataFields[m_metadataField].label);
+        }
+        const auto& field = scoreProjectDetailFields[m_metadataField - std::size(scoreMetadataFields)];
+        return uiText(field.value == &ScoreProjectDetails::creationDate ? u"Creation date (YYYY-MM-DD)" : field.label);
+    }
+
     void confirmTextEntry()
     {
         const auto value = m_textEntry.value().trimmed();
         switch (m_textPurpose) {
+        case TextPurpose::PlaybackTempo: {
+            bool parsed = false;
+            const int percent = value.toInt(&parsed);
+            const int previous = m_score.playbackTempo();
+            if (!parsed || !m_score.setPlaybackTempo(percent)) {
+                m_textError = uiText(u"Enter a whole number from 25 to 200");
+                return;
+            }
+            if (percent != previous) {
+                stopAudio();
+            }
+            break;
+        }
         case TextPurpose::ExportPages: {
             const auto pages = printedPageCount();
             if (!parseExportPageRange(value.toStdU16String(), pages)) {
@@ -4462,8 +4491,17 @@ private:
             break;
         }
         case TextPurpose::Metadata: {
-            auto& metadata = m_projectMetadata ? *m_projectMetadata : m_catalog.metadata();
-            metadata.*(scoreMetadataFields[m_metadataField].value) = m_textEntry.value();
+            if (m_metadataField < std::size(scoreMetadataFields)) {
+                auto& metadata = m_projectMetadata ? m_projectMetadata->basic : m_catalog.metadata();
+                metadata.*(scoreMetadataFields[m_metadataField].value) = m_textEntry.value();
+            } else if (m_projectMetadata) {
+                const auto& field = scoreProjectDetailFields[m_metadataField - std::size(scoreMetadataFields)];
+                if (field.value == &ScoreProjectDetails::creationDate && !validProjectCreationDate(value)) {
+                    m_textError = uiText(u"Enter a date in YYYY-MM-DD format");
+                    return;
+                }
+                m_projectMetadata->details.*(field.value) = value;
+            }
             break;
         }
         case TextPurpose::Layout:
@@ -5268,12 +5306,12 @@ private:
         case Action::LibrarySearch: openTextEntry(TextPurpose::SearchLibrary, m_homeScreen.libraryQuery()); break;
         case Action::ProjectProperties:
             if (m_score.pageCount()) {
-                m_projectMetadata = m_score.metadata();
+                m_projectMetadata = m_score.projectMetadata();
             }
             break;
         case Action::ProjectPropertiesSave:
             if (m_projectMetadata) {
-                if (*m_projectMetadata != m_score.metadata() && !m_score.setMetadata(*m_projectMetadata)) {
+                if (*m_projectMetadata != m_score.projectMetadata() && !m_score.setProjectMetadata(*m_projectMetadata)) {
                     m_notice = u"Could not edit project properties";
                 }
                 m_projectMetadata.reset();
@@ -5340,9 +5378,14 @@ private:
             break;
         case Action::MetadataField:
             if (static_cast<size_t>(argument) < std::size(scoreMetadataFields) && (m_projectMetadata || m_catalog.editingDetails())) {
-                const auto& metadata = m_projectMetadata ? *m_projectMetadata : m_catalog.metadata();
+                const auto& metadata = m_projectMetadata ? m_projectMetadata->basic : m_catalog.metadata();
                 m_metadataField = static_cast<size_t>(argument);
                 openTextEntry(TextPurpose::Metadata, metadata.*(scoreMetadataFields[m_metadataField].value));
+            } else if (m_projectMetadata && static_cast<size_t>(argument) >= std::size(scoreMetadataFields)
+                       && static_cast<size_t>(argument) < std::size(scoreMetadataFields) + std::size(scoreProjectDetailFields)) {
+                m_metadataField = static_cast<size_t>(argument);
+                const auto& field = scoreProjectDetailFields[m_metadataField - std::size(scoreMetadataFields)];
+                openTextEntry(TextPurpose::Metadata, m_projectMetadata->details.*(field.value));
             }
             break;
         case Action::LibrarySort: m_homeScreen.toggleLibraryOrder(); break;
@@ -6054,6 +6097,9 @@ private:
         case Action::PlaybackRepeats:
             stopAudio();
             m_score.setPlaybackRepeats(!m_score.playbackRepeats());
+            break;
+        case Action::PlaybackTempo:
+            openTextEntry(TextPurpose::PlaybackTempo, String::number(m_score.playbackTempo()));
             break;
         case Action::PlayFromSelection:
             if (m_score.playbackEvents()) {
@@ -7621,7 +7667,7 @@ private:
     bool m_fretEditor = false;
     bool m_fretBarreMode = false;
     FretDotType m_fretDotType = FretDotType::NORMAL;
-    std::optional<ScoreMetadata> m_projectMetadata;
+    std::optional<ScoreProjectMetadata> m_projectMetadata;
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;
     size_t m_metadataField = 0;

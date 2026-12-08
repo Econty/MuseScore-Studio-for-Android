@@ -171,7 +171,7 @@ enum class ItemProperty {
     TextAlignH, TextAlignV, FrameType, FrameWidth, FramePadding, FrameRound, FrameBorder, FrameFill,
     DynamicSymbolScale, DynamicAvoidBarlines, DynamicCenter, DynamicAtPrevious, DynamicSpeed,
     NoteTuning, NoteVelocity, WrittenTempo, Tempo, FermataStretch, BreathPause, HairpinMethod, HairpinSingleNote,
-    VoiceScope, BendStart, BendEnd, SlideLine, SlidePlayback, SlideText, Reset
+    VoiceScope, BendStart, BendEnd, SlideLine, SlidePlayback, SlideText, TextStyle, Reset
 };
 enum class ItemPropertySection { General, Notation, Text, Playback, Count };
 enum class ItemPropertyControl { Toggle, Number, Choice, Color, Text };
@@ -192,7 +192,6 @@ struct ItemPropertyValue {
 };
 using ItemPropertyValues = std::array<ItemPropertyValue, static_cast<size_t>(ItemProperty::Reset)>;
 const ItemPropertySpec& itemPropertySpec(ItemProperty property);
-String itemPropertyChoice(ItemProperty property, int value);
 
 struct TransposeSettings {
     bool byKey = false;

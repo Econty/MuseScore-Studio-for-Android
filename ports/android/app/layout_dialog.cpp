@@ -9,6 +9,7 @@
 #include "engraving/dom/realizedharmony.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
+#include "interface_preferences.h"
 #include "score_session.h"
 
 namespace muse::android {
@@ -809,7 +810,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const auto& current = m_itemProperties[static_cast<size_t>(*m_itemChoice)];
             for (int option = static_cast<int>(spec.minimum); option <= spec.maximum; ++option) {
                 const bool selected = !current.mixed && current.number == option;
-                rows.push_back({ itemPropertyChoice(*m_itemChoice, option), selected ? u"Selected" : u"Select", Action::LayoutPick,
+                rows.push_back({ score.itemPropertyChoice(*m_itemChoice, option), selected ? u"Selected" : u"Select", Action::LayoutPick,
                                  option, Control::Pick, !selected });
             }
             break;
@@ -826,7 +827,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 continue;
             }
             const int id = static_cast<int>(index);
-            Row row { spec.label, {}, Action::LayoutPick, id };
+            Row row { uiText(spec.label), {}, Action::LayoutPick, id };
             switch (spec.control) {
             case ItemPropertyControl::Toggle:
                 row.value = field == ItemProperty::Visible ? (value.number ? u"Visible" : u"Hidden") : onOff(value.number != 0.);
@@ -836,7 +837,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 row = { spec.label, number(value.number), Action::LayoutAdjust, id + 1, Control::Step };
                 break;
             case ItemPropertyControl::Choice:
-                row.value = itemPropertyChoice(field, static_cast<int>(value.number));
+                row.value = score.itemPropertyChoice(field, static_cast<int>(value.number));
                 break;
             case ItemPropertyControl::Color: {
                 const auto color = std::find(std::begin(colors), std::end(colors), static_cast<unsigned>(value.number));

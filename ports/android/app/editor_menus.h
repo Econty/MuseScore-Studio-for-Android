@@ -170,6 +170,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Concert Pitch", Action::ScoreUtility, state.canChangeLayout, u"", state.concertPitch, int(ScoreUtility::ToggleConcertPitch) },
             { u"Follow Playback", Action::PlaybackFollow, state.scoreVisible, u"", state.followPlayback },
             { u"Play Repeats", Action::PlaybackRepeats, state.scoreVisible, u"", state.playbackRepeats },
+            { u"Playback Tempo…", Action::PlaybackTempo, state.scoreVisible },
             { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
             { u"Zoom…", Action::ZoomOptions, state.scoreVisible },
             { u"Show Invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },

@@ -172,6 +172,8 @@ public:
                                 const ScoreMetadata& metadata = {}, std::span<const size_t> soloists = {});
     ScoreMetadata metadata() const;
     bool setMetadata(const ScoreMetadata& info);
+    ScoreProjectMetadata projectMetadata() const;
+    bool setProjectMetadata(const ScoreProjectMetadata& info);
     std::vector<ScoreInstrument> scoreInstruments() const;
     TimelineData timelineData() const;
     std::optional<TimelineSelection> timelineSelection() const;
@@ -231,6 +233,8 @@ public:
     std::shared_ptr<const ScorePlayback> playbackEventsForAudioExport() const;
     bool playbackRepeats() const { return m_playbackRepeats; }
     void setPlaybackRepeats(bool enabled);
+    int playbackTempo() const { return m_playbackTempo; }
+    bool setPlaybackTempo(int percent);
     std::optional<PlaybackCursor> playbackCursor(double seconds) const;
     std::optional<double> selectionPlaybackSeconds() const;
     String playbackBeat(int tick) const;
@@ -370,6 +374,7 @@ public:
     void paintEngravingSymbol(draw::Painter& painter, mu::engraving::SymId symbol, const RectF& bounds) const;
     bool applyDrumset(const mu::engraving::Drumset& kit);
     ItemPropertyValue itemProperty(ItemProperty property) const;
+    String itemPropertyChoice(ItemProperty property, int value) const;
     ItemPropertyValues itemProperties() const;
     void changeItemProperty(ItemProperty property, double change = 0., std::optional<int> choice = {});
     bool changeItemPropertyText(ItemProperty property, const String& text);
@@ -391,13 +396,13 @@ public:
     ByteArray exportMidi(bool expandRepeats) const;
 
 private:
-    std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats) const;
+    std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats, int percent) const;
     Ret open(const std::string& path);
     Ret openTemplate(const std::string& path);
     static bool validNewScoreSettings(const NewScoreSettings& settings);
     void applyNewScoreSettings(const NewScoreSettings& settings);
     void applyNewScoreMetadata(const ScoreMetadata& info);
-    void applyMetadata(const ScoreMetadata& info, bool newScore);
+    void applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectDetails* details = nullptr);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     mu::engraving::EngravingItem* selectedItemOnPage(size_t page) const;
     bool edit(const char* label, const std::function<void()>& operation);
@@ -413,5 +418,6 @@ private:
     uint64_t m_paintRevision = 0;
     mutable std::shared_ptr<const ScorePlayback> m_playbackEvents;
     bool m_playbackRepeats = true;
+    int m_playbackTempo = 100;
 };
 }
