@@ -557,6 +557,31 @@ std::optional<double> ScoreSession::selectionPlaybackSeconds() const
     return {};
 }
 
+std::optional<PlaybackLoop> ScoreSession::selectionPlaybackLoop() const
+{
+    if (!hasRangeSelection() || !playbackEvents()) {
+        return std::nullopt;
+    }
+    const auto& selection = m_score->selection();
+    const int first = selection.tickStart().ticks();
+    const int end = selection.tickEnd().ticks();
+    const auto& repeats = m_score->repeatList();
+    std::optional<int> startTick;
+    for (const auto* segment : repeats) {
+        const int segmentEnd = segment->endTick();
+        const int offset = segment->utick - segment->tick;
+        if (!startTick && first >= segment->tick && first < segmentEnd) {
+            startTick = first + offset;
+        }
+        if (startTick && end > segment->tick && end <= segmentEnd && end + offset > *startTick) {
+            const double scale = 100. / m_playbackTempo;
+            const PlaybackLoop loop { repeats.utick2utime(*startTick) * scale, repeats.utick2utime(end + offset) * scale };
+            return loop.isValid() ? std::optional(loop) : std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
 String ScoreSession::playbackBeat(int tick) const
 {
     const auto* measure = m_score ? m_score->tick2measure(Fraction::fromTicks(tick)) : nullptr;

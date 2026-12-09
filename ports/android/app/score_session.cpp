@@ -19,6 +19,7 @@
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/masterscore.h"
+#include "engraving/dom/measure.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/repeatlist.h"
@@ -30,6 +31,7 @@
 #include "engraving/editing/editdata.h"
 #include "engraving/editing/undo.h"
 #include "engraving/rw/mscsaver.h"
+#include "engraving/rw/write/writecontext.h"
 #include "engraving/rendering/iscorerenderer.h"
 #include "global/io/buffer.h"
 #include "global/defer.h"
@@ -766,7 +768,48 @@ ByteArray ScoreSession::exportPart(bool createThumbnail) const
     return writer.hasError() ? ByteArray() : bytes;
 }
 
-ByteArray ScoreSession::exportLyrics() const
+ByteArray ScoreSession::saveSelection() const
+{
+    if (!hasRangeSelection()) {
+        return {};
+    }
+    const auto& selection = m_score->selection();
+    Measure* first = nullptr;
+    Measure* last = nullptr;
+    if (!selection.startSegment() || !selection.measureRange(&first, &last) || !first || !last) {
+        return {};
+    }
+    if (first->isMMRest()) {
+        first = first->mmRestFirst();
+    }
+    if (last->isMMRest()) {
+        last = last->mmRestLast();
+    }
+    if (!first || !last || first->tick() > last->tick() || selection.staffStart() >= selection.staffEnd()
+        || selection.staffEnd() > m_score->nstaves()) {
+        return {};
+    }
+
+    write::WriteContext context(m_score);
+    context.setRange({ first, last->next(), selection.staffStart(), selection.staffEnd() });
+    context.setFilter(m_score->selectionFilter());
+    ByteArray bytes;
+    io::Buffer output(&bytes);
+    MscWriter::Params params;
+    params.device = &output;
+    params.mainFileName = u"score.mscx";
+    MscWriter writer(params);
+    if (!writer.open()) {
+        return {};
+    }
+    MscSaver saver(nullptr);
+    const bool saved = activePart() ? saver.exportPart(m_score, writer, false, &context)
+                                    : saver.writeMscz(m_masterScore.get(), writer, false, &context);
+    writer.close();
+    return saved && !writer.hasError() ? bytes : ByteArray();
+}
+
+ByteArray ScoreSession::exportLyrics(bool enhanced) const
 {
     if (!m_score) {
         return {};
@@ -774,11 +817,11 @@ ByteArray ScoreSession::exportLyrics() const
     const bool previousExpandRepeats = m_masterScore->expandRepeats();
     DEFER { m_masterScore->setExpandRepeats(previousExpandRepeats); };
     m_masterScore->setExpandRepeats(true);
-    const auto lyrics = mu::iex::lrcexport::lrcLyrics(*m_score, false);
+    const auto lyrics = mu::iex::lrcexport::lrcLyrics(*m_score, enhanced);
     return lyrics.empty() ? ByteArray() : (mu::iex::lrcexport::lrcMetadata(*m_score) + lyrics).toUtf8();
 }
 
-ByteArray ScoreSession::exportMidi(bool expandRepeats) const
+ByteArray ScoreSession::exportMidi(bool expandRepeats, bool exportRpns) const
 {
     ByteArray bytes;
     io::Buffer output(&bytes);
@@ -788,7 +831,7 @@ ByteArray ScoreSession::exportMidi(bool expandRepeats) const
     const bool previousExpandRepeats = m_masterScore->expandRepeats();
     m_masterScore->rebuildMidiMapping();
     mu::iex::midi::ExportMidi exporter(m_score);
-    const bool saved = exporter.write(output, expandRepeats, true, m_score->synthesizerState());
+    const bool saved = exporter.write(output, expandRepeats, exportRpns, m_score->synthesizerState());
     m_masterScore->setExpandRepeats(previousExpandRepeats);
     output.close();
     return saved ? bytes : ByteArray();

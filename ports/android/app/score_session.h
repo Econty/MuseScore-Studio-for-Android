@@ -239,6 +239,7 @@ public:
     bool setPlaybackTempo(int percent);
     std::optional<PlaybackCursor> playbackCursor(double seconds) const;
     std::optional<double> selectionPlaybackSeconds() const;
+    std::optional<PlaybackLoop> selectionPlaybackLoop() const;
     String playbackBeat(int tick) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false,
                     SelectionMode mode = SelectionMode::Single);
@@ -343,6 +344,7 @@ public:
     std::optional<String> repeatField(RepeatField field) const;
     bool setRepeatField(RepeatField field, const String& value);
     ByteArray saveUnrolledScore(bool createThumbnail = false) const;
+    ByteArray saveSelection() const;
     void flipSelection();
     void deleteSelection();
     void appendMeasure();
@@ -396,8 +398,8 @@ public:
     ByteArray exportPart(bool createThumbnail = false) const;
     ByteArray exportMusicXml(bool compressed = false) const;
     ByteArray exportMei() const;
-    ByteArray exportLyrics() const;
-    ByteArray exportMidi(bool expandRepeats) const;
+    ByteArray exportLyrics(bool enhanced = false) const;
+    ByteArray exportMidi(bool expandRepeats, bool exportRpns = true) const;
 
 private:
     std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats, int percent, bool chordSymbols) const;

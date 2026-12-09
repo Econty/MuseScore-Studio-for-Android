@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -41,6 +42,13 @@ struct ScorePlayback {
     std::vector<PlaybackEvent> events;
     std::vector<uint64_t> trackIds;
     double durationSeconds = 0.;
+};
+
+struct PlaybackLoop {
+    double startSeconds;
+    double endSeconds;
+
+    bool isValid() const { return startSeconds >= 0. && std::isfinite(endSeconds) && endSeconds - startSeconds >= .05; }
 };
 
 struct MixerTrackSettings {

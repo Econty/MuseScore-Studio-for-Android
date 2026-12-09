@@ -18,7 +18,7 @@ public:
     explicit OpenAlPlayback(std::filesystem::path cache) : m_cache(std::move(cache)) {}
     ~OpenAlPlayback();
     void play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify = {},
-              double startSeconds = 0., bool startPaused = false);
+              double startSeconds = 0., bool startPaused = false, std::optional<PlaybackLoop> loop = std::nullopt);
     void setMix(const std::vector<MixerTrackSettings>& tracks);
     void setPaused(bool paused);
     void stop();
@@ -37,6 +37,7 @@ private:
         std::function<void()> notify;
         uint64_t generation;
         double startSeconds;
+        std::optional<PlaybackLoop> loop;
     };
     void run();
 

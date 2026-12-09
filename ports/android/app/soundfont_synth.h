@@ -17,9 +17,11 @@ class SoundFontSynth
 {
 public:
     static constexpr int sampleRate = 48000;
+    static uint64_t sampleFrame(double seconds);
 
     ~SoundFontSynth();
     bool start(const ScorePlayback& playback, const SoundPlan& plan, const std::filesystem::path& cache, double startSeconds = 0.);
+    void seek(const ScorePlayback& playback, const SoundPlan& plan, uint64_t frame);
     void mix(const ScorePlayback& playback, std::span<const MixerTrackSettings> tracks);
     bool render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo);
 
@@ -28,7 +30,7 @@ private:
     bool initialize();
     void resetChannels(const ScorePlayback& playback);
     void processEvent(const ScorePlayback& playback, const SoundPlan& plan, bool soundNotes);
-    void positionAt(const ScorePlayback& playback, const SoundPlan& plan, double seconds);
+    void positionAt(const ScorePlayback& playback, const SoundPlan& plan, uint64_t frame);
 
     std::unique_ptr<fluid_settings_t, decltype(&delete_fluid_settings)> m_settings { nullptr, delete_fluid_settings };
     std::unique_ptr<fluid_synth_t, decltype(&delete_fluid_synth)> m_synth { nullptr, delete_fluid_synth };

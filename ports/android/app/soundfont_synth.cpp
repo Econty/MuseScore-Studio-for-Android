@@ -158,13 +158,19 @@ bool SoundFontSynth::start(const ScorePlayback& playback, const SoundPlan& plan,
             m_pinnedPresets.insert(preset);
         }
     }
-    m_nextSoundChange = 0;
-    m_next = 0;
-    m_frame = 0;
-    m_tailFrames = 0;
-    m_releasing = false;
-    positionAt(playback, plan, startSeconds);
+    positionAt(playback, plan, sampleFrame(startSeconds));
     return true;
+}
+
+uint64_t SoundFontSynth::sampleFrame(double seconds)
+{
+    return seconds > 0. ? static_cast<uint64_t>(std::ceil(seconds * sampleRate)) : 0;
+}
+
+void SoundFontSynth::seek(const ScorePlayback& playback, const SoundPlan& plan, uint64_t frame)
+{
+    resetChannels(playback);
+    positionAt(playback, plan, frame);
 }
 
 void SoundFontSynth::mix(const ScorePlayback& playback, std::span<const MixerTrackSettings> tracks)
@@ -204,18 +210,22 @@ void SoundFontSynth::processEvent(const ScorePlayback& playback, const SoundPlan
     ++m_next;
 }
 
-void SoundFontSynth::positionAt(const ScorePlayback& playback, const SoundPlan& plan, double seconds)
+void SoundFontSynth::positionAt(const ScorePlayback& playback, const SoundPlan& plan, uint64_t frame)
 {
-    if (seconds <= 0.) {
+    m_nextSoundChange = 0;
+    m_next = 0;
+    m_frame = frame;
+    m_tailFrames = 0;
+    m_releasing = false;
+    if (frame == 0) {
         return;
     }
-    m_frame = static_cast<uint64_t>(std::ceil(seconds * sampleRate));
     struct HeldNote {
         uint8_t velocity = 0;
         float tuningCents = 0.f;
     };
     std::vector<std::array<HeldNote, 128>> held(std::min<size_t>(midiChannels, playback.channels.size()));
-    while (m_next < playback.events.size() && playback.events[m_next].seconds < seconds) {
+    while (m_next < playback.events.size() && sampleFrame(playback.events[m_next].seconds) < frame) {
         const auto& event = playback.events[m_next];
         if (event.channel < held.size()) {
             if (event.type == PlaybackEvent::Type::Note && event.dataA >= 0 && event.dataA < 128) {

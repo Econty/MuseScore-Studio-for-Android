@@ -133,7 +133,8 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
     // Write images
     {
         for (ImageStoreItem* ip : imageStore) {
-            if (!ip->isUsed(score)) {
+            if (masterWriteOutData.ctx.shouldWriteRange()
+                ? !masterWriteOutData.ctx.rangeImages().contains(ip) : !ip->isUsed(score)) {
                 continue;
             }
             ByteArray data = ip->buffer();
@@ -156,7 +157,7 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
 
     // Write audio
     {
-        if (score->audio()) {
+        if (score->audio() && !masterWriteOutData.ctx.shouldWriteRange()) {
             mscWriter.writeAudioFile(score->audio()->data());
         }
     }
@@ -171,7 +172,7 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
     return true;
 }
 
-bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter, bool createThumbnail)
+bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter, bool createThumbnail, const write::WriteContext* ctx)
 {
     // Write excerpt style as main
     {
@@ -198,10 +199,16 @@ bool MscSaver::exportPart(Score* partScore, MscWriter& mscWriter, bool createThu
         excerptBuf.open(IODevice::WriteOnly);
 
         WriteInOutData partWriteData(partScore);
+        if (ctx) {
+            partWriteData.ctx = *ctx;
+        }
         partWriteData.ctx.setStandalonePart(true);
         rw::RWRegister::writer(partScore->iocContext())->writeScore(partScore, &excerptBuf, &partWriteData);
 
         mscWriter.writeScoreFile(excerptData);
+        for (const auto* image : partWriteData.ctx.rangeImages()) {
+            mscWriter.addImageFile(String::fromStdString(image->hashName()), image->buffer());
+        }
     }
 
     // restore in-memory part score's metaTags

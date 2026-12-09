@@ -140,7 +140,7 @@ void Writer::write(Score* score, XmlWriter& xml, WriteContext& ctx, compat::Writ
         xml.tag("layoutMode", "system");
     }
 
-    if (score->m_audio) {
+    if (score->m_audio && !ctx.shouldWriteRange()) {
         xml.tag("playMode", int(score->m_playMode));
         TWrite::write(score->m_audio, xml, ctx);
     }
@@ -243,8 +243,7 @@ void Writer::write(Score* score, XmlWriter& xml, WriteContext& ctx, compat::Writ
         const staff_idx_t firstStaffIdx = score->staffIdx(part);
         const staff_idx_t lastStaffIdx = firstStaffIdx + part->nstaves() - 1;
 
-        return (firstStaffIdx >= staffStart && firstStaffIdx < staffEnd)
-               || (lastStaffIdx >= staffStart && lastStaffIdx < staffEnd);
+        return firstStaffIdx < staffEnd && lastStaffIdx >= staffStart;
     };
 
     for (const Part* part : score->m_parts) {
@@ -265,7 +264,9 @@ void Writer::write(Score* score, XmlWriter& xml, WriteContext& ctx, compat::Writ
 
     hook.onWriteExcerpts302(score, xml, ctx);
 
-    TWrite::writeSystemLocks(score, xml);
+    if (!ctx.shouldWriteRange()) {
+        TWrite::writeSystemLocks(score, xml);
+    }
     TWrite::writeSystemDividers(score, xml, ctx);
 
     xml.endElement(); // score

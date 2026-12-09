@@ -67,6 +67,7 @@ struct StreamResult {
 using Mix = std::shared_ptr<const std::vector<MixerTrackSettings>>;
 
 StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const SoundPlan& sounds,
+                    double start, const std::optional<PlaybackLoop>& loop,
                     const std::function<Mix()>& currentMix,
                     const std::function<bool()>& current,
                     const std::function<bool()>& paused, const std::function<void(bool)>& waitForBuffers,
@@ -87,14 +88,36 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
     auto nextUpdate = std::chrono::steady_clock::now();
     uint64_t removedFrames = 0;
     double lastPosition = 0.;
+    const auto loopStart = loop ? SoundFontSynth::sampleFrame(loop->startSeconds) : 0;
+    const auto loopEnd = loop ? SoundFontSynth::sampleFrame(loop->endSeconds) : 0;
+    const auto startFrame = SoundFontSynth::sampleFrame(start);
+    uint64_t renderFrame = startFrame;
 
     Mix mix;
+    const auto applyMix = [&] {
+        synth.mix(playback, mix ? std::span<const MixerTrackSettings>(*mix) : std::span<const MixerTrackSettings>());
+    };
     auto queue = [&](ALuint buffer) {
         if (Mix latest = currentMix(); latest != mix) {
             mix = std::move(latest);
-            synth.mix(playback, mix ? std::span<const MixerTrackSettings>(*mix) : std::span<const MixerTrackSettings>());
+            applyMix();
         }
-        if (!synth.render(playback, sounds, pcm)) {
+        if (loop) {
+            size_t filled = 0;
+            while (filled < blockSize) {
+                if (renderFrame >= loopEnd) {
+                    synth.seek(playback, sounds, loopStart);
+                    applyMix();
+                    renderFrame = loopStart;
+                }
+                const auto frames = std::min<uint64_t>(blockSize - filled, loopEnd - renderFrame);
+                if (!synth.render(playback, sounds, std::span(pcm).subspan(filled * 2, frames * 2))) {
+                    return;
+                }
+                filled += frames;
+                renderFrame += frames;
+            }
+        } else if (!synth.render(playback, sounds, pcm)) {
             return;
         }
         alBufferData(buffer, AL_FORMAT_STEREO16, pcm.data(), sizeof(pcm), SoundFontSynth::sampleRate);
@@ -159,7 +182,13 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
             // OpenAL's offset is relative to the first buffer still in the queue.
             const double seconds = static_cast<double>(removedFrames) / SoundFontSynth::sampleRate + offset - latency;
             lastPosition = std::max(lastPosition, seconds);
-            onPosition(lastPosition);
+            if (loop) {
+                const double frame = startFrame + lastPosition * SoundFontSynth::sampleRate;
+                const double scoreFrame = frame < loopEnd ? frame : loopStart + std::fmod(frame - loopEnd, loopEnd - loopStart);
+                onPosition(scoreFrame / SoundFontSynth::sampleRate);
+            } else {
+                onPosition(start + lastPosition);
+            }
             nextUpdate = now + updateInterval;
         }
         error = alGetError();
@@ -191,7 +220,7 @@ std::optional<double> OpenAlPlayback::positionSeconds() const
 }
 
 void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify,
-                          double startSeconds, bool startPaused)
+                          double startSeconds, bool startPaused, std::optional<PlaybackLoop> loop)
 {
     if (!playback || playback->events.empty()) {
         stop();
@@ -204,7 +233,13 @@ void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPl
         }
         const double duration = std::max(playback->durationSeconds, playback->events.back().seconds);
         startSeconds = std::isfinite(startSeconds) ? std::clamp(startSeconds, 0., duration) : 0.;
-        m_pending.emplace(Request { std::move(playback), std::move(sounds), std::move(notify), ++m_generation, startSeconds });
+        if (loop && (!loop->isValid() || loop->endSeconds > duration + .000001)) {
+            loop.reset();
+        }
+        if (loop && (startSeconds < loop->startSeconds || startSeconds >= loop->endSeconds - .001)) {
+            startSeconds = loop->startSeconds;
+        }
+        m_pending.emplace(Request { std::move(playback), std::move(sounds), std::move(notify), ++m_generation, startSeconds, loop });
         m_failed = false;
         m_underruns = 0;
         m_positionSeconds = startSeconds;
@@ -282,7 +317,8 @@ void OpenAlPlayback::run()
                 std::lock_guard mixLock(m_mutex);
                 return m_mix;
             };
-            result = stream(synth, *request.playback, request.sounds, currentMix, current, [this] { return m_paused.load(); },
+            result = stream(synth, *request.playback, request.sounds, request.startSeconds, request.loop,
+                            currentMix, current, [this] { return m_paused.load(); },
                             [&](bool wasPaused) {
                 std::unique_lock waitLock(m_mutex);
                 auto wake = [&] { return !current() || m_paused.load() != wasPaused; };
@@ -297,7 +333,7 @@ void OpenAlPlayback::run()
                     if (!current()) {
                         return;
                     }
-                    m_positionSeconds = request.startSeconds + seconds;
+                    m_positionSeconds = seconds;
                 }
                 if (request.notify) {
                     request.notify();

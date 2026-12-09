@@ -1904,7 +1904,11 @@ void TWrite::write(const Image* item, XmlWriter& xml, WriteContext& ctx)
     xml.startElement(item);
     writeProperties(static_cast<const BSymbol*>(item), xml, ctx);
 
-    xml.tag("path", item->storeItem() ? item->storeItem()->hashName() : std::string());
+    const auto* image = item->storeItem();
+    xml.tag("path", image ? image->hashName() : std::string());
+    if (image && ctx.shouldWriteRange()) {
+        ctx.addRangeImage(image);
+    }
 
     writeProperty(item, xml, Pid::AUTOSCALE);
     writeProperty(item, xml, Pid::SIZE);

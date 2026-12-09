@@ -1277,6 +1277,12 @@ static bool testLinkedParts()
         std::cerr << "The separate MSCZ did not contain just the selected part\n";
         return false;
     }
+    if (!score.selectTimelineRange({ 0, 0 }, { 0, 0 }) || !single.openScore("part-selection.mscz", score.saveSelection())
+        || single.scoreInstruments().size() != 1 || single.timelineData().measures.size() != 1
+        || !single.partNames().empty() || single.noteEvents().size() != 2 || score.activePart() != 1) {
+        std::cerr << "Saving a range in a linked part changed the source or included unselected material\n";
+        return false;
+    }
     ScoreSession reopened;
     if (!reopened.openScore("linked-parts.mscz", score.saveScore()) || reopened.partNames().size() != 2
         || reopened.noteEvents().size() != 4 || !reopened.switchPart(1) || reopened.noteEvents().size() != 2) {
@@ -1412,6 +1418,25 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "LRC export did not preserve Unicode text and repeated playback timing\n";
         return false;
     }
+    const auto enhanced = score.exportLyrics(true);
+    if (std::string_view(enhanced.constChar(), enhanced.size()) != "[ti:Весна]\n[00:00.00] <00:00.00> Весна\n[00:04.00] <00:04.00> Весна\n") {
+        std::cerr << "Enhanced LRC lost per-word timestamps or repeats\n";
+        return false;
+    }
+    const auto loop = score.selectionPlaybackLoop();
+    if (!loop || std::abs(loop->startSeconds - 2.) > 1e-6 || std::abs(loop->endSeconds - 4.) > 1e-6) {
+        std::cerr << "The loop boundary included the repeat after the selected measure\n";
+        return false;
+    }
+    ScoreSession fragment;
+    const auto selectedBeforeSave = score.timelineSelection();
+    const auto archive = score.saveSelection();
+    if (!fragment.openScore("selection.mscz", archive) || fragment.timelineData().measures.size() != 1
+        || fragment.noteEvents().empty() || fragment.noteEvents().front().pitch != 64
+        || score.hasUnsavedChanges() || score.timelineSelection() != selectedBeforeSave) {
+        std::cerr << "Saving the selected measure exported neighboring content or changed the source\n";
+        return false;
+    }
     const auto midiLyrics = [](const ByteArray& contents) {
         const std::string_view bytes(contents.constChar(), contents.size());
         if (!bytes.starts_with("MThd") || bytes.size() < 22 || bytes.substr(14, 4) != "MTrk") {
@@ -1431,6 +1456,15 @@ static bool testPlaybackCursorAndExchange()
     if (midiLyrics(score.exportMidi(false)) != 1 || midiLyrics(score.exportMidi(true)) != 2 || score.exportLyrics() != lyrics
         || score.hasUnsavedChanges()) {
         std::cerr << "MIDI export did not handle repeat options, track length or UTF-8 lyric events\n";
+        return false;
+    }
+    const auto midiWithRpn = score.exportMidi(true, true);
+    const auto midiWithoutRpn = score.exportMidi(true, false);
+    constexpr std::string_view rpnSequence("\x00\x64\x00\x00\x65\x00\x00\x06\x0C", 9);
+    if (midiLyrics(midiWithoutRpn) != 2 || midiWithRpn.size() <= midiWithoutRpn.size()
+        || std::string_view(midiWithRpn.constChar(), midiWithRpn.size()).find(rpnSequence) == std::string_view::npos
+        || std::string_view(midiWithoutRpn.constChar(), midiWithoutRpn.size()).find(rpnSequence) != std::string_view::npos) {
+        std::cerr << "The MIDI RPN setting did not remove the pitch-bend range controllers\n";
         return false;
     }
     const auto expanded = score.playbackEvents();
@@ -1457,6 +1491,7 @@ static bool testPlaybackCursorAndExchange()
     const auto originalNotes = score.noteEvents();
     score.setPlaybackTempo(50);
     const auto slowCursor = score.playbackCursor(4.5);
+    const auto slowLoop = score.selectionPlaybackLoop();
     const auto slowNotes = score.noteEvents();
     const auto scaledPitchAndTime = [](const NoteEvent& original, const NoteEvent& slow) {
         return original.pitch == slow.pitch && original.velocity == slow.velocity && original.channel == slow.channel
@@ -1465,6 +1500,7 @@ static bool testPlaybackCursorAndExchange()
     if (score.setPlaybackTempo(24) || score.playbackTempo() != 50
         || !std::equal(originalNotes.begin(), originalNotes.end(), slowNotes.begin(), slowNotes.end(), scaledPitchAndTime)
         || !slowCursor || slowCursor->tick != second->tick
+        || !slowLoop || std::abs(slowLoop->startSeconds - 4.) > 1e-6 || std::abs(slowLoop->endSeconds - 8.) > 1e-6
         || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 4.) > 1e-6
         || std::abs(score.playbackEvents()->durationSeconds - 16.) > 1e-6
         || std::abs(score.playbackEventsForAudioExport()->durationSeconds - 8.) > 1e-6
@@ -2265,6 +2301,16 @@ static bool testEmbeddedSvg()
 
     metadata.title = u"Saved embedded SVG";
     if (!score.setMetadata(metadata)) {
+        return false;
+    }
+    if (!score.selectTimelineRange({ 1, 0 }, { 1, 0 })) {
+        return false;
+    }
+    auto selection = score.saveSelection();
+    io::Buffer fragmentBuffer(&selection);
+    readParams.device = &fragmentBuffer;
+    MscReader fragment(readParams);
+    if (!expectAndroidFeature(fragment.open() && fragment.imageFileNames().empty(), "exclude images outside the saved selection")) {
         return false;
     }
     auto saved = score.saveScore();

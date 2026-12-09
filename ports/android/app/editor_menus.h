@@ -79,6 +79,7 @@ struct EditorMenuState {
     bool followPlayback = true;
     bool playbackRepeats = true;
     bool playbackChordSymbols = true;
+    bool playbackLoop = false;
     bool showInvisible = false;
     bool showUnprintable = false;
     bool noteToolbar = true;
@@ -124,6 +125,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Close Score", Action::CloseScore, state.scoreOpen, u"Ctrl+W" },
             { u"Save As…", Action::Save, state.scoreOpen, u"Ctrl+S" },
             { u"Save a Copy…", Action::SaveCopy, state.scoreOpen },
+            { u"Save Selection…", Action::SaveSelection, range },
             { u"Project Properties…", Action::ProjectProperties, state.scoreOpen },
             { u"Export…", Action::Export, state.scoreOpen },
             { u"Export Part as MSCZ…", Action::PartExport, state.partOpen },
@@ -173,6 +175,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Play Repeats", Action::PlaybackRepeats, state.scoreVisible, u"", state.playbackRepeats },
             { u"Play Chord Symbols", Action::PlaybackChordSymbols, state.scoreVisible, u"", state.playbackChordSymbols },
             { u"Playback Tempo…", Action::PlaybackTempo, state.scoreVisible },
+            { u"Loop Selection (A–B)", Action::PlaybackLoop, range || (state.scoreVisible && state.playbackLoop), u"", state.playbackLoop },
             { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
             { u"Zoom…", Action::ZoomOptions, state.scoreVisible },
             { u"Show Invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },

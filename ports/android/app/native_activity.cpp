@@ -718,6 +718,10 @@ public:
             m_notice = saveDocument(m_activity, destination, m_score.saveUnrolledScore(true), scoreMime)
                        ? u"Saved an unrolled copy" : u"Could not save the unrolled score";
             break;
+        case FileRequest::SaveSelection:
+            m_notice = saveDocument(m_activity, destination, m_score.saveSelection(), scoreMime)
+                       ? uiText(u"Selection saved") : uiText(u"Could not save the selection");
+            break;
         case FileRequest::Part:
             m_notice = saveDocument(m_activity, destination, m_score.exportPart(true), scoreMime)
                        ? u"Part exported" : u"Could not export the part";
@@ -1245,9 +1249,13 @@ private:
     };
     enum class FileRequest {
         Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle,
-        ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette, ImportExtension
+        ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette, ImportExtension, SaveSelection
     };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
+    struct SelectedPlaybackLoop {
+        std::weak_ptr<const ScorePlayback> playback;
+        PlaybackLoop range;
+    };
     struct PendingSounds {
         std::shared_ptr<const ScorePlayback> playback;
         SoundPlan plan;
@@ -1258,6 +1266,7 @@ private:
         double scroll = 0.;
         double startSeconds = 0.;
         bool startPaused = false;
+        std::optional<PlaybackLoop> loop;
         std::optional<AudioExportFormat> exportFormat;
         DocumentDestination destination;
     };
@@ -1842,6 +1851,7 @@ private:
             .followPlayback = m_followPlayback,
             .playbackRepeats = m_score.playbackRepeats(),
             .playbackChordSymbols = m_score.playbackChordSymbols(),
+            .playbackLoop = !m_home && m_menu == Menu::View && m_playbackLoop && activePlaybackLoop(m_score.playbackEvents()).has_value(),
             .showInvisible = m_score.showsInvisible(),
             .showUnprintable = m_score.showsUnprintable(),
             .noteToolbar = panelOpen(Panel::NoteInput),
@@ -2046,7 +2056,9 @@ private:
         const size_t rows = (std::size(exportOptions) + 1) / 2;
         const bool pageExport = isPageExport();
         const bool images = pageExport && m_exportFormat != ExportFormat::Pdf;
-        const size_t count = rows + (pageExport || m_exportFormat == ExportFormat::Midi ? 1 : 0) + (images ? 1 : 0);
+        const bool midi = m_exportFormat == ExportFormat::Midi;
+        const bool lrc = m_exportFormat == ExportFormat::Lrc;
+        const size_t count = rows + (midi || lrc || pageExport ? 1 : 0) + (images ? 1 : 0);
         const auto panel = dialogBounds(screen, Action::ExportCancel, { 525., 88. + 29. * count }, { 300., 88. + 18. * count });
         const double rowHeight = std::max(1., (panel.height() - 88.) / count);
         windowTheme::frame(painter, panel);
@@ -2058,10 +2070,15 @@ private:
                    static_cast<int>(i), true, true);
         }
         const double settingsTop = panel.top() + 40. + rows * rowHeight;
-        if (m_exportFormat == ExportFormat::Midi) {
-            const RectF row(panel.left() + 9., settingsTop, panel.width() - 18., rowHeight);
-            button(painter, row, m_expandMidiRepeats ? u"Expand repeats: On" : u"Expand repeats: Off", Action::ExportRepeats,
+        if (midi) {
+            const RectF row(panel.left() + 9., settingsTop, column, rowHeight);
+            button(painter, row, u"Expand repeats", Action::ExportRepeats,
                    m_expandMidiRepeats, 0, true, true);
+            button(painter, row.translated(PointF(column, 0.)), u"Export MIDI RPNs", Action::ExportMidiRpn,
+                   m_exportMidiRpns, 0, true, true);
+        } else if (lrc) {
+            button(painter, RectF(panel.left() + 9., settingsTop, panel.width() - 18., rowHeight), u"Enhanced LRC", Action::ExportLrcEnhanced,
+                   m_exportLrcEnhanced, 0, true, true);
         }
         if (pageExport) {
             const auto scope = exportPageScope();
@@ -2101,7 +2118,33 @@ private:
         m_draggingSeek = false;
     }
 
-    void startAudio(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan, double start, bool paused)
+    std::optional<PlaybackLoop> activePlaybackLoop(const std::shared_ptr<const ScorePlayback>& playback) const
+    {
+        return playback && m_playbackLoop && m_playbackLoop->playback.lock() == playback
+               ? std::optional(m_playbackLoop->range) : std::nullopt;
+    }
+
+    void togglePlaybackLoop()
+    {
+        const auto playback = m_score.playbackEvents();
+        if (activePlaybackLoop(playback)) {
+            stopAudio();
+            m_playbackLoop.reset();
+            return;
+        }
+        if (const auto loop = m_score.selectionPlaybackLoop()) {
+            stopAudio();
+            m_playbackLoop = SelectedPlaybackLoop { playback, *loop };
+            m_cuedPlayback = playback;
+            m_cuedPosition = loop->startSeconds;
+            setPanelOpen(Panel::Playback, true);
+        } else {
+            m_notice = uiText(u"Select a range to loop");
+        }
+    }
+
+    void startAudio(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan, double start, bool paused,
+                    std::optional<PlaybackLoop> loop)
     {
         m_cuedPlayback.reset();
         m_cuedPosition.reset();
@@ -2115,7 +2158,7 @@ private:
                 const auto written = ::write(fd, &count, sizeof(count));
                 (void)written;
             }
-        }, start, paused);
+        }, start, paused, loop);
     }
 
     void startAudioExport(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan, AudioExportFormat encoding,
@@ -2340,7 +2383,7 @@ private:
             startAudioExport(std::move(pending.playback), std::move(pending.plan), *pending.exportFormat,
                              std::move(pending.destination));
         } else {
-            startAudio(std::move(pending.playback), std::move(pending.plan), pending.startSeconds, pending.startPaused);
+            startAudio(std::move(pending.playback), std::move(pending.plan), pending.startSeconds, pending.startPaused, pending.loop);
         }
     }
 
@@ -2394,6 +2437,9 @@ private:
         pending.plan = planSounds(*pending.playback);
         pending.startSeconds = start;
         pending.startPaused = paused;
+        if (!exportFormat) {
+            pending.loop = activePlaybackLoop(pending.playback);
+        }
         pending.exportFormat = exportFormat;
         pending.destination = std::move(destination);
         updateMissingSounds(pending);
@@ -2549,8 +2595,10 @@ private:
         return String::number(total / 60) + (remaining < 10 ? u":0" : u":") + String::number(remaining);
     }
 
-    void renderTransport(Painter& painter, const RectF& panel, double duration, double position)
+    void renderTransport(Painter& painter, const RectF& panel, const std::shared_ptr<const ScorePlayback>& playback, double position)
     {
+        const double duration = playback ? playback->durationSeconds : 0.;
+        const auto loop = activePlaybackLoop(playback);
         painter.fillRect(panel, Color("#F5F5F6"));
         painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), Color("#CED1D4"));
         const double buttonHeight = std::min(29., panel.height());
@@ -2559,6 +2607,7 @@ private:
         tool(painter, RectF(panel.left() + 47., buttonTop, 38., buttonHeight), Icon::STOP, Action::PlaybackStop);
         const bool showRepeats = panel.width() >= 345.;
         const bool showTempo = panel.width() >= 420.;
+        const bool showLoop = panel.width() >= 510.;
         if (showRepeats) {
             button(painter, RectF(panel.left() + 90., buttonTop, 82., buttonHeight), u"Play repeats",
                    Action::PlaybackRepeats, m_score.playbackRepeats());
@@ -2568,7 +2617,15 @@ private:
                    String::number(m_score.playbackTempo()) + u"%", Action::PlaybackTempo, m_score.playbackTempo() != 100);
             m_buttons.back().title = uiText(u"Playback Tempo…") + u" " + String::number(m_score.playbackTempo()) + u"%";
         }
-        const bool details = panel.width() >= 586.;
+        if (showLoop) {
+            const size_t first = m_buttons.size();
+            button(painter, RectF(panel.left() + 244., buttonTop, 52., buttonHeight), u"A–B", Action::PlaybackLoop,
+                   loop.has_value(), 0, loop.has_value() || m_score.hasRangeSelection());
+            if (m_buttons.size() > first) {
+                m_buttons.back().title = uiText(u"Loop Selection (A–B)");
+            }
+        }
+        const bool details = panel.width() >= 645.;
         String status = transportTime(std::min(position, duration)) + u" / " + transportTime(duration);
         if (details && m_playbackCursor) {
             status += u"   " + m_score.playbackBeat(m_playbackCursor->tick);
@@ -2576,7 +2633,7 @@ private:
         const double statusWidth = details ? 141. : 102.;
         label(painter, RectF(panel.right() - statusWidth, panel.top(), statusWidth - 4., panel.height()),
               status, 12, Color("#111132"), AlignCenter);
-        const double trackLeft = showTempo ? 250. : showRepeats ? 183. : 97.;
+        const double trackLeft = showLoop ? 307. : showTempo ? 250. : showRepeats ? 183. : 97.;
         m_transportTrack = RectF(panel.left() + trackLeft, panel.top() + 4., panel.width() - trackLeft - 12. - statusWidth, panel.height() - 8.);
         if (m_transportTrack.isValid() && duration > 0.) {
             const double progress = std::clamp(position / duration, 0., 1.);
@@ -2585,6 +2642,13 @@ private:
             const auto width = m_transportTrack.width();
             painter.fillRect(RectF(left, y - 2., width, 4.), Color("#C7CEDB"));
             painter.fillRect(RectF(left, y - 2., width * progress, 4.), Color("#0065BF"));
+            if (loop) {
+                const double from = left + width * std::clamp(loop->startSeconds / duration, 0., 1.);
+                const double to = left + width * std::clamp(loop->endSeconds / duration, 0., 1.);
+                painter.fillRect(RectF(from, y - 3., to - from, 6.), Color("#5699C4"));
+                painter.fillRect(RectF(from, y - 8., 2., 16.), Color("#235C83"));
+                painter.fillRect(RectF(to - 2., y - 8., 2., 16.), Color("#235C83"));
+            }
             painter.fillRect(RectF(left + width * progress - 4., y - 7., 8., 14.), Color("#0065BF"));
         } else {
             m_transportTrack = {};
@@ -2596,6 +2660,9 @@ private:
         if (const auto playback = m_score.playbackEvents(); playback && m_transportTrack.isValid()) {
             const double fraction = std::clamp((point.x() - m_transportTrack.left()) / m_transportTrack.width(), 0., 1.);
             m_seekPreview = playback->durationSeconds * fraction;
+            if (const auto loop = activePlaybackLoop(playback)) {
+                m_seekPreview = std::clamp(*m_seekPreview, loop->startSeconds, loop->endSeconds - .001);
+            }
         }
     }
 
@@ -3070,7 +3137,7 @@ private:
             break;
         case Panel::Playback: {
             const auto events = playback ? playback : m_score.playbackEvents();
-            renderTransport(painter, bounds, events ? events->durationSeconds : 0., position);
+            renderTransport(painter, bounds, events, position);
             break;
         }
         case Panel::NoteInput: {
@@ -3815,8 +3882,8 @@ private:
         case ExportFormat::MusicXml: contents = m_score.exportMusicXml(false); break;
         case ExportFormat::CompressedMusicXml: contents = m_score.exportMusicXml(true); break;
         case ExportFormat::Mei: contents = m_score.exportMei(); break;
-        case ExportFormat::Lrc: contents = m_score.exportLyrics(); break;
-        case ExportFormat::Midi: contents = m_score.exportMidi(m_expandMidiRepeats); break;
+        case ExportFormat::Lrc: contents = m_score.exportLyrics(m_exportLrcEnhanced); break;
+        case ExportFormat::Midi: contents = m_score.exportMidi(m_expandMidiRepeats, m_exportMidiRpns); break;
         case ExportFormat::Wave: case ExportFormat::Flac: case ExportFormat::Mp3: case ExportFormat::Ogg: {
             constexpr std::array formats { AudioExportFormat::Wave, AudioExportFormat::Flac, AudioExportFormat::Mp3, AudioExportFormat::Ogg };
             const auto format = formats[static_cast<size_t>(m_exportFormat) - static_cast<size_t>(ExportFormat::Wave)];
@@ -3945,6 +4012,7 @@ private:
 
     void resetDocumentView(bool home)
     {
+        m_playbackLoop.reset();
         m_catalog.close();
         m_projectMetadata.reset();
         m_layoutDialog.reset();
@@ -6170,6 +6238,7 @@ private:
             stopAudio();
             m_score.setPlaybackChordSymbols(!m_score.playbackChordSymbols());
             break;
+        case Action::PlaybackLoop: togglePlaybackLoop(); break;
         case Action::PlayFromSelection:
             if (m_score.playbackEvents()) {
                 prepareAudio(m_score.selectionPlaybackSeconds().value_or(0.));
@@ -6340,6 +6409,12 @@ private:
         }
         case Action::Save: chooseSaveLocation(FileRequest::Save); break;
         case Action::SaveCopy: chooseSaveLocation(FileRequest::SaveCopy); break;
+        case Action::SaveSelection:
+            if (m_score.hasRangeSelection()) {
+                stopAudio();
+                requestFile(FileRequest::SaveSelection, DocumentPicker::Create, scoreMime, u"MuseScore selection.mscz");
+            }
+            break;
         case Action::Export:
             m_exportPageError.clear();
             m_exportOpen = m_score.pageCount() > 0;
@@ -6351,6 +6426,8 @@ private:
             }
             break;
         case Action::ExportRepeats: m_expandMidiRepeats = !m_expandMidiRepeats; break;
+        case Action::ExportMidiRpn: m_exportMidiRpns = !m_exportMidiRpns; break;
+        case Action::ExportLrcEnhanced: m_exportLrcEnhanced = !m_exportLrcEnhanced; break;
         case Action::ExportPageScope:
             exportPageScope() = static_cast<ExportPageScope>(argument);
             m_exportPageError.clear();
@@ -7768,6 +7845,7 @@ private:
     bool m_followPlayback = true;
     bool m_draggingSeek = false;
     std::optional<double> m_seekPreview;
+    std::optional<SelectedPlaybackLoop> m_playbackLoop;
     std::optional<double> m_cuedPosition;
     std::shared_ptr<const ScorePlayback> m_cuedPlayback;
     ScoreSession m_score;
@@ -7776,6 +7854,8 @@ private:
     bool m_viewModeMenu = false;
     ExportFormat m_exportFormat = ExportFormat::MusicXml;
     bool m_expandMidiRepeats = true;
+    bool m_exportMidiRpns = true;
+    bool m_exportLrcEnhanced = false;
     ExportPageScope m_exportPdfScope = ExportPageScope::All;
     ExportPageScope m_exportImageScope = ExportPageScope::Current;
     String m_exportPageRange;

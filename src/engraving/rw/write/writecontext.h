@@ -21,10 +21,16 @@
  */
 #pragma once
 
+#include <set>
+
 #include "containers.h"
 
 #include "engraving/dom/select.h"
 #include "engraving/dom/score.h"
+
+namespace mu::engraving {
+class ImageStoreItem;
+}
 
 namespace mu::engraving::write {
 struct WriteRange {
@@ -79,6 +85,8 @@ public:
     bool shouldWriteRange() const { return _range.has_value(); }
     const std::optional<WriteRange>& range() const { return _range; }
     void setRange(const WriteRange& v) { _range = v; }
+    const std::set<const ImageStoreItem*>& rangeImages() const { return m_rangeImages; }
+    void addRangeImage(const ImageStoreItem* image) { m_rangeImages.insert(image); }
 
     inline bool operator==(const WriteContext& c) const
     {
@@ -89,7 +97,8 @@ public:
                && _clipboardmode == c._clipboardmode
                && m_standalonePart == c.m_standalonePart
                && _filter == c._filter
-               && _range == c._range;
+               && _range == c._range
+               && m_rangeImages == c.m_rangeImages;
     }
 
     inline bool operator!=(const WriteContext& c) const { return !this->operator==(c); }
@@ -107,6 +116,7 @@ private:
     bool m_standalonePart = false;
 
     std::optional<WriteRange> _range;
+    std::set<const ImageStoreItem*> m_rangeImages;
     std::optional<SelectionFilter> _filter;
 };
 }
