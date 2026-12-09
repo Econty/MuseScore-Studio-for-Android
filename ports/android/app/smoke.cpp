@@ -545,6 +545,14 @@ static bool testProjectMetadata()
             return false;
         }
         edited.details.creationDate = u"2024-02-29";
+        edited.custom.insert_or_assign(u"composer", u"Reserved tag");
+        if (reopened.setProjectMetadata(edited) || reopened.projectMetadata() != before) {
+            std::cerr << "A custom property overwrote a standard metadata field\n";
+            return false;
+        }
+        edited.custom.erase(u"composer");
+        edited.custom.insert_or_assign(u"Каталог & архив", u"Первое издание <2026> 🎼");
+        edited.custom.insert_or_assign(u"Edition", u"Original");
         if (!reopened.setProjectMetadata(edited) || reopened.projectMetadata() != edited || !reopened.hasUnsavedChanges()) {
             std::cerr << "Editing the project properties from a linked part failed\n";
             return false;
@@ -558,6 +566,22 @@ static bool testProjectMetadata()
         ScoreSession saved;
         if (!saved.openScore("updated.mscz", reopened.saveScore()) || saved.projectMetadata() != edited || saved.partNames().empty()) {
             std::cerr << "The updated project properties or parts did not survive saving\n";
+            return false;
+        }
+        auto changed = edited;
+        changed.custom.erase(u"Edition");
+        changed.custom.erase(u"Каталог & архив");
+        changed.custom.insert_or_assign(u"Catalogue", u"Второе издание");
+        if (!saved.setProjectMetadata(changed)) {
+            return false;
+        }
+        saved.undoRedo(true);
+        if (saved.projectMetadata() != edited) {
+            return false;
+        }
+        saved.undoRedo(false);
+        if (!reopened.openScore("renamed.mscz", saved.saveScore()) || reopened.projectMetadata() != changed) {
+            std::cerr << "Renaming and removing custom fields did not survive saving\n";
             return false;
         }
     }
@@ -797,6 +821,18 @@ static bool testMeasureAndStaffProperties()
         std::cerr << "Staff style or display flags did not round-trip in MSCZ\n";
         return false;
     }
+    const auto reset = reopened.staffResetPreset();
+    const auto standard = reopened.staffSettings(reset);
+    if (!reset || !standard || standard->cutaway != staff.cutaway || standard->mergeRests != staff.mergeRests
+        || standard->lineColor == staff.lineColor || !reopened.applyStaffSettings(*standard, reset)
+        || reopened.staffSettings() != standard) {
+        std::cerr << "Resetting the staff preset changed staff-level settings or failed to restore appearance\n";
+        return false;
+    }
+    reopened.undoRedo(true);
+    if (!select(reopened) || reopened.staffSettings() != staff) {
+        return false;
+    }
 
     const ByteArray tabScore(R"xml(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.60">
@@ -850,7 +886,19 @@ static bool testMeasureAndStaffProperties()
     if (!select(guitar) || guitar.staffSettings()->tablature != originalTab) {
         return false;
     }
-    std::cout << "Verified measure duration, numbering, local staff flags, linked parts, staff appearance and tablature fonts\n";
+    const int picked = static_cast<int>(StaffTypes::TAB_6FULL);
+    const int mismatched = static_cast<int>(StaffTypes::TAB_4COMMON);
+    const auto presets = guitar.staffPresetOptions();
+    const auto full = guitar.staffSettings(picked);
+    if (!full || guitar.staffSettings(mismatched) || guitar.applyStaffSettings(*full, mismatched)
+        || std::none_of(presets.begin(), presets.end(), [picked](const auto& option) { return option.first == picked; })
+        || !guitar.applyStaffSettings(*full, picked) || guitar.staffSettings()->tablature != full->tablature
+        || !reopened.openScore("tab-preset.mscz", guitar.saveScore()) || !select(reopened)
+        || reopened.staffResetPreset() != picked || reopened.staffSettings()->tablature != full->tablature) {
+        std::cerr << "Compatible tablature preset selection failed or was lost in MSCZ\n";
+        return false;
+    }
+    std::cout << "Verified measure duration, numbering, local staff flags, linked parts, staff presets and tablature fonts\n";
     return true;
 }
 
@@ -1869,6 +1917,21 @@ static bool testInlineScoreText()
     ScoreSession reloaded;
     if (!expect(reloaded.openScore("text-and-harmony.mscz", score.saveScore()) && has(reloaded.exportMusicXml(), "<frame"),
                 "MSCZ text and fretboard round-trip")) {
+        return false;
+    }
+    const auto withChords = reloaded.noteEvents();
+    const auto midiWithChords = reloaded.exportMidi(true);
+    const auto fullPlayback = reloaded.playbackEvents();
+    reloaded.setPlaybackChordSymbols(false);
+    const auto melody = reloaded.noteEvents();
+    if (!expect(!reloaded.playbackChordSymbols() && !melody.empty() && melody.size() < withChords.size()
+                && reloaded.playbackEvents()->durationSeconds == fullPlayback->durationSeconds
+                && reloaded.playbackEventsForAudioExport()->events.size() == fullPlayback->events.size()
+                && reloaded.exportMidi(true) == midiWithChords && !reloaded.hasUnsavedChanges(), "mute chord symbol playback only")) {
+        return false;
+    }
+    reloaded.setPlaybackChordSymbols(true);
+    if (!expect(reloaded.noteEvents().size() == withChords.size(), "restore chord symbol playback")) {
         return false;
     }
     const bool writtenPitch = reloaded.concertPitch();

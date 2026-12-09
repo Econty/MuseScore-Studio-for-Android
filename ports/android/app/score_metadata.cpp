@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_session.h"
 
+#include <algorithm>
 #include <chrono>
 
 #include "engraving/dom/masterscore.h"
@@ -9,6 +10,28 @@
 
 namespace muse::android {
 using namespace mu::engraving;
+
+namespace {
+bool isCustomProjectTag(const String& name)
+{
+    const auto matches = [&](const auto& field) { return name == field.tag; };
+    return name != u"platform" && name != u"sourceRevisionId" && name != u"audioComUrl"
+           && !std::ranges::any_of(scoreMetadataFields, matches) && !std::ranges::any_of(scoreProjectDetailFields, matches);
+}
+}
+
+bool validCustomMetadataName(const String& name)
+{
+    if (name.empty() || name.size() > 256 || name != name.trimmed() || !isCustomProjectTag(name)) {
+        return false;
+    }
+    for (size_t i = 0; i < name.size(); ++i) {
+        if (name[i] < u' ' || name[i] == u'\uFFFE' || name[i] == u'\uFFFF') {
+            return false;
+        }
+    }
+    return true;
+}
 
 bool validProjectCreationDate(const String& value)
 {
@@ -51,10 +74,15 @@ bool ScoreSession::setMetadata(const ScoreMetadata& info)
 
 ScoreProjectMetadata ScoreSession::projectMetadata() const
 {
-    ScoreProjectMetadata info { metadata(), {} };
+    ScoreProjectMetadata info { metadata(), {}, {} };
     if (m_masterScore) {
         for (const auto& field : scoreProjectDetailFields) {
             info.details.*(field.value) = m_masterScore->metaTag(field.tag);
+        }
+        for (const auto& [name, value] : m_masterScore->metaTags()) {
+            if (isCustomProjectTag(name)) {
+                info.custom.emplace(name, value);
+            }
         }
     }
     return info;
@@ -69,7 +97,12 @@ bool ScoreSession::setProjectMetadata(const ScoreProjectMetadata& info)
     if (before == info || (before.details.creationDate != info.details.creationDate && !validProjectCreationDate(info.details.creationDate))) {
         return false;
     }
-    applyMetadata(info.basic, false, &info.details);
+    for (const auto& entry : info.custom) {
+        if (!before.custom.contains(entry.first) && !validCustomMetadataName(entry.first)) {
+            return false;
+        }
+    }
+    applyMetadata(info.basic, false, &info);
     return true;
 }
 
@@ -80,7 +113,7 @@ void ScoreSession::applyNewScoreMetadata(const ScoreMetadata& info)
     }
 }
 
-void ScoreSession::applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectDetails* details)
+void ScoreSession::applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectMetadata* project)
 {
     auto tags = m_masterScore->metaTags();
     for (const auto& field : scoreMetadataFields) {
@@ -89,12 +122,16 @@ void ScoreSession::applyMetadata(const ScoreMetadata& info, bool newScore, const
             tags.insert_or_assign(field.tag, value);
         }
     }
-    if (details) {
+    if (project) {
         for (const auto& field : scoreProjectDetailFields) {
-            const auto& value = details->*(field.value);
+            const auto& value = project->details.*(field.value);
             if (value != m_masterScore->metaTag(field.tag)) {
                 tags.insert_or_assign(field.tag, value);
             }
+        }
+        std::erase_if(tags, [&](const auto& entry) { return isCustomProjectTag(entry.first) && !project->custom.contains(entry.first); });
+        for (const auto& [name, value] : project->custom) {
+            tags.insert_or_assign(name, value);
         }
     }
     edit("Edit project properties", [&] {

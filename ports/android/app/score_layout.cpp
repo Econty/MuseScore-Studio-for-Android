@@ -151,6 +151,21 @@ Staff* selectedStaff(Score* score)
     return nullptr;
 }
 
+const StaffType* compatibleStaffPreset(const Staff& staff, int index)
+{
+    if (index < 0 || index >= int(StaffTypes::STAFF_TYPES)) {
+        return nullptr;
+    }
+    const auto* preset = StaffType::preset(static_cast<StaffTypes>(index));
+    if (preset->group() != staff.staffType(Fraction(0, 1))->group()) {
+        return nullptr;
+    }
+    if (preset->isTabStaff() && static_cast<size_t>(preset->lines()) != staff.part()->instrument()->stringData()->strings()) {
+        return nullptr;
+    }
+    return preset;
+}
+
 HarpPedalDiagram* selectedHarp(Score* score)
 {
     auto* item = score ? score->selection().element() : nullptr;
@@ -539,13 +554,52 @@ std::vector<String> tablatureFontNames(bool duration)
     return StaffType::tabFontNames(duration);
 }
 
-std::optional<StaffSettings> ScoreSession::staffSettings() const
+std::vector<std::pair<int, String>> ScoreSession::staffPresetOptions() const
+{
+    std::vector<std::pair<int, String>> options;
+    const auto* staff = selectedStaff(m_score);
+    if (staff && canChangeLayout()) {
+        for (int index = 0; index < int(StaffTypes::STAFF_TYPES); ++index) {
+            if (const auto* preset = compatibleStaffPreset(*staff, index)) {
+                options.emplace_back(index, preset->name());
+            }
+        }
+    }
+    return options;
+}
+
+std::optional<int> ScoreSession::staffResetPreset() const
 {
     const auto* staff = selectedStaff(m_score);
     if (!staff || !canChangeLayout()) {
         return std::nullopt;
     }
     const auto* type = staff->staffType(Fraction(0, 1));
+    const auto* standard = StaffType::getDefaultPreset(type->group());
+    std::optional<int> fallback;
+    for (int index = 0; index < int(StaffTypes::STAFF_TYPES); ++index) {
+        if (const auto* preset = compatibleStaffPreset(*staff, index)) {
+            if (preset->xmlName() == type->xmlName()) {
+                return index;
+            }
+            if (!fallback || preset == standard) {
+                fallback = index;
+            }
+        }
+    }
+    return fallback;
+}
+
+std::optional<StaffSettings> ScoreSession::staffSettings(std::optional<int> presetId) const
+{
+    const auto* staff = selectedStaff(m_score);
+    if (!staff || !canChangeLayout()) {
+        return std::nullopt;
+    }
+    const auto* type = presetId ? compatibleStaffPreset(*staff, *presetId) : staff->staffType(Fraction(0, 1));
+    if (!type) {
+        return std::nullopt;
+    }
     StaffSettings settings;
     settings.number = static_cast<int>(staff->idx()) + 1;
     settings.scale = type->userMag() * 100.;
@@ -598,13 +652,16 @@ std::optional<StaffSettings> ScoreSession::staffSettings() const
     return settings;
 }
 
-bool ScoreSession::applyStaffSettings(const StaffSettings& settings)
+bool ScoreSession::applyStaffSettings(const StaffSettings& settings, std::optional<int> preset)
 {
     auto* staff = selectedStaff(m_score);
     if (!staff || !canChangeLayout()) {
         return false;
     }
-    const auto previous = staffSettings();
+    const auto previous = staffSettings(preset);
+    if (!previous) {
+        return false;
+    }
     const auto inRange = [](double current, double old, double min, double max) {
         return current == old || (std::isfinite(current) && current >= min && current <= max);
     };
@@ -624,7 +681,7 @@ bool ScoreSession::applyStaffSettings(const StaffSettings& settings)
     }
 
     const auto* oldType = staff->staffType(Fraction(0, 1));
-    StaffType type = *oldType;
+    StaffType type = preset ? *compatibleStaffPreset(*staff, *preset) : *oldType;
     if (settings.typeName != previous->typeName) {
         type.setName(settings.typeName);
     }

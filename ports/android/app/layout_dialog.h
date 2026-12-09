@@ -41,6 +41,7 @@ private:
     MeasureSettings m_measure;
     size_t m_measureStaff = 0;
     StaffSettings m_staff;
+    std::optional<int> m_staffPreset;
     CapoSettings m_capo;
     std::array<int, 7> m_harp;
     StringTuningSettings m_strings;

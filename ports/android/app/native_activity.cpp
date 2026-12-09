@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <functional>
 #include <fstream>
+#include <iterator>
 #include <numeric>
 #include <thread>
 #include <unordered_map>
@@ -1113,8 +1114,11 @@ public:
         }
         if (m_projectMetadata) {
             const auto panel = dialogBounds(screen, Action::ProjectPropertiesCancel, { 650., 326. }, { 320., 222. });
-            drawScoreMetadata(painter, m_buttons, screen, m_projectMetadata->basic, false, panel, &m_projectMetadata->details);
-
+            if (m_showCustomMetadata) {
+                drawCustomMetadata(painter, m_buttons, screen, panel, m_projectMetadata->custom, m_customMetadataPage);
+            } else {
+                drawScoreMetadata(painter, m_buttons, screen, m_projectMetadata->basic, false, panel, &m_projectMetadata->details);
+            }
         }
         if (m_layoutDialog) {
             const auto panel = dialogBounds(screen, Action::LayoutCancel, { 552., 394. }, { 370., 215. });
@@ -1128,6 +1132,8 @@ public:
             const String title = m_textPurpose == TextPurpose::SearchLibrary ? u"Search library"
                                  : m_textPurpose == TextPurpose::Rehearsal ? u"Find rehearsal mark"
                                  : m_textPurpose == TextPurpose::Metadata ? metadataFieldTitle()
+                                 : m_textPurpose == TextPurpose::CustomMetadataName ? uiText(u"Field name…")
+                                 : m_textPurpose == TextPurpose::CustomMetadataValue ? m_customMetadataKey.value_or(String())
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
                                  : m_textPurpose == TextPurpose::CatalogSearch ? u"Search instruments or templates"
                                  : m_textPurpose == TextPurpose::SoundLibrarySearch ? u"Search instruments"
@@ -1598,7 +1604,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, Layout, MeasureCount, ExportPages, PlaybackTempo, TupletRatio, RehearsalLabel, RepeatProperty,
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, CustomMetadataName, CustomMetadataValue, Layout, MeasureCount, ExportPages, PlaybackTempo, TupletRatio, RehearsalLabel, RepeatProperty,
                              CatalogSearch, SoundLibrarySearch, PaletteSearch, InstrumentName, InstrumentTuning, NewPart, RenamePart, CopyPart };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     enum class ExportPageScope { Current, All, Range };
@@ -1835,6 +1841,7 @@ private:
             .transport = panelOpen(Panel::Playback),
             .followPlayback = m_followPlayback,
             .playbackRepeats = m_score.playbackRepeats(),
+            .playbackChordSymbols = m_score.playbackChordSymbols(),
             .showInvisible = m_score.showsInvisible(),
             .showUnprintable = m_score.showsUnprintable(),
             .noteToolbar = panelOpen(Panel::NoteInput),
@@ -4297,7 +4304,8 @@ private:
     void openTextEntry(TextPurpose purpose, const String& initial)
     {
         m_textPurpose = purpose;
-        m_textEntry.open(initial, purpose == TextPurpose::Layout ? 1024 : purpose == TextPurpose::Metadata || purpose == TextPurpose::InstrumentName
+        m_textEntry.open(initial, purpose == TextPurpose::Layout || purpose == TextPurpose::CustomMetadataValue ? 1024
+                         : purpose == TextPurpose::Metadata || purpose == TextPurpose::CustomMetadataName || purpose == TextPurpose::InstrumentName
                          || purpose == TextPurpose::InstrumentTuning || purpose == TextPurpose::ExportPages ? 256 : 48);
         m_textError.clear();
         showAndroidKeyboard();
@@ -4504,6 +4512,39 @@ private:
             }
             break;
         }
+        case TextPurpose::CustomMetadataName: {
+            if (!m_projectMetadata || (m_customMetadataKey && value == *m_customMetadataKey)) {
+                break;
+            }
+            auto& fields = m_projectMetadata->custom;
+            if (!validCustomMetadataName(value) || fields.contains(value)) {
+                m_textError = uiText(u"Use a unique, non-reserved field name");
+                return;
+            }
+            if (m_customMetadataKey) {
+                auto field = fields.extract(*m_customMetadataKey);
+                if (!field.empty()) {
+                    field.key() = value;
+                    fields.insert(std::move(field));
+                }
+            } else {
+                fields.try_emplace(value);
+                m_customMetadataKey = value;
+                closeTextEntry();
+                openTextEntry(TextPurpose::CustomMetadataValue, {});
+                return;
+            }
+            break;
+        }
+        case TextPurpose::CustomMetadataValue:
+            if (m_projectMetadata && m_customMetadataKey) {
+                auto& fields = m_projectMetadata->custom;
+                const auto field = fields.find(*m_customMetadataKey);
+                if (field != fields.end()) {
+                    field->second = m_textEntry.value();
+                }
+            }
+            break;
         case TextPurpose::Layout:
             if (m_layoutDialog && !m_layoutDialog->setTextValue(m_layoutTextField, m_textEntry.value(), m_score)) {
                 m_textError = u"Check the value and try again";
@@ -5307,6 +5348,8 @@ private:
         case Action::ProjectProperties:
             if (m_score.pageCount()) {
                 m_projectMetadata = m_score.projectMetadata();
+                m_showCustomMetadata = false;
+                m_customMetadataPage = 0;
             }
             break;
         case Action::ProjectPropertiesSave:
@@ -5318,6 +5361,28 @@ private:
             }
             break;
         case Action::ProjectPropertiesCancel: m_projectMetadata.reset(); break;
+        case Action::ProjectMetadataTab: m_showCustomMetadata = !m_showCustomMetadata; break;
+        case Action::ProjectMetadataPage: m_customMetadataPage = std::max(0, m_customMetadataPage + argument); break;
+        case Action::ProjectMetadataAdd:
+            if (m_projectMetadata) {
+                m_customMetadataKey.reset();
+                openTextEntry(TextPurpose::CustomMetadataName, {});
+            }
+            break;
+        case Action::ProjectMetadataRename: case Action::ProjectMetadataValue: case Action::ProjectMetadataRemove:
+            if (m_projectMetadata && static_cast<size_t>(argument) < m_projectMetadata->custom.size()) {
+                auto& fields = m_projectMetadata->custom;
+                const auto field = std::next(fields.begin(), argument);
+                if (action == Action::ProjectMetadataRemove) {
+                    fields.erase(field);
+                } else {
+                    const bool rename = action == Action::ProjectMetadataRename;
+                    m_customMetadataKey = field->first;
+                    openTextEntry(rename ? TextPurpose::CustomMetadataName : TextPurpose::CustomMetadataValue,
+                                  rename ? field->first : field->second);
+                }
+            }
+            break;
         case Action::LayoutDialog: {
             const auto kind = static_cast<LayoutDialogKind>(argument);
             if (!m_score.canChangeLayout() || (kind == LayoutDialogKind::Measure && !m_score.measureSettings())
@@ -6100,6 +6165,10 @@ private:
             break;
         case Action::PlaybackTempo:
             openTextEntry(TextPurpose::PlaybackTempo, String::number(m_score.playbackTempo()));
+            break;
+        case Action::PlaybackChordSymbols:
+            stopAudio();
+            m_score.setPlaybackChordSymbols(!m_score.playbackChordSymbols());
             break;
         case Action::PlayFromSelection:
             if (m_score.playbackEvents()) {
@@ -7668,6 +7737,9 @@ private:
     bool m_fretBarreMode = false;
     FretDotType m_fretDotType = FretDotType::NORMAL;
     std::optional<ScoreProjectMetadata> m_projectMetadata;
+    std::optional<String> m_customMetadataKey;
+    int m_customMetadataPage = 0;
+    bool m_showCustomMetadata = false;
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;
     size_t m_metadataField = 0;

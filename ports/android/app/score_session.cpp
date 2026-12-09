@@ -454,25 +454,29 @@ std::vector<NoteEvent> ScoreSession::noteEvents() const
 std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
 {
     if (!m_playbackEvents && m_score) {
-        m_playbackEvents = buildPlayback(m_playbackRepeats, m_playbackTempo);
+        m_playbackEvents = buildPlayback(m_playbackRepeats, m_playbackTempo, m_playbackChordSymbols);
     }
     return m_playbackEvents;
 }
 
 std::shared_ptr<const ScorePlayback> ScoreSession::playbackEventsForAudioExport() const
 {
-    if (!m_score || (m_playbackRepeats && m_playbackTempo == 100)) {
+    if (!m_score || (m_playbackRepeats && m_playbackTempo == 100 && m_playbackChordSymbols)) {
         return playbackEvents();
     }
     DEFER { m_masterScore->setExpandRepeats(m_playbackRepeats); };
-    return buildPlayback(true, 100);
+    return buildPlayback(true, 100, true);
 }
 
-std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepeats, int percent) const
+std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepeats, int percent, bool chordSymbols) const
 {
     m_masterScore->rebuildMidiMapping();
     EventsHolder musicalEvents;
-    CompatMidiRender::renderScore(m_score, musicalEvents, {}, expandRepeats);
+    CompatMidiRendererInternal::Context context;
+    if (!chordSymbols) {
+        context.harmonyChannelSetting = CompatMidiRendererInternal::DISABLED;
+    }
+    CompatMidiRender::renderScore(m_score, musicalEvents, context, expandRepeats);
     const double secondsScale = 100. / percent;
 
     auto playback = std::make_shared<ScorePlayback>();
@@ -565,6 +569,14 @@ void ScoreSession::setPlaybackRepeats(bool enabled)
     m_playbackEvents.reset();
     if (m_masterScore) {
         m_masterScore->setExpandRepeats(enabled);
+    }
+}
+
+void ScoreSession::setPlaybackChordSymbols(bool enabled)
+{
+    if (m_playbackChordSymbols != enabled) {
+        m_playbackChordSymbols = enabled;
+        m_playbackEvents.reset();
     }
 }
 

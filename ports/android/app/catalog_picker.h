@@ -11,6 +11,8 @@
 namespace muse::android {
 RectF drawScoreMetadata(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                         const ScoreMetadata& metadata, bool newScore, const RectF& panel, const ScoreProjectDetails* details = nullptr);
+void drawCustomMetadata(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                        const RectF& panel, const std::map<String, String>& fields, int& page);
 
 class CatalogPicker
 {

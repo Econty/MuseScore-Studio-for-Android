@@ -726,7 +726,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     const std::array<const char16_t*, 4> textTabs { u"Styles", u"Font", u"Placement", u"Frame" };
     const std::array<const char16_t*, 2> capoTabs { u"General", u"Strings" };
     const std::array<const char16_t*, 2> measureTabs { u"Measure", u"Staves" };
-    const std::array<const char16_t*, 4> staffTabs { u"Staff", u"Notation", u"Tablature", u"Tab fonts" };
+    const std::array<const char16_t*, 5> staffTabs { u"Staff", u"Notation", u"Presets", u"Tablature", u"Tab fonts" };
     const std::array<const char16_t*, 4> propertyTabs { u"General", u"Notation", u"Text", u"Playback" };
     std::array<bool, propertyTabs.size()> propertyTabsEnabled {};
     const std::span<const char16_t* const> tabs = m_kind == LayoutDialogKind::Page ? std::span<const char16_t* const>(pageTabs)
@@ -736,7 +736,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                                                 : m_kind == LayoutDialogKind::TextStyles && m_textStyle ? std::span<const char16_t* const>(textTabs)
                                                 : m_kind == LayoutDialogKind::Capo ? std::span<const char16_t* const>(capoTabs)
                                                 : m_kind == LayoutDialogKind::Measure ? std::span<const char16_t* const>(measureTabs)
-                                                : m_kind == LayoutDialogKind::Staff ? std::span<const char16_t* const>(staffTabs).first(m_staff.tablature ? 4 : 2)
+                                                : m_kind == LayoutDialogKind::Staff ? std::span<const char16_t* const>(staffTabs).first(m_staff.tablature ? 5 : 3)
                                                 : m_kind == LayoutDialogKind::Elements && !m_itemChoice ? std::span<const char16_t* const>(propertyTabs)
                                                 : std::span<const char16_t* const>();
     std::vector<Row> rows;
@@ -927,9 +927,15 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 rows.push_back({ u"Notehead system", TConv::translatedUserName(static_cast<mu::engraving::NoteHeadScheme>(*m_staff.noteHeadScheme)),
                                  Action::LayoutPick, StaffHeadScheme });
             }
+        } else if (m_tab == 2) {
+            rows.push_back({ uiText(u"Reset current preset"), uiText(u"Restore"), Action::LayoutPick, -1, Control::Pick,
+                             m_staffPreset.has_value() || score.staffResetPreset().has_value() });
+            for (const auto& [id, name] : score.staffPresetOptions()) {
+                rows.push_back({ name, uiText(u"Select"), Action::LayoutPick, id });
+            }
         } else if (m_staff.tablature) {
             const auto& tab = *m_staff.tablature;
-            if (m_tab == 2) {
+            if (m_tab == 3) {
                 rows.push_back({ u"Note values", tabDurationModes[static_cast<size_t>(tab.noteValues)], Action::LayoutPick, TabDurationMode });
                 for (const auto& field : tabToggles) {
                     if (field.field != TabFretStyle && (!field.stemsOnly || tab.noteValues == TabNoteValues::Stems)) {
@@ -1452,6 +1458,26 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         break;
     case LayoutDialogKind::Staff: {
+        if (m_tab == 2) {
+            const auto preset = id < 0 ? (m_staffPreset ? m_staffPreset : score.staffResetPreset()) : std::optional<int>(id);
+            if (preset) {
+                if (auto settings = score.staffSettings(preset)) {
+                    settings->extraDistance = m_staff.extraDistance;
+                    settings->spanBarlines = m_staff.spanBarlines;
+                    settings->barlineFrom = m_staff.barlineFrom;
+                    settings->barlineTo = m_staff.barlineTo;
+                    settings->hideInitialBarline = m_staff.hideInitialBarline;
+                    settings->cutaway = m_staff.cutaway;
+                    settings->mergeRests = m_staff.mergeRests;
+                    settings->reflectTransposition = m_staff.reflectTransposition;
+                    m_staff = std::move(*settings);
+                    m_staffPreset = preset;
+                    m_tab = 0;
+                    m_firstPage = 0;
+                }
+            }
+            break;
+        }
         const auto toggle = std::find_if(std::begin(staffToggles), std::end(staffToggles), [id](const auto& field) { return field.field == id; });
         if (toggle != std::end(staffToggles)) {
             m_staff.*(toggle->member) = !(m_staff.*(toggle->member));
@@ -1561,7 +1587,7 @@ bool LayoutDialog::apply(ScoreSession& score)
     case LayoutDialogKind::Elements: return true;
     case LayoutDialogKind::Systems: return score.setMeasuresPerSystem(m_measuresPerSystem);
     case LayoutDialogKind::Staff:
-        if (score.applyStaffSettings(m_staff)) {
+        if (score.applyStaffSettings(m_staff, m_staffPreset)) {
             return true;
         }
         m_error = u"Check the staff settings";

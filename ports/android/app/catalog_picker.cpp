@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace muse::android {
 using namespace draw;
@@ -61,10 +62,56 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
                newScore ? Action::CatalogDetailsBack : Action::ProjectPropertiesCancel);
     if (newScore) {
         textButton(painter, buttons, RectF(left + 86., bottom, 82., 29.), u"Cancel", Action::CatalogCancel);
+    } else {
+        textButton(painter, buttons, RectF(left + 87., bottom, std::min(140., right - left - 180.), 29.), u"Custom fields…",
+                   Action::ProjectMetadataTab);
     }
     textButton(painter, buttons, RectF(right - 88., bottom, 88., 29.), newScore ? u"Create" : u"Apply",
                newScore ? Action::CatalogDone : Action::ProjectPropertiesSave, 0, true);
     return panel;
+}
+
+void drawCustomMetadata(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                        const RectF& panel, const std::map<String, String>& fields, int& page)
+{
+    painter.fillRect(screen, Color(17, 17, 50, 85));
+    buttons.clear();
+    buttons.push_back({ screen, Action::BlockInput });
+    windowTheme::frame(painter, panel);
+    const double left = panel.left() + 12., right = panel.right() - 12.;
+    label(painter, RectF(left, panel.top() + 10., right - left - 100., 29.), u"Custom fields", 17, Color("#111132"));
+    textButton(painter, buttons, RectF(right - 95., panel.top() + 10., 95., 29.), u"Add field…", Action::ProjectMetadataAdd);
+    const double footer = panel.bottom() - 35.;
+    const double top = panel.top() + 46.;
+    constexpr double row = 32.;
+    const int rows = std::max(1, static_cast<int>((footer - top - 4.) / row));
+    const int lastPage = fields.empty() ? 0 : static_cast<int>((fields.size() - 1) / rows);
+    page = std::clamp(page, 0, lastPage);
+    if (fields.empty()) {
+        label(painter, RectF(left, top, right - left, row), u"No custom fields", 13, Color("#536073"));
+    }
+    const double keyWidth = (right - left - 82.) * .40;
+    auto field = std::next(fields.begin(), page * rows);
+    for (int i = 0; field != fields.end() && i < rows; ++i, ++field) {
+        const double y = top + i * row;
+        const int index = page * rows + i;
+        const RectF key(left, y, keyWidth, row - 2.);
+        const RectF value(key.right() + 4., y, right - 78. - key.right() - 4., row - 2.);
+        textButton(painter, buttons, key, field->first.empty() ? uiText(u"Field name…") : field->first,
+                   Action::ProjectMetadataRename, index, false, true, true, key);
+        textButton(painter, buttons, value, field->second.empty() ? uiText(u"Edit…") : field->second,
+                   Action::ProjectMetadataValue, index, false, true, true, value);
+        buttons.back().title = field->first + u" · " + buttons.back().title;
+        textButton(painter, buttons, RectF(right - 74., y, 74., row - 2.), u"Remove", Action::ProjectMetadataRemove, index);
+    }
+    textButton(painter, buttons, RectF(left, footer, 82., 29.), u"Back", Action::ProjectMetadataTab);
+    if (lastPage > 0) {
+        textButton(painter, buttons, RectF(left + 88., footer, 28., 29.), u"‹", Action::ProjectMetadataPage, -1, false, page > 0);
+        textButton(painter, buttons, RectF(left + 118., footer, 28., 29.), u"›", Action::ProjectMetadataPage, 1, false, page < lastPage);
+        label(painter, RectF(left + 149., footer, right - left - 240., 29.), String(u"%1/%2").arg(page + 1, lastPage + 1),
+              11, Color("#536073"), AlignCenter);
+    }
+    textButton(painter, buttons, RectF(right - 88., footer, 88., 29.), u"Apply", Action::ProjectPropertiesSave, 0, true);
 }
 
 void CatalogPicker::open(Mode mode)

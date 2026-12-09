@@ -233,6 +233,8 @@ public:
     std::shared_ptr<const ScorePlayback> playbackEventsForAudioExport() const;
     bool playbackRepeats() const { return m_playbackRepeats; }
     void setPlaybackRepeats(bool enabled);
+    bool playbackChordSymbols() const { return m_playbackChordSymbols; }
+    void setPlaybackChordSymbols(bool enabled);
     int playbackTempo() const { return m_playbackTempo; }
     bool setPlaybackTempo(int percent);
     std::optional<PlaybackCursor> playbackCursor(double seconds) const;
@@ -362,8 +364,10 @@ public:
     std::optional<MeasureSettings> measureSettings(std::optional<int> startTick = std::nullopt) const;
     bool applyMeasureSettings(const MeasureSettings& settings);
     std::optional<MeasureSettings> selectAdjacentMeasure(int startTick, int direction);
-    std::optional<StaffSettings> staffSettings() const;
-    bool applyStaffSettings(const StaffSettings& settings);
+    std::optional<StaffSettings> staffSettings(std::optional<int> preset = std::nullopt) const;
+    std::vector<std::pair<int, String>> staffPresetOptions() const;
+    std::optional<int> staffResetPreset() const;
+    bool applyStaffSettings(const StaffSettings& settings, std::optional<int> preset = std::nullopt);
     std::optional<CapoSettings> capoSettings() const;
     bool applyCapoSettings(const CapoSettings& settings);
     std::optional<std::array<int, 7>> harpPedals() const;
@@ -396,13 +400,13 @@ public:
     ByteArray exportMidi(bool expandRepeats) const;
 
 private:
-    std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats, int percent) const;
+    std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats, int percent, bool chordSymbols) const;
     Ret open(const std::string& path);
     Ret openTemplate(const std::string& path);
     static bool validNewScoreSettings(const NewScoreSettings& settings);
     void applyNewScoreSettings(const NewScoreSettings& settings);
     void applyNewScoreMetadata(const ScoreMetadata& info);
-    void applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectDetails* details = nullptr);
+    void applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectMetadata* project = nullptr);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     mu::engraving::EngravingItem* selectedItemOnPage(size_t page) const;
     bool edit(const char* label, const std::function<void()>& operation);
@@ -418,6 +422,7 @@ private:
     uint64_t m_paintRevision = 0;
     mutable std::shared_ptr<const ScorePlayback> m_playbackEvents;
     bool m_playbackRepeats = true;
+    bool m_playbackChordSymbols = true;
     int m_playbackTempo = 100;
 };
 }

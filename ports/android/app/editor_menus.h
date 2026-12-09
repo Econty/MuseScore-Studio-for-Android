@@ -78,6 +78,7 @@ struct EditorMenuState {
     bool transport = false;
     bool followPlayback = true;
     bool playbackRepeats = true;
+    bool playbackChordSymbols = true;
     bool showInvisible = false;
     bool showUnprintable = false;
     bool noteToolbar = true;
@@ -170,6 +171,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Concert Pitch", Action::ScoreUtility, state.canChangeLayout, u"", state.concertPitch, int(ScoreUtility::ToggleConcertPitch) },
             { u"Follow Playback", Action::PlaybackFollow, state.scoreVisible, u"", state.followPlayback },
             { u"Play Repeats", Action::PlaybackRepeats, state.scoreVisible, u"", state.playbackRepeats },
+            { u"Play Chord Symbols", Action::PlaybackChordSymbols, state.scoreVisible, u"", state.playbackChordSymbols },
             { u"Playback Tempo…", Action::PlaybackTempo, state.scoreVisible },
             { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
             { u"Zoom…", Action::ZoomOptions, state.scoreVisible },

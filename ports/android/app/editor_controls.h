@@ -30,6 +30,7 @@ enum class Action {
     Preferences, PreferencesPage, PreferencesReset, PreferencesLanguage, PreferencesTheme, PreferencesPaper, PreferencesAudition, PreferencesFollow, PreferencesMidi, Diagnostics, CheckUpdate, SupportClose, CopyDiagnostics, ReleasePage, BrailleToggle, BrailleInput, BrailleShort, BrailleDot, BrailleCommit, BrailleClear, NavNote, SplashDuration, PreferencesDone, PreferencesCancel, ToggleWindowGestures,
     WindowOverview, WindowOverviewClose, WindowScoreClose, WindowSidebar, WindowPartOpen, PartTabClose,
     ProjectProperties, ProjectPropertiesSave, ProjectPropertiesCancel, MetadataField, CatalogDetails, CatalogDetailsBack,
+    ProjectMetadataTab, ProjectMetadataPage, ProjectMetadataAdd, ProjectMetadataRename, ProjectMetadataValue, ProjectMetadataRemove,
     LayoutDialog, LayoutPick, LayoutAdjust, LayoutMore, LayoutTab, LayoutApply, LayoutCancel, LayoutReset, LayoutText,
     RunLayoutCommand, StyleImport, StyleExport,
     DrumsetImport, DrumsetExport,
@@ -44,7 +45,7 @@ enum class Action {
     CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo, CatalogTempoUnit, CatalogTempoDot,
     BlockInput,
     ViewMode, ViewModeMenu,
-    Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, PlaybackRepeats, PlaybackTempo, SoundDownload, SoundCancel, SoundLibrary, SoundLibraryClose, SoundLibrarySearch, SoundLibraryPage, SoundLibraryToggle, SoundLibrarySelected, SoundLibraryAll, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
+    Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, PlaybackRepeats, PlaybackChordSymbols, PlaybackTempo, SoundDownload, SoundCancel, SoundLibrary, SoundLibraryClose, SoundLibrarySearch, SoundLibraryPage, SoundLibraryToggle, SoundLibrarySelected, SoundLibraryAll, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
     NoteInput, RealtimeAdvance, MidiConnect, MidiLearn, MidiClear, RepeatBarline, RepeatEnding, RepeatMarker, RepeatJump, RepeatEdit, RehearsalMark, SaveUnrolled, Pad, Accidental, Tie, PartialTie, LaissezVibrer, Slur, Articulation, Tremolo, Triplet, Tuplet, CustomTuplet, GraceNote, BeamMode, Flip, Voice, Delete, AppendMeasure, MeasureEdit, Visibility, MeasureStretch
 };
 

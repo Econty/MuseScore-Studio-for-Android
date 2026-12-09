@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <map>
+
 #include "global/types/string.h"
 
 namespace muse::android {
@@ -34,6 +36,7 @@ struct ScoreProjectDetails {
 struct ScoreProjectMetadata {
     ScoreMetadata basic;
     ScoreProjectDetails details;
+    std::map<String, String> custom;
     bool operator==(const ScoreProjectMetadata&) const = default;
 };
 
@@ -51,6 +54,7 @@ inline constexpr ScoreProjectDetailField scoreProjectDetailFields[] {
 };
 
 bool validProjectCreationDate(const String& value);
+bool validCustomMetadataName(const String& name);
 
 inline constexpr ScoreMetadataField scoreMetadataFields[] {
     { u"workTitle", u"Title", &ScoreMetadata::title },
