@@ -2,7 +2,7 @@
 
 Music notation and composition software
 
-**MuseScore Studio for Android** is a community port based on MuseScore Studio 4.7.7. See the [Android build and feature documentation](ports/android/README.md).
+**MuseScore Studio for Android and Linux** is a community port based on MuseScore Studio 4.7.7. [Build and feature documentation](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Russian documentation](ports/android/README.ru.md)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
 [![Coverage](https://s3.us-east-1.amazonaws.com/extensions.musescore.org/test/code_coverage/coverage_badge.svg?)](https://github.com/musescore/MuseScore/actions/workflows/check_unit_tests.yml)

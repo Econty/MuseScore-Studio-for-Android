@@ -1,293 +1,296 @@
-# MuseScore Studio для Android. Что осталось перенести
+# MuseScore Studio porting checklist
 
-**Выполнено 71,9%** · 146 из 203 задач
+[Russian translation](PORTING_CHECKLIST.ru.md)
 
-✅ Выполнено · ❌ Осталось
+**71.9% complete** · 146 of 203 tasks
 
-<!-- При изменении отметок пересчитать сводку по всем пунктам с ✅ и ❌. -->
+✅ Complete · ❌ Open
 
-Текущая сборка Android и Linux — **v2026.12.38**. Для визуальной сверки используется **MuseScore Studio 4.7.8 для Linux**. [Релиз порта](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.38) · [Релиз ПК](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+<!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-В Android уже работают базовое редактирование и нотная вёрстка, 41 шаблон, каталог инструментов, связанные партии, воспроизведение с линейкой и прокруткой, громкость, Mute и Solo. Доступны открытие MSCZ, MSCX, MusicXML, MXL и MEI, сохранение MSCZ и экспорт MusicXML, MXL и MEI. Android-цель собирается без Qt. [Описание текущей сборки](README.md)
+The current Android and Linux build is **v2026.12.38**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.38) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
-## 1. Файлы и проекты
+The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
-- ✅ Открывать MSCZ, MSCX и другие поддерживаемые файлы через системный выбор документов Android. Доступно открытие через «Открыть с помощью».
-- ❌ Добавить недавние файлы, закрытие документа, одновременную работу с несколькими партитурами и переключение между ними.
-- ✅ Подключить системный выбор имени и папки для «Сохранить как» и «Сохранить копию». Отмена выбора сохраняет текущую партитуру в редакторе.
-- ✅ Добавить **File → Save Selection**. Сохранять выбранные такты и станы партитуры или партии в отдельный MSCZ через системный выбор файла.
-- ❌ Добавить «Сохранить» с записью в исходный файл и подтверждение перезаписи.
-- ❌ Проверить на Android открытие MSCZ и MSCX из разных поставщиков документов, отмену выбора и сохранение перед открытием другой партитуры.
-- ✅ Показывать миниатюры MSCZ в библиотеке и недавних партитурах. Восстанавливать их из сохранённых данных после перезапуска и извлекать обложки при повторном открытии прежних записей.
-- ❌ Добавить автосохранение, резервные копии и восстановление сеанса после завершения процесса.
-- ✅ Добавить **File → Project Properties** для названия, подзаголовка, композитора, автора текста, аранжировщика, переводчика, авторских прав и источника. Проверить сохранение в MSCZ, редактирование из вкладки партии, отмену и повтор.
-- ✅ Добавить в **Project Properties** дату создания, номер произведения, название и номер части. Сохранять значения в стандартных тегах MSCZ и проверять введённую дату.
-- ✅ Показывать, добавлять, переименовывать и удалять пользовательские поля в **Project Properties → Custom fields**. Сохранять их в MSCZ, проверять имена и поддерживать отмену.
-- ✅ Проверить обмен метаданными с MuseScore Studio 4.7.7 на ПК. Подтвердить чтение и повторное сохранение даты, номера произведения и пользовательского поля с кириллицей в двух направлениях через MSCZ.
-- ❌ Перенести миграцию старых партитур, предупреждения импорта, проверку повреждённых документов и пакетную конвертацию.
+## 1. Files and projects
 
-## 2. Мастер создания, инструменты и партии
+- ✅ Open MSCZ, MSCX, and other supported files through the Android system file picker. Support the Android Open with menu.
+- ❌ Add recent files, document closing, and opening and switching between multiple scores.
+- ✅ Use the system picker for the name and folder in Save As and Save a Copy. Canceling the picker keeps the current score open.
+- ✅ Add **File → Save Selection**. Save selected measures and staves from a score or part to a separate MSCZ through the system file picker.
+- ❌ Add Save to write to the original file and confirm overwriting it.
+- ❌ On Android, test opening MSCZ and MSCX from different document providers, canceling the picker, and saving before opening another score.
+- ✅ Show MSCZ thumbnails in the library and recent scores. Restore them after restarting and extract covers when reopening older entries.
+- ❌ Add autosave, backups, and session recovery after the process exits.
+- ✅ Add **File → Project Properties** for title, subtitle, composer, lyricist, arranger, translator, copyright, and source. Verify MSCZ saving, editing from a part tab, undo, and redo.
+- ✅ Add creation date, work number, movement title, and movement number to **Project Properties**. Validate the date and store the values in standard MSCZ tags.
+- ✅ View, add, rename, and remove custom fields in **Project Properties → Custom fields**. Save them in MSCZ, validate field names, and support undo.
+- ✅ Test metadata exchange with MuseScore Studio 4.7.7 on desktop. Verify reading and resaving the date, work number, and a Cyrillic custom field in both directions through MSCZ.
+- ❌ Port legacy score migration, import warnings, damaged document validation, and batch conversion.
 
-- ✅ Добавить в мастер поля названия, подзаголовка, композитора, автора текста и авторских прав для новых партитур из инструментов и шаблонов. Вписывать название, подзаголовок, композитора и автора текста в рамку на первой странице.
-- ✅ Перенести поиск по названиям, категориям и жанрам, фильтр категорий, ручной порядок и солистов. Настроить темп, единицу пульса и точку. Применять выбранные размер, тональность, такты, затакт и темп при создании из шаблона.
-- ✅ Разрешить замену инструмента и вставку смены инструмента в середине партитуры. Добавить правку длинных и коротких названий.
-- ✅ Добавить создание, удаление и связывание станов, типы станов, настройку струн и ударных, скобки и соединение тактовых черт.
-- ✅ Добавить пустые и составные партии, копирование состава, стиля и видимости, переименование и сброс оформления.
-- ✅ Добавить настройку состава партии и видимости станов и голосов. Дать открыть выбранные партии или все сразу.
-- ❌ Проверить на физическом Android длинные списки инструментов, ввод названий, создание и настройки партий, а также смену инструмента при воспроизведении.
+## 2. New score wizard, instruments, and parts
 
-## 3. Выделение, буфер обмена и редактирование
+- ✅ Add title, subtitle, composer, lyricist, and copyright fields to the new score wizard for instrument-based and template-based scores. Put the title, subtitle, composer, and lyricist in a frame on the first page.
+- ✅ Port search by name, category, and genre, category filtering, manual ordering, and soloists. Configure tempo, beat unit, and dotted beats. Apply the selected time signature, key signature, measure count, pickup, and tempo when creating a score from a template.
+- ✅ Support instrument replacement and instrument changes within a score. Allow editing long and short instrument names.
+- ✅ Add creating, removing, and linking staves, staff types, string tunings, drumsets, brackets, and joined barlines.
+- ✅ Add empty and composite parts, copying instrumentation, style, and visibility, renaming parts, and resetting their formatting.
+- ✅ Configure part instrumentation and staff and voice visibility. Open selected parts or all parts at once.
+- ❌ On a physical Android device, test long instrument lists, name entry, part creation and settings, and instrument changes during playback.
 
-- ✅ Добавить выделение диапазона тактов и станов на партитуре и в Timeline, множественное выделение, «Выделить всё» и «Выделить секцию».
-- ✅ Добавить переход к такту и поиск по названию репетиционной метки, выбор похожих элементов по партитуре или стану и фильтр выделения.
-- ✅ Подключить системный буфер обмена Android для вырезания, копирования и обмена фрагментами между партитурами. Поддержать обычную вставку и вставку с половинной и двойной длительностью.
-- ✅ Добавить копирование текста песни, контекстное меню по долгому касанию или правой кнопке мыши и перетаскивание выбранных элементов и ручек.
-- ✅ Добавить историю отмены с переходом к выбранной правке, навигацию мышью и клавиатурой и переназначение сочетаний команд редактирования.
-- ❌ Проверить на физических Android-устройствах системный буфер, касания, перетаскивание, внешние клавиатуру и мышь.
+## 3. Selection, clipboard, and editing
 
-## 4. Нотный ввод, ритм и структура
+- ✅ Add measure and staff range selection in the score and Timeline, multiple selection, Select All, and Select Section.
+- ✅ Add Go to Measure and search by rehearsal mark name, select similar elements across the score or within a staff, and the selection filter.
+- ✅ Integrate the Android system clipboard for cutting, copying, and exchanging passages between scores. Support normal paste and pasting at half or double duration.
+- ✅ Add Copy Lyrics, context menus on long press or right click, and dragging selected elements and handles.
+- ✅ Add undo history with the ability to jump to a specific edit, mouse and keyboard navigation, and remappable editing shortcuts.
+- ❌ Test the system clipboard, touch, dragging, an external keyboard, and a mouse on physical Android devices.
 
-- ✅ Подключить **Repitch**, **Rhythm**, **Real-time (automatic/manual)** и **Timewise**. Автоматический ввод двигает курсор по длительности и темпу, ручной — по команде или Enter.
-- ✅ Добавить экранное фортепиано с октавами, выбор ударных и ввод нот с перкуссионных пэдов.
-- ✅ Добавить прослушивание нот и ударных через OpenAL для загруженных наборов звуков. Перенести настройку строк, столбцов и позиций пэдов в редактор ударных.
-- ✅ Подключить ввод через USB MIDI и Bluetooth LE MIDI. Добавить обучение MIDI Remote по ноте или CC для 16 команд.
-- ✅ Добавить длительности от лонги до 1/1024, до четырёх точек, группы от дуолей до нонолей и диалог произвольного соотношения.
-- ✅ Добавить форшлаги до и после ноты, обычные и частичные лиги, Laissez Vibrer, выбор группировки рёбер и работу с четырьмя голосами.
-- ✅ Добавить вставку тактов до и после выделения, добавление в конец, удаление тактов или выделенного времени, разделение в выбранной позиции и объединение диапазона.
-- ✅ Подключить свойства такта и стана, многотактовые паузы и их принудительное разбиение.
-- ✅ Добавить начало и конец повторов, число повторений, вольты, D.C./D.S., коду и репетиционные метки. Перенести редактирование текста, меток перехода и номеров вольт, сохранение развёрнутой копии MSCZ.
-- ❌ Проверить USB и Bluetooth LE MIDI, отпускание клавиш, педали, задержку прослушивания и автоматический ввод на физических Android-устройствах.
-- ❌ Довести до настольного уровня выбор порта MIDI, расширенные назначения и профили контроллеров, MMC и настройки метронома и темпа ввода в реальном времени.
+## 4. Note input, rhythm, and score structure
 
-## 5. Палитры, символы и специальная нотация
+- ✅ Add **Repitch**, **Rhythm**, **Real-time (automatic/manual)**, and **Timewise**. Automatic input advances the cursor according to duration and tempo. Manual input advances it on command or Enter.
+- ✅ Add an on-screen piano with octave switching, percussion selection, and note input from percussion pads.
+- ✅ Add OpenAL auditioning for notes and percussion with installed sound packs. Port pad row, column, and position settings to the drumset editor.
+- ✅ Add USB MIDI and Bluetooth LE MIDI input. Add MIDI Remote learning by note or CC for 16 commands.
+- ✅ Add durations from longa to 1/1024, up to four augmentation dots, tuplets from duplets to nonuplets, and a custom ratio dialog.
+- ✅ Add grace notes before and after the main note, standard and partial ties, laissez vibrer ties, beam grouping, and all four voices.
+- ✅ Insert measures before or after a selection, append measures, delete measures or selected time, split at the selected position, and join a range.
+- ✅ Add measure and staff properties, multimeasure rests, and forced breaks in multimeasure rests.
+- ✅ Add start and end repeats, repeat counts, voltas, D.C./D.S., codas, and rehearsal marks. Port editing of text, jump markers, and volta numbers, and saving an unrolled MSCZ copy.
+- ❌ Test USB and Bluetooth LE MIDI, key releases, pedals, audition latency, and automatic input on physical Android devices.
+- ❌ Match the desktop MIDI port picker, advanced assignments, controller profiles, MMC, metronome settings, and real-time input tempo settings.
 
-- ✅ Использовать настольные наборы ключей, тональностей, размеров, динамики и артикуляции в обычных и расширенных палитрах Android.
-- ✅ Добавить палитры темпа, высоты, альтерации, текста и клавишных обозначений.
-- ✅ Добавить палитры повторов, тактовых черт, вёрстки, скобок, рёбер и линий.
-- ✅ Добавить палитры орнаментов, дыхания и цезур, форшлагов, головок нот, арпеджио и тремоло.
-- ✅ Добавить палитры арфы, гитары, аппликатуры, аккордовых диаграмм, аккордеона, волынки и ручных колокольчиков.
-- ✅ Добавить Master Palette, поиск по названиям и символам SMuFL, «Ещё элементы», применение к выделению и перетаскивание на стан.
-- ✅ Хранить пользовательскую палитру с добавлением и удалением ячеек. Импортировать и экспортировать нотные элементы в формате .mpal.
-- ✅ Добавлять гитарные бенды, слайды и hammer-on/pull-off из палитры. Редактировать время бенда, вид и воспроизведение слайда, табулатурный стан, строй, каподастр, педали арфы и раскладку ударных.
-- ❌ Перенести графический редактор кривой бенда, полное управление несколькими пользовательскими палитрами и архивы .mpal со встроенными изображениями.
-- ❌ Проверить отрисовку, касания, прокрутку и перенос элементов на физическом Android-устройстве.
+## 5. Palettes, symbols, and specialized notation
 
-## 6. Текст, гармония и обработка нот
+- ✅ Use the desktop clef, key signature, time signature, dynamics, and articulation sets in the basic and advanced Android palettes.
+- ✅ Add palettes for tempo, pitch, accidentals, text, and keyboard notation.
+- ✅ Add palettes for repeats, barlines, layout, brackets, beams, and lines.
+- ✅ Add palettes for ornaments, breaths and caesuras, grace notes, noteheads, arpeggios, and tremolos.
+- ✅ Add palettes for harp, guitar, fingering, fretboard diagrams, accordion, bagpipes, and handbells.
+- ✅ Add the Master Palette, name and SMuFL symbol search, More elements, applying a palette item to a selection, and dragging onto a staff.
+- ✅ Store a custom palette and allow adding and removing cells. Import and export notation elements in .mpal format.
+- ✅ Add guitar bends, slides, and hammer-ons and pull-offs from palettes. Edit bend timing, slide appearance and playback, tablature staves, tuning, capo settings, harp pedals, and drumset layouts.
+- ❌ Port the graphical bend curve editor, full management of multiple custom palettes, and .mpal archives with embedded images.
+- ❌ Test rendering, touch, scrolling, and dragging palette items on a physical Android device.
 
-- ✅ Подключить экранную клавиатуру Android для полей метаданных, поиска в библиотеке и названий рабочих пространств. Оставить доступ к встроенной клавиатуре.
-- ❌ Проверить системную клавиатуру на физических Android-устройствах. Пройти автозамену, смену языка, экранную и аппаратную клавиатуры, выделение и закрытие клавиатуры при редактировании партитуры.
-- ✅ Редактировать текст непосредственно на партитуре. Добавить выделение, отмену изменений, полужирный, курсив, подчёркивание, зачёркивание, верхний и нижний индексы.
-- ✅ Добавлять заголовок, подзаголовок, имена композитора и автора слов, системный и становый текст, выражения, темп, репетиционные метки, аппликатуру, номера струн и указания ударных.
-- ✅ Вводить и править слова песни. Переключать куплеты и переходить между нотами, соединять слоги дефисами и продлевать их мелизмами.
-- ✅ Вводить обычные аккордовые символы, римские цифры, Nashville Numbers и цифрованный бас.
-- ✅ Добавлять и редактировать гитарные диаграммы, включая точки, открытые и приглушённые струны, баррэ и начальный лад. Вставлять легенду диаграмм из партитуры.
-- ✅ Транспонировать выделение или всю партитуру по интервалу или тональности. Переключать концертную и письменную высоту, менять энгармоническое написание.
-- ✅ Обменивать голоса, использовать Explode и Implode, реализовывать аккордовые символы в ноты, заполнять такты слэшами и включать слэш-ритм.
-- ✅ Сбрасывать группировку нот и пауз, перенумеровывать репетиционные метки и удалять пустые такты в конце.
-- ✅ При реализации аккордов выбирать интерпретацию, раскладку голосов и длительность или использовать параметры самих символов.
-- ✅ Выбирать варианты аппликатуры из встроенного справочника, менять типы маркеров на ладах и порядок диаграмм в легенде.
+## 6. Text, harmony, and note tools
 
-## 7. Свойства, стиль и вёрстка
+- ✅ Use the Android on-screen keyboard for metadata fields, library search, and workspace names. Keep the in-app keyboard available.
+- ❌ Test the system keyboard on physical Android devices. Check autocorrect, language switching, on-screen and hardware keyboards, selection, and dismissing the keyboard while editing a score.
+- ✅ Edit text directly on the score. Add text selection, canceling changes, bold, italic, underline, strikethrough, superscript, and subscript.
+- ✅ Add the title, subtitle, composer and lyricist names, system and staff text, expressions, tempo, rehearsal marks, fingering, string numbers, and percussion indications.
+- ✅ Enter and edit lyrics. Switch verses, navigate between notes, connect syllables with hyphens, and extend them with melismas.
+- ✅ Enter standard chord symbols, Roman numerals, Nashville numbers, and figured bass.
+- ✅ Add and edit fretboard diagrams, including dots, open and muted strings, barrés, and starting fret. Insert a legend from the score's diagrams.
+- ✅ Transpose a selection or the whole score by interval or key. Toggle concert and written pitch and change enharmonic spelling.
+- ✅ Exchange voices, use Explode and Implode, realize chord symbols as notes, fill measures with slashes, and toggle rhythmic slash notation.
+- ✅ Reset note and rest grouping, renumber rehearsal marks, and remove empty trailing measures.
+- ✅ Choose chord interpretation, voicing, and duration when realizing chords, or use the chord symbols' own options.
+- ✅ Choose fingering variants from the built-in catalog and change fret marker types and diagram order in the legend.
 
-- ✅ Добавить массовое редактирование общих свойств выделенных элементов в **Element Properties**. Доступны смещения, отступы, цвет, видимость, автопозиционирование, включение воспроизведения и сброс поддерживаемых свойств.
-- ✅ Добавить основные свойства такта и стана, размер шрифта текста, отображение номера и скобки триоли и транспонирование по интервалу или тональности.
-- ✅ Добавить правку громкости динамики, позиции каподастра, семи педалей арфы и высоты струн выбранного обозначения строя. В **Staff Properties** доступны масштаб, дополнительный отступ, скрытие линий и объединение тактовых черт.
-- ✅ Добавить **Format → Page Settings** с форматами бумаги, ориентацией, полями чётных и нечётных страниц, размером нотного стана и начальным номером страницы.
-- ✅ Добавить **Format → Style** с настройками расстояний между станами и системами, колонтитулов, нумерации, нотного шрифта, размеров текста, скрытия пустых станов и многотактовых пауз.
-- ✅ Добавить импорт и экспорт **.mss** через проводник Android. Доступны сброс параметров в окне **Style**, сброс позиций партитуры, переопределений текста и рёбер.
-- ✅ Добавить разрывы системы, страницы и секции, горизонтальные, вертикальные, текстовые и гитарные рамки.
-- ✅ Перенести растяжение тактов, число тактов в системе, закрепление систем и перенос между ними.
-- ✅ Добавить **Format → Drumset** для настройки звуков по MIDI-номерам, названий, позиций на стане, голосов, направлений штилей, головок нот и клавиш. Импорт и экспорт **.drm** сохраняют пользовательские головки и варианты, записанные в исходной карте. Одиночные буквенные клавиши доступны в режиме нотного ввода.
-- ✅ Добавить **Format → Text Styles** со штатным списком текстовых стилей MuseScore. Доступны семейство и размер шрифта, межстрочный интервал, начертание, цвет, выравнивание, смещение и оформление рамок.
-- ✅ Добавить в **Format → Style → Engraving** толщину линий и рёбер, расстояние между нотами, минимальную ширину такта и предупреждающие ключи, тональности и размеры. Расширить выбор нотных шрифтов.
-- ✅ Расширить **Staff Properties** настройками количества линий и расстояния между ними. Добавить **Capo Settings** с выбором струн, режимом транспонирования, размещением и подписью.
-- ✅ Разделить **Element Properties** на **General**, **Notation**, **Text** и **Playback**. Добавить списки вариантов и редактирование смешанного выделения с отменой.
-- ✅ Добавить свойства головки ноты, штиля, знаков альтерации, лиг, вилок, тактовых черт, ключей и направления и толщины скобки триоли. Свойства триоли доступны при выборе входящей в неё ноты.
-- ✅ Добавить свойства выделенного текста, включая семейство, размер и начертание шрифта, выравнивание, масштабирование со станом, рамку и её цвета. Добавить параметры размещения динамики и изменения громкости.
-- ✅ Добавить переопределение темпа и силы нажатия, индивидуальную подстройку высоты нот, длительность ферматы и паузу дыхания. Сохранять подстройку звучащей ноты при перемотке.
-- ✅ Добавить в **Drumset** визуальный выбор пользовательских головок для целой, половинной, четвертной и двойной целой нот. Использовать группы SMuFL с поиском по названию и предпросмотром в нотном шрифте партитуры.
-- ✅ Добавить создание, редактирование и удаление вариантов ударных по артикуляции, тремоло и их сочетанию. Сохранять варианты и головки в **.drm** и **MSCZ**. Добавить однонотное тремоло и дробь в **Palettes → Tremolos**.
-- ✅ Расширить **Measure Properties** фактической длительностью, поправкой номера и переходом между тактами. Добавить локальную видимость, режим без штилей и скрытие пустого стана отдельно для каждого стана в такте.
-- ✅ Расширить **Staff Properties** именем и цветом типа стана, показом ключа, размеров, тональности, линеек и тактовых черт, системой головок и объединением пауз. Добавить оформление табулатуры и отдельные шрифты для ладов и символов длительности.
-- ✅ Выбирать стиль выделенного обычного, станового и системного текста в **Properties → Text**. Восстанавливать исходное форматирование при отмене.
-- ✅ Добавить выбор совместимых пресетов и сброс оформления в **Staff Properties → Presets**. Сохранять настройки размещения стана при смене пресета. Для табулатуры учитывать число струн.
-- ❌ Довести **Properties** до набора всех настольных типов. Добавить редактирование параметров инструмента из окна свойств стана, оставшиеся свойства обозначений и расширенные параметры строя.
-- ❌ Довести **Style** до настольного набора дополнительных параметров гравировки и обозначений.
-- ❌ Проверить на физических устройствах настройки бумаги, системный выбор **.mss** и **.drm**, контекстные свойства и аппаратные клавиши ударных. Сравнить вёрстку и пользовательские стили с MuseScore Studio на ПК.
+## 7. Properties, style, and layout
 
-## 8. Интерфейс и навигация
+- ✅ Bulk-edit shared properties of selected elements in **Element Properties**. The dialog supports offsets, padding, color, visibility, autoplace, playback, and resetting supported properties.
+- ✅ Add basic measure and staff properties, text font size, tuplet number and bracket display, and transposition by interval or key.
+- ✅ Edit dynamics velocity, capo position, the seven harp pedals, and string pitches in a selected tuning indication. **Staff Properties** supports scale, extra distance, hiding staff lines, and joined barlines.
+- ✅ Add **Format → Page Settings** for paper size, orientation, odd and even page margins, staff size, and the first page number.
+- ✅ Add **Format → Style** for staff and system spacing, headers and footers, numbering, music font, text sizes, hiding empty staves, and multimeasure rests.
+- ✅ Import and export **.mss** through the Android system file picker. Support resetting **Style** values, score positions, text overrides, and beams.
+- ✅ Add system, page, and section breaks and horizontal, vertical, text, and fretboard diagram frames.
+- ✅ Port measure stretch, measures per system, system locks, and moving measures between systems.
+- ✅ Add **Format → Drumset** for sound MIDI numbers, names, staff positions, voices, stem directions, noteheads, and shortcuts. **.drm** import and export preserve custom noteheads and variants from the original drumset. Single-letter keys work in note input mode.
+- ✅ Add **Format → Text Styles** with MuseScore's built-in text styles. Support font family and size, line spacing, font style, color, alignment, offset, and frame formatting.
+- ✅ Add line and beam thickness, note spacing, minimum measure width, and courtesy clefs, key signatures, and time signatures to **Format → Style → Engraving**. Expand the choice of music fonts.
+- ✅ Add staff line count and spacing to **Staff Properties**. Add **Capo Settings** with string selection, transposition mode, placement, and label.
+- ✅ Divide **Element Properties** into **General**, **Notation**, **Text**, and **Playback**. Add option lists and support editing mixed selections with undo.
+- ✅ Add properties for noteheads, stems, accidentals, slurs and ties, hairpins, barlines, clefs, and tuplet bracket direction and thickness. Show tuplet properties when a note in the tuplet is selected.
+- ✅ Add selected text properties for font family, size, and style, alignment, scaling with the staff, frame, and frame colors. Add dynamics placement and volume settings.
+- ✅ Add tempo and velocity overrides, individual note tuning, fermata duration, and breath pause duration. Preserve the tuning of a sounding note when seeking.
+- ✅ Add a visual custom notehead picker in **Drumset** for whole, half, quarter, and double whole notes. Group glyphs by SMuFL category and support name search and previews in the score's music font.
+- ✅ Create, edit, and remove drumset variants based on articulation, tremolo, or both. Save variants and noteheads in **.drm** and **MSCZ**. Add single-note tremolo and rolls to **Palettes → Tremolos**.
+- ✅ Add actual duration, measure numbering offset, and navigation between measures to **Measure Properties**. Set local visibility, stemless notation, and hiding empty staves separately for each staff in the measure.
+- ✅ Add staff type name and color, clef, time signature, key signature, staff line and barline display, notehead scheme, and rest merging to **Staff Properties**. Add tablature formatting and separate fonts for fret numbers and duration symbols.
+- ✅ Select the style of regular, staff, and system text in **Properties → Text**. Restore its original formatting on undo.
+- ✅ Add compatible presets and a reset option in **Staff Properties → Presets**. Preserve staff placement when switching presets. Match tablature presets to string count.
+- ❌ Cover every desktop element type in **Properties**. Add instrument editing from the staff properties dialog, the remaining notation properties, and advanced tuning options.
+- ❌ Match the desktop **Style** dialog's additional engraving and notation options.
+- ❌ On physical devices, test paper settings, system picking of **.mss** and **.drm** files, context properties, and hardware percussion shortcuts. Compare engraving and custom styles with desktop MuseScore Studio.
 
-Ниже отмечены доступные функции и проверки, которые ещё предстоит выполнить на Android.
+## 8. Interface and navigation
 
-### Меню, панели инструментов и строка состояния
+This section lists implemented features and remaining Android tests.
 
-- ✅ Расширить File, Edit, View и Add, добавить рабочие команды в Format, Tools и Help.
-- ✅ Добавить прокрутку меню, навигацию с клавиатуры и переключатели режима просмотра и масштаба в строке состояния.
-- ✅ Перенести подменю **View → Toolbars**, **Workspaces** и **Show** с открытием мышью, касанием и клавиатурой. Проверить мышь и клавиатуру на Linux.
-- ✅ Переключать отображение полей страниц, рамок, пометок неполных тактов и звуковых меток. Сохранять видимость строки состояния для каждого рабочего пространства.
-- ✅ Реализовать в коде закрытие партитуры, выделение всего и секции, вырезание, копирование, вставку и вставку с половинной или двойной длительностью через буфер приложения.
-- ✅ Подключить команды смены голосов, ритмических слэшей, группировки, энгармонического написания, перенумерации меток, удаления пустых тактов в конце, сброса рёбер и стилей текста.
-- ❌ Перенести оставшиеся команды и подменю настольного MuseScore, настройки остальных панелей и быстрых команд. Проверить межпрограммное копирование нот на Android и системный буфер Linux.
-- ✅ Добавить меню Plugins, настройки включения встроенных расширений и нативный порт Color Notes с отменой.
-- ❌ Перенести установку сторонних расширений и совместимый API исполнения расширений JavaScript и форм QML без Qt.
+### Menus, toolbars, and status bar
 
-### Режимы просмотра
+- ✅ Expand File, Edit, View, and Add and add working commands to Format, Tools, and Help.
+- ✅ Add menu scrolling, keyboard navigation, and view mode and zoom controls in the status bar.
+- ✅ Port the **View → Toolbars**, **Workspaces**, and **Show** submenus for mouse, touch, and keyboard use. Verify mouse and keyboard operation on Linux.
+- ✅ Toggle page margins, frames, irregular measure markers, and sound flags. Save status bar visibility for each workspace.
+- ✅ Implement closing a score, selecting all or a section, cutting, copying, pasting, and pasting at half or double duration through the app clipboard.
+- ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.
+- ❌ Port the remaining desktop commands and submenus, panel settings, and shortcuts. Verify copying notation between apps on Android and the Linux system clipboard.
+- ✅ Add the Plugins menu, controls for enabling built-in extensions, and a native Color Notes port with undo.
+- ❌ Port third-party extension installation and a compatible JavaScript extension and QML form runtime without Qt.
 
-- ✅ Перенести страничный, непрерывный горизонтальный, непрерывный вертикальный, односистемный и плавающий режимы на ядре MuseScore. На Linux проверены отрисовка, положение линейки и экспорт при смене режима.
-- ✅ Показывать соседние листы и выбирать ноты на любом видимом листе. Перенести масштаб у курсора, горизонтальную прокрутку с Shift, переходы на экран и на страницу, а также предустановку **Two pages**. Повторить сценарии на Linux.
+### View modes
 
-### Навигатор и Timeline
+- ✅ Port page, continuous horizontal, continuous vertical, single-system, and floating layouts through the MuseScore engine. Verify rendering, playback cursor placement, and export after switching views on Linux.
+- ✅ Display adjacent pages and select notes on any visible page. Port zoom around the pointer, horizontal scrolling with Shift, screen and page navigation, and the **Two pages** preset. Repeat the workflows on Linux.
 
-- ✅ Добавить миниатюры страниц, переход к такту по номеру, выбор масштаба и переключатели скрытых и непечатаемых элементов.
-- ✅ Добавить в Timeline номера тактов, активность инструментов, прокрутку и переход к такту по нажатию.
-- ✅ Добавить в Timeline строки темпа, ключевых знаков, размера, репетиционных меток и повторов. Переключатель Marks и Parts меняет набор строк.
-- ✅ Подсвечивать такт выделения и такт воспроизведения в Timeline. Проверить переход через повтор и прокрутку к текущему такту.
-- ✅ Реализовать в коде двустороннее выделение через Timeline. Касание ячейки выделяет такт партии, а режим **Range** позволяет выбрать диапазон двумя касаниями. Выделение партитуры подсвечивается в ленте.
-- ❌ Проверить выделение на Android, включая несколько партий, обратный порядок выбора, многотактовые паузы и Shift+щелчок.
+### Navigator and Timeline
 
-### Док-панели и рабочие пространства
+- ✅ Add page thumbnails, Go to Measure by number, zoom selection, and toggles for invisible and non-printing elements.
+- ✅ Show measure numbers and instrument activity in the Timeline and add scrolling and click-to-jump navigation.
+- ✅ Add Timeline rows for tempo, key signatures, time signatures, rehearsal marks, and repeats. Switch between them with Marks and Parts.
+- ✅ Highlight selected and currently playing measures in the Timeline. Verify repeat jumps and scrolling to the current measure.
+- ✅ Implement two-way selection through the Timeline. Tapping a cell selects the part's measure. **Range** mode selects a range with two taps. Selections in the score are highlighted in the Timeline.
+- ❌ Test selection on Android across multiple parts, in reverse order, across multimeasure rests, and with Shift+click.
 
-- ✅ Добавить смену сторон прикреплённых панелей, показ и скрытие панели нотного ввода и сброс раскладки.
-- ✅ Добавить рабочие пространства Editing и Review с раздельным сохранением раскладки и выбором при следующем запуске.
-- ✅ Реализовать создание и переименование рабочих пространств. Сохранять положение, размеры, порядок перекрытия, видимость и крепление каждой панели.
-- ✅ Добавить изменение размеров панелей двумя пальцами или мышью за любую кромку. Углы меняют обе стороны.
-- ✅ Добавить изменение размера окон Windows & Tabs, Display Mode, Zoom, Workspaces и Customize Note Input Toolbar мышью за любую кромку.
-- ✅ Перенести 15 панелей редактора на общий оконный движок по HTML-прототипу. Панели открываются независимо, меняют размер, перекрывают друг друга и прикрепляются к любому краю.
-- ✅ Сгруппировать палитры, макет и свойства в боковой панели с вкладками и регулируемой шириной. Закрепить панель нотного ввода сверху.
-- ❌ Перенести остальные настольные группы панелей и импорт раскладок.
-- ❌ Проверить на устройствах миграцию сохранённых раскладок, поворот и перекрывающиеся плавающие панели.
-- ✅ Реализовать в коде выбор отдельных кнопок панели нотного ввода, сброс набора и сохранение в каждом рабочем пространстве.
-- ❌ Проверить настройку панели нотного ввода на Android, включая навигацию клавишами, сохранение после перезапуска и обновление с v2026.12.07.
+### Dock panels and workspaces
 
-### Управление окнами и вкладками
+- ✅ Add swapping dock sides, showing and hiding the note input toolbar, and resetting the layout.
+- ✅ Add Editing and Review workspaces with independent saved layouts and restore the selected workspace on restart.
+- ✅ Create and rename workspaces. Save the position, size, stacking order, visibility, and docking of each panel.
+- ✅ Resize panels with two fingers or by dragging any edge with a mouse. Corners resize both dimensions.
+- ✅ Allow mouse resizing from any edge for Windows & Tabs, Display Mode, Zoom, Workspaces, and Customize Note Input Toolbar.
+- ✅ Move 15 editor panels to the shared window system based on the HTML prototype. Panels open independently and support resizing, overlapping, and docking to any edge.
+- ✅ Group Palettes, Layout, and Properties in a tabbed sidebar with adjustable width. Dock the note input toolbar at the top.
+- ❌ Port the remaining desktop panel groups and layout import.
+- ❌ On devices, test saved layout migration, rotation, and overlapping floating panels.
+- ✅ Implement choosing individual note input toolbar buttons, resetting the selection, and saving it per workspace.
+- ❌ Test note input toolbar customization on Android, including keyboard navigation, persistence across restart, and upgrading from v2026.12.07.
 
-- ✅ Добавить переключатели видимости всех панелей редактора в меню **View** и обзоре **Windows & Tabs**.
-- ✅ Закрывать верхний диалог системной кнопкой «Назад» и вкладки свайпом вверх. Горизонтальные свайпы прокручивают вкладки. Закрытая партия остаётся в документе и доступна из обзора окон. Закрытие изменённой партитуры запрашивает сохранение.
-- ✅ Перенести жесты и анимации из HTML-прототипа на OpenGL ES. Заголовок перемещает окно и закрывает его двойным касанием. Два пальца меняют размер и положение. При прикреплении показывается подсказка края. Закрытие панели стягивает её к заголовку с затуханием и размытием содержимого.
-- ✅ Использовать цвета рамок и заголовков светлой темы MuseScore Studio. Сделать прямые углы и убрать индикатор изменения размера из угла окна.
-- ✅ Рисовать оригинальную настольную заставку с адресом сайта и номером версии в OpenGL ES. По умолчанию показывать её 5 секунд после системной заставки Android. В **Preferences → Startup** сохранять длительность от 1 до 15 секунд или отключение.
-- ✅ Добавить крепление окна одновременно к двум кромкам любого угла. Сохранять крепление панелей в рабочем пространстве и освобождать каждую ось отдельно.
-- ✅ Перевести внутренние диалоги, включая настройки, на общий оконный движок с перемещением, изменением размера, креплением и закрытием по двойному касанию заголовка.
-- ❌ Проверить появление заставки при холодном запуске на физическом Android с API 30 и 31+.
-- ✅ Добавить увеличенный адаптивный значок MuseScore на сплошном синем фоне для масок Android.
-- ✅ Подключить запасные шрифты для текста интерфейса. Проверить галочку, Shift и удаление в OpenGL ES.
-- ❌ Проверить угловое крепление, жесты заголовка, изменение размера, системную кнопку «Назад» и работу мыши на физических Android-устройствах.
+### Windows and tabs
 
-### Home и справка
+- ✅ Add visibility controls for every editor panel in the **View** menu and **Windows & Tabs** overview.
+- ✅ Close the top dialog with the system Back button and close tabs with an upward swipe. Horizontal swipes scroll the tab strip. Closing a part tab keeps the part in the document and available from the window overview. Closing a changed score prompts to save.
+- ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs.
+- ✅ Use the MuseScore Studio light theme's border and title bar colors. Use square corners and remove the corner resize indicator.
+- ✅ Render the original desktop splash screen, site address, and version in OpenGL ES. Show it for five seconds by default after the Android system splash. Store a duration of 1 to 15 seconds or disable it in **Preferences → Startup**.
+- ✅ Dock windows to both edges at any corner. Save docking per workspace and allow each axis to be undocked independently.
+- ✅ Move in-app dialogs, including Preferences, to the shared window system with moving, resizing, docking, and double-tap-to-close on the title bar.
+- ❌ Verify the splash screen on cold start on physical Android devices with API 30 and API 31 or later.
+- ✅ Add a larger adaptive MuseScore icon with a solid blue background for Android icon masks.
+- ✅ Add fallback fonts for UI text. Verify the checkmark, Shift, and Delete indicators in OpenGL ES.
+- ❌ Test corner docking, title bar gestures, resizing, the system Back button, and mouse operation on physical Android devices.
 
-- ✅ Добавить стартовый экран Home, недавние партитуры с локальными копиями и вводную справку Getting started.
-- ✅ Реализовать локальную библиотеку Home с сохранением независимых копий, поиском по названию, сортировкой, повторным открытием и удалением копии с подтверждением.
-- ✅ Реализовать **File → Open from Downloads** для партитур из `Download/MuseScore`, доступных приложению через MediaStore.
-- ✅ Добавить **Home → Open…** и **File → Open…** для системного выбора партитур из локального хранилища и доступных поставщиков документов Android.
-- ❌ Проверить библиотеку и открытие из Downloads на Android, включая перезапуск, кириллицу, квоту, отсутствие файла и подтверждение при несохранённых изменениях.
-- ✅ Добавить в Getting started инструкции для диапазонов Timeline и настройки панели нотного ввода.
-- ✅ Добавить ссылку на полный официальный справочник MuseScore Studio в меню Help и урок по сохранению партитур в Library.
-- ❌ Перенести полные учебные материалы в приложение и добавить справку по конкретному инструменту.
+### Home and help
 
-### Проверка интерфейса
+- ✅ Add the Home screen, recent scores with local copies, and Getting started help.
+- ✅ Add a local Home library with independent copies, title search, sorting, reopening, and confirmation before deleting a copy.
+- ✅ Add **File → Open from Downloads** for scores in `Download/MuseScore` that the app can access through MediaStore.
+- ✅ Add **Home → Open…** and **File → Open…** to pick scores from local storage and available Android document providers.
+- ❌ On Android, test the library and opening from Downloads across restarts, Cyrillic file names, storage quotas, missing files, and the prompt for unsaved changes.
+- ✅ Add Getting started instructions for Timeline range selection and note input toolbar customization.
+- ✅ Link to the full MuseScore Studio handbook in Help and add a tutorial on saving scores to the library.
+- ❌ Move the complete tutorials into the app and add context-sensitive help for individual tools.
 
-- ✅ Проверить синтаксис изменённых исходников Android C++ без сборки APK.
-- ✅ Собрать рабочие изменения раздела 8 и прогнать на Linux проверки редактирования, буфера, Color Notes и навигации.
-- ✅ На Linux проверить зоны нажатия Home, меню и диалогов навигации при нескольких размерах окна.
-- ✅ Собрать запускаемый на Linux интерфейс порта и проверить восемь верхних меню, диалоги, вкладки и прокрутку палитр на открытой партитуре.
-- ❌ Довести визуальное и функциональное совпадение с настольной версией. Сверить остальные контекстные меню, компоновку панели воспроизведения, содержимое инспектора и мастер первого запуска.
+### Interface testing
 
-На Linux проверены контекстные меню нот и тактов, свойства элемента, такта и нотоносца, перетаскивание и изменение размеров окон мышью. Через системный диалог открыли MSCZ и сохранили двухстраничный PDF. Эти проверки относятся к Linux-сборке порта.
-- ❌ На физических Android-телефонах и планшетах проверить размещение элементов, зоны нажатия и жесты в альбомной ориентации.
-- ❌ На физических Android-устройствах проверить мышь, стилус и внешнюю клавиатуру.
+- ✅ Check the syntax of changed Android C++ sources without building an APK.
+- ✅ Build the implemented changes in section 8 and run editing, clipboard, Color Notes, and navigation tests on Linux.
+- ✅ On Linux, verify hit targets on Home, menus, and navigation dialogs at several window sizes.
+- ✅ Build and run the port's interface on Linux and test all eight top-level menus, dialogs, tabs, and palette scrolling with an open score.
+- ❌ Match the desktop interface and behavior. Compare the remaining context menus, playback panel layout, inspector contents, and first-run wizard.
 
-## 9. Воспроизведение, звук и микшер
+On Linux, testing covered note and measure context menus, element, measure, and staff properties, and moving and resizing windows with a mouse. The system picker opened an MSCZ and saved a two-page PDF. These results apply to the Linux build.
 
-- ✅ Добавить паузу, продолжение, остановку, ползунок, запуск с позиции и от выделения, время и номер такта/доли. На Linux проверены часы OpenAL при паузе и перемотке, повторно взятые удерживаемые ноты и длительность конечных пауз.
-- ✅ Добавить переключатель автопрокрутки **Follow Playback**.
-- ❌ Проверить управление воспроизведением на Android при переключении задач, паузе, перемотке и смене звукового выхода.
-- ✅ Добавить переключатель **Play Repeats**. Перестраивать длительность прослушивания и положение линейки при отключении и включении повторов.
-- ✅ Настраивать темп прослушивания от 25% до 200% с сохранением высоты звука и синхронизацией линейки, выделения и перемотки.
-- ✅ Добавить **View → Play Chord Symbols** для прослушивания партитуры с озвучиванием аккордовых символов или без него.
-- ✅ Добавить цикл A–B по выделенному диапазону с отметками в панели воспроизведения, паузой и перемоткой внутри цикла.
-- ❌ Добавить метроном и отсчёт перед стартом.
-- ❌ Перенести выбор тембра, панораму, индикаторы уровня, мастер-канал, эффекты и посылы.
-- ❌ Сохранять и восстанавливать настройки микшера вместе с проектом.
-- ❌ Перенести установку и выбор SoundFont, звуковые профили, выразительное воспроизведение, звуковые флаги и онлайн-звуки.
-- ❌ Перенести Muse Sounds при наличии совместимой библиотеки MuseSampler для Android и условий её распространения.
-- ❌ Перенести настройки аудио и MIDI, переключение устройств и обработку отключения наушников и Bluetooth, системного звукового фокуса и прерываний.
+- ❌ Test control placement, hit targets, and landscape gestures on physical Android phones and tablets.
+- ❌ Test mouse, stylus, and external keyboard inputs on physical Android devices.
 
-### Размер APK и загрузка звуков по запросу
+## 9. Playback, sound, and mixer
 
-- ✅ Измерить вклад MS Basic и остальных крупных файлов. В APK v2026.12.04 банк занимал 48,9 МиБ из 70,3 МиБ. Нативная библиотека занимала 12,9 МиБ, крупнейший шрифт — 1,7 МиБ.
-- ✅ Разместить 17 пакетов MS Basic по группам тембров на GitHub вместе с лицензией и каталогом. Сохранены все 309 тембров и наборов ударных. [Пакеты и лицензия](https://github.com/Econty/MuseScore-Studio-for-Android/tree/ms-basic-1)
-- ✅ При нажатии Play показать кнопку **Download missing sounds**, список затронутых инструментов и размер загрузки. Добавлены фоновая загрузка, прогресс, отмена, обработка ошибок и повтор.
-- ✅ Хранить скачанные пакеты внутри приложения для повторного офлайн-воспроизведения.
-- ✅ Добавить **Preferences → Sounds** для загрузки всех 17 пакетов или пакетов выбранных инструментов. Общие и уже установленные пакеты повторно не скачиваются.
-- ✅ Сохранять частичные файлы между запусками, автоматически переподключаться и продолжать по HTTP Range. Загружать до четырёх пакетов параллельно и проверять SHA-256 до установки. Проверены искусственный обрыв, пауза и возобновление с сохранённого байта.
-- ✅ На Linux сравнить звук всех 309 тембров с полным банком и проверить ход линейки с несколькими пакетами. OpenAL выдал позицию воспроизведения без опустошения очереди. Готовый APK уменьшился с 70,3 до 21,4 МиБ.
-- ❌ На физическом Android-устройстве проверить чистую установку, диалог загрузки, потерю сети, повторное проигрывание в авиарежиме и плавность линейки.
+- ✅ Add pause, resume, stop, seeking, playback from the current position or selection, elapsed time, and measure and beat indicators. On Linux, test the OpenAL playback clock during pause and seek, restarting sustained notes that span a seek, and trailing rest duration.
+- ✅ Add **Follow Playback** to toggle automatic scrolling.
+- ❌ Test playback controls on Android while switching apps, pausing, seeking, and changing audio output.
+- ✅ Add **Play Repeats**. Recalculate playback duration and cursor position when repeats are toggled.
+- ✅ Adjust listening tempo from 25% to 200% with pitch preserved, and keep the cursor, selection, and seeking synchronized.
+- ✅ Add **View → Play Chord Symbols** to play the score with or without sound for chord symbols.
+- ✅ Add A–B looping over the selected range with playback panel markers, pause, and seeking within the loop.
+- ❌ Add a metronome and count-in.
+- ❌ Port sound selection, panning, level meters, master channel, effects, and sends.
+- ❌ Save and restore mixer settings in the project.
+- ❌ Port SoundFont installation and selection, sound profiles, expressive playback, sound flags, and online sounds.
+- ❌ Port Muse Sounds once an Android-compatible MuseSampler library and distribution terms are available.
+- ❌ Port audio and MIDI settings, device switching, and handling of headphone and Bluetooth disconnects, Android audio focus, and interruptions.
 
-## 10. Форматы, экспорт и печать
+### APK size and on-demand sounds
 
-- ✅ Экспорт MIDI (`.mid`) из открытой партитуры или партии. Доступен переключатель разворачивания повторов.
-- ✅ Перенести настройку RPN при экспорте MIDI.
-- ❌ Добавить импорт MIDI (`.midi`, `.mid`) и KAR, включая выбор дорожек, квантование и параметры импорта.
-- ❌ Перенести экспериментальный MNX. Довести параметры MusicXML и MEI, предупреждения импорта и пакетную работу.
-- ✅ Подключить импорт Guitar Pro (`gtp`, `gp3`, `gp4`, `gp5`, `gpx`, `gp`) и Power Tab (`ptb`) через настольные импортёры.
-- ✅ Подключить импорт незашифрованных файлов TablEdit (`tef`, версия формата 10).
-- ❌ Проверить точность Guitar Pro, Power Tab и TablEdit на сложных партитурах и открытие файлов через системный диалог Android.
-- ❌ Перенести импорт Capella (`cap`, `capx`), Band-in-a-Box (`mgu`, `sgu`), Bagpipe Music Writer (`bmw`, `bww`), MuseData (`md`) и Overture (`ove`, `scw`).
-- ✅ Экспортировать текущую страницу или все страницы в PDF с физическим размером бумаги и векторными контурами нот и текста. Страницы с растровыми иллюстрациями выводятся растром.
-- ✅ Экспортировать текущую или все страницы в отдельные PNG и SVG. Доступны белый или прозрачный фон и 150 или 300 dpi для PNG.
-- ❌ Добавить системную печать Android с диапазоном страниц и параметрами обрезки полей. Проверить сложную графику и сохранение файлов на физическом устройстве.
-- ✅ Добавить экспорт WAV и FLAC из открытой партитуры или партии со звуками MS Basic, настройками микшера, прогрессом и отменой.
-- ✅ Добавить MP3 (192 кбит/с) и OGG Opus (128 кбит/с) в фоновый экспорт звука.
-- ❌ Добавить AAC и настройки частоты дискретизации, разрядности и битрейта. Перенести MP4 при наличии видеомодуля.
-- ❌ Проверить на Android сохранение WAV и FLAC в загрузки, отмену, нехватку места и работу после загрузки звукового пакета.
-- ✅ Добавить обычный LRC с метками времени, повторами и поддержкой Unicode из открытой партитуры или партии.
-- ✅ Добавить расширенный LRC с метками времени у слов и слогов.
-- ❌ Добавить экспорт BRF.
-- ✅ Подключить системный выбор имени и места для экспорта, включая отдельную партию MSCZ. Для нескольких PNG или SVG доступен выбор папки.
-- ✅ Добавить выбор отдельных страниц и диапазонов для PDF, PNG и SVG. Записывать выбранные страницы PDF в один документ, а несколько изображений в выбранную папку.
-- ❌ Добавить выбор нескольких партий и варианты их экспорта в отдельные и объединённые файлы.
+- ✅ Measure the contribution of MS Basic and other large files. In the v2026.12.04 APK, the bank used 48.9 MiB of 70.3 MiB. The native library used 12.9 MiB and the largest font used 1.7 MiB.
+- ✅ Publish 17 MS Basic packs grouped by sound family on GitHub with a license and catalog. Preserve all 309 sounds and drumsets. [Packs and license](https://github.com/Econty/MuseScore-Studio-for-Android/tree/ms-basic-1)
+- ✅ When Play is pressed, show **Download missing sounds**, the instruments affected, and the download size. Support background downloading, progress, cancellation, error handling, and retrying.
+- ✅ Store downloaded packs inside the app for offline playback.
+- ✅ Add **Preferences → Sounds** to download all 17 packs or those for selected instruments. Shared and previously installed packs download once.
+- ✅ Keep partial files between launches, reconnect automatically, and resume with HTTP Range. Download up to four packs in parallel and check SHA-256 before installation. Test interrupted connections, pausing, and resuming from the saved byte.
+- ✅ On Linux, compare all 309 sounds with the full bank and verify cursor movement with multiple packs. OpenAL reported the playback position without draining its queue. The APK dropped from 70.3 to 21.4 MiB.
+- ❌ On a physical Android device, test clean installation, the download dialog, connection loss, replay in airplane mode, and smooth cursor movement.
 
-## 11. Настройки, доступность, плагины и сервисы
+## 10. Formats, export, and printing
 
-- ✅ Добавить окно **Preferences** с категориями **Appearance** и **Windows & tabs**. Масштаб 80–120%, по умолчанию 90%, меняется сразу. Добавить настройку жестов, сохранение, отмену и сброс этих параметров.
-- ✅ Добавить светлую и тёмную темы, высокий контраст и тёплый фон нотной страницы. Сохранять настройки озвучивания нот и слежения за воспроизведением. Открывать настройки MIDI из **Editing**.
-- ❌ Перенести остальные настройки цветов, холста, ввода, ударных, звука, MIDI, путей, импорта, сохранения и публикации.
-- ✅ Добавить переключение между языком Android, английским и русским. Перевести главные меню, настройки и основные элементы управления.
-- ❌ Перевести оставшиеся составные подписи, сообщения, справочное содержимое и каталоги. Проверить размещение длинных переводов.
-- ✅ Добавить Android-дерево доступности для именованных элементов OpenGL, активацию кнопок, клавиатурный фокус и переключение высокого контраста.
-- ❌ Проверить TalkBack на устройстве. Добавить семантику нотной области, полей ввода и прокрутки списков.
-- ✅ Добавить панель Брайля с чтением выделенных нот и пауз, переходом между нотами и вводом через экранные точки или шестиклавишные аккорды.
-- ❌ Перенести полный набор музыкальных знаков, навигацию по брайлевскому представлению всей партитуры и проверить внешний брайлевский дисплей.
-- ✅ Добавить импорт, замену, запуск и удаление одного локального расширения с разрешённой командой партитуры. Сохранить переключатель встроенного Color Notes.
-- ❌ Перенести полный менеджер и API партитуры для расширений. Обеспечить совместимость с настольными расширениями на QML.
-- ❌ Добавить совместимый хост VST и проверку плагинов, собранных для Android.
-- ❌ Перенести учётную запись MuseScore, облачное открытие и сохранение, публикацию партитур и звука на Audio.com, прогресс загрузки и управление облачными файлами.
-- ✅ Подключить руководство MuseScore Studio, локальный отчёт о версии, OpenGL, звуках и хранилище, ручную проверку обновлений Android-порта на GitHub.
+- ✅ Export MIDI (`.mid`) from the current score or part. Provide a toggle to expand repeats.
+- ✅ Port the RPN setting for MIDI export.
+- ❌ Add MIDI (`.midi`, `.mid`) and KAR import, including track selection, quantization, and import settings.
+- ❌ Port experimental MNX support. Complete MusicXML and MEI settings, import warnings, and batch operations.
+- ✅ Add Guitar Pro (`gtp`, `gp3`, `gp4`, `gp5`, `gpx`, `gp`) and Power Tab (`ptb`) import through the desktop importers.
+- ✅ Import unencrypted TablEdit (`tef`, format version 10).
+- ❌ Test Guitar Pro, Power Tab, and TablEdit accuracy with complex scores and opening files through the Android system picker.
+- ❌ Port Capella (`cap`, `capx`), Band-in-a-Box (`mgu`, `sgu`), Bagpipe Music Writer (`bmw`, `bww`), MuseData (`md`), and Overture (`ove`, `scw`) import.
+- ✅ Export the current page or all pages to PDF using the physical paper size and vector outlines for notes and text. Render pages containing raster artwork as raster images.
+- ✅ Export the current page or all pages as separate PNG and SVG files. Support white and transparent backgrounds and 150 or 300 dpi for PNG.
+- ❌ Add Android system printing with page ranges and margin cropping options. Test complex graphics and file saving on a physical device.
+- ✅ Export WAV and FLAC from the current score or part using MS Basic and mixer settings, with progress and cancellation.
+- ✅ Add MP3 (192 kbps) and OGG Opus (128 kbps) to background audio export.
+- ❌ Add AAC and sample rate, bit depth, and bitrate settings. Port MP4 when a video module is available.
+- ❌ On Android, test saving WAV and FLAC to Downloads, cancellation, low disk space, and exporting after downloading a sound pack.
+- ✅ Export standard LRC from the current score or part with timestamps, repeats, and Unicode.
+- ✅ Export enhanced LRC with word and syllable timestamps.
+- ❌ Add BRF export.
+- ✅ Use the system picker for export names and locations, including separate MSCZ parts. Allow picking a folder when exporting several PNG or SVG files.
+- ✅ Select individual pages and ranges for PDF, PNG, and SVG. Write selected PDF pages to one document and multiple images to the chosen folder.
+- ❌ Select multiple parts and export them to separate or combined files.
 
-## 12. Техническая часть и выпуск
+## 11. Preferences, accessibility, plugins, and services
 
-- ❌ Выделить самостоятельное дерево Android-проекта без настольных зависимостей Qt/QML, если требование относится и ко всему дереву исходников. Подтвердить результат чистой сборкой.
-- ✅ Подключить совместимые с ПК имена вложений MSCZ и отрисовку встроенных SVG и SVGZ с контурами, преобразованиями, сплошными заливками и обводками. Сохранять исходные вложения при редактировании и выводить поддерживаемые контуры в PDF и SVG.
-- ❌ Довести SVG с градиентами, масками, фильтрами, текстом и ссылочными элементами. Проверить остальные встроенные изображения, шрифты и сложные элементы в OpenGL ES.
-- ✅ Подключить системную подстановку шрифтов Android для китайского, японского и корейского текста. Использовать запасные глифы в интерфейсе, партитуре, PDF и SVG. Проверить размеры, растровые изображения и векторные контуры глифов из коллекции шрифтов.
-- ✅ Подключить внеэкранный OpenGL ES для `painterForImage` и `saveAsPng`, миниатюры страниц в Навигаторе и встроенные миниатюры MSCZ. Использовать общее чтение пикселей для миниатюр и фрагментарного экспорта PNG.
-- ✅ Проверить открытие образцов форматов MSCX 1.14 и 2.06 и сохранение в MSCZ. Сверить высоты нот, число событий воспроизведения и тактов, метаданные и названия партий после повторного открытия.
-- ❌ Проверить двусторонний обмен с настольным MuseScore. Сверить лиги, оформление, связанные партии и звуковые настройки на партитурах разных версий.
-- ❌ Проверить на физических устройствах работу интерфейса, плавность, задержку звука, расход памяти, сворачивание и восстановление.
-- ❌ Подготовить релизную подпись, проверить установку и обновление приложения. На момент сверки доступны отладочно подписанные APK для Android 11+ / `arm64-v8a`.
+- ✅ Add **Preferences** with **Appearance** and **Windows & tabs** categories. Apply interface scaling immediately from 80% to 120%, with a default of 90%. Add gesture settings and save, cancel, and reset controls.
+- ✅ Add light and dark themes, high contrast, and warm score paper. Save note audition and follow playback settings. Open MIDI settings from **Editing**.
+- ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings.
+- ✅ Allow switching between the Android system language, English, and Russian. Translate the main menus, Preferences, and primary controls.
+- ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations.
+- ✅ Add an Android accessibility tree for named OpenGL controls, button activation, keyboard focus, and a high-contrast toggle.
+- ❌ Test TalkBack on a device. Add semantics for the score area, input fields, and scrolling lists.
+- ✅ Add a braille panel that reads selected notes and rests, navigates between notes, and accepts input from on-screen dots or six-key chords.
+- ❌ Port the full music braille symbol set and navigation through the braille version of a complete score. Test with an external braille display.
+- ✅ Import, replace, run, and remove one local extension with an approved score command. Keep the built-in Color Notes toggle.
+- ❌ Port the full extension manager and score API. Support desktop QML extensions.
+- ❌ Add a compatible VST host and test plugins built for Android.
+- ❌ Port MuseScore accounts, opening and saving from the cloud, publishing scores and audio to Audio.com, upload progress, and cloud file management.
+- ✅ Link to the MuseScore Studio handbook, provide a local report for the version, OpenGL, sounds, and storage, and add a manual GitHub update check for the Android port.
 
-## Предлагаемый порядок работ
+## 12. Build and release engineering
 
-1. Файлы и обычное сохранение, выделение и буфер обмена, ввод текста, правка тактов.
-2. Палитры и свойства, MIDI и PDF, управление воспроизведением.
-3. Рабочие пространства, микшер, специальная нотация, плагины и сервисы.
+- ❌ Separate the Android port into its own source tree without desktop Qt/QML dependencies if the Qt-free requirement applies to the entire repository. Verify it with a clean build.
+- ✅ Support desktop-compatible MSCZ attachment names and render embedded SVG and SVGZ paths, transforms, solid fills, and strokes. Preserve original attachments when editing and export supported paths to PDF and SVG.
+- ❌ Add SVG gradients, masks, filters, text, and references. Verify remaining embedded images, fonts, and complex elements in OpenGL ES.
+- ✅ Use Android system font fallback for Chinese, Japanese, and Korean text in the interface, score, PDF, and SVG. Verify sizes, bitmap glyphs, and vector outlines from font collections.
+- ✅ Use offscreen OpenGL ES for `painterForImage` and `saveAsPng`, page thumbnails in the Navigator, and embedded MSCZ thumbnails. Share framebuffer readback between thumbnails and tiled PNG export.
+- ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
+- ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
+- ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
+- ❌ Prepare release signing and verify installation and updates. The current builds are debug-signed APKs for Android 11+ on `arm64-v8a`.
 
-## Исходники для сверки
+## Proposed work order
 
-- [Меню и команды ПК](../../src/appshell/qml/MuseScore/AppShell/appmenumodel.cpp)
-- [Настольные палитры](../../src/palette/internal/palettecreator.cpp)
-- [Контроллер воспроизведения ПК](../../src/playback/internal/playbackcontroller.cpp)
-- [Диалог экспорта ПК](../../src/project/qml/MuseScore/Project/internal/Export/exportdialogmodel.cpp)
-- [Модули импорта и экспорта](../../src/importexport/CMakeLists.txt)
-- [Интерфейс текущей Android-сборки](app/native_activity.cpp)
-- [Конфигурация Android-сборки](CMakeLists.txt)
+1. Files and saving to the original file, selection and clipboard, text entry, and measure editing.
+2. Palettes and properties, MIDI and PDF, and playback controls.
+3. Workspaces, the mixer, specialized notation, plugins, and services.
+
+## Reference source files
+
+- [Desktop menus and commands](../../src/appshell/qml/MuseScore/AppShell/appmenumodel.cpp)
+- [Desktop palettes](../../src/palette/internal/palettecreator.cpp)
+- [Desktop playback controller](../../src/playback/internal/playbackcontroller.cpp)
+- [Desktop export dialog](../../src/project/qml/MuseScore/Project/internal/Export/exportdialogmodel.cpp)
+- [Import and export modules](../../src/importexport/CMakeLists.txt)
+- [Current Android interface](app/native_activity.cpp)
+- [Android build configuration](CMakeLists.txt)
