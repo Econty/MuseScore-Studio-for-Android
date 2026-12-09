@@ -55,9 +55,11 @@ public:
         m_edit = &edit;
         edit.element = item;
         edit.grips = item->gripsCount();
-        edit.grip.assign(edit.grips, {});
-        item->updateGrips(edit);
+        const auto* page = item->findAncestor(ElementType::PAGE);
+        const auto offset = page ? page->pos() : item->pos();
+        edit.grip.assign(edit.grips, RectF(offset, SizeF()));
         item->startEdit(edit);
+        item->updateGrips(edit);
         item->startDragGrip(edit);
     }
 
@@ -133,6 +135,27 @@ bool ScoreSession::selectItem(size_t page, const PointF& position, double radius
     }
     ++m_paintRevision;
     return nearest || mode == SelectionMode::Range;
+}
+
+bool ScoreSession::selectContextMeasure(size_t page, const PointF& position)
+{
+    if (page >= pageCount() || m_score->selection().isLocked()) {
+        return false;
+    }
+    const auto* sheet = m_score->pages().at(page);
+    staff_idx_t staff = muse::nidx;
+    auto* measure = m_score->pos2measure(position + sheet->canvasPos(), &staff, nullptr, nullptr, nullptr);
+    if (!measure || staff >= m_score->nstaves()) {
+        return false;
+    }
+    const auto& selection = m_score->selection();
+    if (!selection.isRange() || staff < selection.staffStart() || staff >= selection.staffEnd()
+        || measure->endTick() <= selection.tickStart() || measure->tick() >= selection.tickEnd()) {
+        m_score->deselectAll();
+        m_score->select(measure, SelectType::RANGE, staff);
+        ++m_paintRevision;
+    }
+    return true;
 }
 
 bool ScoreSession::selectSimilar(bool sameStaff)
@@ -255,13 +278,13 @@ EngravingItem* ScoreSession::selectedItemOnPage(size_t page) const
 
 std::vector<PointF> ScoreSession::selectionGrips(size_t page) const
 {
-    if (const auto* item = selectedItemOnPage(page); item && item->gripsCount() > 0) {
-        auto points = item->gripsPositions();
-        const auto offset = m_score->pages().at(page)->canvasPos();
-        for (auto& point : points) {
-            point -= offset;
+    if (auto* item = selectedItemOnPage(page); item && item->gripsCount() > 0) {
+        EditData edit;
+        if (item->isBarLine() || item->isBeam()) {
+            edit.element = item;
+            item->startEdit(edit);
         }
-        return points;
+        return item->gripsPositions(edit);
     }
     return {};
 }

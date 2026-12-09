@@ -124,6 +124,7 @@ enum class ScoreUtility {
 
 enum class MeasureEdit { InsertBefore, InsertAfter, Append, Delete, DeleteTime, Split, Join };
 enum class RepeatField { Text, Label, JumpTo, PlayUntil, ContinueAt, Endings };
+enum class ScoreDisplayMark { Frames, PageMargins, IrregularMeasures, SoundFlags };
 
 struct NewScoreSettings {
     int measures = 32;
@@ -213,6 +214,7 @@ public:
     void openAllParts();
     size_t pageCount() const;
     SizeF pageSize(size_t index) const;
+    RectF pageCanvasBounds(size_t index) const;
     SizeF paperSize() const;
     mu::engraving::LayoutMode layoutMode() const;
     bool setLayoutMode(mu::engraving::LayoutMode mode);
@@ -223,8 +225,10 @@ public:
     std::optional<MeasureLocation> measureLocation(size_t index) const;
     bool showsInvisible() const;
     bool showsUnprintable() const;
+    bool showsMark(ScoreDisplayMark mark) const;
     void toggleShowInvisible();
     void toggleShowUnprintable();
+    void toggleShowMark(ScoreDisplayMark mark);
     void paintPage(draw::Painter& painter, size_t index, const RectF& visible = {}, bool background = true) const;
     void paintPrintedPage(draw::Painter& painter, size_t index, const RectF& visible = {}) const;
     uint64_t paintRevision() const { return m_paintRevision; }
@@ -243,6 +247,7 @@ public:
     String playbackBeat(int tick) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false,
                     SelectionMode mode = SelectionMode::Single);
+    bool selectContextMeasure(size_t page, const PointF& position);
     bool selectSimilar(bool sameStaff);
     std::vector<SelectionFilterOption> selectionFilters() const;
     void toggleSelectionFilter(size_t index);

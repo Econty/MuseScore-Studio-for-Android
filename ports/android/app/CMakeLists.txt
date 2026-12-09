@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidManifest.xml")
+
 add_library(android_score STATIC
     score_session.cpp
     score_image_hash.cpp
@@ -56,4 +58,8 @@ if(ANDROID)
 else()
     add_executable(android_score_smoke smoke.cpp)
     target_link_libraries(android_score_smoke PRIVATE android_score)
+    option(MUSE_BUILD_LINUX_UI "Build the Android port's Linux UI runner" OFF)
+    if(MUSE_BUILD_LINUX_UI)
+        include(linux_ui/target.cmake)
+    endif()
 endif()

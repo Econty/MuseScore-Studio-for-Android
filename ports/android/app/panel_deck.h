@@ -25,6 +25,7 @@ class PanelDeck
 {
 public:
     static constexpr double header = 32.;
+    static constexpr double toolbarHeight = 42.;
 
     explicit PanelDeck(SizeF minimum = { 202., 86. }) : m_minimum(minimum) {}
     void restore(const PanelPlacements& layout);
@@ -32,6 +33,10 @@ public:
     void setStage(const RectF& stage);
     void setReducedMotion(bool reduced) { m_reducedMotion = reduced; }
     bool reducedMotion() const { return m_reducedMotion; }
+    bool dockedToolbar() const;
+    bool dockedSidebar(Panel panel) const;
+    std::optional<Panel> sidebar(DockEdge edge) const;
+    void selectSidebar(Panel panel);
     void setOpen(Panel panel, bool open, double now);
     bool isOpen(Panel panel) const { return m_layout[panelIndex(panel)].open; }
     void detach(Panel panel, double now);
@@ -95,6 +100,7 @@ private:
     };
     static double duration(Animation animation);
     void raise(Panel panel, double now);
+    void reflowDockedSidebars();
     void remember(Panel panel);
     RectF clampRect(const RectF& rect) const;
     RectF snap(const RectF& rect, DockEdge edge) const;

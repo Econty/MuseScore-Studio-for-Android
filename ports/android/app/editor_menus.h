@@ -12,7 +12,7 @@
 #include "score_session.h"
 
 namespace muse::android {
-enum class EditorMenu { None, File, Edit, View, Add, Format, Tools, Plugins, Help };
+enum class EditorMenu { None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor };
 
 struct EditorMenuTab {
     EditorMenu menu;
@@ -22,14 +22,14 @@ struct EditorMenuTab {
 };
 
 inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
-    { EditorMenu::File, u"File", 42., 'F' },
-    { EditorMenu::Edit, u"Edit", 45., 'E' },
-    { EditorMenu::View, u"View", 50., 'V' },
-    { EditorMenu::Add, u"Add", 46., 'A' },
-    { EditorMenu::Format, u"Format", 59., 'O' },
-    { EditorMenu::Tools, u"Tools", 50., 'T' },
-    { EditorMenu::Plugins, u"Plugins", 61., 'P' },
-    { EditorMenu::Help, u"Help", 45., 'H' }
+    { EditorMenu::File, u"File", 33., 'F' },
+    { EditorMenu::Edit, u"Edit", 36., 'E' },
+    { EditorMenu::View, u"View", 39., 'V' },
+    { EditorMenu::Add, u"Add", 35., 'A' },
+    { EditorMenu::Format, u"Format", 51., 'O' },
+    { EditorMenu::Tools, u"Tools", 45., 'T' },
+    { EditorMenu::Plugins, u"Plugins", 54., 'P' },
+    { EditorMenu::Help, u"Help", 42., 'H' }
 });
 
 enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, PartSetup, ScoreText };
@@ -82,6 +82,11 @@ struct EditorMenuState {
     bool playbackLoop = false;
     bool showInvisible = false;
     bool showUnprintable = false;
+    bool showFrames = false;
+    bool showMargins = false;
+    bool showIrregular = false;
+    bool showSoundFlags = false;
+    bool statusBar = true;
     bool noteToolbar = true;
     bool braille = false;
     size_t workspace = 0;
@@ -94,6 +99,8 @@ struct EditorMenuState {
     bool canEditFretLegend = false;
     bool canRealizeHarmony = false;
     bool concertPitch = false;
+    bool canSetFullscreen = false;
+    bool fullscreen = false;
 };
 
 struct EditorMenuChoice {
@@ -103,6 +110,7 @@ struct EditorMenuChoice {
     String shortcut {};
     bool checked = false;
     int argument = 0;
+    bool separator = false;
 };
 
 inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const EditorMenuState& state)
@@ -113,6 +121,35 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
 
     switch (menu) {
     case EditorMenu::None: return {};
+    case EditorMenu::ScoreContext: {
+        std::vector<EditorMenuChoice> choices {
+            { u"Cut", Action::Cut, selection, u"Ctrl+X" },
+            { u"Copy", Action::Copy, selection, u"Ctrl+C" },
+            { u"Paste", Action::Paste, selection && state.hasClipboard, u"Ctrl+V" },
+        };
+        if (range) {
+            choices.insert(choices.end(), {
+                { u"Clear measures", Action::Delete, true, u"Delete", false, 0, true },
+                { u"Delete Selected Measures", Action::MeasureEdit, state.canDeleteMeasures, u"", false, int(MeasureEdit::Delete) },
+                { u"Staff Properties…", Action::LayoutDialog, state.hasStaff, u"", false, int(LayoutDialogKind::Staff), true },
+                { u"Insert Measures Before…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertBefore) },
+                { u"Insert Measures After…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertAfter) },
+                { u"Measure Properties…", Action::LayoutDialog, state.hasMeasure, u"", false, int(LayoutDialogKind::Measure), true },
+            });
+        } else {
+            choices.insert(choices.end(), {
+                { u"Delete", Action::Delete, selection, u"Delete" },
+                { u"Select Similar", Action::SelectSimilar, selection },
+                { u"Select Similar on This Staff", Action::SelectSimilar, selection, u"", false, 1 },
+            });
+            if (state.canEditText) {
+                choices.push_back({ u"Edit Selected Text", Action::ScoreText, true, u"F2", false, int(ScoreTextKind::Edit), true });
+            }
+            choices.push_back({ u"Element Properties…", Action::LayoutDialog, selection, u"", false, int(LayoutDialogKind::Elements), true });
+            choices.push_back({ u"Style…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Style), true });
+        }
+        return choices;
+    }
     case EditorMenu::File:
         return {
             { u"New Score…", Action::NewScore, state.canCreateScore, u"Ctrl+N" },
@@ -154,45 +191,75 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Keyboard Shortcuts…", Action::EditPanel, true, u"", false, static_cast<int>(EditPanel::Shortcuts) },
             { u"Preferences…", Action::Preferences, true, u"Ctrl+," },
         };
-    case EditorMenu::View:
-        return {
-            { u"Windows & Tabs…", Action::WindowOverview, state.scoreOpen },
-            { u"Palettes", Action::Palettes, state.scoreVisible, u"", state.palettes },
-            { u"Instruments", Action::Instruments, state.scoreVisible, u"F7", state.instruments },
-            { u"Properties", Action::Properties, state.scoreVisible, u"", state.properties },
-            { u"Navigator", Action::Pages, state.scoreVisible, u"", state.navigator },
-            { u"Layout", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Layout)].open, int(Panel::Layout) },
-            { u"Selection Filter", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::SelectionFilter)].open, int(Panel::SelectionFilter) },
+    case EditorMenu::View: {
+        std::vector<EditorMenuChoice> choices {
+            { u"Palettes", Action::Palettes, state.scoreVisible, u"F9", state.palettes },
+            { u"Master palette…", Action::PaletteMaster, state.scoreVisible, u"Shift+F9" },
+            { u"Layout", Action::PanelToggle, state.scoreVisible, u"F7", state.panels[panelIndex(Panel::Layout)].open, int(Panel::Layout) },
+            { u"Properties", Action::Properties, state.scoreVisible, u"F8", state.properties },
+            { u"Selection filter", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::SelectionFilter)].open,
+              int(Panel::SelectionFilter) },
             { u"History", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::History)].open, int(Panel::History) },
-            { u"Piano Keyboard", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Piano)].open, int(Panel::Piano) },
-            { u"Drumset Tools", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Drumset)].open, int(Panel::Drumset) },
-            { u"Percussion", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Percussion)].open, int(Panel::Percussion) },
+            { u"Navigator", Action::Pages, state.scoreVisible, u"", state.navigator },
+            { u"Braille", Action::BrailleToggle, state.scoreVisible, u"Alt+F11", state.braille },
             { u"Timeline", Action::Timeline, state.scoreVisible, u"F12", state.timeline },
             { u"Mixer", Action::Mixer, state.scoreVisible, u"F10", state.mixer },
-            { u"Playback Controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport },
+            { u"Piano keyboard", Action::PanelToggle, state.scoreVisible, u"P", state.panels[panelIndex(Panel::Piano)].open, int(Panel::Piano) },
+            { u"Percussion", Action::PanelToggle, state.scoreVisible, u"O", state.panels[panelIndex(Panel::Percussion)].open, int(Panel::Percussion) },
+            { u"Playback setup", Action::BlockInput, false },
+            { u"Toolbars", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ViewToolbars), true },
+            { u"Workspaces", Action::MenuSubmenu, true, u"", false, int(EditorMenu::ViewWorkspaces) },
+            { u"Show", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ViewShow), true },
+            { u"Restore the default layout", Action::ResetWorkspace, state.scoreVisible, u"", false, 0, true },
+        };
+        if (state.canSetFullscreen) {
+            choices.insert(choices.begin(), { u"Full screen", Action::FullScreen, true, u"F11", state.fullscreen });
+        }
+        return choices;
+    }
+    case EditorMenu::ViewToolbars:
+        return {
+            { u"Playback controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport },
+            { u"Note input", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
+            { u"Status bar", Action::ShowStatusBar, state.scoreVisible, u"", state.statusBar },
+        };
+    case EditorMenu::ViewWorkspaces:
+        return {
+            { u"Editing", Action::Workspace, true, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Editing),
+              static_cast<int>(WorkspaceProfile::Editing) },
+            { u"Review", Action::Workspace, true, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Review),
+              static_cast<int>(WorkspaceProfile::Review) },
+            { u"Manage workspaces…", Action::WorkspaceList, true, u"", false, 0, true },
+        };
+    case EditorMenu::ViewShow:
+        return {
+            { u"Show invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },
+            { u"Show formatting", Action::ShowUnprintable, state.scoreVisible, u"", state.showUnprintable },
+            { u"Show frames", Action::ShowScoreMarks, state.scoreVisible, u"", state.showFrames, int(ScoreDisplayMark::Frames) },
+            { u"Show page margins", Action::ShowScoreMarks, state.scoreVisible, u"", state.showMargins, int(ScoreDisplayMark::PageMargins) },
+            { u"Mark irregular measures", Action::ShowScoreMarks, state.scoreVisible, u"", state.showIrregular,
+              int(ScoreDisplayMark::IrregularMeasures) },
+            { u"Show sound flags", Action::ShowScoreMarks, state.scoreVisible, u"", state.showSoundFlags, int(ScoreDisplayMark::SoundFlags) },
+        };
+    case EditorMenu::ToolsEditor:
+        return {
+            { u"Windows & Tabs…", Action::WindowOverview, state.scoreOpen },
+            { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
+            { u"Zoom…", Action::ZoomOptions, state.scoreVisible },
             { u"Concert Pitch", Action::ScoreUtility, state.canChangeLayout, u"", state.concertPitch, int(ScoreUtility::ToggleConcertPitch) },
-            { u"Follow Playback", Action::PlaybackFollow, state.scoreVisible, u"", state.followPlayback },
+            { u"Extensions Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Extensions)].open,
+              int(Panel::Extensions), true },
+            { u"Customize Note Input Toolbar…", Action::CustomizeToolbar, state.scoreVisible },
+            { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
+            { u"Detach Palettes", Action::FloatSidebar, state.scoreVisible, u"", state.floatSidebar },
+            { u"Detach Properties", Action::FloatProperties, state.scoreVisible && state.properties, u"", state.floatProperties },
+            { u"Instruments", Action::Instruments, state.scoreVisible, u"", state.instruments, 0, true },
+            { u"Drumset Tools", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Drumset)].open, int(Panel::Drumset) },
+            { u"Follow Playback", Action::PlaybackFollow, state.scoreVisible, u"", state.followPlayback, 0, true },
             { u"Play Repeats", Action::PlaybackRepeats, state.scoreVisible, u"", state.playbackRepeats },
             { u"Play Chord Symbols", Action::PlaybackChordSymbols, state.scoreVisible, u"", state.playbackChordSymbols },
             { u"Playback Tempo…", Action::PlaybackTempo, state.scoreVisible },
             { u"Loop Selection (A–B)", Action::PlaybackLoop, range || (state.scoreVisible && state.playbackLoop), u"", state.playbackLoop },
-            { u"Display Mode…", Action::ViewModeMenu, state.scoreVisible },
-            { u"Zoom…", Action::ZoomOptions, state.scoreVisible },
-            { u"Show Invisible", Action::ShowInvisible, state.scoreVisible, u"", state.showInvisible },
-            { u"Show Unprintable", Action::ShowUnprintable, state.scoreVisible, u"", state.showUnprintable },
-            { u"Note Input Toolbar", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
-            { u"Braille", Action::BrailleToggle, state.scoreVisible, u"", state.braille },
-            { u"Extensions Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Extensions)].open, int(Panel::Extensions) },
-            { u"Customize Note Input Toolbar…", Action::CustomizeToolbar, state.scoreVisible },
-            { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
-            { u"Workspace: Editing", Action::Workspace, state.scoreVisible, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Editing),
-              static_cast<int>(WorkspaceProfile::Editing) },
-            { u"Workspace: Review", Action::Workspace, state.scoreVisible, u"", state.workspace == static_cast<size_t>(WorkspaceProfile::Review),
-              static_cast<int>(WorkspaceProfile::Review) },
-            { u"Workspaces…", Action::WorkspaceList, state.scoreVisible },
-            { u"Detach Palettes", Action::FloatSidebar, state.scoreVisible, u"", state.floatSidebar },
-            { u"Detach Properties", Action::FloatProperties, state.scoreVisible && state.properties, u"", state.floatProperties },
-            { u"Restore Default Layout", Action::ResetWorkspace, state.scoreVisible },
         };
     case EditorMenu::Add:
         return {
@@ -243,6 +310,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         };
     case EditorMenu::Tools:
         return {
+            { u"Editor controls", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ToolsEditor) },
             { u"Note Input Modes…", Action::EditPanel, state.canChangeLayout, u"", false, int(EditPanel::NoteInput) },
             { u"MIDI Input and Remote…", Action::EditPanel, state.scoreVisible, u"", false, int(EditPanel::Midi) },
             { u"Advance Real-time Input", Action::RealtimeAdvance, state.canAdvanceRealtime, u"Enter" },
@@ -291,7 +359,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     return {};
 }
 
-inline constexpr double editorMenuRowHeight = 34.;
+inline constexpr double editorMenuRowHeight = 32.;
 inline constexpr double editorMenuPadding = 4.;
 
 inline double editorMenuMaxScroll(size_t count, double availableHeight)
@@ -301,7 +369,7 @@ inline double editorMenuMaxScroll(size_t count, double availableHeight)
 
 inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& buttons,
                            const RectF& bounds, const std::vector<EditorMenuChoice>& choices,
-                           double scroll, std::optional<size_t> focus)
+                           double scroll, std::optional<size_t> focus, double labelInset = 55.)
 {
     if (!bounds.isValid()) {
         return;
@@ -322,14 +390,26 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         if (focus == i) {
             painter.fillRect(row, Color("#BCD9F3"));
         }
+        if (choice.separator) {
+            painter.fillRect(RectF(row.left(), row.top(), row.width(), 1.), Color("#CED1D4"));
+        }
         if (choice.checked) {
-            label(painter, RectF(row.left(), y, 21., row.height()), u"✓", 13, Color("#111132"), AlignCenter);
+            const PointF start(row.left() + 12., row.center().y());
+            painter.setPen(Pen(Color("#111132"), 1.25));
+            painter.drawLine(start, start + PointF(4., 4.));
+            painter.drawLine(start + PointF(4., 4.), start + PointF(12., -4.));
         }
         const Color ink(choice.enabled ? "#111132" : "#868796");
         const bool hasShortcut = !choice.shortcut.empty();
-        label(painter, row.adjusted(23., 0., hasShortcut ? -82. : -5., 0.), choice.title, 13, ink);
+        label(painter, row.adjusted(labelInset, 0., hasShortcut ? -76. : -5., 0.), choice.title, 13, ink);
         if (hasShortcut) {
             label(painter, RectF(row.right() - 80., y, 75., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);
+        }
+        if (choice.action == Action::MenuSubmenu) {
+            const PointF tip(row.right() - 9., row.center().y());
+            painter.setPen(Pen(ink, 1.2));
+            painter.drawLine(tip - PointF(4., 4.), tip);
+            painter.drawLine(tip, tip + PointF(-4., 4.));
         }
         if (choice.enabled) {
             buttons.push_back({ hit, choice.action, choice.argument, uiText(choice.title), choice.checked });

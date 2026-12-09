@@ -1,0 +1,502 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "platform.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <optional>
+#include <poll.h>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <android/api-level.h>
+#include <android/asset_manager.h>
+#include <android/choreographer.h>
+#include <android/configuration.h>
+#include <android/keycodes.h>
+#include <android/log.h>
+#include <android/looper.h>
+
+#include "editor_controls.h"
+
+extern "C" void ANativeActivity_onCreate(ANativeActivity*, void*, size_t);
+
+using Clock = std::chrono::steady_clock;
+using muse::ByteArray;
+
+struct AAssetManager { std::filesystem::path directory; };
+struct AAsset { ByteArray contents; };
+struct AConfiguration {};
+struct AInputEvent {
+    int type = AINPUT_EVENT_TYPE_MOTION;
+    int action = 0;
+    int key = AKEYCODE_UNKNOWN;
+    int modifiers = 0;
+    int buttons = 0;
+    int repeat = 0;
+    char32_t text = 0;
+    float x = 0, y = 0, wheelX = 0, wheelY = 0;
+    int64_t down = 0, time = 0;
+};
+struct AInputQueue {
+    AInputEvent* event = nullptr;
+    ALooper_callbackFunc callback = nullptr;
+    void* user = nullptr;
+};
+struct ALooper {
+    struct Input { int fd; ALooper_callbackFunc callback; void* user; };
+    std::vector<Input> inputs;
+};
+struct AChoreographer {
+    struct Frame { Clock::time_point due; AChoreographer_frameCallback64 callback; void* user; };
+    std::vector<Frame> frames;
+};
+
+namespace {
+ALooper looper;
+AChoreographer choreographer;
+std::string initialScore;
+std::optional<std::pair<int, std::string>> documentResult;
+std::array<SDL_Cursor*, 5> cursors {};
+
+int64_t timeNs()
+{
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
+}
+
+int modifiers(SDL_Keymod mod)
+{
+    return ((mod & KMOD_CTRL) ? AMETA_CTRL_ON : 0) | ((mod & KMOD_SHIFT) ? AMETA_SHIFT_ON : 0)
+           | ((mod & KMOD_ALT) ? AMETA_ALT_ON : 0) | ((mod & KMOD_GUI) ? AMETA_META_ON : 0);
+}
+
+int keyCode(SDL_Keycode key)
+{
+    if (key >= SDLK_a && key <= SDLK_z) {
+        return AKEYCODE_A + key - SDLK_a;
+    }
+    if (key >= SDLK_0 && key <= SDLK_9) {
+        return AKEYCODE_0 + key - SDLK_0;
+    }
+    if (key >= SDLK_F1 && key <= SDLK_F12) {
+        return AKEYCODE_F1 + key - SDLK_F1;
+    }
+    if (key >= SDLK_KP_1 && key <= SDLK_KP_9) {
+        return AKEYCODE_NUMPAD_1 + key - SDLK_KP_1;
+    }
+    switch (key) {
+    case SDLK_ESCAPE: return AKEYCODE_ESCAPE;
+    case SDLK_BACKSPACE: return AKEYCODE_DEL;
+    case SDLK_DELETE: return AKEYCODE_FORWARD_DEL;
+    case SDLK_RETURN: return AKEYCODE_ENTER;
+    case SDLK_KP_ENTER: return AKEYCODE_NUMPAD_ENTER;
+    case SDLK_TAB: return AKEYCODE_TAB;
+    case SDLK_SPACE: return AKEYCODE_SPACE;
+    case SDLK_UP: return AKEYCODE_DPAD_UP;
+    case SDLK_DOWN: return AKEYCODE_DPAD_DOWN;
+    case SDLK_LEFT: return AKEYCODE_DPAD_LEFT;
+    case SDLK_RIGHT: return AKEYCODE_DPAD_RIGHT;
+    case SDLK_HOME: return AKEYCODE_MOVE_HOME;
+    case SDLK_END: return AKEYCODE_MOVE_END;
+    case SDLK_PAGEUP: return AKEYCODE_PAGE_UP;
+    case SDLK_PAGEDOWN: return AKEYCODE_PAGE_DOWN;
+    case SDLK_INSERT: return AKEYCODE_INSERT;
+    case SDLK_EQUALS: return AKEYCODE_EQUALS;
+    case SDLK_PLUS: return AKEYCODE_PLUS;
+    case SDLK_MINUS: return AKEYCODE_MINUS;
+    case SDLK_LEFTBRACKET: return AKEYCODE_LEFT_BRACKET;
+    case SDLK_RIGHTBRACKET: return AKEYCODE_RIGHT_BRACKET;
+    case SDLK_COMMA: return AKEYCODE_COMMA;
+    case SDLK_PERIOD: return AKEYCODE_PERIOD;
+    case SDLK_SLASH: return AKEYCODE_SLASH;
+    case SDLK_BACKSLASH: return AKEYCODE_BACKSLASH;
+    case SDLK_SEMICOLON: return AKEYCODE_SEMICOLON;
+    case SDLK_QUOTE: return AKEYCODE_APOSTROPHE;
+    case SDLK_BACKQUOTE: return AKEYCODE_GRAVE;
+    case SDLK_MENU: return AKEYCODE_MENU;
+    case SDLK_KP_0: return AKEYCODE_NUMPAD_0;
+    case SDLK_KP_PLUS: return AKEYCODE_NUMPAD_ADD;
+    case SDLK_KP_MINUS: return AKEYCODE_NUMPAD_SUBTRACT;
+    case SDLK_KP_MULTIPLY: return AKEYCODE_NUMPAD_MULTIPLY;
+    case SDLK_KP_DIVIDE: return AKEYCODE_NUMPAD_DIVIDE;
+    case SDLK_KP_PERIOD: return AKEYCODE_NUMPAD_DOT;
+    default: return AKEYCODE_UNKNOWN;
+    }
+}
+
+char32_t keyText(SDL_Keycode key, SDL_Keymod mod)
+{
+    if (key < 32 || key > 126 || (mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI))) {
+        return 0;
+    }
+    if (mod & KMOD_SHIFT) {
+        if (key >= SDLK_a && key <= SDLK_z) {
+            return 'A' + key - SDLK_a;
+        }
+        constexpr std::string_view plain = "`1234567890-=[]\\;',./";
+        constexpr std::string_view shifted = "~!@#$%^&*()_+{}|:\"<>?";
+        if (const auto index = plain.find(static_cast<char>(key)); index != plain.npos) {
+            return shifted[index];
+        }
+    }
+    return key;
+}
+
+int mouseButtons(Uint32 buttons)
+{
+    return ((buttons & SDL_BUTTON_LMASK) ? AMOTION_EVENT_BUTTON_PRIMARY : 0)
+           | ((buttons & SDL_BUTTON_RMASK) ? AMOTION_EVENT_BUTTON_SECONDARY : 0)
+           | ((buttons & SDL_BUTTON_MMASK) ? AMOTION_EVENT_BUTTON_TERTIARY : 0);
+}
+
+void dispatch(AInputQueue& queue, AInputEvent& event)
+{
+    if (queue.callback) {
+        queue.event = &event;
+        queue.callback(-1, ALOOPER_EVENT_INPUT, queue.user);
+        queue.event = nullptr;
+    }
+}
+
+void dispatchInput(AInputQueue& queue, const SDL_Event& input, double scaleX, double scaleY)
+{
+    static int64_t down = 0;
+    static int lastButtons = 0;
+    AInputEvent event;
+    event.time = timeNs();
+    event.modifiers = modifiers(SDL_GetModState());
+    if (input.type == SDL_TEXTINPUT) {
+        event.type = AINPUT_EVENT_TYPE_KEY;
+        event.action = AKEY_EVENT_ACTION_DOWN;
+        for (const auto character : muse::String::fromUtf8(input.text.text).toStdU32String()) {
+            if (character > 127) {
+                event.text = character;
+                dispatch(queue, event);
+            }
+        }
+        return;
+    }
+    switch (input.type) {
+    case SDL_KEYDOWN: case SDL_KEYUP:
+        event.type = AINPUT_EVENT_TYPE_KEY;
+        event.action = input.type == SDL_KEYDOWN ? AKEY_EVENT_ACTION_DOWN : AKEY_EVENT_ACTION_UP;
+        event.key = keyCode(input.key.keysym.sym);
+        event.repeat = input.key.repeat;
+        event.text = keyText(input.key.keysym.sym, static_cast<SDL_Keymod>(input.key.keysym.mod));
+        break;
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
+        if (input.type == SDL_MOUSEBUTTONDOWN) {
+            down = event.time;
+            lastButtons = mouseButtons(SDL_GetMouseState(nullptr, nullptr) | SDL_BUTTON(input.button.button));
+        }
+        event.action = input.type == SDL_MOUSEBUTTONDOWN ? AMOTION_EVENT_ACTION_DOWN : AMOTION_EVENT_ACTION_UP;
+        event.buttons = lastButtons;
+        event.x = input.button.x;
+        event.y = input.button.y;
+        break;
+    case SDL_MOUSEMOTION:
+        event.action = input.motion.state ? AMOTION_EVENT_ACTION_MOVE : AMOTION_EVENT_ACTION_HOVER_MOVE;
+        event.buttons = mouseButtons(input.motion.state);
+        event.x = input.motion.x;
+        event.y = input.motion.y;
+        break;
+    case SDL_MOUSEWHEEL: {
+        event.action = AMOTION_EVENT_ACTION_SCROLL;
+        event.x = input.wheel.mouseX;
+        event.y = input.wheel.mouseY;
+        const int direction = input.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
+        event.wheelX = input.wheel.preciseX * direction;
+        event.wheelY = input.wheel.preciseY * direction;
+        break;
+    }
+    default: return;
+    }
+    event.x *= scaleX;
+    event.y *= scaleY;
+    event.down = down;
+    dispatch(queue, event);
+}
+
+void deliverFrames()
+{
+    for (;;) {
+        const auto earliest = std::min_element(choreographer.frames.begin(), choreographer.frames.end(),
+                                               [](const auto& a, const auto& b) { return a.due < b.due; });
+        if (earliest == choreographer.frames.end() || earliest->due > Clock::now()) {
+            return;
+        }
+        const auto frame = *earliest;
+        choreographer.frames.erase(earliest);
+        frame.callback(timeNs(), frame.user);
+    }
+}
+}
+
+namespace muse::android::linux_ui {
+const std::string& launchScore() { return initialScore; }
+char32_t unicodeKey(const AInputEvent* event) { return event->text; }
+
+ByteArray readFile(const std::filesystem::path& path, size_t limit)
+{
+    std::ifstream input(path, std::ios::binary | std::ios::ate);
+    const auto size = input.tellg();
+    if (size <= 0 || static_cast<uint64_t>(size) > limit) {
+        return {};
+    }
+    ByteArray bytes(static_cast<size_t>(size));
+    input.seekg(0);
+    input.read(reinterpret_cast<char*>(bytes.data()), size);
+    return input ? bytes : ByteArray();
+}
+
+void documentChosen(int request, std::string path) { documentResult.emplace(request, std::move(path)); }
+
+void setPointer(int shape)
+{
+    constexpr std::array types { SDL_SYSTEM_CURSOR_ARROW, SDL_SYSTEM_CURSOR_SIZEWE, SDL_SYSTEM_CURSOR_SIZENS,
+                                 SDL_SYSTEM_CURSOR_SIZENWSE, SDL_SYSTEM_CURSOR_SIZENESW };
+    if (shape >= 0 && static_cast<size_t>(shape) < types.size()) {
+        if (!cursors[shape]) {
+            cursors[shape] = SDL_CreateSystemCursor(types[shape]);
+        }
+        SDL_SetCursor(cursors[shape]);
+    }
+}
+
+bool fullScreen()
+{
+    auto* window = SDL_GL_GetCurrentWindow();
+    return window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
+}
+
+double displayDpi()
+{
+    auto* window = SDL_GL_GetCurrentWindow();
+    const int display = window ? SDL_GetWindowDisplayIndex(window) : -1;
+    float dpi = 0.f;
+    if (display >= 0 && SDL_GetDisplayDPI(display, &dpi, nullptr, nullptr) == 0 && dpi >= 48.f && dpi <= 600.f) {
+        return dpi;
+    }
+    return 96.;
+}
+
+void toggleFullScreen()
+{
+    if (auto* window = SDL_GL_GetCurrentWindow()) {
+        SDL_SetWindowFullscreen(window, fullScreen() ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+    }
+}
+
+void inspectControls(double scale, std::span<const EditorButton> buttons)
+{
+    static const char* path = std::getenv("MUSE_LINUX_UI_CONTROLS");
+    if (!path || !*path) {
+        return;
+    }
+    const std::string pending = std::string(path) + ".tmp";
+    std::ofstream file(pending);
+    for (const auto& button : buttons) {
+        if (button.bounds.isValid()) {
+            file << int(button.action) << ' ' << button.argument << ' ' << button.bounds.left() * scale << ' '
+                 << button.bounds.top() * scale << ' ' << button.bounds.width() * scale << ' ' << button.bounds.height() * scale
+                 << ' ' << std::quoted(button.title.toStdString()) << '\n';
+        }
+    }
+    file.close();
+    if (file) {
+        std::rename(pending.c_str(), path);
+    }
+}
+}
+
+AAsset* AAssetManager_open(AAssetManager* manager, const char* filename, int)
+{
+    auto file = muse::android::linux_ui::readFile(manager->directory / filename, 128 * 1024 * 1024);
+    return file.empty() ? nullptr : new AAsset { std::move(file) };
+}
+void AAsset_close(AAsset* asset) { delete asset; }
+const void* AAsset_getBuffer(AAsset* asset) { return asset->contents.constData(); }
+off64_t AAsset_getLength64(AAsset* asset) { return asset->contents.size(); }
+AConfiguration* AConfiguration_new() { return new AConfiguration; }
+void AConfiguration_delete(AConfiguration* configuration) { delete configuration; }
+void AConfiguration_fromAssetManager(AConfiguration*, AAssetManager*) {}
+int32_t AConfiguration_getDensity(AConfiguration*) { return 160; }
+void AConfiguration_getLanguage(AConfiguration*, char* language)
+{
+    const char* locale = std::getenv("LANG");
+    const bool russian = locale && std::string_view(locale).starts_with("ru");
+    language[0] = russian ? 'r' : 'e';
+    language[1] = russian ? 'u' : 'n';
+}
+
+int android_get_device_api_level() { return 0; }
+int __android_log_print(int priority, const char* tag, const char* format, ...)
+{
+    std::fprintf(stderr, "%s (%d) ", tag, priority);
+    va_list args;
+    va_start(args, format);
+    const int size = std::vfprintf(stderr, format, args);
+    va_end(args);
+    std::fputc('\n', stderr);
+    return size;
+}
+
+ALooper* ALooper_forThread() { return &looper; }
+int ALooper_addFd(ALooper* owner, int fd, int, int, ALooper_callbackFunc callback, void* data)
+{
+    owner->inputs.push_back({ fd, callback, data });
+    return 1;
+}
+int ALooper_removeFd(ALooper* owner, int fd)
+{
+    return std::erase_if(owner->inputs, [fd](const auto& input) { return input.fd == fd; }) ? 1 : 0;
+}
+AChoreographer* AChoreographer_getInstance() { return &choreographer; }
+void AChoreographer_postFrameCallbackDelayed64(AChoreographer* owner, AChoreographer_frameCallback64 cb, void* data, uint32_t delay)
+{
+    owner->frames.push_back({ Clock::now() + std::chrono::milliseconds(std::max(delay, 16u)), cb, data });
+}
+
+void AInputQueue_attachLooper(AInputQueue* queue, ALooper*, int, ALooper_callbackFunc callback, void* data)
+{
+    queue->callback = callback;
+    queue->user = data;
+}
+void AInputQueue_detachLooper(AInputQueue* queue) { queue->callback = nullptr; }
+int32_t AInputQueue_getEvent(AInputQueue* queue, AInputEvent** event)
+{
+    *event = std::exchange(queue->event, nullptr);
+    return *event ? 0 : -1;
+}
+int32_t AInputQueue_preDispatchEvent(AInputQueue*, AInputEvent*) { return 0; }
+void AInputQueue_finishEvent(AInputQueue*, AInputEvent*, int) {}
+int32_t AInputEvent_getType(const AInputEvent* event) { return event->type; }
+int32_t AInputEvent_getDeviceId(const AInputEvent*) { return 0; }
+int32_t AKeyEvent_getAction(const AInputEvent* event) { return event->action; }
+int32_t AKeyEvent_getKeyCode(const AInputEvent* event) { return event->key; }
+int32_t AKeyEvent_getRepeatCount(const AInputEvent* event) { return event->repeat; }
+int32_t AKeyEvent_getMetaState(const AInputEvent* event) { return event->modifiers; }
+int32_t AMotionEvent_getAction(const AInputEvent* event) { return event->action; }
+int32_t AMotionEvent_getButtonState(const AInputEvent* event) { return event->buttons; }
+int32_t AMotionEvent_getMetaState(const AInputEvent* event) { return event->modifiers; }
+int64_t AMotionEvent_getDownTime(const AInputEvent* event) { return event->down; }
+int64_t AMotionEvent_getEventTime(const AInputEvent* event) { return event->time; }
+size_t AMotionEvent_getPointerCount(const AInputEvent*) { return 1; }
+int32_t AMotionEvent_getToolType(const AInputEvent*, size_t) { return AMOTION_EVENT_TOOL_TYPE_MOUSE; }
+float AMotionEvent_getX(const AInputEvent* event, size_t) { return event->x; }
+float AMotionEvent_getY(const AInputEvent* event, size_t) { return event->y; }
+float AMotionEvent_getAxisValue(const AInputEvent* event, int32_t axis, size_t)
+{
+    return axis == AMOTION_EVENT_AXIS_VSCROLL ? event->wheelY : axis == AMOTION_EVENT_AXIS_HSCROLL ? event->wheelX : 0.f;
+}
+
+int main(int argc, char** argv)
+{
+    if (argc < 3 || argc > 4) {
+        std::cerr << "Usage: musescore_linux ASSETS DATA_DIRECTORY [SCORE]\n";
+        return 2;
+    }
+    AAssetManager assets { argv[1] };
+    const auto data = std::filesystem::absolute(argv[2]).string();
+    if (!std::filesystem::exists(assets.directory / "engraving-assets.txt")) {
+        std::cerr << "Missing engraving-assets.txt in " << assets.directory << '\n';
+        return 2;
+    }
+    std::error_code error;
+    std::filesystem::create_directories(data, error);
+    if (error) {
+        std::cerr << error.message() << '\n';
+        return 2;
+    }
+    if (argc == 4) {
+        initialScore = std::filesystem::absolute(argv[3]).string();
+    }
+    SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        std::cerr << SDL_GetError() << '\n';
+        return 1;
+    }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    ANativeWindow window { SDL_CreateWindow("MuseScore Studio Android port · Linux", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                            1280, 800, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI) };
+    if (!window.window) {
+        std::cerr << SDL_GetError() << '\n';
+        SDL_Quit();
+        return 1;
+    }
+    SDL_SetWindowMinimumSize(window.window, 480, 300);
+    SDL_StartTextInput();
+    ANativeActivityCallbacks callbacks {};
+    ANativeActivity activity {};
+    activity.callbacks = &callbacks;
+    activity.assetManager = &assets;
+    activity.internalDataPath = data.c_str();
+    AInputQueue input;
+    ANativeActivity_onCreate(&activity, nullptr, 0);
+    callbacks.onInputQueueCreated(&activity, &input);
+    callbacks.onNativeWindowCreated(&activity, &window);
+    callbacks.onResume(&activity);
+
+    bool running = SDL_GL_GetCurrentContext() != nullptr;
+    const int exitCode = running ? 0 : 1;
+    while (running) {
+        SDL_Event event;
+        if (SDL_WaitEventTimeout(&event, 8)) {
+            do {
+                if (event.type == SDL_QUIT) {
+                    running = false;
+                    break;
+                }
+                if (event.type == SDL_WINDOWEVENT) {
+                    if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || event.window.event == SDL_WINDOWEVENT_EXPOSED
+                        || event.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED) {
+                        callbacks.onNativeWindowResized(&activity, &window);
+                    }
+                } else {
+                    int width = 0, height = 0, drawableWidth = 0, drawableHeight = 0;
+                    SDL_GetWindowSize(window.window, &width, &height);
+                    SDL_GL_GetDrawableSize(window.window, &drawableWidth, &drawableHeight);
+                    dispatchInput(input, event, double(drawableWidth) / std::max(1, width), double(drawableHeight) / std::max(1, height));
+                }
+            } while (SDL_PollEvent(&event));
+        }
+        if (const auto result = std::exchange(documentResult, std::nullopt)) {
+            muse::android::linux_ui::deliverDocument(&activity, result->first, result->second);
+        }
+        for (const auto& fd : looper.inputs) {
+            pollfd probe { fd.fd, POLLIN, 0 };
+            if (poll(&probe, 1, 0) > 0 && (probe.revents & POLLIN)) {
+                fd.callback(fd.fd, ALOOPER_EVENT_INPUT, fd.user);
+            }
+        }
+        deliverFrames();
+    }
+
+    callbacks.onInputQueueDestroyed(&activity, &input);
+    callbacks.onNativeWindowDestroyed(&activity, &window);
+    callbacks.onDestroy(&activity);
+    for (const auto& frame : choreographer.frames) {
+        frame.callback(timeNs(), frame.user);
+    }
+    SDL_DestroyWindow(window.window);
+    for (auto* cursor : cursors) {
+        if (cursor) {
+            SDL_FreeCursor(cursor);
+        }
+    }
+    SDL_Quit();
+    return exitCode;
+}

@@ -5,11 +5,18 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
 
 #include <EGL/egl.h>
+#ifdef MUSE_LINUX_UI
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_NO_STDIO
+#include <stb_image.h>
+#else
 #include <android/bitmap.h>
 #include <android/imagedecoder.h>
+#endif
 
 #include "draw/iimageprovider.h"
 #include "draw/painter.h"
@@ -19,8 +26,39 @@
 namespace muse::android {
 namespace {
 using namespace draw;
-using ImageDecoder = std::unique_ptr<AImageDecoder, decltype(&AImageDecoder_delete)>;
 constexpr int imageDimensionLimit = 4096;
+
+bool validRasterSize(const Size& size, int limit = imageDimensionLimit)
+{
+    return size.width() > 0 && size.height() > 0 && size.width() <= limit && size.height() <= limit;
+}
+
+#ifdef MUSE_LINUX_UI
+using ImageDecoder = const ByteArray*;
+
+ImageDecoder openImage(const ByteArray& data)
+{
+    return data.empty() || data.size() > std::numeric_limits<int>::max() ? nullptr : &data;
+}
+
+Size imageSize(ImageDecoder image)
+{
+    int width = 0, height = 0, channels = 0;
+    return image && stbi_info_from_memory(image->constData(), image->size(), &width, &height, &channels) ? Size(width, height) : Size();
+}
+
+RasterPage decodeImage(ImageDecoder image, const Size& size)
+{
+    int width = 0, height = 0, channels = 0;
+    const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> rgba(
+        stbi_load_from_memory(image->constData(), image->size(), &width, &height, &channels, STBI_rgb_alpha), stbi_image_free);
+    if (!rgba || Size(width, height) != size) {
+        return {};
+    }
+    return { size, std::vector<uint8_t>(rgba.get(), rgba.get() + static_cast<size_t>(width) * height * 4) };
+}
+#else
+using ImageDecoder = std::unique_ptr<AImageDecoder, decltype(&AImageDecoder_delete)>;
 
 ImageDecoder openImage(const ByteArray& data)
 {
@@ -40,11 +78,6 @@ Size imageSize(const ImageDecoder& decoder)
     return Size(AImageDecoderHeaderInfo_getWidth(header), AImageDecoderHeaderInfo_getHeight(header));
 }
 
-bool validRasterSize(const Size& size, int limit = imageDimensionLimit)
-{
-    return size.width() > 0 && size.height() > 0 && size.width() <= limit && size.height() <= limit;
-}
-
 RasterPage decodeImage(const ImageDecoder& decoder, const Size& size, bool straightAlpha = true)
 {
     const size_t stride = static_cast<size_t>(size.width()) * 4;
@@ -59,6 +92,7 @@ RasterPage decodeImage(const ImageDecoder& decoder, const Size& size, bool strai
     }
     return raster;
 }
+#endif
 
 class ImageSurface
 {
@@ -283,11 +317,28 @@ ByteArray encodeScorePreview(const ByteArray& png, int dimensionLimit)
     const double scale = double(dimensionLimit) / longestSide;
     const Size size(std::max(1, int(std::lround(source.width() * scale))),
                     std::max(1, int(std::lround(source.height() * scale))));
+#ifdef MUSE_LINUX_UI
+    const auto image = decodeImage(decoder, source);
+    if (image.rgba.empty()) {
+        return {};
+    }
+    RasterPage preview { size, std::vector<uint8_t>(static_cast<size_t>(size.width()) * size.height() * 4) };
+    for (int y = 0; y < size.height(); ++y) {
+        const int sourceY = y * source.height() / size.height();
+        for (int x = 0; x < size.width(); ++x) {
+            const int sourceX = x * source.width() / size.width();
+            const auto from = (static_cast<size_t>(sourceY) * source.width() + sourceX) * 4;
+            const auto to = (static_cast<size_t>(y) * size.width() + x) * 4;
+            std::copy_n(image.rgba.data() + from, 4, preview.rgba.data() + to);
+        }
+    }
+#else
     if (AImageDecoder_setTargetSize(decoder.get(), size.width(), size.height()) != ANDROID_IMAGE_DECODER_SUCCESS) {
         return {};
     }
     RasterPage preview = decodeImage(decoder, size, false);
     unpremultiplyRaster(preview);
+#endif
     return encodePngAtResolution(preview, 0);
 }
 

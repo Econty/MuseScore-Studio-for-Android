@@ -362,6 +362,15 @@ SizeF ScoreSession::pageSize(size_t index) const
     return index < pageCount() ? m_score->pages().at(index)->ldata()->bbox().size() : SizeF();
 }
 
+RectF ScoreSession::pageCanvasBounds(size_t index) const
+{
+    if (index >= pageCount()) {
+        return {};
+    }
+    const auto* page = m_score->pages().at(index);
+    return page->ldata()->bbox().translated(page->pos());
+}
+
 SizeF ScoreSession::paperSize() const
 {
     if (!m_score) {
@@ -417,6 +426,18 @@ void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& 
         options.frameRect = visible.translated(m_score->pages().at(index)->pos());
     }
     renderer->paintScore(&painter, m_score, options);
+    if (m_score->showPageborders() && m_score->layoutMode() == LayoutMode::PAGE) {
+        const auto* page = m_score->pages().at(index);
+        const auto margins = page->ldata()->bbox().adjusted(page->lm(), page->tm(), -page->rm(), -page->bm());
+        painter.save();
+        painter.setPen(draw::Pen(draw::Color("#D4D6DE"), 0.));
+        painter.setBrush(draw::BrushStyle::NoBrush);
+        painter.drawRect(margins);
+        if (!page->isOdd()) {
+            painter.drawLine(PointF(margins.right(), 0.), margins.bottomRight());
+        }
+        painter.restore();
+    }
 }
 
 void ScoreSession::paintPrintedPage(draw::Painter& painter, size_t index, const RectF& visible) const

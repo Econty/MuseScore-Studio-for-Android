@@ -70,6 +70,39 @@ bool ScoreSession::showsUnprintable() const
     return m_score && m_score->showUnprintable();
 }
 
+bool ScoreSession::showsMark(ScoreDisplayMark mark) const
+{
+    if (m_score) {
+        switch (mark) {
+        case ScoreDisplayMark::Frames: return m_score->showFrames();
+        case ScoreDisplayMark::PageMargins: return m_score->showPageborders();
+        case ScoreDisplayMark::IrregularMeasures: return m_score->markIrregularMeasures();
+        case ScoreDisplayMark::SoundFlags: return m_score->showSoundFlags();
+        }
+    }
+    return false;
+}
+
+void ScoreSession::toggleShowMark(ScoreDisplayMark mark)
+{
+    if (!m_score) {
+        return;
+    }
+    const bool show = !showsMark(mark);
+    for (auto* score : m_score->scoreList()) {
+        switch (mark) {
+        case ScoreDisplayMark::Frames: score->setShowFrames(show); break;
+        case ScoreDisplayMark::PageMargins: score->setShowPageborders(show); break;
+        case ScoreDisplayMark::IrregularMeasures: score->setMarkIrregularMeasures(show); break;
+        case ScoreDisplayMark::SoundFlags: score->setShowSoundFlags(show); break;
+        }
+    }
+    if (mark == ScoreDisplayMark::SoundFlags) {
+        m_score->doLayout();
+    }
+    ++m_paintRevision;
+}
+
 void ScoreSession::toggleShowInvisible()
 {
     if (m_score) {

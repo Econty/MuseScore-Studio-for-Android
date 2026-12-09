@@ -41,6 +41,7 @@ struct WorkspaceLayout {
     double noteToolbarHeight = 56.;
     BottomPanelHeights bottomHeights { 0., 183., 51. };
     std::optional<PanelPlacements> panels;
+    bool statusBar = true;
 };
 
 WorkspaceLayout defaultWorkspace(WorkspaceProfile profile);

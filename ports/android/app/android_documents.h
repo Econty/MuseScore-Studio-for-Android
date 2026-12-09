@@ -13,10 +13,10 @@ namespace muse::android {
 class JniFrame
 {
 public:
-    explicit JniFrame(JNIEnv* environment) : m_env(environment), m_ready(m_env->PushLocalFrame(32) == 0) {}
+    explicit JniFrame(JNIEnv* environment) : m_env(environment), m_ready(m_env && m_env->PushLocalFrame(32) == 0) {}
     ~JniFrame()
     {
-        if (m_env->ExceptionCheck()) {
+        if (m_env && m_env->ExceptionCheck()) {
             m_env->ExceptionClear();
         }
         if (m_ready) {

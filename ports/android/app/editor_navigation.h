@@ -147,7 +147,7 @@ inline void renderMeasureDialog(draw::Painter& painter, std::vector<EditorButton
 }
 
 inline void renderZoomDialog(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                             const RectF& panel)
+                             const RectF& panel, bool twoPages)
 {
     using namespace draw;
     const double width = panel.width();
@@ -157,14 +157,14 @@ inline void renderZoomDialog(draw::Painter& painter, std::vector<EditorButton>& 
     buttons.push_back({ panel, Action::BlockInput });
     windowTheme::frame(painter, panel);
     label(painter, RectF(panel.left() + 12., panel.top() + 11., width - 24., 28.), u"Zoom", 17, Color("#111132"));
-    constexpr const char16_t* labels[] { u"Page width", u"Whole page", u"50%", u"100%", u"150%", u"200%" };
-    constexpr int presets[] { 0, -1, 50, 100, 150, 200 };
+    constexpr const char16_t* labels[] { u"Page width", u"Whole page", u"Two pages", u"50%", u"75%", u"100%", u"150%", u"200%" };
+    constexpr int presets[] { 0, -1, -2, 50, 75, 100, 150, 200 };
     const double cell = (width - 30.) / 2.;
-    const double rowHeight = std::max(1., (panel.height() - 57.) / 3.);
+    const double rowHeight = std::max(1., (panel.height() - 57.) / 4.);
     for (size_t index = 0; index < std::size(labels); ++index) {
         textButton(painter, buttons, RectF(panel.left() + 12. + (index % 2) * (cell + 6.),
                                           panel.top() + 40. + (index / 2) * rowHeight, cell, rowHeight - 2.),
-                   labels[index], Action::ZoomPreset, presets[index]);
+                   labels[index], Action::ZoomPreset, presets[index], false, presets[index] != -2 || twoPages);
     }
 }
 }

@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <filesystem>
+#include <span>
+#include <string>
+
+#include <SDL.h>
+#include <android/input.h>
+#include <android/native_activity.h>
+
+#include "global/types/bytearray.h"
+
+struct ANativeWindow {
+    SDL_Window* window;
+};
+
+namespace muse::android { struct EditorButton; }
+
+namespace muse::android::linux_ui {
+char32_t unicodeKey(const AInputEvent* event);
+const std::string& launchScore();
+ByteArray readFile(const std::filesystem::path& path, size_t limit);
+void documentChosen(int request, std::string path);
+void deliverDocument(ANativeActivity* activity, int request, const std::string& path);
+void setPointer(int shape);
+bool fullScreen();
+double displayDpi();
+void toggleFullScreen();
+void inspectControls(double scale, std::span<const EditorButton> buttons);
+}

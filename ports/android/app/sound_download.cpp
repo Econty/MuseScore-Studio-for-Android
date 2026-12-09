@@ -306,6 +306,9 @@ void SoundDownload::notifyFrame() const
 
 Status SoundDownload::run(JavaVM* vm, const std::filesystem::path& cache, std::vector<size_t>& packs)
 {
+    if (!vm) {
+        return Status::NetworkError;
+    }
     std::error_code error;
     std::filesystem::create_directories(cache, error);
     if (error) {

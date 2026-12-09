@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-only
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(FATAL_ERROR "The port's Linux UI runner requires Linux")
+endif()
+
+find_path(MUSE_NDK_HEADERS android/native_activity.h
+    HINTS "$ENV{ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include"
+    REQUIRED)
+find_path(MUSE_SDL2_HEADERS SDL.h PATH_SUFFIXES SDL2 REQUIRED)
+find_path(MUSE_STB_HEADERS stb_image.h PATH_SUFFIXES stb REQUIRED)
+find_library(MUSE_SDL2_LIBRARY NAMES SDL2 libSDL2-2.0.so.0 REQUIRED)
+find_library(MUSE_EGL_LIBRARY NAMES EGL libEGL.so.1 REQUIRED)
+find_library(MUSE_GLES_LIBRARY NAMES GLESv2 libGLESv2.so.2 REQUIRED)
+find_package(OpenAL REQUIRED)
+
+add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp native_activity.cpp
+    editor_controls.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
+    gles_image_provider.cpp gles_raster.cpp openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp
+    window_controls.cpp panel_deck.cpp recent_scores.cpp)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidManifest.xml" version_line REGEX "android:versionName")
+string(REGEX MATCH "v[0-9]+\\.[0-9]+\\.[0-9]+" port_version "${version_line}")
+target_compile_definitions(musescore_linux PRIVATE MUSE_LINUX_UI EGL_NO_X11 ANDROID_PORT_VERSION="${port_version}")
+target_include_directories(musescore_linux PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${MUSE_SDL2_HEADERS}" "${MUSE_SDL2_HEADERS}/../${CMAKE_LIBRARY_ARCHITECTURE}" "${MUSE_STB_HEADERS}")
+target_compile_options(musescore_linux PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui/ndk_compat.h"
+    -idirafter "${MUSE_NDK_HEADERS}")
+target_link_libraries(musescore_linux PRIVATE android_score android_soundfont OpenAL::OpenAL
+    "${MUSE_SDL2_LIBRARY}" "${MUSE_EGL_LIBRARY}" "${MUSE_GLES_LIBRARY}")

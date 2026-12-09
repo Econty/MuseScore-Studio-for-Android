@@ -18,6 +18,7 @@ constexpr char formatV1[] = "musescore-android-layouts-v1";
 constexpr char formatV2[] = "musescore-android-layouts-v2";
 constexpr char formatV3[] = "musescore-android-layouts-v3";
 constexpr char formatV5[] = "musescore-android-layouts-v5";
+constexpr char formatV6[] = "musescore-android-layouts-v6";
 constexpr char formatV4[] = "musescore-android-layouts-v4";
 constexpr std::array builtInNames { "Editing", "Review" };
 
@@ -80,6 +81,9 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
         }
         layout.panels = panels;
     }
+    if (version >= 6 && !(input >> layout.statusBar)) {
+        return false;
+    }
     layout.dock = static_cast<Dock>(dock);
     return true;
 }
@@ -92,6 +96,14 @@ WorkspaceLayout defaultWorkspace(WorkspaceProfile profile)
         layout.dock = Dock::Pages;
         layout.timeline = true;
         layout.noteToolbar = false;
+    } else {
+        auto panels = migratePanelPlacements(layout);
+        constexpr double sidebarWidth = 300.;
+        panels[panelIndex(Panel::Palettes)] = { true, DockEdge::Left, 0., 0., sidebarWidth, 0., panelIndex(Panel::Count) + 1 };
+        for (const auto panel : { Panel::Layout, Panel::Properties }) {
+            panels[panelIndex(panel)] = { true, DockEdge::Left, 0., 0., sidebarWidth, 0., panelIndex(panel) + 1 };
+        }
+        layout.panels = panels;
     }
     return layout;
 }
@@ -143,7 +155,8 @@ WorkspaceLayouts::WorkspaceLayouts(std::filesystem::path file)
     if (!(input >> format >> selected)) {
         return;
     }
-    const int version = format == formatV5 ? 5 : format == formatV4 ? 4 : format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
+    const int version = format == formatV6 ? 6 : format == formatV5 ? 5 : format == formatV4 ? 4
+                        : format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
     size_t count = builtInCount;
     if (!version || (version >= 3 && !(input >> count)) || count < builtInCount || count > maxCount || selected >= count) {
         return;
@@ -217,7 +230,7 @@ bool WorkspaceLayouts::save() const
 {
     std::ostringstream output;
     output.imbue(std::locale::classic());
-    output << formatV5 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
+    output << formatV6 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
     for (const auto& entry : m_entries) {
         const auto& layout = entry.layout;
         output << std::quoted(entry.name) << ' ' << static_cast<int>(layout.dock) << ' ' << layout.properties << ' ' << layout.mixer << ' '
@@ -236,7 +249,7 @@ bool WorkspaceLayouts::save() const
             output << ' ' << panel.open << ' ' << static_cast<int>(panel.edge) << ' ' << panel.x << ' ' << panel.y
                    << ' ' << panel.width << ' ' << panel.height << ' ' << panel.layer;
         }
-        output << '\n';
+        output << ' ' << layout.statusBar << '\n';
     }
     const auto contents = output.str();
     std::string temporary = m_file.string() + ".XXXXXX";
