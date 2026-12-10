@@ -179,25 +179,32 @@ Ret ScoreSession::openExample()
     return open(demoPath);
 }
 
-Ret ScoreSession::openSharedScore(const ByteArray& contents)
+Ret ScoreSession::openSharedScore(const ByteArray& contents, const String& fallbackTitle)
 {
     if (contents.empty()) {
         return make_ret(Err::FileBadFormat);
     }
+    const auto openImport = [&](const char* name) {
+        const auto result = openScore(name, contents);
+        if (result) {
+            m_openedTitle = fallbackTitle;
+        }
+        return result;
+    };
     const std::string_view data(contents.constChar(), contents.size());
     if (data.starts_with("ptab")) {
-        return openScore("Imported score.ptb", contents);
+        return openImport("Imported score.ptb");
     }
     if (data.starts_with("BCFZ") || data.starts_with("BCFS")) {
-        return openScore("Imported score.gpx", contents);
+        return openImport("Imported score.gpx");
     }
     if (data.size() >= 31 && (data.substr(1).starts_with("FICHIER GUITAR PRO ")
                               || data.substr(1).starts_with("FICHIER GUITARE PRO "))) {
-        return openScore("Imported score.gtp", contents);
+        return openImport("Imported score.gtp");
     }
     if (data.size() >= 0xce && contents[0] == 0x10 && contents[1] == 0 && data.substr(0x38, 4) == "debt"
         && contents[0xcd] == 10) {
-        return openScore("Imported score.tef", contents);
+        return openImport("Imported score.tef");
     }
     if (contents.size() >= 4 && contents[0] == 'P' && contents[1] == 'K') {
         io::Buffer buffer(ByteArray::fromRawData(contents.constData(), contents.size()));
@@ -209,7 +216,7 @@ Ret ScoreSession::openSharedScore(const ByteArray& contents)
         if (std::any_of(files.begin(), files.end(), [](const auto& file) {
             return file.filePath == "Content/score.gpif";
         })) {
-            return openScore("Imported score.gp", contents);
+            return openImport("Imported score.gp");
         }
         const auto container = std::find_if(files.begin(), files.end(), [](const auto& file) {
             return file.filePath == "META-INF/container.xml";
@@ -217,19 +224,19 @@ Ret ScoreSession::openSharedScore(const ByteArray& contents)
         const bool isMxl = container != files.end() && std::none_of(files.begin(), files.end(), [](const auto& file) {
             return io::suffix(file.filePath) == "mscx";
         });
-        return openScore(isMxl ? "Imported score.mxl" : "Imported score.mscz", contents);
+        return openImport(isMxl ? "Imported score.mxl" : "Imported score.mscz");
     }
     XmlStreamReader xml(contents);
     if (xml.readNextStartElement()) {
         const auto tag = xml.name();
         if (tag == "mei") {
-            return openScore("Imported score.mei", contents);
+            return openImport("Imported score.mei");
         }
         if (tag == "score-partwise" || tag == "score-timewise") {
-            return openScore("Imported score.musicxml", contents);
+            return openImport("Imported score.musicxml");
         }
         if (tag == "museScore") {
-            return openScore("Imported score.mscx", contents);
+            return openImport("Imported score.mscx");
         }
     }
     return make_ret(Err::FileBadFormat);
@@ -330,6 +337,7 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
 {
     finishSelectionDrag(false);
     finishScoreText(false);
+    m_openedTitle.clear();
     m_closedPartTabs.clear();
     for (Score* part : score->scoreList()) {
         part->doLayout();
@@ -346,6 +354,7 @@ void ScoreSession::closeScore()
 {
     finishSelectionDrag(false);
     finishScoreText(false);
+    m_openedTitle.clear();
     m_closedPartTabs.clear();
     m_score = nullptr;
     m_masterScore.reset();
@@ -404,7 +413,7 @@ String ScoreSession::title() const
         return {};
     }
     const String title = m_masterScore->metaTag(u"workTitle");
-    return title.empty() ? m_masterScore->fileInfo()->displayName() : title;
+    return !title.empty() ? title : m_openedTitle.empty() ? m_masterScore->fileInfo()->displayName() : m_openedTitle;
 }
 
 String ScoreSession::composer() const

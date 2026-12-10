@@ -15,7 +15,8 @@
 
 namespace muse::android {
 enum class EditorMenu {
-    None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures
+    None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
+    FileRecent
 };
 
 struct EditorMenuTab {
@@ -42,6 +43,7 @@ struct EditorMenuState {
     bool canCreateScore = false;
     bool scoreOpen = false;
     bool libraryScoreOpen = false;
+    bool hasRecentScores = false;
     bool scoreVisible = false;
     bool partOpen = false;
     bool canUndo = false;
@@ -115,6 +117,9 @@ struct EditorMenuChoice {
     bool checked = false;
     int argument = 0;
     bool separator = false;
+    String scoreTitle {};
+
+    String displayTitle() const { return scoreTitle.empty() ? uiText(title) : scoreTitle; }
 };
 
 inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const EditorMenuState& state)
@@ -124,7 +129,8 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     const bool note = state.scoreVisible && state.hasSelectedNote;
 
     switch (menu) {
-    case EditorMenu::None: return {};
+    case EditorMenu::None:
+    case EditorMenu::FileRecent: return {};
     case EditorMenu::ScoreContext: {
         std::vector<EditorMenuChoice> choices {
             { u"Cut", Action::Cut, selection, u"Ctrl+X" },
@@ -164,8 +170,8 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"New Score…", Action::NewScore, state.canCreateScore, u"Ctrl+N" },
             { u"Open…", Action::OpenScore, state.canCreateScore, u"Ctrl+O" },
+            { u"Open recent", Action::MenuSubmenu, state.canCreateScore && state.hasRecentScores, u"", false, int(EditorMenu::FileRecent) },
             { u"Open from Downloads…", Action::OpenDownloads, state.canCreateScore },
-            { u"Open Recent…", Action::HomeRecent, state.canCreateScore },
             { u"Score Library…", Action::HomeLibrary, state.canCreateScore },
             { u"Save to Library", Action::LibrarySave, state.scoreOpen },
             { u"Remove from Library…", Action::LibraryRemove, state.libraryScoreOpen },
@@ -396,7 +402,7 @@ inline double editorMenuWidth(const std::vector<EditorMenuChoice>& choices)
     double width = 0.;
     for (const auto& choice : choices) {
         const double accessory = editorMenuAccessoryWidth(choice, shortcutMetrics);
-        width = std::max(width, std::ceil(titleMetrics.width(uiText(choice.title)))
+        width = std::max(width, std::ceil(titleMetrics.width(choice.displayTitle()))
                          + (accessory > 0. ? accessory + editorMenuAccessoryGap : 0.));
     }
     return std::max(130., width + 2. * (editorMenuPadding + editorMenuLabelPadding) + editorMenuCheckWidth);
@@ -444,7 +450,7 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         const double accessory = editorMenuAccessoryWidth(choice, shortcutMetrics);
         const double right = row.right() - editorMenuLabelPadding;
         const double reserved = accessory > 0. ? accessory + editorMenuAccessoryGap : 0.;
-        const auto title = uiText(choice.title);
+        const auto title = choice.displayTitle();
         label(painter, row.adjusted(editorMenuLabelPadding + editorMenuCheckWidth, 0.,
                                     -editorMenuLabelPadding - reserved, 0.), title, 13, ink);
         if (!choice.shortcut.empty()) {

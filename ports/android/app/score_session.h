@@ -164,7 +164,7 @@ public:
     ~ScoreSession();
 
     Ret openScore(const std::string& name, const ByteArray& contents);
-    Ret openSharedScore(const ByteArray& contents);
+    Ret openSharedScore(const ByteArray& contents, const String& fallbackTitle = {});
     Ret openExample();
     void closeScore();
     Ret newScore(ScoreTemplate scoreTemplate);
@@ -431,6 +431,7 @@ private:
     std::shared_ptr<SelectionDrag> m_selectionDrag;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;
     mu::engraving::Score* m_score = nullptr;
+    String m_openedTitle;
     ByteArray m_savedArchive;
     ByteArray m_clipboardContents;
     std::string m_clipboardType;

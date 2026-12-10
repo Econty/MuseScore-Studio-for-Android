@@ -1930,10 +1930,22 @@ private:
 
     std::vector<EditorMenuChoice> currentMenuChoices(Menu menu) const
     {
+        if (menu == Menu::FileRecent) {
+            std::vector<EditorMenuChoice> choices;
+            const auto& recent = m_recentScores.entries();
+            for (size_t index = 0; index < recent.size(); ++index) {
+                choices.push_back({ u"", Action::RecentScore, true, {}, false, static_cast<int>(index), false, recent[index].title });
+            }
+            if (!choices.empty()) {
+                choices.push_back({ u"Clear list of recent files", Action::ClearRecentScores, true, {}, false, 0, true });
+            }
+            return choices;
+        }
         auto choices = editorMenuChoices(menu, {
             .canCreateScore = bool(m_initError),
             .scoreOpen = m_score.pageCount() != 0,
             .libraryScoreOpen = !m_libraryId.empty(),
+            .hasRecentScores = !m_recentScores.entries().empty(),
             .scoreVisible = !m_home && m_score.pageCount() != 0,
             .partOpen = m_score.activePart().has_value(),
             .canUndo = m_score.canUndo(),
@@ -2040,10 +2052,12 @@ private:
             return;
         }
         const auto children = currentMenuChoices(m_submenu);
-        const double submenuWidth = std::min(editorMenuWidth(children), width - 2.);
+        const double right = m_mainMenuPopup.bounds.right();
+        const double adjacentWidth = std::max(m_mainMenuPopup.bounds.left(), width - right - 2.);
+        const double maxWidth = m_submenu == Menu::FileRecent && adjacentWidth >= 130. ? adjacentWidth : width - 2.;
+        const double submenuWidth = std::min(editorMenuWidth(children), maxWidth);
         const double submenuHeight = std::min(available, children.size() * editorMenuRowHeight + 2. * editorMenuPadding);
         const double rowY = top + editorMenuPadding + *m_mainMenuPopup.focus * editorMenuRowHeight - m_mainMenuPopup.scroll;
-        const double right = m_mainMenuPopup.bounds.right();
         const double childX = right + submenuWidth <= width - 2. ? right : std::max(0., m_mainMenuPopup.bounds.left() - submenuWidth);
         const double childY = std::clamp(rowY - editorMenuPadding, menuHeight, height - submenuHeight - 2.);
         m_submenuPopup.bounds = RectF(childX, childY, submenuWidth, submenuHeight);
@@ -2102,8 +2116,10 @@ private:
             next = (next + direction + count) % count;
             if (choices[next].enabled) {
                 popup.focus = static_cast<size_t>(next);
-                const double top = editorMenuPadding + next * editorMenuRowHeight;
-                popup.scroll = std::max(top + editorMenuRowHeight - popup.bounds.height(), std::min(popup.scroll, top));
+                if (popup.bounds.isValid()) {
+                    const double top = editorMenuPadding + next * editorMenuRowHeight;
+                    popup.scroll = std::max(top + editorMenuRowHeight - popup.bounds.height(), std::min(popup.scroll, top));
+                }
                 requestFrame();
                 return;
             }
@@ -4645,7 +4661,7 @@ private:
             }
             auto document = std::move(*m_recentDocument);
             m_recentDocument.reset();
-            opened = m_score.openSharedScore(document.contents);
+            opened = m_score.openSharedScore(document.contents, document.entry.title);
             if (opened && externalFile) {
                 m_libraryId.clear();
                 m_recentId = m_recentScores.remember(document.contents, m_score.title(), document.entry.id);
@@ -5998,6 +6014,9 @@ private:
         if (action == Action::Menu) {
             const auto selected = static_cast<Menu>(argument);
             m_menu = m_menu == selected ? Menu::None : selected;
+            if (m_menu == Menu::File) {
+                m_recentScores.refresh();
+            }
             m_mainMenuPopup = {};
             m_submenuPopup = {};
             m_submenu = Menu::None;
@@ -6836,6 +6855,9 @@ private:
             }
             break;
         }
+        case Action::ClearRecentScores:
+            m_notice = m_recentScores.clearRecentScores() ? u"Recent files cleared" : u"Could not clear recent files";
+            break;
         case Action::ConfirmSave: finishDocumentDialog(true); break;
         case Action::Discard: finishDocumentDialog(false); break;
         case Action::Cancel:

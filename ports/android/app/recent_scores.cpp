@@ -362,6 +362,30 @@ bool RecentScores::removeLibraryScore(std::string_view id)
     return removed && !error;
 }
 
+bool RecentScores::clearRecentScores()
+{
+    if (m_storage != Storage::Recent || m_directory.empty()) {
+        return false;
+    }
+    const CacheLock lock(m_directory);
+    if (!lock) {
+        return false;
+    }
+    std::error_code scanError;
+    bool cleared = true;
+    for (auto item = fs::directory_iterator(m_directory, scanError); !scanError && item != fs::directory_iterator();
+         item.increment(scanError)) {
+        const auto& path = item->path();
+        if (path.extension() == extension && validId(path.stem().string())) {
+            std::error_code removal;
+            fs::remove(path, removal);
+            cleared &= !removal;
+        }
+    }
+    refresh();
+    return cleared && !scanError;
+}
+
 std::string RecentScores::importedId(std::string_view uri)
 {
     if (uri.empty()) {

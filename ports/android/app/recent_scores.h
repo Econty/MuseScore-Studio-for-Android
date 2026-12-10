@@ -30,6 +30,7 @@ public:
     ByteArray read(const Entry& entry) const;
     std::string remember(const ByteArray& contents, const String& title, std::string_view id = {});
     bool touch(const Entry& entry, const ByteArray& openedScore);
+    bool clearRecentScores();
     bool removeLibraryScore(std::string_view id);
 
     static std::string importedId(std::string_view uri);
