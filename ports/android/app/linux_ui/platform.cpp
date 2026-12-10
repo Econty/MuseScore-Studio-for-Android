@@ -41,6 +41,7 @@ struct AInputEvent {
     int key = AKEYCODE_UNKNOWN;
     int modifiers = 0;
     int buttons = 0;
+    int tool = AMOTION_EVENT_TOOL_TYPE_MOUSE;
     int repeat = 0;
     char32_t text = 0;
     float x = 0, y = 0, wheelX = 0, wheelY = 0;
@@ -193,6 +194,9 @@ void dispatchInput(AInputQueue& queue, const SDL_Event& input, double scaleX, do
         event.text = keyText(input.key.keysym.sym, static_cast<SDL_Keymod>(input.key.keysym.mod));
         break;
     case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
+        if (input.button.which == SDL_TOUCH_MOUSEID) {
+            event.tool = AMOTION_EVENT_TOOL_TYPE_FINGER;
+        }
         if (input.type == SDL_MOUSEBUTTONDOWN) {
             down = event.time;
             lastButtons = mouseButtons(SDL_GetMouseState(nullptr, nullptr) | SDL_BUTTON(input.button.button));
@@ -203,6 +207,9 @@ void dispatchInput(AInputQueue& queue, const SDL_Event& input, double scaleX, do
         event.y = input.button.y;
         break;
     case SDL_MOUSEMOTION:
+        if (input.motion.which == SDL_TOUCH_MOUSEID) {
+            event.tool = AMOTION_EVENT_TOOL_TYPE_FINGER;
+        }
         event.action = input.motion.state ? AMOTION_EVENT_ACTION_MOVE : AMOTION_EVENT_ACTION_HOVER_MOVE;
         event.buttons = mouseButtons(input.motion.state);
         event.x = input.motion.x;
@@ -390,7 +397,7 @@ int32_t AMotionEvent_getMetaState(const AInputEvent* event) { return event->modi
 int64_t AMotionEvent_getDownTime(const AInputEvent* event) { return event->down; }
 int64_t AMotionEvent_getEventTime(const AInputEvent* event) { return event->time; }
 size_t AMotionEvent_getPointerCount(const AInputEvent*) { return 1; }
-int32_t AMotionEvent_getToolType(const AInputEvent*, size_t) { return AMOTION_EVENT_TOOL_TYPE_MOUSE; }
+int32_t AMotionEvent_getToolType(const AInputEvent* event, size_t) { return event->tool; }
 float AMotionEvent_getX(const AInputEvent* event, size_t) { return event->x; }
 float AMotionEvent_getY(const AInputEvent* event, size_t) { return event->y; }
 float AMotionEvent_getAxisValue(const AInputEvent* event, int32_t axis, size_t)

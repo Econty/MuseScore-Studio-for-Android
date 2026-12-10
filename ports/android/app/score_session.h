@@ -256,6 +256,10 @@ public:
     std::optional<MeasureLocation> moveSelection(int direction, bool extend);
     std::vector<PointF> selectionGrips(size_t page) const;
     RectF draggableSelection(size_t page) const;
+    bool selectDraggableItem(size_t page, const PointF& position, double radius);
+    bool beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip);
+    void updateSelectionDrag(const PointF& delta);
+    bool finishSelectionDrag(bool commit);
     bool dragSelection(size_t page, const PointF& origin, const PointF& delta, std::optional<size_t> grip);
     String lyricsText() const;
     bool hasSelectedNote() const;
@@ -416,11 +420,15 @@ private:
     void applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectMetadata* project = nullptr);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     mu::engraving::EngravingItem* selectedItemOnPage(size_t page) const;
+    mu::engraving::EngravingItem* itemNear(size_t page, const PointF& position, double radius,
+                                          bool notesOnly, bool draggableOnly) const;
     bool edit(const char* label, const std::function<void()>& operation);
     void enterPitchAtCursor(int pitch, bool writtenPitch, bool chord);
     struct InlineTextEdit;
     std::shared_ptr<InlineTextEdit> m_inlineText;
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
+    struct SelectionDrag;
+    std::shared_ptr<SelectionDrag> m_selectionDrag;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;
     mu::engraving::Score* m_score = nullptr;
     ByteArray m_savedArchive;

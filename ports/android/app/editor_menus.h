@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <optional>
 
+#include "draw/fontmetrics.h"
 #include "editor_controls.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
@@ -368,8 +370,37 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     return {};
 }
 
-inline constexpr double editorMenuRowHeight = 32.;
-inline constexpr double editorMenuPadding = 4.;
+inline constexpr double editorMenuRowHeight = 36.;
+inline constexpr double editorMenuPadding = 6.;
+inline constexpr double editorMenuLabelPadding = 8.;
+inline constexpr double editorMenuCheckWidth = 16.;
+inline constexpr double editorMenuAccessoryGap = 16.;
+
+inline draw::Font editorMenuFont(int size)
+{
+    draw::Font font(u"FreeSans", draw::Font::Type::Text);
+    font.setPointSizeF(size * 72. / draw::DPI);
+    return font;
+}
+
+inline double editorMenuAccessoryWidth(const EditorMenuChoice& choice, const draw::FontMetrics& metrics)
+{
+    return std::max(choice.shortcut.empty() ? 0. : std::ceil(metrics.width(choice.shortcut)),
+                    choice.action == Action::MenuSubmenu ? 9. : 0.);
+}
+
+inline double editorMenuWidth(const std::vector<EditorMenuChoice>& choices)
+{
+    const draw::FontMetrics titleMetrics(editorMenuFont(13));
+    const draw::FontMetrics shortcutMetrics(editorMenuFont(12));
+    double width = 0.;
+    for (const auto& choice : choices) {
+        const double accessory = editorMenuAccessoryWidth(choice, shortcutMetrics);
+        width = std::max(width, std::ceil(titleMetrics.width(uiText(choice.title)))
+                         + (accessory > 0. ? accessory + editorMenuAccessoryGap : 0.));
+    }
+    return std::max(130., width + 2. * (editorMenuPadding + editorMenuLabelPadding) + editorMenuCheckWidth);
+}
 
 inline double editorMenuMaxScroll(size_t count, double availableHeight)
 {
@@ -378,7 +409,7 @@ inline double editorMenuMaxScroll(size_t count, double availableHeight)
 
 inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& buttons,
                            const RectF& bounds, const std::vector<EditorMenuChoice>& choices,
-                           double scroll, std::optional<size_t> focus, double labelInset = 55.)
+                           double scroll, std::optional<size_t> focus)
 {
     if (!bounds.isValid()) {
         return;
@@ -388,6 +419,7 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
     painter.fillRect(bounds, Color("#F5F5F6"));
     painter.save();
     painter.setClipRect(bounds);
+    const FontMetrics shortcutMetrics(editorMenuFont(12));
     for (size_t i = 0; i < choices.size(); ++i) {
         const double y = bounds.top() + editorMenuPadding + i * editorMenuRowHeight - scroll;
         const RectF row(bounds.left() + editorMenuPadding, y, bounds.width() - 2. * editorMenuPadding, editorMenuRowHeight);
@@ -403,25 +435,29 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
             painter.fillRect(RectF(row.left(), row.top(), row.width(), 1.), Color("#CED1D4"));
         }
         if (choice.checked) {
-            const PointF start(row.left() + 12., row.center().y());
+            const PointF start(row.left() + editorMenuLabelPadding, row.center().y());
             painter.setPen(Pen(Color("#111132"), 1.25));
             painter.drawLine(start, start + PointF(4., 4.));
-            painter.drawLine(start + PointF(4., 4.), start + PointF(12., -4.));
+            painter.drawLine(start + PointF(4., 4.), start + PointF(10., -3.));
         }
         const Color ink(choice.enabled ? "#111132" : "#868796");
-        const bool hasShortcut = !choice.shortcut.empty();
-        label(painter, row.adjusted(labelInset, 0., hasShortcut ? -76. : -5., 0.), choice.title, 13, ink);
-        if (hasShortcut) {
-            label(painter, RectF(row.right() - 80., y, 75., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);
+        const double accessory = editorMenuAccessoryWidth(choice, shortcutMetrics);
+        const double right = row.right() - editorMenuLabelPadding;
+        const double reserved = accessory > 0. ? accessory + editorMenuAccessoryGap : 0.;
+        const auto title = uiText(choice.title);
+        label(painter, row.adjusted(editorMenuLabelPadding + editorMenuCheckWidth, 0.,
+                                    -editorMenuLabelPadding - reserved, 0.), title, 13, ink);
+        if (!choice.shortcut.empty()) {
+            label(painter, RectF(right - accessory, y, accessory + 1., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);
         }
         if (choice.action == Action::MenuSubmenu) {
-            const PointF tip(row.right() - 9., row.center().y());
+            const PointF tip(right, row.center().y());
             painter.setPen(Pen(ink, 1.2));
             painter.drawLine(tip - PointF(4., 4.), tip);
             painter.drawLine(tip, tip + PointF(-4., 4.));
         }
         if (choice.enabled) {
-            buttons.push_back({ hit, choice.action, choice.argument, uiText(choice.title), choice.checked });
+            buttons.push_back({ hit, choice.action, choice.argument, title, choice.checked });
         }
     }
     const double listHeight = choices.size() * editorMenuRowHeight + 2. * editorMenuPadding;

@@ -1,4 +1,4 @@
-# MuseScore Studio for Android and Linux · v2026.12.39
+# MuseScore Studio for Android and Linux · v2026.12.40
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -152,7 +152,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.39](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.39)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.40](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.40)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "home_screen.h"
+#include "interface_preferences.h"
 
 #include <algorithm>
 #include <array>
@@ -178,7 +179,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         const RectF order(search.right() + 6., search.top(), orderWidth, search.height());
         painter.fillRect(search, Color::WHITE);
         painter.fillRect(order, Color::WHITE);
-        textButton(painter, buttons, search, m_libraryQuery.empty() ? String(u"Search scores…") : u"Search: " + m_libraryQuery,
+        textButton(painter, buttons, search, m_libraryQuery.empty() ? uiText(u"Search scores…") : uiText(u"Search:") + u" " + m_libraryQuery,
                    Action::LibrarySearch, 0, false, true, true, m_viewport);
         textButton(painter, buttons, order, m_libraryByTitle ? u"Order: A–Z" : u"Order: Recent", Action::LibrarySort,
                    0, false, true, false, m_viewport);

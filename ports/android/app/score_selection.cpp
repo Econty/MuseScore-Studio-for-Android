@@ -90,17 +90,15 @@ private:
 };
 }
 
-bool ScoreSession::selectItem(size_t page, const PointF& position, double radius, bool notesOnly, SelectionMode mode)
+EngravingItem* ScoreSession::itemNear(size_t page, const PointF& position, double radius, bool notesOnly, bool draggableOnly) const
 {
-    if (page >= pageCount() || m_score->selection().isLocked()) {
-        return false;
-    }
     auto* sheet = m_score->pages().at(page);
     const RectF area(position.x() - radius, position.y() - radius, 2. * radius, 2. * radius);
     EngravingItem* nearest = nullptr;
     double nearestDistance = std::numeric_limits<double>::infinity();
     for (EngravingItem* item : sheet->items(area)) {
-        if (item->visible() && item->selectable() && !item->isMeasure() && (!notesOnly || item->isNote())) {
+        if (item->visible() && item->selectable() && !item->isMeasure() && (!notesOnly || item->isNote())
+            && (!draggableOnly || item->isMovable() || item->isNote() || item->gripsCount() > 0)) {
             const double distance = item->pageBoundingRect().distanceTo(position);
             if (distance < nearestDistance || (nearest && distance == nearestDistance && item->isNote() && !nearest->isNote())) {
                 nearest = item;
@@ -108,6 +106,16 @@ bool ScoreSession::selectItem(size_t page, const PointF& position, double radius
             }
         }
     }
+    return nearest;
+}
+
+bool ScoreSession::selectItem(size_t page, const PointF& position, double radius, bool notesOnly, SelectionMode mode)
+{
+    if (page >= pageCount() || m_score->selection().isLocked()) {
+        return false;
+    }
+    auto* sheet = m_score->pages().at(page);
+    auto* nearest = mode == SelectionMode::Range ? nullptr : itemNear(page, position, radius, notesOnly, false);
     if (mode == SelectionMode::Range) {
         staff_idx_t staff = muse::nidx;
         if (auto* measure = m_score->pos2measure(position + sheet->canvasPos(), &staff, nullptr, nullptr, nullptr);
@@ -295,33 +303,110 @@ RectF ScoreSession::draggableSelection(size_t page) const
     return item && (item->isMovable() || item->isNote()) ? item->pageBoundingRect() : RectF();
 }
 
-bool ScoreSession::dragSelection(size_t page, const PointF& origin, const PointF& delta, std::optional<size_t> grip)
+bool ScoreSession::selectDraggableItem(size_t page, const PointF& position, double radius)
 {
-    auto* item = selectedItemOnPage(page);
-    if (!item || (grip ? *grip >= selectionGrips(page).size() : !(item->isMovable() || item->isNote()))) {
+    if (page >= pageCount() || m_score->readOnly() || m_score->selection().isLocked()) {
         return false;
     }
-    DragView view(m_score);
-    EditData move(&view);
-    move.element = item;
-    move.pos = origin + m_score->pages().at(page)->canvasPos() + delta;
-    move.lastPos = move.pos - delta;
-    move.moveDelta = move.delta = move.evtDelta = delta;
-    const auto before = historyIndex();
-    edit(grip ? "Drag handle" : "Drag element", [&]() {
-        if (grip) {
-            move.isEditMode = true;
-            move.curGrip = static_cast<Grip>(*grip);
-            view.beginGrip(item, move);
-            item->dragGrip(move);
-            view.finishGrip();
-        } else {
-            item->startDrag(move);
-            m_score->addRefresh(item->drag(move));
-            item->endDrag(move);
-        }
-    });
-    return before != historyIndex();
+    auto* item = itemNear(page, position, radius, false, true);
+    if (!item) {
+        return false;
+    }
+    if (m_score->selection().element() != item) {
+        m_score->select(item, SelectType::SINGLE);
+        ++m_paintRevision;
+    }
+    return true;
+}
+
+struct ScoreSession::SelectionDrag {
+    SelectionDrag(Score* score, const PointF& start, bool handle)
+        : view(score), edit(&view), origin(start), grip(handle)
+    {
+        edit.pos = start;
+    }
+
+    DragView view;
+    EditData edit;
+    PointF origin;
+    bool grip;
+};
+
+bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip)
+{
+    auto* item = selectedItemOnPage(page);
+    if (!item || m_selectionDrag || m_score->undoStack()->hasActiveCommand()
+        || (grip ? *grip >= selectionGrips(page).size() : !(item->isMovable() || item->isNote()))) {
+        return false;
+    }
+    auto drag = std::make_shared<SelectionDrag>(m_score, origin + m_score->pages().at(page)->canvasPos(), grip.has_value());
+    m_score->startCmd(TranslatableString::untranslatable(grip ? "Drag handle" : "Drag element"));
+    drag->edit.element = item;
+    if (grip) {
+        drag->edit.isEditMode = true;
+        drag->edit.curGrip = static_cast<Grip>(*grip);
+        drag->view.beginGrip(item, drag->edit);
+    } else {
+        item->startDrag(drag->edit);
+    }
+    m_selectionDrag = std::move(drag);
+    return true;
+}
+
+void ScoreSession::updateSelectionDrag(const PointF& delta)
+{
+    if (!m_selectionDrag) {
+        return;
+    }
+    auto& drag = *m_selectionDrag;
+    auto& move = drag.edit;
+    const PointF target = drag.origin + delta;
+    if (target == move.pos) {
+        return;
+    }
+    move.lastPos = move.pos;
+    move.pos = target;
+    move.evtDelta = target - move.lastPos;
+    move.moveDelta = delta;
+    // Notes use the total vertical travel for pitch and the latest horizontal step for spacing.
+    move.delta = drag.grip ? move.evtDelta : delta;
+    if (drag.grip) {
+        move.element->dragGrip(move);
+    } else {
+        m_score->addRefresh(move.element->drag(move));
+    }
+    m_score->update();
+    ++m_paintRevision;
+}
+
+bool ScoreSession::finishSelectionDrag(bool commit)
+{
+    if (!m_selectionDrag) {
+        return false;
+    }
+    auto drag = std::exchange(m_selectionDrag, {});
+    const size_t before = historyIndex();
+    if (drag->grip) {
+        drag->view.finishGrip();
+    } else {
+        drag->edit.element->endDrag(drag->edit);
+    }
+    m_score->endCmd(!commit);
+    ++m_paintRevision;
+    if (historyIndex() != before) {
+        m_playbackEvents.reset();
+        return true;
+    }
+    return false;
+}
+
+bool ScoreSession::dragSelection(size_t page, const PointF& origin, const PointF& delta, std::optional<size_t> grip)
+{
+    if (delta.isNull() || !beginSelectionDrag(page, origin, grip)) {
+        return false;
+    }
+    updateSelectionDrag(delta);
+    return finishSelectionDrag(true);
 }
 
 String ScoreSession::lyricsText() const

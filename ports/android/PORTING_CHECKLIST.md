@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md)
 
-**72.1% complete** · 147 of 204 tasks
+**72.3% complete** · 149 of 206 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.39**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.39) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.40**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.40) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -44,6 +44,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add Go to Measure and search by rehearsal mark name, select similar elements across the score or within a staff, and the selection filter.
 - ✅ Integrate the Android system clipboard for cutting, copying, and exchanging passages between scores. Support normal paste and pasting at half or double duration.
 - ✅ Add Copy Lyrics, context menus on long press or right click, and dragging selected elements and handles.
+- ✅ Show an animated touch magnifier over notation and inline text. Update dragged items and handles during the gesture and make the result undoable.
 - ✅ Add undo history with the ability to jump to a specific edit, mouse and keyboard navigation, and remappable editing shortcuts.
 - ❌ Test the system clipboard, touch, dragging, an external keyboard, and a mouse on physical Android devices.
 
@@ -127,6 +128,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Add menu scrolling, keyboard navigation, and view mode and zoom controls in the status bar.
 - ✅ Port the **View → Toolbars**, **Workspaces**, and **Show** submenus for mouse, touch, and keyboard use. Verify mouse and keyboard operation on Linux.
 - ✅ Port the **Insert measures** context submenu for insertion after or before the selection and at the start or end of the score. Match the desktop shortcuts and verify insertion and undo on Linux.
+- ✅ Translate the available score context menus and menu bar commands into Russian. Size popups to their contents and add padding between menu tabs and rows.
 - ✅ Toggle page margins, frames, irregular measure markers, and sound flags. Save status bar visibility for each workspace.
 - ✅ Implement closing a score, selecting all or a section, cutting, copying, pasting, and pasting at half or double duration through the app clipboard.
 - ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.

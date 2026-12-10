@@ -215,7 +215,23 @@ static bool testSelectionAndEditHistory()
     const auto original = score.noteEvents();
     const size_t history = score.historyIndex();
     const auto selected = score.draggableSelection(firstBar->page);
-    if (!expect(selected.isValid(), "note has draggable bounds")
+    score.clearSelection();
+    if (!expect(selected.isValid() && score.selectDraggableItem(firstBar->page, selected.center(), 5.)
+                && score.hasSelectedNote(), "start a drag on an unselected note")
+        || !expect(score.beginSelectionDrag(firstBar->page, selected.center(), {}), "begin note drag")) {
+        return false;
+    }
+    score.updateSelectionDrag(PointF(0., -30.));
+    const auto midway = score.draggableSelection(firstBar->page);
+    score.updateSelectionDrag(PointF(0., -65.));
+    const auto end = score.draggableSelection(firstBar->page);
+    if (!expect(midway.center().y() < selected.center().y() && end.center().y() < midway.center().y()
+                && score.historyIndex() == history, "note moves before release without adding history entries")) {
+        return false;
+    }
+    score.finishSelectionDrag(false);
+    if (!expect(score.draggableSelection(firstBar->page) == selected && score.historyIndex() == history,
+                "cancel drag restores the note and history")
         || !expect(score.dragSelection(firstBar->page, selected.center(), PointF(0., -65.), {}), "drag note")) {
         return false;
     }
@@ -241,6 +257,25 @@ static bool testSelectionAndEditHistory()
     const RectF firstNote = first ? score.draggableSelection(first->page) : RectF();
     const auto second = score.moveSelection(1, false);
     if (!expect(first && second && first->center != second->center, "keyboard navigation")) {
+        return false;
+    }
+    ScoreSession restScore;
+    if (!restScore.newScore(ScoreTemplate::TrebleClef)) {
+        return false;
+    }
+    const auto rest = restScore.moveSelection(1, false);
+    const auto restBounds = rest ? restScore.draggableSelection(rest->page) : RectF();
+    if (!expect(rest && restBounds.isValid() && !restScore.hasSelectedNote()
+                && restScore.beginSelectionDrag(rest->page, restBounds.center(), {}), "begin rest drag")) {
+        return false;
+    }
+    restScore.updateSelectionDrag(PointF(0., 40.));
+    if (!expect(restScore.draggableSelection(rest->page).center().y() > restBounds.center().y()
+                && restScore.finishSelectionDrag(true), "move a rest before release and commit its position")) {
+        return false;
+    }
+    restScore.undoRedo(true);
+    if (!expect(restScore.draggableSelection(rest->page) == restBounds, "undo rest movement")) {
         return false;
     }
     if (!expect(firstNote.isValid() && score.selectItem(first->page, firstNote.center(), 6., true, SelectionMode::Add)

@@ -691,7 +691,7 @@ public:
         m_midiControllerHigh.fill(false);
         m_brailleHeld = m_braillePattern = 0;
         m_audition.stop();
-        m_scoreDrag.reset();
+        cancelScoreGesture();
         m_score.finishScoreText(true);
         closeAndroidKeyboard();
         m_adjustInterfaceScale = false;
@@ -1087,6 +1087,9 @@ public:
         m_mixerFaders.clear();
         m_panelBodies.fill({});
         const double now = windowClock();
+        if (m_scoreDrag && m_dragging) {
+            m_score.updateSelectionDrag(m_scoreDrag->delta);
+        }
         m_canvas = m_home ? RectF() : RectF(0., toolbarBottom, width,
                                            std::max(0., height - toolbarBottom - statusBarHeight() - (m_brailleOpen ? brailleHeight : 0.)));
         m_scoreCanvas = {};
@@ -1115,10 +1118,10 @@ public:
 
         const auto frames = m_home ? std::vector<PanelFrame>() : m_deck.frames(now);
         const auto navigator = std::find_if(frames.begin(), frames.end(), [](const PanelFrame& frame) { return frame.panel == Panel::Navigator; });
-        if (navigator != frames.end()) {
-            m_pageNavigator.prepare(m_provider, m_score, panelContent(navigator->bounds), m_density);
-        } else {
+        if (navigator == frames.end()) {
             m_pageNavigator.release();
+        } else if (!(m_scoreDrag && m_dragging)) {
+            m_pageNavigator.prepare(m_provider, m_score, panelContent(navigator->bounds), m_density);
         }
 
         m_provider->setInterfaceTheme(m_preferences.theme);
@@ -1282,6 +1285,7 @@ public:
         if (const auto inlineText = m_score.scoreTextState()) {
             renderInlineToolbar(painter, screen, *inlineText);
         }
+        renderScoreLens(painter, screen, now);
         if (m_paletteDrop && m_palettePress) {
             const RectF preview(m_paletteDrop->x() + 9., m_paletteDrop->y() - 29., 108., 26.);
             painter.fillRect(preview, Color("#E5EFFD"));
@@ -1318,8 +1322,16 @@ private:
         size_t page;
         PointF origin;
         PointF delta;
-        RectF bounds;
+        double scale;
         std::optional<size_t> grip;
+    };
+    struct ScoreLens {
+        size_t page;
+        PointF target;
+        PointF position;
+        double showAfter;
+        double lastFrame;
+        double expansion = 0.;
     };
     struct EditPanelRow {
         String title;
@@ -1800,24 +1812,30 @@ private:
     void renderHeader(Painter& painter, double width)
     {
         painter.fillRect(RectF(0, 0, width, toolbarBottom), windowTheme::background);
-        const auto tabLabel = [](const EditorMenuTab& menu) {
-            const auto title = uiText(menu.title);
-            return std::pair(title, std::max(menu.width, 12. + title.size() * 6.));
-        };
+        const FontMetrics metrics(editorMenuFont(13));
+        std::array<std::pair<String, double>, editorMenuTabs.size()> tabs;
         double nominalWidth = 0.;
-        for (const auto& menu : editorMenuTabs) {
-            nominalWidth += tabLabel(menu).second;
+        for (size_t i = 0; i < tabs.size(); ++i) {
+            auto title = uiText(editorMenuTabs[i].title);
+            const double tabWidth = std::max(editorMenuTabs[i].width, std::ceil(metrics.width(title)) + 18.);
+            tabs[i] = { std::move(title), tabWidth };
+            nominalWidth += tabWidth;
         }
         const double scale = std::clamp((width - 48.) / nominalWidth, 0., 1.);
         double menuX = 5.;
-        for (const auto& menu : editorMenuTabs) {
-            const auto [title, nominal] = tabLabel(menu);
+        for (size_t i = 0; i < tabs.size(); ++i) {
+            const auto& menu = editorMenuTabs[i];
+            const auto& [title, nominal] = tabs[i];
             const double tabWidth = nominal * scale;
-            button(painter, RectF(menuX, 1, tabWidth, menuHeight - 2.), title,
-                   Action::Menu, m_menu == menu.menu, static_cast<int>(menu.menu));
-            if (m_menu == menu.menu) {
+            const RectF tab(menuX, 1., tabWidth, menuHeight - 2.);
+            const bool active = m_menu == menu.menu;
+            if (active) {
+                painter.fillRect(tab.adjusted(1., 1., -1., -1.), Color("#BCD9F3"));
                 m_menuX = menuX;
             }
+            label(painter, tab.adjusted(4. * scale, 0., -4. * scale, 0.), title,
+                  std::max(1, static_cast<int>(13. * scale)), Color("#111132"), AlignCenter);
+            m_buttons.push_back({ tab, Action::Menu, static_cast<int>(menu.menu), title, active });
             menuX += tabWidth;
         }
         tool(painter, RectF(width - 39., 0., 37., menuHeight), Icon::SETTINGS_COG, Action::Preferences, m_preferencesOpen);
@@ -1993,11 +2011,11 @@ private:
         return choices;
     }
 
-    void paintMenuPopup(Painter& painter, MenuPopup& popup, const std::vector<EditorMenuChoice>& choices, double labelInset)
+    void paintMenuPopup(Painter& painter, MenuPopup& popup, const std::vector<EditorMenuChoice>& choices)
     {
         popup.scroll = std::clamp(popup.scroll, 0., editorMenuMaxScroll(choices.size(), popup.bounds.height()));
         m_buttons.push_back({ popup.bounds, Action::BlockInput });
-        drawEditorMenu(painter, m_buttons, popup.bounds, choices, popup.scroll, popup.focus, labelInset);
+        drawEditorMenu(painter, m_buttons, popup.bounds, choices, popup.scroll, popup.focus);
     }
 
     void renderMenu(Painter& painter, double width, double height)
@@ -2011,27 +2029,25 @@ private:
         const bool context = m_menu == Menu::ScoreContext;
         const double shieldTop = context ? 0. : menuHeight;
         m_buttons.push_back({ RectF(0., shieldTop, width, height - shieldTop), Action::Cancel });
-        const double menuWidth = std::min(306., width - 2.);
+        const double menuWidth = std::min(editorMenuWidth(choices), width - 2.);
         const double available = std::max(0., height - menuHeight - 2.);
         const double menuHeightActual = std::min(available, choices.size() * editorMenuRowHeight + 2. * editorMenuPadding);
         const double left = context ? m_contextMenuOrigin.x() : m_menuX;
         const double top = context ? std::clamp(m_contextMenuOrigin.y(), menuHeight, height - menuHeightActual - 2.) : menuHeight;
         m_mainMenuPopup.bounds = RectF(std::clamp(left, 0., std::max(0., width - menuWidth - 2.)), top, menuWidth, menuHeightActual);
-        paintMenuPopup(painter, m_mainMenuPopup, choices, m_menu == Menu::View ? 63. : 55.);
+        paintMenuPopup(painter, m_mainMenuPopup, choices);
         if (m_submenu == Menu::None || !m_mainMenuPopup.focus) {
             return;
         }
         const auto children = currentMenuChoices(m_submenu);
-        const double preferredWidth = m_submenu == Menu::ViewToolbars ? 180.
-                                      : (m_submenu == Menu::ViewShow || m_submenu == Menu::InsertMeasures) ? 245. : 290.;
-        const double submenuWidth = std::min(preferredWidth, width - 2.);
+        const double submenuWidth = std::min(editorMenuWidth(children), width - 2.);
         const double submenuHeight = std::min(available, children.size() * editorMenuRowHeight + 2. * editorMenuPadding);
         const double rowY = top + editorMenuPadding + *m_mainMenuPopup.focus * editorMenuRowHeight - m_mainMenuPopup.scroll;
         const double right = m_mainMenuPopup.bounds.right();
         const double childX = right + submenuWidth <= width - 2. ? right : std::max(0., m_mainMenuPopup.bounds.left() - submenuWidth);
         const double childY = std::clamp(rowY - editorMenuPadding, menuHeight, height - submenuHeight - 2.);
         m_submenuPopup.bounds = RectF(childX, childY, submenuWidth, submenuHeight);
-        paintMenuPopup(painter, m_submenuPopup, children, 35.);
+        paintMenuPopup(painter, m_submenuPopup, children);
     }
 
     void openSubmenu(Menu submenu, size_t row)
@@ -3997,6 +4013,9 @@ private:
             setCurrentPage(largest->index);
         }
         for (auto& page : pages) {
+            if (m_scoreDrag && m_dragging) {
+                continue;
+            }
             if (pages.size() > m_pageCaches.size() && page.index != m_page) {
                 continue;
             }
@@ -4035,7 +4054,32 @@ private:
         }
     }
 
-    void beginScoreDrag(const PointF& point)
+    void startScoreLens(size_t page, const PointF& point)
+    {
+        const double now = windowClock();
+        m_scoreLens = ScoreLens { page, point, point, now + 220., now };
+        requestFrame();
+    }
+
+    void moveScoreLens(const PointF& point, bool showNow)
+    {
+        if (m_scoreLens) {
+            m_scoreLens->target = point;
+            if (showNow) {
+                m_scoreLens->showAfter = std::min(m_scoreLens->showAfter, windowClock());
+            }
+        }
+    }
+
+    void cancelScoreGesture()
+    {
+        m_score.finishSelectionDrag(false);
+        m_scoreDrag.reset();
+        m_scoreLens.reset();
+        m_inlineDrag = false;
+    }
+
+    void beginScoreDrag(const PointF& point, bool touch)
     {
         const auto page = pageAt(point);
         if (!page) {
@@ -4043,17 +4087,94 @@ private:
         }
         const double scale = pageScale();
         const PointF origin = (point - pageOffset(*page, scale)) * (1. / scale);
-        const auto grips = m_score.selectionGrips(*page);
-        const auto hit = std::min_element(grips.begin(), grips.end(), [&](const PointF& lhs, const PointF& rhs) {
-            return std::hypot(lhs.x() - origin.x(), lhs.y() - origin.y()) < std::hypot(rhs.x() - origin.x(), rhs.y() - origin.y());
-        });
-        if (hit != grips.end() && std::hypot(hit->x() - origin.x(), hit->y() - origin.y()) <= 12. / scale) {
-            const double half = 4. / scale;
-            const RectF bounds(hit->x() - half, hit->y() - half, 2. * half, 2. * half);
-            m_scoreDrag = ScoreDrag { *page, origin, {}, bounds, static_cast<size_t>(hit - grips.begin()) };
-        } else if (const auto bounds = m_score.draggableSelection(*page); bounds.isValid() && bounds.padded(4. / scale).contains(origin)) {
-            m_scoreDrag = ScoreDrag { *page, origin, {}, bounds, std::nullopt };
+        auto grips = m_score.selectionGrips(*page);
+        auto bounds = m_score.draggableSelection(*page);
+        const double radius = (touch ? 8. : 4.) / scale;
+        const auto nearestGrip = [&](const auto& handles) {
+            return std::min_element(handles.begin(), handles.end(), [&](const PointF& lhs, const PointF& rhs) {
+                return std::hypot(lhs.x() - origin.x(), lhs.y() - origin.y()) < std::hypot(rhs.x() - origin.x(), rhs.y() - origin.y());
+            });
+        };
+        const auto atGrip = [&](auto hit) {
+            return hit != grips.end() && std::hypot(hit->x() - origin.x(), hit->y() - origin.y()) <= (touch ? 12. : 8.) / scale;
+        };
+        auto hit = nearestGrip(grips);
+        if (!atGrip(hit) && !(bounds.isValid() && bounds.padded(radius).contains(origin))) {
+            if (!m_score.selectDraggableItem(*page, origin, radius)) {
+                return;
+            }
+            grips = m_score.selectionGrips(*page);
+            bounds = m_score.draggableSelection(*page);
+            hit = nearestGrip(grips);
+            m_timelineAnchor.reset();
+            requestFrame();
         }
+        if (atGrip(hit)) {
+            m_scoreDrag = ScoreDrag { *page, origin, {}, scale, static_cast<size_t>(hit - grips.begin()) };
+        } else if (bounds.isValid()) {
+            m_scoreDrag = ScoreDrag { *page, origin, {}, scale, std::nullopt };
+        }
+        if (touch) {
+            startScoreLens(*page, point);
+        }
+    }
+
+    void renderScoreLens(Painter& painter, const RectF& screen, double now)
+    {
+        if (!m_scoreLens || m_home || m_scoreLens->page >= m_score.pageCount() || m_menu != Menu::None) {
+            return;
+        }
+        auto& lens = *m_scoreLens;
+        if (now < lens.showAfter) {
+            requestFrame();
+            return;
+        }
+        const double elapsed = std::clamp(now - lens.lastFrame, 0., 32.);
+        lens.lastFrame = now;
+        const double blend = m_deck.reducedMotion() ? 1. : 1. - std::exp(-elapsed / 28.);
+        lens.position += (lens.target - lens.position) * blend;
+        lens.expansion += (1. - lens.expansion) * blend;
+        if (lens.expansion < .99 || (lens.target - lens.position).manhattanLength() > .25) {
+            requestFrame();
+        }
+
+        const double expansion = .8 + .2 * lens.expansion;
+        const SizeF size(std::min(154., screen.width() - 12.) * expansion, std::min(86., screen.height() / 3.) * expansion);
+        const double x = std::clamp(lens.position.x() - size.width() / 2., 6., screen.right() - size.width() - 6.);
+        const double above = lens.position.y() - size.height() - 29.;
+        const double y = std::clamp(above >= 6. ? above : lens.position.y() + 29., 6., screen.bottom() - size.height() - 6.);
+        const RectF lensRect(PointF(x, y), size);
+        const auto window = lensRect.adjusted(5., 5., -5., -5.);
+        if (!window.isValid()) {
+            return;
+        }
+        painter.save();
+        painter.setPen(Pen(PenStyle::NoPen));
+        painter.setBrush(Color(16, 25, 40, 64));
+        painter.drawRoundedRect(lensRect.padded(2.).translated(PointF(0., 3.)), 15., 15.);
+        painter.setPen(Pen(windowTheme::stroke, 1.));
+        painter.setBrush(windowTheme::background);
+        painter.drawRoundedRect(lensRect, 13., 13.);
+        painter.setClipRect(window);
+
+        m_provider->setInterfaceTheme(InterfaceTheme::Light);
+        const Color paper(m_preferences.warmPaper ? "#FFF4DB" : "#FFFFFF");
+        m_provider->setPageTint(paper);
+        painter.fillRect(window, paper);
+        const double scale = pageScale();
+        const auto sample = (lens.position - pageOffset(lens.page, scale)) * (1. / scale);
+        const double zoom = scale * 2.;
+        painter.translate(window.center() - sample * zoom);
+        painter.scale(zoom, zoom);
+        const auto visible = RectF(sample - PointF(window.width(), window.height()) * (.5 / zoom), window.size() * (1. / zoom));
+        m_score.paintPage(painter, lens.page, visible, !m_preferences.warmPaper);
+        if (const auto text = m_score.scoreTextPosition(); text && text->page == lens.page) {
+            const auto& caret = text->caret;
+            painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / zoom, caret.height()), Color("#0065BF"));
+        }
+        m_provider->setPageTint(Color::WHITE);
+        m_provider->setInterfaceTheme(m_preferences.theme);
+        painter.restore();
     }
 
     void renderScore(Painter& painter, const std::vector<VisiblePage>& pages)
@@ -4100,9 +4221,6 @@ private:
                     const double size = 7. / scale;
                     painter.fillRect(RectF(point.x() - size / 2., point.y() - size / 2., size, size), Color("#0065BF"));
                 }
-            }
-            if (m_scoreDrag && m_dragging && m_scoreDrag->page == page.index) {
-                painter.fillRect(m_scoreDrag->bounds.translated(m_scoreDrag->delta), Color(41, 99, 189, 100));
             }
             painter.restore();
         }
@@ -5796,7 +5914,7 @@ private:
         m_buttons.push_back({ screen, close });
         m_buttons.push_back({ panel, Action::BlockInput });
         windowTheme::frame(painter, panel);
-        label(painter, RectF(panel.left() + 10., panel.top() + 13., width - 20., 26.), title, 16, Color("#111132"));
+        label(painter, RectF(panel.left() + 10., panel.top() + 13., width - 20., 26.), uiMessage(title), 16, Color("#111132"));
 
         constexpr double rowHeight = 29.;
         m_editList = panel.adjusted(8., 40., -8., -38.);
@@ -5810,7 +5928,7 @@ private:
         for (size_t index = first; index < std::min(count, first + perPage); ++index) {
             const auto& row = rows[index];
             const RectF bounds(panel.left() + 8., panel.top() + 40. + rowHeight * (index - first), width - 16., rowHeight);
-            button(painter, bounds, row.title, row.action, row.checked, row.argument, row.enabled, true);
+            button(painter, bounds, uiMessage(row.title), row.action, row.checked, row.argument, row.enabled, true);
         }
         const double y = panel.bottom() - 34.;
         button(painter, RectF(panel.left() + 7., y, 53., 29.), u"Prev", Action::EditPanelPage, false, -1, first > 0);
@@ -5868,6 +5986,11 @@ private:
 
     void activate(Action action, int argument = 0)
     {
+        if (m_scoreDrag) {
+            cancelScoreGesture();
+            m_scrolling = false;
+            m_dragging = true;
+        }
         if (m_catalog.isOpen() && m_catalog.activate(action, argument)) {
             requestFrame();
             return;
@@ -7210,6 +7333,16 @@ private:
         if (action != AKEY_EVENT_ACTION_DOWN) {
             return key == AKEYCODE_BACK && action == AKEY_EVENT_ACTION_UP && std::exchange(m_consumedBack, false);
         }
+        if (m_scoreLens || m_scoreDrag) {
+            cancelScoreGesture();
+            m_scrolling = false;
+            m_dragging = true;
+            requestFrame();
+            if (key == AKEYCODE_BACK || key == AKEYCODE_ESCAPE) {
+                m_consumedBack = key == AKEYCODE_BACK;
+                return true;
+            }
+        }
         if (m_textPurpose == TextPurpose::None && !m_score.scoreTextActive() && !m_shortcutCapture
             && handleControlFocus(key, AKeyEvent_getMetaState(event))) {
             return true;
@@ -7789,6 +7922,7 @@ private:
         const PointF point(AMotionEvent_getX(event, 0) / density, AMotionEvent_getY(event, 0) / density);
         const auto count = AMotionEvent_getPointerCount(event);
         const bool mouse = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_MOUSE;
+        const bool touch = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_FINGER;
         if (m_score.scoreTextActive()) {
             const auto text = m_score.scoreTextPosition();
             const double scale = pageScale();
@@ -7797,16 +7931,22 @@ private:
                 m_pressed = point;
                 m_inlineDrag = text && pageAt(point) == text->page && m_score.moveScoreTextCursor(text->page, local, false);
                 if (m_inlineDrag) {
+                    if (touch) {
+                        startScoreLens(text->page, point);
+                    }
                     syncKeyboardSelection(*m_score.scoreTextState());
                     requestFrame();
                 }
             } else if (action == AMOTION_EVENT_ACTION_MOVE && text && m_inlineDrag && count == 1) {
+                const auto delta = point - m_pressed;
+                moveScoreLens(point, std::hypot(delta.x(), delta.y()) >= 5.);
                 if (m_score.moveScoreTextCursor(text->page, local, true)) {
                     syncKeyboardSelection(*m_score.scoreTextState());
-                    requestFrame();
                 }
+                requestFrame();
             } else if (action == AMOTION_EVENT_ACTION_UP) {
-                m_inlineDrag = false;
+                cancelScoreGesture();
+                requestFrame();
                 const auto hit = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const auto& entry) {
                     return entry.bounds.contains(m_pressed) && entry.bounds.contains(point);
                 });
@@ -7816,7 +7956,8 @@ private:
                     activate(hit->action, hit->argument);
                 }
             } else if (action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-                m_inlineDrag = false;
+                cancelScoreGesture();
+                requestFrame();
             }
             return true;
         }
@@ -7912,7 +8053,7 @@ private:
             m_last = point;
             m_dragging = false;
             m_partTabDrag.reset();
-            m_scoreDrag.reset();
+            cancelScoreGesture();
             const int buttons = AMotionEvent_getButtonState(event);
             m_secondaryPointer = (buttons & AMOTION_EVENT_BUTTON_SECONDARY) != 0;
             m_middlePointer = (buttons & AMOTION_EVENT_BUTTON_TERTIARY) != 0;
@@ -7983,7 +8124,7 @@ private:
             const bool entering = m_score.inputState() && m_score.inputState()->noteEntryMode();
             if (m_scrolling && !m_secondaryPointer && !m_middlePointer && !entering && m_selectionMode == SelectionMode::Single
                 && !(AMotionEvent_getMetaState(event) & (AMETA_SHIFT_ON | AMETA_CTRL_ON))) {
-                beginScoreDrag(point);
+                beginScoreDrag(point, touch);
             }
             m_scrollingHome = clear && m_home;
             m_scrollingPartTabs = clear && m_partTabs.contains(point);
@@ -8000,29 +8141,41 @@ private:
         if (m_scoreDrag) {
             if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
                 const PointF delta = point - m_pressed;
-                if (std::hypot(delta.x(), delta.y()) >= 5. || m_dragging) {
-                    m_dragging = true;
-                    m_scoreDrag->delta = delta * (1. / pageScale());
-                    requestFrame();
+                const bool moved = std::hypot(delta.x(), delta.y()) >= 5.;
+                if (!m_dragging && moved) {
+                    stopAudio();
+                    m_dragging = m_score.beginSelectionDrag(m_scoreDrag->page, m_scoreDrag->origin, m_scoreDrag->grip);
                 }
+                if (m_dragging) {
+                    m_scoreDrag->delta = delta * (1. / m_scoreDrag->scale);
+                }
+                moveScoreLens(point, m_dragging);
+                requestFrame();
                 return true;
             }
             if (action == AMOTION_EVENT_ACTION_UP) {
                 const auto drag = *std::exchange(m_scoreDrag, std::nullopt);
                 if (m_dragging) {
-                    stopAudio();
-                    m_score.dragSelection(drag.page, drag.origin, (point - m_pressed) * (1. / pageScale()), drag.grip);
+                    m_score.updateSelectionDrag((point - m_pressed) * (1. / drag.scale));
+                    m_score.finishSelectionDrag(true);
+                    m_scoreLens.reset();
                     m_scrolling = false;
+                    m_lastScoreTapTime = 0;
                     requestFrame();
                     return true;
                 }
             } else if (action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-                m_scoreDrag.reset();
+                cancelScoreGesture();
                 if (action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
                     m_dragging = true;
                 }
                 requestFrame();
             }
+        }
+        if (m_scoreLens && (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL
+                            || action == AMOTION_EVENT_ACTION_POINTER_DOWN)) {
+            m_scoreLens.reset();
+            requestFrame();
         }
         if (m_draggingSeek) {
             if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
@@ -8178,6 +8331,9 @@ private:
         }
         if (action == AMOTION_EVENT_ACTION_MOVE && m_scrolling) {
             m_dragging |= std::hypot(point.x() - m_pressed.x(), point.y() - m_pressed.y()) > 4.;
+            if (m_dragging) {
+                m_scoreLens.reset();
+            }
             if (count >= 2) {
                 const PointF second(AMotionEvent_getX(event, 1) / m_density, AMotionEvent_getY(event, 1) / m_density);
                 const double distance = std::hypot(second.x() - point.x(), second.y() - point.y());
@@ -8337,6 +8493,7 @@ private:
     bool m_privateClipboard = false;
     SelectionMode m_selectionMode = SelectionMode::Single;
     std::optional<ScoreDrag> m_scoreDrag;
+    std::optional<ScoreLens> m_scoreLens;
     bool m_secondaryPointer = false;
     bool m_middlePointer = false;
     std::optional<EditPanel> m_editPanel;
