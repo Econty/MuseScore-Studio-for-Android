@@ -122,7 +122,7 @@ enum class ScoreUtility {
     Explode, Implode, RealizeHarmony, Enharmonic, ToggleConcertPitch
 };
 
-enum class MeasureEdit { InsertBefore, InsertAfter, Append, Delete, DeleteTime, Split, Join };
+enum class MeasureEdit { InsertBefore, InsertAfter, Append, Delete, DeleteTime, Split, Join, InsertAtStart };
 enum class RepeatField { Text, Label, JumpTo, PlayUntil, ContinueAt, Endings };
 enum class ScoreDisplayMark { Frames, PageMargins, IrregularMeasures, SoundFlags };
 

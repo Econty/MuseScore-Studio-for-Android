@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md)
 
-**71.9% complete** · 146 of 203 tasks
+**72.1% complete** · 147 of 204 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.38**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.38) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.39**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.39) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -126,6 +126,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Expand File, Edit, View, and Add and add working commands to Format, Tools, and Help.
 - ✅ Add menu scrolling, keyboard navigation, and view mode and zoom controls in the status bar.
 - ✅ Port the **View → Toolbars**, **Workspaces**, and **Show** submenus for mouse, touch, and keyboard use. Verify mouse and keyboard operation on Linux.
+- ✅ Port the **Insert measures** context submenu for insertion after or before the selection and at the start or end of the score. Match the desktop shortcuts and verify insertion and undo on Linux.
 - ✅ Toggle page margins, frames, irregular measure markers, and sound flags. Save status bar visibility for each workspace.
 - ✅ Implement closing a score, selecting all or a section, cutting, copying, pasting, and pasting at half or double duration through the app clipboard.
 - ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.

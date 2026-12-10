@@ -1,4 +1,4 @@
-# MuseScore Studio for Android and Linux · v2026.12.38
+# MuseScore Studio for Android and Linux · v2026.12.39
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -32,6 +32,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 
 - In the Editing workspace, the note input toolbar is docked above the score, and `Palettes` (`F9`), `Layout` (`F7`), and `Properties` (`F8`) are tabs in the left sidebar. Drag the inner edge to resize the sidebar. Use the header to detach the active tab.
 - Right-click or long-press near a note to open its context menu. Clicking an empty area inside a measure selects it and opens measure and staff commands.
+- The measure context menu's **Insert measures** submenu inserts a chosen number of measures after or before the selection or at the start or end of the score. **Ctrl+Insert** opens the dialog for insertion before the selection. **Alt+Shift+B** opens it for appending.
 
 - **Format → Drumset…** opens the selected instrument's drumset. In **Sound**, choose a notehead group or **Custom** to edit noteheads by duration. Search previews glyphs in the score's music font. In **Variants**, map an articulation, tremolo, or both to a different MIDI sound. **Palettes → Tremolos** adds single-note tremolo and rolls to the selected note. Open and save **.drm** files through the system file picker.
 - **Format → Text Styles…** edits the selected text style's font, style, color, alignment, offset, and frame. **Style → Engraving** includes note spacing, beams, barlines, and courtesy notation settings.
@@ -151,7 +152,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.38](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.38)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.39](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.39)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

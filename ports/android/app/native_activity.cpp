@@ -2022,7 +2022,8 @@ private:
             return;
         }
         const auto children = currentMenuChoices(m_submenu);
-        const double preferredWidth = m_submenu == Menu::ViewToolbars ? 180. : m_submenu == Menu::ViewShow ? 245. : 290.;
+        const double preferredWidth = m_submenu == Menu::ViewToolbars ? 180.
+                                      : (m_submenu == Menu::ViewShow || m_submenu == Menu::InsertMeasures) ? 245. : 290.;
         const double submenuWidth = std::min(preferredWidth, width - 2.);
         const double submenuHeight = std::min(available, children.size() * editorMenuRowHeight + 2. * editorMenuPadding);
         const double rowY = top + editorMenuPadding + *m_mainMenuPopup.focus * editorMenuRowHeight - m_mainMenuPopup.scroll;
@@ -2118,7 +2119,7 @@ private:
             }
             [[fallthrough]];
         case AKEYCODE_DPAD_RIGHT: {
-            if (m_submenu != Menu::None || m_menu == Menu::ScoreContext) {
+            if (m_submenu != Menu::None) {
                 break;
             }
             if (key == AKEYCODE_DPAD_RIGHT && m_mainMenuPopup.focus) {
@@ -2131,6 +2132,9 @@ private:
                         break;
                     }
                 }
+            }
+            if (m_menu == Menu::ScoreContext) {
+                break;
             }
             const int count = static_cast<int>(editorMenuTabs.size());
             const int direction = key == AKEYCODE_DPAD_LEFT ? -1 : 1;
@@ -7065,7 +7069,8 @@ private:
         case Action::MeasureEdit: {
             const auto command = static_cast<MeasureEdit>(argument);
             if (m_score.canEditMeasures(command)) {
-                if (command == MeasureEdit::InsertBefore || command == MeasureEdit::InsertAfter || command == MeasureEdit::Append) {
+                if (command == MeasureEdit::InsertBefore || command == MeasureEdit::InsertAfter
+                    || command == MeasureEdit::InsertAtStart || command == MeasureEdit::Append) {
                     m_pendingMeasureEdit = command;
                     openTextEntry(TextPurpose::MeasureCount, u"1");
                 } else if (!applyMeasureEdit(command)) {
@@ -7425,6 +7430,17 @@ private:
         const bool ctrl = (modifiers & AMETA_CTRL_ON) != 0;
         const bool shift = (modifiers & AMETA_SHIFT_ON) != 0;
         if (!m_home && !dismissAction()) {
+            const int shortcutModifiers = modifiers & editorModifierMask;
+            if (key == AKEYCODE_INSERT && shortcutModifiers == AMETA_CTRL_ON
+                && m_score.canEditMeasures(MeasureEdit::InsertBefore)) {
+                activate(Action::MeasureEdit, int(MeasureEdit::InsertBefore));
+                return true;
+            }
+            if (key == AKEYCODE_B && shortcutModifiers == (AMETA_ALT_ON | AMETA_SHIFT_ON)
+                && m_score.canEditMeasures(MeasureEdit::Append)) {
+                activate(Action::MeasureEdit, int(MeasureEdit::Append));
+                return true;
+            }
             if (key == AKEYCODE_F11 && (modifiers & editorModifierMask) == AMETA_ALT_ON) {
                 activate(Action::BrailleToggle);
                 return true;

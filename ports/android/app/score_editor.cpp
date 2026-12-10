@@ -1085,7 +1085,7 @@ bool ScoreSession::canEditMeasures(MeasureEdit command) const
     const auto* element = selection.element();
     const auto [first, last] = selectedMeasures(*m_score);
     switch (command) {
-    case MeasureEdit::Append: return true;
+    case MeasureEdit::Append: case MeasureEdit::InsertAtStart: return true;
     case MeasureEdit::InsertBefore: case MeasureEdit::InsertAfter: return first && last;
     case MeasureEdit::Delete: return first && last && (first != m_score->firstMeasure() || last != m_score->lastMeasure());
     case MeasureEdit::DeleteTime: {
@@ -1117,8 +1117,15 @@ bool ScoreSession::editMeasures(MeasureEdit command, int count)
     const auto* chord = m_score->selection().firstChordRest();
     endNoteInput();
     switch (command) {
-    case MeasureEdit::Append: case MeasureEdit::InsertBefore: case MeasureEdit::InsertAfter: {
-        auto* before = command == MeasureEdit::InsertBefore ? first : command == MeasureEdit::InsertAfter ? last->nextMeasure() : nullptr;
+    case MeasureEdit::Append: case MeasureEdit::InsertBefore: case MeasureEdit::InsertAfter: case MeasureEdit::InsertAtStart: {
+        Measure* before = nullptr;
+        if (command == MeasureEdit::InsertAtStart) {
+            before = m_score->firstMeasure();
+        } else if (command == MeasureEdit::InsertBefore) {
+            before = first;
+        } else if (command == MeasureEdit::InsertAfter) {
+            before = last->nextMeasure();
+        }
         Score::InsertMeasureOptions options;
         options.moveSignaturesClef = command != MeasureEdit::InsertAfter;
         return edit(command == MeasureEdit::Append ? "Append measures" : "Insert measures", [&] {

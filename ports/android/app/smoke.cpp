@@ -1597,6 +1597,33 @@ static bool testRhythmAndStructure()
         return false;
     }
     const std::array instruments { static_cast<size_t>(piano - catalog.begin()) };
+    {
+        ScoreSession beginning;
+        auto tripleMeter = settings;
+        tripleMeter.numerator = 3;
+        tripleMeter.keyFifths = -2;
+        if (!beginning.newScoreFromInstruments(instruments, tripleMeter)
+            || !beginning.editMeasures(MeasureEdit::InsertAtStart, 2) || beginning.measureCount() != 6) {
+            std::cerr << "Inserting at the start without a selection failed\n";
+            return false;
+        }
+        const auto inserted = beginning.measureSettings(0);
+        if (!inserted || inserted->actualNumerator != 3 || inserted->actualDenominator != 4
+            || inserted->nominalNumerator != 3 || inserted->nominalDenominator != 4) {
+            std::cerr << "Inserting at the start changed the initial time signature\n";
+            return false;
+        }
+        const auto timeline = beginning.timelineData();
+        if (timeline.measures.empty() || timeline.measures.front().marks[static_cast<size_t>(TimelineMark::Key)] != u"2♭") {
+            std::cerr << "Inserting at the start changed the initial key signature\n";
+            return false;
+        }
+        beginning.undoRedo(true);
+        if (beginning.measureCount() != 4) {
+            std::cerr << "Undo of insertion at the start failed\n";
+            return false;
+        }
+    }
     const auto select = [&](size_t first, size_t last) { return score.selectTimelineRange({ first, {} }, { last, {} }); };
     if (!score.newScoreFromInstruments(instruments, settings)
         || !select(1, 1) || !score.editMeasures(MeasureEdit::InsertBefore, 2) || score.measureCount() != 6

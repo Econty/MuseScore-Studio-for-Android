@@ -12,7 +12,9 @@
 #include "score_session.h"
 
 namespace muse::android {
-enum class EditorMenu { None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor };
+enum class EditorMenu {
+    None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures
+};
 
 struct EditorMenuTab {
     EditorMenu menu;
@@ -132,8 +134,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
                 { u"Clear measures", Action::Delete, true, u"Delete", false, 0, true },
                 { u"Delete Selected Measures", Action::MeasureEdit, state.canDeleteMeasures, u"", false, int(MeasureEdit::Delete) },
                 { u"Staff Properties…", Action::LayoutDialog, state.hasStaff, u"", false, int(LayoutDialogKind::Staff), true },
-                { u"Insert Measures Before…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertBefore) },
-                { u"Insert Measures After…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertAfter) },
+                { u"Insert measures", Action::MenuSubmenu, state.canChangeLayout, u"", false, int(EditorMenu::InsertMeasures), true },
                 { u"Measure Properties…", Action::LayoutDialog, state.hasMeasure, u"", false, int(LayoutDialogKind::Measure), true },
             });
         } else {
@@ -150,6 +151,13 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         }
         return choices;
     }
+    case EditorMenu::InsertMeasures:
+        return {
+            { u"After selection…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertAfter) },
+            { u"Before selection…", Action::MeasureEdit, state.hasMeasure, u"Ctrl+Ins", false, int(MeasureEdit::InsertBefore) },
+            { u"At start of score…", Action::MeasureEdit, state.canChangeLayout, u"", false, int(MeasureEdit::InsertAtStart), true },
+            { u"At end of score…", Action::MeasureEdit, state.canChangeLayout, u"Alt+Shift+B", false, int(MeasureEdit::Append) },
+        };
     case EditorMenu::File:
         return {
             { u"New Score…", Action::NewScore, state.canCreateScore, u"Ctrl+N" },
@@ -268,6 +276,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Append One Measure", Action::AppendMeasure, state.scoreVisible, u"Ctrl+B" },
             { u"Insert Measures Before…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertBefore) },
             { u"Insert Measures After…", Action::MeasureEdit, state.hasMeasure, u"", false, int(MeasureEdit::InsertAfter) },
+            { u"Insert Measures at Start…", Action::MeasureEdit, state.canChangeLayout, u"", false, int(MeasureEdit::InsertAtStart) },
             { u"Append Measures…", Action::MeasureEdit, state.canChangeLayout, u"", false, int(MeasureEdit::Append) },
             { u"Horizontal Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::HorizontalFrame) },
             { u"Vertical Frame", Action::RunLayoutCommand, state.canChangeLayout, u"", false, int(LayoutCommand::VerticalFrame) },
