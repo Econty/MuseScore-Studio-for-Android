@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md)
 
-**72.5% complete** · 150 of 207 tasks
+**72.6% complete** · 151 of 208 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.41**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.41) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.42**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.42) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -130,6 +130,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Port the **Insert measures** context submenu for insertion after or before the selection and at the start or end of the score. Match the desktop shortcuts and verify insertion and undo on Linux.
 - ✅ Translate the available score context menus and menu bar commands into Russian. Size popups to their contents and add padding between menu tabs and rows.
 - ✅ Add the **File → Open recent** submenu with direct opening, recent-first order, and a command to clear the list. Disable the submenu when the list is empty.
+- ✅ Group **Save a copy…** and **Save selection…** under **File → Save other**. Verify the full copy and selected passage against the desktop on Linux.
 - ✅ Toggle page margins, frames, irregular measure markers, and sound flags. Save status bar visibility for each workspace.
 - ✅ Implement closing a score, selecting all or a section, cutting, copying, pasting, and pasting at half or double duration through the app clipboard.
 - ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.

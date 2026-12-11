@@ -16,7 +16,7 @@
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
-    FileRecent
+    FileRecent, FileSaveOther
 };
 
 struct EditorMenuTab {
@@ -131,6 +131,11 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     switch (menu) {
     case EditorMenu::None:
     case EditorMenu::FileRecent: return {};
+    case EditorMenu::FileSaveOther:
+        return {
+            { u"Save a copy…", Action::SaveCopy, state.scoreOpen },
+            { u"Save selection…", Action::SaveSelection, range },
+        };
     case EditorMenu::ScoreContext: {
         std::vector<EditorMenuChoice> choices {
             { u"Cut", Action::Cut, selection, u"Ctrl+X" },
@@ -177,8 +182,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Remove from Library…", Action::LibraryRemove, state.libraryScoreOpen },
             { u"Close Score", Action::CloseScore, state.scoreOpen, u"Ctrl+W" },
             { u"Save As…", Action::Save, state.scoreOpen, u"Ctrl+S" },
-            { u"Save a Copy…", Action::SaveCopy, state.scoreOpen },
-            { u"Save Selection…", Action::SaveSelection, range },
+            { u"Save other", Action::MenuSubmenu, state.scoreOpen, u"", false, int(EditorMenu::FileSaveOther) },
             { u"Project Properties…", Action::ProjectProperties, state.scoreOpen },
             { u"Export…", Action::Export, state.scoreOpen },
             { u"Export Part as MSCZ…", Action::PartExport, state.partOpen },
