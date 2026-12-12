@@ -1954,6 +1954,7 @@ private:
             .hasRangeSelection = m_score.hasRangeSelection(),
             .hasClipboard = (menu == Menu::Edit || menu == Menu::ScoreContext) && canPasteClipboard(),
             .canSelectSection = m_score.canSelectSection(),
+            .canExchangeVoices = !m_home && m_score.canExchangeVoices(),
             .hasSelectedNote = m_score.hasSelectedNote(),
             .canAddInstruments = m_score.canEditInstruments(),
             .canInsertInstrumentChange = !m_home && m_score.canInsertInstrumentChange(),

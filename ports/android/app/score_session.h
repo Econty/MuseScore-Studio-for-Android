@@ -311,6 +311,7 @@ public:
     bool pasteSelection(int durationPower = 0);
     bool colorNotesByPitch();
     void runUtility(ScoreUtility command);
+    bool canExchangeVoices() const;
     void exchangeVoices(int first, int second);
 
     const mu::engraving::InputState* inputState() const;

@@ -376,9 +376,14 @@ bool ScoreSession::concertPitch() const
     return m_score && m_score->style().styleB(Sid::concertPitch);
 }
 
+bool ScoreSession::canExchangeVoices() const
+{
+    return canChangeLayout() && hasRangeSelection() && !m_score->selection().isLocked() && !m_score->excerpt();
+}
+
 void ScoreSession::exchangeVoices(int first, int second)
 {
-    if (canSelectSection() && first >= 0 && second > first && second < static_cast<int>(VOICES)) {
+    if (canExchangeVoices() && first >= 0 && second > first && second < static_cast<int>(VOICES)) {
         edit("Swap voices", [&] { m_score->cmdExchangeVoice(static_cast<voice_idx_t>(first), static_cast<voice_idx_t>(second)); });
     }
 }

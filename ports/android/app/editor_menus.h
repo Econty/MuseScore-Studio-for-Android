@@ -16,7 +16,7 @@
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
-    FileRecent, FileSaveOther
+    FileRecent, FileSaveOther, ToolsVoices
 };
 
 struct EditorMenuTab {
@@ -52,6 +52,7 @@ struct EditorMenuState {
     bool hasRangeSelection = false;
     bool hasClipboard = false;
     bool canSelectSection = false;
+    bool canExchangeVoices = false;
     bool hasSelectedNote = false;
     bool canAddInstruments = false;
     bool canInsertInstrumentChange = false;
@@ -135,6 +136,15 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Save a copy…", Action::SaveCopy, state.scoreOpen },
             { u"Save selection…", Action::SaveSelection, range },
+        };
+    case EditorMenu::ToolsVoices:
+        return {
+            { u"Exchange voice 1-2", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 1 },
+            { u"Exchange voice 1-3", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 2 },
+            { u"Exchange voice 1-4", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 3 },
+            { u"Exchange voice 2-3", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 6 },
+            { u"Exchange voice 2-4", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 7 },
+            { u"Exchange voice 3-4", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 11 },
         };
     case EditorMenu::ScoreContext: {
         std::vector<EditorMenuChoice> choices {
@@ -343,16 +353,11 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Raise Pitch by a Semitone", Action::PitchUp, note, u"↑" },
             { u"Lower Pitch by a Semitone", Action::PitchDown, note, u"↓" },
             { u"Flip Direction", Action::Flip, selection, u"X" },
-            { u"Swap Voices 1 and 2", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 1 },
-            { u"Swap Voices 1 and 3", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 2 },
-            { u"Swap Voices 1 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 3 },
-            { u"Swap Voices 2 and 3", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 6 },
-            { u"Swap Voices 2 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 7 },
-            { u"Swap Voices 3 and 4", Action::ExchangeVoices, state.canSelectSection && state.scoreVisible, u"", false, 11 },
             { u"Enharmonic Spelling", Action::ScoreUtility, note, u"", false, int(ScoreUtility::Enharmonic) },
             { u"Explode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Explode) },
             { u"Implode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Implode) },
             { u"Realize Chord Symbols…", Action::LayoutDialog, state.canRealizeHarmony, u"", false, int(LayoutDialogKind::Harmony) },
+            { u"Voices", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ToolsVoices) },
             { u"Fill with Slashes", Action::ScoreUtility, range, u"", false, int(ScoreUtility::FillSlashes) },
             { u"Toggle Rhythmic Slash Notation", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::SlashRhythm) },
             { u"Regroup Rhythms", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RegroupRhythms) },
