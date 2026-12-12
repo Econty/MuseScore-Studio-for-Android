@@ -331,6 +331,14 @@ void ScoreSession::runUtility(ScoreUtility command)
     case ScoreUtility::SpellPitches:
         edit("Optimize enharmonic spelling", [&] { m_score->spell(); });
         break;
+    case ScoreUtility::SpellWithSharps: case ScoreUtility::SpellWithFlats:
+        if (hasSelectedNote()) {
+            const bool sharps = command == ScoreUtility::SpellWithSharps;
+            edit(sharps ? "Respell pitches with sharps" : "Respell pitches with flats", [&] {
+                m_score->spellWithSharpsOrFlats(sharps ? Prefer::SHARPS : Prefer::FLATS);
+            });
+        }
+        break;
     case ScoreUtility::Explode: case ScoreUtility::Implode:
         if (canChangeLayout() && hasRangeSelection()) {
             const bool explode = command == ScoreUtility::Explode;
@@ -344,9 +352,11 @@ void ScoreSession::runUtility(ScoreUtility command)
     case ScoreUtility::RealizeHarmony:
         realizeHarmony(true, Voicing::INVALID, HDuration::INVALID);
         break;
-    case ScoreUtility::Enharmonic:
-        if (hasSelection()) {
-            edit("Respell enharmonic", [&] { m_score->changeEnharmonicSpelling(true); });
+    case ScoreUtility::Enharmonic: case ScoreUtility::EnharmonicCurrent:
+        if (hasSelectedNote()) {
+            edit("Change enharmonic spelling", [&] {
+                m_score->changeEnharmonicSpelling(command == ScoreUtility::Enharmonic);
+            });
         }
         break;
     case ScoreUtility::ToggleConcertPitch:

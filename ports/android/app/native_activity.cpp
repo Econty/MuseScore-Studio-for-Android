@@ -2019,6 +2019,11 @@ private:
             });
             if (shortcut != m_shortcuts.end()) {
                 choice.shortcut = keyChordLabel(shortcut->chord);
+            } else if (choice.action == Action::ScoreUtility && choice.argument == int(ScoreUtility::EnharmonicCurrent)
+                       && std::any_of(m_shortcuts.begin(), m_shortcuts.end(), [](const auto& entry) {
+                return entry.chord == KeyChord { AKEYCODE_J, AMETA_CTRL_ON };
+            })) {
+                choice.shortcut.clear();
             }
         }
         return choices;
@@ -7661,6 +7666,11 @@ private:
             });
             if (mapped != m_shortcuts.end()) {
                 activate(mapped->action, mapped->argument);
+                return true;
+            }
+            if (!dismissAction() && key == AKEYCODE_J && (chord.modifiers == 0 || chord.modifiers == AMETA_CTRL_ON)
+                && m_score.canChangeLayout() && m_score.hasSelectedNote()) {
+                activate(Action::ScoreUtility, int(ctrl ? ScoreUtility::EnharmonicCurrent : ScoreUtility::Enharmonic));
                 return true;
             }
             if ((key == AKEYCODE_F10 && shift) || key == AKEYCODE_MENU) {

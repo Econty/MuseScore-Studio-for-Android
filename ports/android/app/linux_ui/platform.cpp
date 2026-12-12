@@ -186,13 +186,16 @@ void dispatchInput(AInputQueue& queue, const SDL_Event& input, double scaleX, do
         return;
     }
     switch (input.type) {
-    case SDL_KEYDOWN: case SDL_KEYUP:
+    case SDL_KEYDOWN: case SDL_KEYUP: {
+        const auto keyModifiers = static_cast<SDL_Keymod>(input.key.keysym.mod);
         event.type = AINPUT_EVENT_TYPE_KEY;
         event.action = input.type == SDL_KEYDOWN ? AKEY_EVENT_ACTION_DOWN : AKEY_EVENT_ACTION_UP;
         event.key = keyCode(input.key.keysym.sym);
+        event.modifiers = modifiers(keyModifiers);
         event.repeat = input.key.repeat;
-        event.text = keyText(input.key.keysym.sym, static_cast<SDL_Keymod>(input.key.keysym.mod));
+        event.text = keyText(input.key.keysym.sym, keyModifiers);
         break;
+    }
     case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
         if (input.button.which == SDL_TOUCH_MOUSEID) {
             event.tool = AMOTION_EVENT_TOOL_TYPE_FINGER;

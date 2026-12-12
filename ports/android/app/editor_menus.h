@@ -16,7 +16,7 @@
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
-    FileRecent, FileSaveOther, ToolsVoices, ToolsMeasures
+    FileRecent, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic
 };
 
 struct EditorMenuTab {
@@ -150,6 +150,15 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Split measure before selected note/rest", Action::MeasureEdit, state.canSplitMeasure, u"", false, int(MeasureEdit::Split) },
             { u"Join selected measures", Action::MeasureEdit, state.canJoinMeasures, u"", false, int(MeasureEdit::Join) },
+        };
+    case EditorMenu::ToolsEnharmonic:
+        return {
+            { u"Change enharmonic spelling (concert and transposed pitch)", Action::ScoreUtility,
+              note && state.canChangeLayout, u"J", false, int(ScoreUtility::Enharmonic) },
+            { u"Change enharmonic spelling (current pitch mode only)", Action::ScoreUtility,
+              note && state.canChangeLayout, u"Ctrl+J", false, int(ScoreUtility::EnharmonicCurrent) },
+            { u"Optimize enharmonic spelling", Action::ScoreUtility,
+              state.canChangeLayout, u"", false, int(ScoreUtility::SpellPitches) },
         };
     case EditorMenu::ScoreContext: {
         std::vector<EditorMenuChoice> choices {
@@ -356,7 +365,6 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Raise Pitch by a Semitone", Action::PitchUp, note, u"↑" },
             { u"Lower Pitch by a Semitone", Action::PitchDown, note, u"↓" },
             { u"Flip Direction", Action::Flip, selection, u"X" },
-            { u"Enharmonic Spelling", Action::ScoreUtility, note, u"", false, int(ScoreUtility::Enharmonic) },
             { u"Explode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Explode) },
             { u"Implode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Implode) },
             { u"Realize Chord Symbols…", Action::LayoutDialog, state.canRealizeHarmony, u"", false, int(LayoutDialogKind::Harmony) },
@@ -364,8 +372,10 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Measures", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ToolsMeasures) },
             { u"Fill with Slashes", Action::ScoreUtility, range, u"", false, int(ScoreUtility::FillSlashes) },
             { u"Toggle Rhythmic Slash Notation", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::SlashRhythm) },
+            { u"Respell pitches with sharps", Action::ScoreUtility, note && state.canChangeLayout, u"", false, int(ScoreUtility::SpellWithSharps) },
+            { u"Respell pitches with flats", Action::ScoreUtility, note && state.canChangeLayout, u"", false, int(ScoreUtility::SpellWithFlats) },
+            { u"Enharmonic spelling", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ToolsEnharmonic) },
             { u"Regroup Rhythms", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RegroupRhythms) },
-            { u"Optimize Enharmonic Spelling", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::SpellPitches) },
             { u"Save with Repeats Unrolled…", Action::SaveUnrolled, state.canChangeLayout },
             { u"Resequence Rehearsal Marks", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::ResequenceRehearsalMarks) },
             { u"Remove Empty Trailing Measures", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RemoveEmptyTail) },

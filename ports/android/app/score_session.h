@@ -119,7 +119,7 @@ struct StaffSummary {
 };
 enum class ScoreUtility {
     ResetBeams, ResetTextOverrides, RegroupRhythms, ResequenceRehearsalMarks, RemoveEmptyTail, FillSlashes, SlashRhythm, SpellPitches,
-    Explode, Implode, RealizeHarmony, Enharmonic, ToggleConcertPitch
+    Explode, Implode, RealizeHarmony, Enharmonic, ToggleConcertPitch, EnharmonicCurrent, SpellWithSharps, SpellWithFlats
 };
 
 enum class MeasureEdit { InsertBefore, InsertAfter, Append, Delete, DeleteTime, Split, Join, InsertAtStart };
