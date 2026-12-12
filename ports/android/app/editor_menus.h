@@ -16,7 +16,7 @@
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
-    FileRecent, FileSaveOther, ToolsVoices
+    FileRecent, FileSaveOther, ToolsVoices, ToolsMeasures
 };
 
 struct EditorMenuTab {
@@ -145,6 +145,11 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Exchange voice 2-3", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 6 },
             { u"Exchange voice 2-4", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 7 },
             { u"Exchange voice 3-4", Action::ExchangeVoices, state.canExchangeVoices, u"", false, 11 },
+        };
+    case EditorMenu::ToolsMeasures:
+        return {
+            { u"Split measure before selected note/rest", Action::MeasureEdit, state.canSplitMeasure, u"", false, int(MeasureEdit::Split) },
+            { u"Join selected measures", Action::MeasureEdit, state.canJoinMeasures, u"", false, int(MeasureEdit::Join) },
         };
     case EditorMenu::ScoreContext: {
         std::vector<EditorMenuChoice> choices {
@@ -347,8 +352,6 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Advance Real-time Input", Action::RealtimeAdvance, state.canAdvanceRealtime, u"Enter" },
             { u"Delete Selected Measures", Action::MeasureEdit, state.canDeleteMeasures, u"", false, int(MeasureEdit::Delete) },
             { u"Delete Selected Time", Action::MeasureEdit, state.canDeleteTime, u"", false, int(MeasureEdit::DeleteTime) },
-            { u"Split Measure at Selection", Action::MeasureEdit, state.canSplitMeasure, u"", false, int(MeasureEdit::Split) },
-            { u"Join Selected Measures", Action::MeasureEdit, state.canJoinMeasures, u"", false, int(MeasureEdit::Join) },
             { u"Transpose…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Transpose) },
             { u"Raise Pitch by a Semitone", Action::PitchUp, note, u"↑" },
             { u"Lower Pitch by a Semitone", Action::PitchDown, note, u"↓" },
@@ -358,6 +361,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Implode", Action::ScoreUtility, range, u"", false, int(ScoreUtility::Implode) },
             { u"Realize Chord Symbols…", Action::LayoutDialog, state.canRealizeHarmony, u"", false, int(LayoutDialogKind::Harmony) },
             { u"Voices", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ToolsVoices) },
+            { u"Measures", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ToolsMeasures) },
             { u"Fill with Slashes", Action::ScoreUtility, range, u"", false, int(ScoreUtility::FillSlashes) },
             { u"Toggle Rhythmic Slash Notation", Action::ScoreUtility, selection, u"", false, int(ScoreUtility::SlashRhythm) },
             { u"Regroup Rhythms", Action::ScoreUtility, state.scoreVisible, u"", false, int(ScoreUtility::RegroupRhythms) },

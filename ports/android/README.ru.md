@@ -1,4 +1,4 @@
-# MuseScore Studio для Android и Linux · v2026.12.43
+# MuseScore Studio для Android и Linux · v2026.12.44
 
 [Английская версия](README.md)
 
@@ -152,7 +152,7 @@ build-android-host/app/android_score_smoke build-android-host/assets --tablature
 
 ## Запуск интерфейса порта на Linux
 
-В релизе есть готовый архив для Linux x86‑64. Распакуйте его и запустите `./start.sh`. Путь к партитуре можно передать первым аргументом. [Релиз v2026.12.43](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.43)
+В релизе есть готовый архив для Linux x86‑64. Распакуйте его и запустите `./start.sh`. Путь к партитуре можно передать первым аргументом. [Релиз v2026.12.44](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.44)
 
 Цель `musescore_linux` использует тот же редактор, OpenGL ES и OpenAL, что и порт Android. Для сборки на Debian и Ubuntu установите пакеты `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, `libstb-dev` и укажите установленный Android NDK в `ANDROID_NDK_HOME`. Системные диалоги файлов используют `zenity`.
 
