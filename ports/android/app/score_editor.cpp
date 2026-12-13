@@ -1104,6 +1104,10 @@ bool ScoreSession::canEditMeasures(MeasureEdit command) const
     case MeasureEdit::InsertBefore: case MeasureEdit::InsertAfter: return first && last;
     case MeasureEdit::Delete: return first && last && (first != m_score->firstMeasure() || last != m_score->lastMeasure());
     case MeasureEdit::DeleteTime: {
+        if (element && element->isBarLine()) {
+            const auto* segment = toBarLine(element)->segment();
+            return segment && segment->isEndBarLineType() && segment->measure()->nextMeasure();
+        }
         const auto start = m_score->firstMeasure()->tick();
         const auto end = m_score->lastMeasure()->endTick();
         if (selection.isRange()) {

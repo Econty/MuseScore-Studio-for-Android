@@ -7592,6 +7592,10 @@ private:
         const bool shift = (modifiers & AMETA_SHIFT_ON) != 0;
         if (!m_home && !dismissAction()) {
             const int shortcutModifiers = modifiers & editorModifierMask;
+            if (shortcutModifiers == AMETA_CTRL_ON && (key == AKEYCODE_FORWARD_DEL || key == AKEYCODE_DEL)) {
+                activate(Action::MeasureEdit, int(MeasureEdit::DeleteTime));
+                return true;
+            }
             if (key == AKEYCODE_INSERT && shortcutModifiers == AMETA_CTRL_ON
                 && m_score.canEditMeasures(MeasureEdit::InsertBefore)) {
                 activate(Action::MeasureEdit, int(MeasureEdit::InsertBefore));
