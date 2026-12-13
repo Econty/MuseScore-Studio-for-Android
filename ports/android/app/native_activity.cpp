@@ -5483,6 +5483,13 @@ private:
         if (content.empty() || content.size() > maxClipboardBytes) {
             return false;
         }
+#ifdef MUSE_LINUX_UI
+        if (mime != "text/plain") {
+            return false;
+        }
+        const std::string text(content.constChar(), content.size());
+        return SDL_SetClipboardText(text.c_str()) == 0;
+#else
         auto* env = m_activity->env;
         const JniFrame frame(env);
         const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
@@ -5494,6 +5501,7 @@ private:
         }
         env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(content.size()), reinterpret_cast<const jbyte*>(content.constData()));
         return !env->ExceptionCheck() && env->CallBooleanMethod(m_activity->clazz, method, format, bytes) && !env->ExceptionCheck();
+#endif
     }
 
     bool readSystemClipboard()
@@ -6335,7 +6343,7 @@ private:
                 m_notice = u"No lyrics in the score";
             } else if (writeSystemClipboard("text/plain", lyrics.toUtf8())) {
                 m_privateClipboard = false;
-                m_notice = u"Lyrics copied to Android clipboard";
+                m_notice = u"Lyrics copied to clipboard";
             } else {
                 m_notice = u"Could not copy lyrics";
             }
