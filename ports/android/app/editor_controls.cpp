@@ -186,7 +186,7 @@ String actionTitle(Action action, int argument)
     case Action::Enlarge: return uiText(u"Zoom in");
     case Action::Shrink: return uiText(u"Zoom out");
     case Action::Fit: return uiText(u"Fit");
-    case Action::Save: return uiText(u"Save As…");
+    case Action::Save: return uiText(u"Save");
     case Action::OpenScore: return uiText(u"Open…");
     case Action::PanelToggle: return uiText(u"Toggle panels");
     case Action::PlaybackControls: return uiText(u"Playback controls");

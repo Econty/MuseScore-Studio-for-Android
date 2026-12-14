@@ -295,6 +295,8 @@ public:
     bool canUndo() const;
     bool canRedo() const;
     bool hasUnsavedChanges() const;
+    bool openedNativeArchive() const { return !m_savedArchive.empty(); }
+    void swapDocument(ScoreSession& other);
     void markSaved(const ByteArray& archive = {});
     bool hasSelection() const;
     bool hasRangeSelection() const;
@@ -405,7 +407,8 @@ public:
     String selectedItemName() const;
     String selectedNoteDescription() const;
     String selectedBraille() const;
-    ByteArray saveScore(bool createThumbnail = false) const;
+    ByteArray saveScore(bool createThumbnail = false, const ByteArray& mixer = {}) const;
+    ByteArray savedMixer() const;
     ByteArray exportPart(bool createThumbnail = false) const;
     ByteArray exportMusicXml(bool compressed = false) const;
     ByteArray exportMei() const;

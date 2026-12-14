@@ -36,7 +36,15 @@ struct PlaybackChannel {
     size_t track = 0;
 };
 
+struct PlaybackBeat {
+    double seconds;
+    double length;
+    int index;
+    int beatsPerMeasure;
+};
+
 struct ScorePlayback {
+    std::vector<PlaybackBeat> beats;
     std::vector<std::string> trackNames;
     std::vector<PlaybackChannel> channels;
     std::vector<PlaybackEvent> events;

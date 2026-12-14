@@ -11,7 +11,7 @@ namespace muse::android {
 class ScoreSession;
 
 enum class Action {
-    Menu, Home, Score, NewTreble, NewPiano, Example, OpenScore, Save, SaveCopy, SaveSelection, Export, ExportFormat, ExportRepeats, ExportMidiRpn, ExportLrcEnhanced, ExportSubmit, ExportCancel, ConfirmSave,
+    Menu, Home, Score, NewTreble, NewPiano, Example, OpenScore, Save, SaveAs, SwitchScore, RecoverScore, OpenBackup, SaveCopy, SaveSelection, Export, ExportFormat, ExportRepeats, ExportMidiRpn, ExportLrcEnhanced, ExportSubmit, ExportCancel, ConfirmSave,
     AudioExportCancel, PageExportCancel, ExportPageScope, ExportPageRange, ExportDpi, ExportTransparency, Discard, Cancel,
     PanelToggle, PianoOctave, PianoKey, PercussionPad,
     Pages, Palettes, Properties, PaletteGroup, PaletteSearch, PaletteMaster, PaletteMore, PaletteOptions, PaletteSymbols, PaletteEdit, PaletteImport, PaletteExport, PaletteApply, Clef, KeySignature, TimeSignature, Dynamic,
@@ -45,7 +45,7 @@ enum class Action {
     CatalogSettings, CatalogBeats, CatalogBeatUnit, CatalogKey, CatalogPickup, CatalogTempo, CatalogTempoUnit, CatalogTempoDot,
     BlockInput,
     ViewMode, ViewModeMenu, FullScreen, MenuSubmenu, ShowStatusBar, ShowScoreMarks,
-    Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, PlaybackRepeats, PlaybackChordSymbols, PlaybackTempo, PlaybackLoop, SoundDownload, SoundCancel, SoundLibrary, SoundLibraryClose, SoundLibrarySearch, SoundLibraryPage, SoundLibraryToggle, SoundLibrarySelected, SoundLibraryAll, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
+    Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, PlaybackRepeats, PlaybackChordSymbols, PlaybackTempo, PlaybackLoop, Metronome, CountIn, SoundDownload, SoundCancel, SoundLibrary, SoundLibraryClose, SoundLibrarySearch, SoundLibraryPage, SoundLibraryToggle, SoundLibrarySelected, SoundLibraryAll, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
     NoteInput, RealtimeAdvance, MidiConnect, MidiLearn, MidiClear, RepeatBarline, RepeatEnding, RepeatMarker, RepeatJump, RepeatEdit, RehearsalMark, SaveUnrolled, Pad, Accidental, Tie, PartialTie, LaissezVibrer, Slur, Articulation, Tremolo, Triplet, Tuplet, CustomTuplet, GraceNote, BeamMode, Flip, Voice, Delete, AppendMeasure, MeasureEdit, Visibility, MeasureStretch,
     ClearRecentScores, SwapClipboard
 };

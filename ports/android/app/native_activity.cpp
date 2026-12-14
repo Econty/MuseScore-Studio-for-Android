@@ -30,6 +30,10 @@
 #include <fcntl.h>
 
 #include "android_documents.h"
+#include "project_mixer.h"
+#include "engraving/infrastructure/mscreader.h"
+#include "global/io/buffer.h"
+#include "global/serialization/xmlstreamreader.h"
 #include "android_font_fallback.h"
 #include "braille_music.h"
 #include "draw/painter.h"
@@ -197,7 +201,7 @@ jobject downloadsCollection(JNIEnv* env)
     return volume ? env->CallStaticObjectMethod(provider, uri, volume) : nullptr;
 }
 
-ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& origin, size_t limit = maxRecentScoreSize)
+ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& origin, size_t limit = maxRecentScoreSize, std::string* source = nullptr)
 {
     if (!resolver || !uri || env->ExceptionCheck()) {
         return {};
@@ -211,6 +215,7 @@ ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& 
     if (const auto value = static_cast<jstring>(env->CallObjectMethod(uri, uriText))) {
         if (const char* text = env->GetStringUTFChars(value, nullptr)) {
             origin = RecentScores::importedId(text);
+            if (source) { *source = text; }
             env->ReleaseStringUTFChars(value, text);
         }
     }
@@ -242,7 +247,7 @@ ByteArray readScoreUri(JNIEnv* env, jobject resolver, jobject uri, std::string& 
 }
 
 // NativeActivity hands us the launch intent on the Android UI thread.
-ByteArray readLaunchScore(ANativeActivity* activity, bool& hasUri, std::string& origin)
+ByteArray readLaunchScore(ANativeActivity* activity, bool& hasUri, std::string& origin, std::string& source)
 {
 #ifdef MUSE_LINUX_UI
     (void)activity;
@@ -251,6 +256,7 @@ ByteArray readLaunchScore(ANativeActivity* activity, bool& hasUri, std::string& 
     if (!hasUri) {
         return {};
     }
+    source = path;
     origin = RecentScores::importedId(path);
     return linux_ui::readFile(path, maxRecentScoreSize);
 #else
@@ -272,7 +278,7 @@ ByteArray readLaunchScore(ANativeActivity* activity, bool& hasUri, std::string& 
     if (!hasUri || env->ExceptionCheck()) {
         return {};
     }
-    return readScoreUri(env, contentResolver(activity), uri, origin);
+    return readScoreUri(env, contentResolver(activity), uri, origin, maxRecentScoreSize, &source);
 #endif
 }
 
@@ -364,7 +370,7 @@ std::vector<DownloadedScore> downloadedScores(ANativeActivity* activity)
     return scores;
 }
 
-ByteArray readDownloadedScore(ANativeActivity* activity, int64_t id, std::string& origin)
+ByteArray readDownloadedScore(ANativeActivity* activity, int64_t id, std::string& origin, std::string& source)
 {
     auto* env = activity->env;
     const JniFrame frame(env);
@@ -379,7 +385,7 @@ ByteArray readDownloadedScore(ANativeActivity* activity, int64_t id, std::string
     const auto uris = env->FindClass("android/content/ContentUris");
     const auto append = uris ? env->GetStaticMethodID(uris, "withAppendedId", "(Landroid/net/Uri;J)Landroid/net/Uri;") : nullptr;
     const auto uri = append ? env->CallStaticObjectMethod(uris, append, collection, static_cast<jlong>(id)) : nullptr;
-    return readScoreUri(env, resolver, uri, origin);
+    return readScoreUri(env, resolver, uri, origin, maxRecentScoreSize, &source);
 }
 
 class Surface
@@ -514,6 +520,8 @@ public:
         m_soundCache(std::filesystem::path(activity->internalDataPath) / "sounds" / soundPackRelease),
         m_audio(m_soundCache),
         m_audition(m_soundCache),
+        m_recovery((std::filesystem::path(activity->internalDataPath) / "recovery").c_str(), RecentScores::Storage::Library),
+        m_backups((std::filesystem::path(activity->internalDataPath) / "backups").c_str()),
         m_recentScores(activity->internalDataPath),
         m_scoreLibrary(activity->internalDataPath, RecentScores::Storage::Library),
         m_workspaces(std::filesystem::path(activity->internalDataPath) / "workspaces.cfg"),
@@ -583,9 +591,13 @@ public:
             std::string contents { std::istreambuf_iterator<char>(input), {} };
             m_scoreExtension = readScoreExtension(contents);
         }
+        if (!m_recovery.entries().empty()) {
+            m_notice = u"Unsaved scores available in File";
+        }
         bool external = false;
         std::string origin;
-        const auto bytes = readLaunchScore(activity, external, origin);
+        std::string source;
+        const auto bytes = readLaunchScore(activity, external, origin, source);
         if (external) {
 #ifdef MUSE_LINUX_UI
             const Ret opened = m_score.openScore(std::filesystem::path(linux_ui::launchScore()).filename().string(), bytes);
@@ -594,6 +606,8 @@ public:
 #endif
             report(opened);
             if (opened) {
+                m_mixerSettings = readProjectMixer(m_score.savedMixer());
+                setOriginal(source, bytes);
                 m_recentId = m_recentScores.remember(bytes, m_score.title(), origin);
                 m_home = false;
                 if (panelOpen(Panel::Mixer)) {
@@ -701,6 +715,7 @@ public:
         m_scrollFling.reset();
         cancelFrame();
         stopAudio();
+        checkpoint();
     }
 
     void resume()
@@ -1065,6 +1080,7 @@ public:
                 m_graphicsRenderer = String::fromUtf8(reinterpret_cast<const char*>(renderer));
             }
         }
+        scheduleRecovery();
         finishSoundDownload();
         updateRealtime();
         finishAudioExport();
@@ -1402,6 +1418,10 @@ private:
         if (m_pendingFrame) {
             m_pendingFrame->activity = nullptr;
             m_pendingFrame = nullptr;
+        }
+        if (m_recoveryFrame) {
+            m_recoveryFrame->activity = nullptr;
+            m_recoveryFrame = nullptr;
         }
         if (m_realtimeFrame) {
             m_realtimeFrame->activity = nullptr;
@@ -1918,7 +1938,7 @@ private:
             button(painter, rect, labelText, Action::PartOpen, false, index, true, true, clip);
             painter.restore();
         };
-        const String title = m_score.title() + (m_score.hasUnsavedChanges() ? u" *" : u"");
+        const String title = m_score.title() + (documentDirty() ? u" *" : u"");
         tab(0., scoreWidth, title, -1, !active);
         for (size_t slot = 0; slot < visibleParts.size(); ++slot) {
             const size_t index = visibleParts[slot];
@@ -1930,6 +1950,26 @@ private:
 
     std::vector<EditorMenuChoice> currentMenuChoices(Menu menu) const
     {
+        if (menu == Menu::FileSwitch) {
+            std::vector<EditorMenuChoice> choices;
+            for (size_t i = 0; i < m_otherScores.size(); ++i) {
+                const auto& item = *m_otherScores[i];
+                const bool dirty = item.restored || item.mixerDirty || item.session.hasUnsavedChanges();
+                choices.push_back({ u"", Action::SwitchScore, true, {}, false, static_cast<int>(i), false,
+                                    item.session.title() + (dirty ? u" *" : u"") });
+            }
+            return choices;
+        }
+        if (menu == Menu::FileRecovery || menu == Menu::FileBackups) {
+            std::vector<EditorMenuChoice> choices;
+            const bool recover = menu == Menu::FileRecovery;
+            const auto& entries = (recover ? m_recovery : m_backups).entries();
+            for (size_t i = 0; i < entries.size(); ++i) {
+                choices.push_back({ u"", recover ? Action::RecoverScore : Action::OpenBackup, true, {}, false,
+                                    static_cast<int>(i), false, entries[i].title });
+            }
+            return choices;
+        }
         if (menu == Menu::FileRecent) {
             std::vector<EditorMenuChoice> choices;
             const auto& recent = m_recentScores.entries();
@@ -1946,6 +1986,9 @@ private:
             .scoreOpen = m_score.pageCount() != 0,
             .libraryScoreOpen = !m_libraryId.empty(),
             .hasRecentScores = !m_recentScores.entries().empty(),
+            .hasOtherScores = !m_otherScores.empty(),
+            .hasRecovery = !m_recovery.entries().empty(),
+            .hasBackups = !m_backups.entries().empty(),
             .scoreVisible = !m_home && m_score.pageCount() != 0,
             .partOpen = m_score.activePart().has_value(),
             .canUndo = m_score.canUndo(),
@@ -1989,6 +2032,8 @@ private:
             .playbackRepeats = m_score.playbackRepeats(),
             .playbackChordSymbols = m_score.playbackChordSymbols(),
             .playbackLoop = !m_home && menu == Menu::ToolsEditor && m_playbackLoop && activePlaybackLoop(m_score.playbackEvents()).has_value(),
+            .metronome = m_audio.metronome(),
+            .countIn = m_countIn,
             .showInvisible = m_score.showsInvisible(),
             .showUnprintable = m_score.showsUnprintable(),
             .showFrames = m_score.showsMark(ScoreDisplayMark::Frames),
@@ -2283,12 +2328,12 @@ private:
         m_buttons.push_back({ screen, Action::Cancel });
         const auto dialog = dialogBounds(screen, Action::Cancel, { 380., 127. }, { 280., 111. });
         windowTheme::frame(painter, dialog);
-        label(painter, RectF(dialog.x() + 16., dialog.y() + 9., dialog.width() - 32., 30.), u"Save changes to your score?", 16, Color("#111132"));
+        label(painter, RectF(dialog.x() + 16., dialog.y() + 9., dialog.width() - 32., 30.), m_pendingDocument == Action::Save ? u"Replace the original score?" : u"Save changes to your score?", 16, Color("#111132"));
         label(painter, RectF(dialog.x() + 16., dialog.y() + 43., dialog.width() - 32., 25.), m_score.title(), 13, Color("#111132"));
         const double slot = (dialog.width() - 36.) / 3.;
         button(painter, RectF(dialog.left() + 12., dialog.bottom() - 43., slot, 30.), u"Cancel", Action::Cancel);
-        button(painter, RectF(dialog.left() + 18. + slot, dialog.bottom() - 43., slot, 30.), u"Discard", Action::Discard);
-        button(painter, RectF(dialog.left() + 24. + 2. * slot, dialog.bottom() - 43., slot, 30.), u"Save", Action::ConfirmSave, true);
+        button(painter, RectF(dialog.left() + 18. + slot, dialog.bottom() - 43., slot, 30.), m_pendingDocument == Action::Save ? u"Save As…" : u"Discard", Action::Discard);
+        button(painter, RectF(dialog.left() + 24. + 2. * slot, dialog.bottom() - 43., slot, 30.), m_pendingDocument == Action::Save ? u"Replace" : u"Save", Action::ConfirmSave, true);
     }
 
     void renderExportDialog(Painter& painter, const RectF& screen)
@@ -2394,9 +2439,7 @@ private:
     {
         m_cuedPlayback.reset();
         m_cuedPosition.reset();
-        if (m_mixerScore) {
-            updateMixerScore(playback);
-        }
+        updateMixerScore(playback);
         m_audition.stop();
         m_audio.play(std::move(playback), std::move(plan), [fd = m_audioNotification] {
             if (fd >= 0) {
@@ -2404,7 +2447,7 @@ private:
                 const auto written = ::write(fd, &count, sizeof(count));
                 (void)written;
             }
-        }, start, paused, loop);
+        }, start, paused, loop, m_countIn && !m_audio.active());
     }
 
     void startAudioExport(std::shared_ptr<const ScorePlayback> playback, SoundPlan plan, AudioExportFormat encoding,
@@ -2856,22 +2899,32 @@ private:
         const bool showRepeats = panel.width() >= 345.;
         const bool showTempo = panel.width() >= 420.;
         const bool showLoop = panel.width() >= 510.;
+        const bool showClicks = panel.width() >= 457.;
         if (showRepeats) {
-            button(painter, RectF(panel.left() + 90., buttonTop, 82., buttonHeight), u"Play repeats",
-                   Action::PlaybackRepeats, m_score.playbackRepeats());
+            tool(painter, RectF(panel.left() + 90., buttonTop, 38., buttonHeight), Icon::PLAY_REPEATS,
+                 Action::PlaybackRepeats, m_score.playbackRepeats());
+            m_buttons.back().title = uiText(u"Play Repeats");
         }
         if (showTempo) {
-            button(painter, RectF(panel.left() + 177., buttonTop, 62., buttonHeight),
+            button(painter, RectF(panel.left() + 133., buttonTop, 62., buttonHeight),
                    String::number(m_score.playbackTempo()) + u"%", Action::PlaybackTempo, m_score.playbackTempo() != 100);
             m_buttons.back().title = uiText(u"Playback Tempo…") + u" " + String::number(m_score.playbackTempo()) + u"%";
         }
         if (showLoop) {
             const size_t first = m_buttons.size();
-            button(painter, RectF(panel.left() + 244., buttonTop, 52., buttonHeight), u"A–B", Action::PlaybackLoop,
+            button(painter, RectF(panel.left() + 285., buttonTop, 52., buttonHeight), u"A–B", Action::PlaybackLoop,
                    loop.has_value(), 0, loop.has_value() || m_score.hasRangeSelection());
             if (m_buttons.size() > first) {
                 m_buttons.back().title = uiText(u"Loop Selection (A–B)");
             }
+        }
+        if (showClicks) {
+            tool(painter, RectF(panel.left() + 200., buttonTop, 38., buttonHeight), Icon::METRONOME,
+                 Action::Metronome, m_audio.metronome());
+            m_buttons.back().title = uiText(u"Metronome");
+            tool(painter, RectF(panel.left() + 242., buttonTop, 38., buttonHeight), Icon::COUNT_IN,
+                 Action::CountIn, m_countIn);
+            m_buttons.back().title = uiText(u"Count-in");
         }
         const bool details = panel.width() >= 645.;
         String status = transportTime(std::min(position, duration)) + u" / " + transportTime(duration);
@@ -2881,7 +2934,7 @@ private:
         const double statusWidth = details ? 141. : 102.;
         label(painter, RectF(panel.right() - statusWidth, panel.top(), statusWidth - 4., panel.height()),
               status, 12, Color("#111132"), AlignCenter);
-        const double trackLeft = showLoop ? 307. : showTempo ? 250. : showRepeats ? 183. : 97.;
+        const double trackLeft = showLoop ? 348. : showClicks ? 291. : showTempo ? 206. : showRepeats ? 139. : 97.;
         m_transportTrack = RectF(panel.left() + trackLeft, panel.top() + 4., panel.width() - trackLeft - 12. - statusWidth, panel.height() - 8.);
         if (m_transportTrack.isValid() && duration > 0.) {
             const double progress = std::clamp(position / duration, 0., 1.);
@@ -3165,6 +3218,7 @@ private:
         const float volume = static_cast<float>(std::clamp((fader.bounds.bottom() - y) / fader.bounds.height(), 0., 1.));
         if (track.volume != volume) {
             track.volume = volume;
+            m_mixerDirty = true;
             m_audio.setMix(m_mixerTracks);
             requestFrame();
         }
@@ -4373,12 +4427,140 @@ private:
             m_notice = u"Could not read the selected score";
             return;
         }
-        m_recentDocument = RecentDocument { { std::move(origin), {} }, std::move(contents) };
-        if (m_score.hasUnsavedChanges()) {
-            m_pendingDocument = Action::OpenScore;
-        } else {
-            openDocument(Action::OpenScore);
+        m_recentDocument = RecentDocument { { std::move(origin), {} }, std::move(contents), uriText };
+        openDocument(Action::OpenScore);
+    }
+
+    ByteArray projectBytes(bool thumbnail) const
+    {
+        if (!m_mixerDirty) {
+            return m_score.saveScore(thumbnail);
         }
+        auto settings = m_mixerSettings;
+        if (m_mixerScore) {
+            const auto& ids = m_mixerScore->trackIds;
+            for (size_t i = 0; i < std::min(ids.size(), m_mixerTracks.size()); ++i) {
+                settings[ids[i]] = m_mixerTracks[i];
+            }
+        }
+        return m_score.saveScore(thumbnail, writeProjectMixer(settings));
+    }
+
+    void markProjectSaved(const ByteArray& archive)
+    {
+        m_score.markSaved(archive);
+        m_mixerDirty = false;
+    }
+
+    bool documentDirty() const
+    {
+        return m_restored || m_mixerDirty || m_score.hasUnsavedChanges();
+    }
+
+    void clearRecovery()
+    {
+        if (!m_recoveryId.empty()) {
+            m_recovery.removeLibraryScore(m_recoveryId);
+            m_recoveryId.clear();
+        }
+        m_restored = false;
+    }
+
+    void checkpoint()
+    {
+        if (!documentDirty()) {
+            clearRecovery();
+            return;
+        }
+        const auto id = m_recovery.remember(projectBytes(false), m_score.title(), m_recoveryId);
+        if (!id.empty()) {
+            m_recoveryId = id;
+        } else {
+            m_notice = u"Could not create a recovery copy";
+        }
+    }
+
+    void scheduleRecovery()
+    {
+        if (!m_recoveryId.empty() && !documentDirty()) {
+            clearRecovery();
+        }
+        if (m_paused || m_recoveryFrame || !documentDirty()) {
+            return;
+        }
+        if (auto* choreographer = AChoreographer_getInstance()) {
+            m_recoveryFrame = new FrameRequest { this };
+            AChoreographer_postFrameCallbackDelayed64(choreographer, [](int64_t, void* data) {
+                std::unique_ptr<FrameRequest> request(static_cast<FrameRequest*>(data));
+                if (auto* owner = request->activity) {
+                    owner->m_recoveryFrame = nullptr;
+                    if (!owner->m_audio.active() && !owner->m_score.scoreTextActive() && !owner->m_scoreDrag) {
+                        owner->checkpoint();
+                    }
+                    owner->scheduleRecovery();
+                }
+            }, m_recoveryFrame, 30000);
+        }
+    }
+
+    void setOriginal(const std::string& uri, const ByteArray& bytes)
+    {
+        m_originalUri.clear();
+        m_originalBytes.clear();
+        m_originalXml = false;
+        if (uri.empty() || bytes.empty()) {
+            return;
+        }
+        if (!m_score.openedNativeArchive()) {
+            XmlStreamReader xml(bytes);
+            if (!xml.readNextStartElement() || xml.name() != "museScore") {
+                return;
+            }
+            m_originalXml = true;
+        }
+        m_originalUri = uri;
+        m_originalBytes = bytes;
+    }
+
+    bool overwriteOriginal()
+    {
+        std::string origin;
+        if (m_originalUri.empty() || (m_originalXml && m_mixerDirty) || readPickedFile(m_originalUri, origin) != m_originalBytes) {
+            m_notice = u"Original changed or unavailable. Use Save As.";
+            return false;
+        }
+        const auto archive = projectBytes(true);
+        ByteArray payload = archive;
+        if (m_originalXml && !archive.empty()) {
+            ByteArray compressed = archive;
+            io::Buffer buffer(&compressed);
+            MscReader::Params params;
+            params.device = &buffer;
+            MscReader reader(params);
+            const auto xml = reader.open() ? reader.readScoreFile() : ByteArray();
+            payload = xml;
+        }
+        if (payload.empty()) {
+            m_notice = u"Could not save the score";
+            return false;
+        }
+        if (payload != m_originalBytes) {
+            const auto id = m_backups.remember(m_originalBytes, m_score.title(), origin);
+            if (id.empty()) {
+                m_notice = u"Could not back up the original. Use Save As.";
+                return false;
+            }
+            if (!replaceDocument(m_activity, m_originalUri, payload, m_originalBytes)) {
+                m_notice = u"Could not save the score";
+                return false;
+            }
+        }
+        m_originalBytes = payload;
+        markProjectSaved(archive);
+        clearRecovery();
+        m_recentId = m_recentScores.remember(archive, m_score.title(), origin);
+        m_notice = u"Score saved";
+        return true;
     }
 
     void chooseSaveLocation(FileRequest request)
@@ -4392,12 +4574,27 @@ private:
 
     bool saveScoreTo(const DocumentDestination& destination, bool copy)
     {
-        const ByteArray archive = m_score.saveScore(true);
-        const bool saved = saveDocument(m_activity, destination, archive, scoreMime);
+        const ByteArray archive = projectBytes(true);
+        if (std::any_of(m_otherScores.begin(), m_otherScores.end(), [&](const auto& item) {
+            return item->uri == destination.uri;
+        })) {
+            m_notice = u"Could not save the score";
+            return false;
+        }
+        if (destination.uri == m_originalUri) {
+            if (!copy) {
+                return overwriteOriginal();
+            }
+            m_notice = u"Could not save the score";
+            return false;
+        }
+        const bool saved = !archive.empty() && saveDocument(m_activity, destination, archive, scoreMime);
         if (saved) {
             const auto id = m_recentScores.remember(archive, m_score.title(), RecentScores::importedId(destination.uri));
             if (!copy) {
-                m_score.markSaved(archive);
+                markProjectSaved(archive);
+                clearRecovery();
+                setOriginal(destination.uri, archive);
                 m_recentId = id;
             }
         }
@@ -4410,14 +4607,16 @@ private:
         if (!m_score.pageCount()) {
             return false;
         }
-        const auto archive = m_score.saveScore(true);
+        const auto archive = projectBytes(true);
         const auto id = m_scoreLibrary.remember(archive, m_score.title(), m_libraryId);
         if (id.empty()) {
             m_notice = u"Could not save to Library. Check available storage.";
             return false;
         }
         m_libraryId = id;
-        m_score.markSaved(archive);
+        markProjectSaved(archive);
+        clearRecovery();
+        setOriginal({}, {});
         if (const auto recent = m_recentScores.remember(archive, m_score.title(), m_recentId); !recent.empty()) {
             m_recentId = recent;
         }
@@ -4622,7 +4821,7 @@ private:
         }
     }
 
-    void resetDocumentView(bool home)
+    void resetDocumentView(bool home, bool restore = false)
     {
         m_playbackLoop.reset();
         m_catalog.close();
@@ -4636,17 +4835,92 @@ private:
         m_timelineAnchor.reset();
         m_partTabScroll = 0.;
         m_home = home;
-        m_page = 0;
-        m_pan = {};
-        m_zoom = 1.;
+        if (!restore) {
+            m_page = 0;
+            m_pan = {};
+            m_zoom = 1.;
+            m_mixerSettings.clear();
+            m_mixerDirty = false;
+        }
         m_followInput = false;
         m_notice.clear();
         m_mixerFirst = 0;
         m_mixerTracks.clear();
-        m_mixerSettings.clear();
+        m_mixerScore.reset();
         updateMixerScore(panelOpen(Panel::Mixer) ? m_score.playbackEvents() : nullptr);
         m_instrumentIndex = 0;
         m_instrumentScroll = 0.;
+    }
+
+    struct InactiveScore {
+        ScoreSession session;
+        std::string uri;
+        ByteArray original;
+        bool xml = false;
+        bool restored = false;
+        std::string recovery;
+        std::string recent;
+        std::string library;
+        ProjectMixer mixer;
+        bool mixerDirty = false;
+        size_t page = 0;
+        double zoom = 1.;
+        PointF pan;
+    };
+
+    std::vector<std::unique_ptr<InactiveScore>> m_otherScores;
+
+    void exchangeScore(InactiveScore& other)
+    {
+        stopAudio();
+        cancelScoreGesture();
+        m_score.finishScoreText(true);
+        checkpoint();
+        if (m_mixerScore) {
+            const auto& ids = m_mixerScore->trackIds;
+            for (size_t i = 0; i < std::min(ids.size(), m_mixerTracks.size()); ++i) {
+                m_mixerSettings[ids[i]] = m_mixerTracks[i];
+            }
+        }
+        m_score.swapDocument(other.session);
+        using std::swap;
+        swap(other.uri, m_originalUri);
+        swap(other.original, m_originalBytes);
+        swap(other.xml, m_originalXml);
+        swap(other.restored, m_restored);
+        swap(other.recovery, m_recoveryId);
+        swap(other.recent, m_recentId);
+        swap(other.library, m_libraryId);
+        swap(other.mixer, m_mixerSettings);
+        swap(other.mixerDirty, m_mixerDirty);
+        swap(other.page, m_page);
+        swap(other.zoom, m_zoom);
+        swap(other.pan, m_pan);
+        resetDocumentView(false, true);
+    }
+
+    void switchScore(size_t index)
+    {
+        if (index >= m_otherScores.size()) {
+            return;
+        }
+        auto next = std::move(m_otherScores[index]);
+        m_otherScores.erase(m_otherScores.begin() + index);
+        exchangeScore(*next);
+        if (next->session.pageCount()) {
+            m_otherScores.push_back(std::move(next));
+        }
+    }
+
+    void activateOpenedScore(ScoreSession& opened)
+    {
+        auto previous = std::make_unique<InactiveScore>();
+        previous->session.swapDocument(opened);
+        previous->mixer = readProjectMixer(previous->session.savedMixer());
+        exchangeScore(*previous);
+        if (previous->session.pageCount()) {
+            m_otherScores.push_back(std::move(previous));
+        }
     }
 
     void openDocument(Action action)
@@ -4656,26 +4930,59 @@ private:
         }
         stopAudio();
         if (action == Action::CloseScore) {
+            clearRecovery();
+            setOriginal({}, {});
             m_score.closeScore();
             m_recentId.clear();
             m_libraryId.clear();
             m_error.clear();
             m_homeScreen.show(HomeScreen::Tab::Recent);
             resetDocumentView(true);
+            if (!m_otherScores.empty()) {
+                switchScore(m_otherScores.size() - 1);
+            }
             return;
         }
+        ScoreSession candidate;
         Ret opened;
-        const bool externalFile = action == Action::OpenScore || action == Action::DownloadScore;
+        const bool restored = action == Action::RecoverScore || action == Action::OpenBackup;
+        const bool externalFile = action == Action::OpenScore || action == Action::DownloadScore || restored;
         if (action == Action::RecentScore || action == Action::LibraryScore || externalFile) {
             if (!m_recentDocument) {
                 return;
             }
             auto document = std::move(*m_recentDocument);
             m_recentDocument.reset();
-            opened = m_score.openSharedScore(document.contents, document.entry.title);
+            const auto alreadyOpen = [&](const std::string& uri, const std::string& recent, const std::string& library,
+                                         const std::string& recovery) {
+                return (!document.source.empty() && document.source == uri)
+                       || (action == Action::RecentScore && document.entry.id == recent)
+                       || (action == Action::LibraryScore && document.entry.id == library)
+                       || (action == Action::RecoverScore && document.entry.id == recovery);
+            };
+            if (alreadyOpen(m_originalUri, m_recentId, m_libraryId, m_recoveryId)) {
+                m_home = false;
+                return;
+            }
+            for (size_t i = 0; i < m_otherScores.size(); ++i) {
+                const auto& item = *m_otherScores[i];
+                if (alreadyOpen(item.uri, item.recent, item.library, item.recovery)) {
+                    switchScore(i);
+                    return;
+                }
+            }
+            opened = candidate.openSharedScore(document.contents, document.entry.title);
+            if (opened) {
+                activateOpenedScore(candidate);
+                setOriginal(document.source, document.contents);
+                m_restored = restored;
+                if (action == Action::RecoverScore) {
+                    m_recoveryId = document.entry.id;
+                }
+            }
             if (opened && externalFile) {
                 m_libraryId.clear();
-                m_recentId = m_recentScores.remember(document.contents, m_score.title(), document.entry.id);
+                m_recentId = m_recentScores.remember(document.contents, m_score.title(), restored ? std::string() : document.entry.id);
             } else if (opened && action == Action::LibraryScore) {
                 m_libraryId = document.entry.id;
                 m_scoreLibrary.touch(document.entry, document.contents);
@@ -4689,20 +4996,18 @@ private:
                 }
             }
         } else if (action == Action::CatalogDone) {
-            opened = m_catalog.usingTemplate() ? m_score.newScoreFromTemplate(m_catalog.selectedTemplate(), m_catalog.metadata(),
+            opened = m_catalog.usingTemplate() ? candidate.newScoreFromTemplate(m_catalog.selectedTemplate(), m_catalog.metadata(),
                                                                              m_catalog.templateSettings())
-                     : m_score.newScoreFromInstruments(m_catalog.instruments(), m_catalog.settings(), m_catalog.metadata(), m_catalog.soloists());
+                     : candidate.newScoreFromInstruments(m_catalog.instruments(), m_catalog.settings(), m_catalog.metadata(), m_catalog.soloists());
         } else {
-            opened = action == Action::Example ? m_score.openExample()
-                     : m_score.newScore(action == Action::NewPiano ? ScoreTemplate::Piano : ScoreTemplate::TrebleClef);
+            opened = action == Action::Example ? candidate.openExample()
+                     : candidate.newScore(action == Action::NewPiano ? ScoreTemplate::Piano : ScoreTemplate::TrebleClef);
         }
         report(opened);
         if (opened) {
             if (action != Action::RecentScore && action != Action::LibraryScore && !externalFile) {
-                m_recentId.clear();
-                m_libraryId.clear();
+                activateOpenedScore(candidate);
             }
-            resetDocumentView(false);
         } else {
             m_catalog.close();
             m_notice = m_error;
@@ -6011,8 +6316,21 @@ private:
         if (!m_pendingDocument) {
             return;
         }
-        if (save) {
+        if (*m_pendingDocument == Action::Save) {
+            m_pendingDocument.reset();
+            if (save) {
+                overwriteOriginal();
+            } else {
+                chooseSaveLocation(FileRequest::Save);
+            }
+            return;
+        }
+        if (save && (m_originalUri.empty() || (m_originalXml && m_mixerDirty))) {
             chooseSaveLocation(FileRequest::SaveBeforeSwitch);
+            return;
+        }
+        if (save && !overwriteOriginal()) {
+            m_pendingDocument.reset();
             return;
         }
         const Action pending = *m_pendingDocument;
@@ -6732,6 +7050,7 @@ private:
             auto& track = m_mixerTracks[static_cast<size_t>(argument)];
             bool& checked = action == Action::MixerMute ? track.muted : track.solo;
             checked = !checked;
+            m_mixerDirty = true;
             m_audio.setMix(m_mixerTracks);
             break;
         }
@@ -6822,14 +7141,14 @@ private:
             }
             [[fallthrough]];
         case Action::NewTreble: case Action::NewPiano: case Action::Example: case Action::CloseScore:
+            if (action == Action::CloseScore && documentDirty()) {
+                m_pendingDocument = action;
+                break;
+            }
             if (action == Action::CloseScore && !m_score.pageCount()) {
                 break;
             }
-            if (m_score.hasUnsavedChanges()) {
-                m_pendingDocument = action;
-            } else {
-                openDocument(action);
-            }
+            openDocument(action);
             break;
         case Action::OpenScore:
             if (m_initError) {
@@ -6854,22 +7173,22 @@ private:
             }
             const auto& row = m_downloads[index];
             std::string origin;
-            auto contents = readDownloadedScore(m_activity, row.id, origin);
+            std::string source;
+            auto contents = readDownloadedScore(m_activity, row.id, origin, source);
             m_downloadListOpen = false;
             if (contents.empty()) {
                 m_notice = u"Could not read the downloaded score";
                 break;
             }
-            m_recentDocument = RecentDocument { { std::move(origin), row.title }, std::move(contents) };
-            if (m_score.hasUnsavedChanges()) {
-                m_pendingDocument = action;
-            } else {
-                openDocument(action);
-            }
+            m_recentDocument = RecentDocument { { std::move(origin), row.title }, std::move(contents), std::move(source) };
+            openDocument(action);
             break;
         }
+        case Action::SwitchScore: switchScore(static_cast<size_t>(argument)); break;
+        case Action::RecoverScore: case Action::OpenBackup:
         case Action::RecentScore: case Action::LibraryScore: {
-            auto& collection = action == Action::LibraryScore ? m_scoreLibrary : m_recentScores;
+            auto& collection = action == Action::RecoverScore ? m_recovery : action == Action::OpenBackup ? m_backups
+                               : action == Action::LibraryScore ? m_scoreLibrary : m_recentScores;
             const auto index = static_cast<size_t>(argument);
             if (index >= collection.entries().size()) {
                 break;
@@ -6882,11 +7201,7 @@ private:
                 break;
             }
             m_recentDocument = RecentDocument { entry, std::move(contents) };
-            if (m_score.hasUnsavedChanges()) {
-                m_pendingDocument = action;
-            } else {
-                openDocument(action);
-            }
+            openDocument(action);
             break;
         }
         case Action::ClearRecentScores:
@@ -6918,6 +7233,8 @@ private:
             stopAudio();
             m_score.setPlaybackChordSymbols(!m_score.playbackChordSymbols());
             break;
+        case Action::Metronome: m_audio.setMetronome(!m_audio.metronome()); break;
+        case Action::CountIn: m_countIn = !m_countIn; break;
         case Action::PlaybackLoop: togglePlaybackLoop(); break;
         case Action::PlayFromSelection:
             if (m_score.playbackEvents()) {
@@ -7094,7 +7411,15 @@ private:
             followInput();
             break;
         }
-        case Action::Save: chooseSaveLocation(FileRequest::Save); break;
+        case Action::Save:
+            if (m_originalUri.empty() || (m_originalXml && m_mixerDirty)) {
+                chooseSaveLocation(FileRequest::Save);
+            } else {
+                stopAudio();
+                m_pendingDocument = Action::Save;
+            }
+            break;
+        case Action::SaveAs: chooseSaveLocation(FileRequest::Save); break;
         case Action::SaveCopy: chooseSaveLocation(FileRequest::SaveCopy); break;
         case Action::SaveSelection:
             if (m_score.hasRangeSelection()) {
@@ -7426,7 +7751,7 @@ private:
                     activate(Action::PartOpen, -1);
                 } else if (!m_home) {
                     activate(Action::Home);
-                } else if (m_score.hasUnsavedChanges()) {
+                } else if (documentDirty()) {
                     activate(Action::CloseScore);
                 } else {
                     m_consumedBack = false;
@@ -7667,6 +7992,11 @@ private:
         if (m_partsOpen) {
             return true;
         }
+        if (ctrl && key == AKEYCODE_TAB && !m_otherScores.empty()) {
+            switchScore(shift ? m_otherScores.size() - 1 : 0);
+            requestFrame();
+            return true;
+        }
         if (!m_home && ctrl && key == AKEYCODE_TAB && m_deck.focusNext(shift, windowClock())) {
             saveWorkspace();
             requestFrame();
@@ -7743,7 +8073,7 @@ private:
             case AKEYCODE_N: activate(Action::NewScore); return true;
             case AKEYCODE_O: activate(Action::OpenScore); return true;
             case AKEYCODE_COMMA: activate(Action::Preferences); return true;
-            case AKEYCODE_S: activate(Action::Save); return true;
+            case AKEYCODE_S: activate(shift ? Action::SaveAs : Action::Save); return true;
             case AKEYCODE_SPACE: if (!m_home) { activate(Action::PlaybackStop); return true; } break;
             case AKEYCODE_W:
                 if ((modifiers & editorModifierMask) == AMETA_CTRL_ON) {
@@ -8550,6 +8880,8 @@ private:
     OpenAlPlayback m_audio;
     OpenAlPlayback m_audition;
     HomeScreen m_homeScreen;
+    RecentScores m_recovery;
+    RecentScores m_backups;
     RecentScores m_recentScores;
     RecentScores m_scoreLibrary;
     WorkspaceLayouts m_workspaces;
@@ -8640,7 +8972,14 @@ private:
     struct RecentDocument {
         RecentScores::Entry entry;
         ByteArray contents;
+        std::string source {};
     };
+    std::string m_originalUri;
+    ByteArray m_originalBytes;
+    bool m_originalXml = false;
+    bool m_restored = false;
+    std::string m_recoveryId;
+    FrameRequest* m_recoveryFrame = nullptr;
     std::optional<RecentDocument> m_recentDocument;
     std::optional<FileRequest> m_filePicker;
     std::string m_recentId;
@@ -8662,6 +9001,7 @@ private:
     bool m_followPlayback = true;
     bool m_draggingSeek = false;
     std::optional<double> m_seekPreview;
+    bool m_countIn = false;
     std::optional<SelectedPlaybackLoop> m_playbackLoop;
     std::optional<double> m_cuedPosition;
     std::shared_ptr<const ScorePlayback> m_cuedPlayback;
@@ -8694,7 +9034,8 @@ private:
     double m_instrumentScroll = 0.;
     std::shared_ptr<const ScorePlayback> m_mixerScore;
     std::vector<MixerTrackSettings> m_mixerTracks;
-    std::unordered_map<uint64_t, MixerTrackSettings> m_mixerSettings;
+    ProjectMixer m_mixerSettings;
+    bool m_mixerDirty = false;
     std::vector<MixerFader> m_mixerFaders;
     std::optional<MixerFader> m_activeFader;
     size_t m_mixerFirst = 0;

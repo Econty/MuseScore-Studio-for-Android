@@ -20,6 +20,7 @@
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/sig.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/repeatlist.h"
@@ -350,6 +351,28 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
     ++m_paintRevision;
 }
 
+// Keep the clipboard and playback preferences at application scope.
+void ScoreSession::swapDocument(ScoreSession& other)
+{
+    finishSelectionDrag(false);
+    finishScoreText(true);
+    other.finishSelectionDrag(false);
+    other.finishScoreText(true);
+    using std::swap;
+    swap(m_masterScore, other.m_masterScore);
+    swap(m_score, other.m_score);
+    swap(m_closedPartTabs, other.m_closedPartTabs);
+    swap(m_openedTitle, other.m_openedTitle);
+    swap(m_savedArchive, other.m_savedArchive);
+    for (auto* session : { this, &other }) {
+        if (session->m_masterScore) {
+            session->m_masterScore->setExpandRepeats(session->m_playbackRepeats);
+        }
+        session->m_playbackEvents.reset();
+        ++session->m_paintRevision;
+    }
+}
+
 void ScoreSession::closeScore()
 {
     finishSelectionDrag(false);
@@ -584,6 +607,31 @@ std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepe
         return lhs.seconds < rhs.seconds;
     });
     const auto& repeats = m_score->repeatList();
+    // Follow the unfolded repeat order and the same tempo map as the notes.
+    for (const auto* segment : repeats) {
+        const int offset = segment->utick - segment->tick;
+        for (auto* measure = segment->firstMeasure(); measure && measure->tick().ticks() < segment->endTick();
+             measure = measure->nextMeasure()) {
+            const TimeSigFrac meter(measure->timesig());
+            if (meter.denominator() <= 0 || meter.beatTicks() <= 0 || meter.beatsPerMeasure() <= 0) {
+                continue;
+            }
+            const int step = meter.beatTicks();
+            const int start = measure->tick().ticks();
+            const int end = std::min(measure->endTick().ticks(), segment->endTick());
+            const int missing = std::max(0, meter.ticksPerMeasure() - measure->ticks().ticks());
+            for (int tick = start + (step - missing % step) % step; tick < end; tick += step) {
+                if (tick < segment->tick) {
+                    continue;
+                }
+                const double time = repeats.utick2utime(tick + offset) * secondsScale;
+                const double length = repeats.utick2utime(std::min(end, tick + step) + offset) * secondsScale - time;
+                if (time >= 0. && std::isfinite(time) && length > 0. && std::isfinite(length)) {
+                    playback->beats.push_back({ time, length, (tick - start + missing) / step, meter.beatsPerMeasure() });
+                }
+            }
+        }
+    }
     const double duration = repeats.utick2utime(repeats.ticks()) * secondsScale;
     if (std::isfinite(duration) && duration >= 0.) {
         playback->durationSeconds = duration;
@@ -683,12 +731,25 @@ ByteArray ScoreSession::saveUnrolledScore(bool createThumbnail) const
     return writer.hasError() ? ByteArray() : bytes;
 }
 
-ByteArray ScoreSession::saveScore(bool createThumbnail) const
+ByteArray ScoreSession::savedMixer() const
+{
+    if (m_savedArchive.empty()) {
+        return {};
+    }
+    ByteArray bytes = m_savedArchive;
+    io::Buffer input(&bytes);
+    MscReader::Params params;
+    params.device = &input;
+    MscReader reader(params);
+    return reader.open() ? reader.readAudioSettingsJsonFile("Android/") : ByteArray();
+}
+
+ByteArray ScoreSession::saveScore(bool createThumbnail, const ByteArray& mixer) const
 {
     if (!m_score) {
         return {};
     }
-    if (!m_savedArchive.empty() && !hasUnsavedChanges()) {
+    if (mixer.empty() && !m_savedArchive.empty() && !hasUnsavedChanges()) {
         return m_savedArchive;
     }
     ByteArray bytes;
@@ -718,10 +779,19 @@ ByteArray ScoreSession::saveScore(bool createThumbnail) const
                 }
             };
             copySettings("");
+            if (mixer.empty()) {
+                const auto stored = reader.readAudioSettingsJsonFile("Android/");
+                if (!stored.empty()) {
+                    writer.writeAudioSettingsJsonFile(stored, "Android/");
+                }
+            }
             for (const String& part : reader.excerptFileNames()) {
                 copySettings(u"Excerpts/" + part + u"/");
             }
         }
+    }
+    if (!mixer.empty()) {
+        writer.writeAudioSettingsJsonFile(mixer, "Android/");
     }
     writer.close();
     return writer.hasError() ? ByteArray() : bytes;

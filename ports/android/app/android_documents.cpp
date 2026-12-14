@@ -182,7 +182,7 @@ bool showDocumentPicker(ANativeActivity* activity, DocumentPicker picker, int re
         // Score files often have a generic MIME type. The engraving reader identifies the format from the contents.
         env->CallObjectMethod(intent, setType, env->NewStringUTF(mime ? mime : "*/*"));
     }
-    env->CallObjectMethod(intent, addFlags, picker == DocumentPicker::Open ? grantRead : (grantRead | grantWrite));
+    env->CallObjectMethod(intent, addFlags, grantRead | grantWrite);
     if (picker == DocumentPicker::Create && !title.empty()) {
         const auto name = env->NewString(reinterpret_cast<const jchar*>(title.data()), static_cast<jsize>(title.size()));
         env->CallObjectMethod(intent, putExtra, env->NewStringUTF("android.intent.extra.TITLE"), name);
@@ -216,6 +216,34 @@ std::string documentResultUri(JNIEnv* env, jobject resultIntent)
     const auto toString = type ? env->GetMethodID(type, "toString", "()Ljava/lang/String;") : nullptr;
     auto text = stringFromJava(env, toString ? static_cast<jstring>(env->CallObjectMethod(uri, toString)) : nullptr);
     return text.starts_with("content://") ? std::move(text) : std::string();
+}
+
+// An existing document must never go through the new-file cleanup path.
+bool replaceDocument(ANativeActivity* activity, const std::string& path, const ByteArray& bytes, const ByteArray& original)
+{
+    auto* env = activity->env;
+    const JniFrame frame(env);
+    if (!frame.ready() || bytes.empty() || original.empty()) {
+        return false;
+    }
+    const auto resolver = contentResolver(env, activity->clazz);
+    const auto uri = resolver && !env->ExceptionCheck() ? parseDocumentUri(env, path) : nullptr;
+    const int fd = uri && !env->ExceptionCheck() ? openDocumentFd(env, resolver, uri, "rw") : -1;
+    if (fd < 0) {
+        return false;
+    }
+    // Reject pipes and non-truncatable providers before changing any bytes.
+    bool ok = lseek(fd, 0, SEEK_END) == static_cast<off_t>(original.size())
+              && ftruncate(fd, original.size()) == 0;
+    const auto store = [&](const ByteArray& data) {
+        return lseek(fd, 0, SEEK_SET) == 0 && writeBytes(fd, data.constData(), data.size())
+               && ftruncate(fd, data.size()) == 0 && fsync(fd) == 0;
+    };
+    if (ok && !store(bytes)) {
+        store(original);
+        ok = false;
+    }
+    return close(fd) == 0 && ok;
 }
 
 bool saveDocument(ANativeActivity* activity, const DocumentDestination& destination, const ByteArray& bytes,

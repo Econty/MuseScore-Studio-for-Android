@@ -37,6 +37,8 @@
 #include "export_page_range.h"
 #include "page_export.h"
 #include "score_session.h"
+#include "project_mixer.h"
+#include "playback_clicks.h"
 #include "score_palettes.h"
 #include "score_drumset.h"
 #include "score_timeline.h"
@@ -124,6 +126,18 @@ static bool testNoteEntry()
     }
     touchScore.endNoteInput();
     ScoreSession saved;
+    const uint64_t trackId = 9007199254740993ULL;
+    const auto mix = writeProjectMixer({ { trackId, { .375f, true, false } }, { 42, { .75f, false, true } } });
+    if (!saved.openScore("mix.mscz", touchScore.saveScore(false, mix))) {
+        return false;
+    }
+    const auto tracks = readProjectMixer(saved.savedMixer());
+    if (tracks.size() != 2 || !tracks.contains(trackId) || !tracks.contains(42)
+        || tracks.at(trackId).volume != .375f || !tracks.at(trackId).muted || tracks.at(trackId).solo
+        || tracks.at(42).muted || !tracks.at(42).solo) {
+        std::cerr << "Project mixer did not round-trip by part ID\n";
+        return false;
+    }
     if (!saved.openScore("entered-notes.mscz", touchScore.saveScore()) || saved.noteEvents().size() != 4) {
         std::cerr << "Newly entered notes did not survive an MSCZ save and reload\n";
         return false;
@@ -1503,11 +1517,25 @@ static bool testPlaybackCursorAndExchange()
         return false;
     }
     const auto expanded = score.playbackEvents();
+    PlaybackClicks clicks(*expanded, 48000, 0., true);
+    std::array<int16_t, 2048> block {};
+    if (expanded->beats.size() != 16 || expanded->beats[8].index != 0
+        || std::abs(expanded->beats[8].seconds - 4.) > 1e-6 || clicks.leadFrames() != 96000
+        || clicks.count(block) != 1024 || !block[2] || block[2] != block[3]) {
+        std::cerr << "Count-in or unfolded metronome timing mismatch\n";
+        return false;
+    }
+    block.fill(0);
+    clicks.mix(block, 24000 - 512);
+    if (block[510 * 2] || !block[513 * 2] || block[513 * 2] != block[513 * 2 + 1]) {
+        std::cerr << "Metronome failed to mix a beat inside an audio buffer\n";
+        return false;
+    }
     score.setPlaybackRepeats(false);
     const auto linear = score.playbackEvents();
     const auto exportAudio = score.playbackEventsForAudioExport();
     const auto linearCursor = score.playbackCursor(2.25);
-    if (!linear || linear == expanded || std::abs(linear->durationSeconds - 4.) > 1e-6 || score.noteEvents().size() != 4
+    if (!linear || linear->beats.size() != 8 || linear == expanded || std::abs(linear->durationSeconds - 4.) > 1e-6 || score.noteEvents().size() != 4
         || !exportAudio || std::abs(exportAudio->durationSeconds - 8.) > 1e-6 || !linearCursor || linearCursor->tick != second->tick
         || score.playbackEvents() != linear || score.exportLyrics() != lyrics
         || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 2.) > 1e-6 || score.hasUnsavedChanges()) {
@@ -1533,6 +1561,7 @@ static bool testPlaybackCursorAndExchange()
                && std::abs(original.seconds * 2. - slow.seconds) <= 1e-6;
     };
     if (score.setPlaybackTempo(24) || score.playbackTempo() != 50
+        || PlaybackClicks(*score.playbackEvents(), 48000, 0., true).leadFrames() != 192000
         || !std::equal(originalNotes.begin(), originalNotes.end(), slowNotes.begin(), slowNotes.end(), scaledPitchAndTime)
         || !slowCursor || slowCursor->tick != second->tick
         || !slowLoop || std::abs(slowLoop->startSeconds - 4.) > 1e-6 || std::abs(slowLoop->endSeconds - 8.) > 1e-6

@@ -16,7 +16,7 @@
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
-    FileRecent, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic
+    FileRecent, FileSwitch, FileRecovery, FileBackups, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic
 };
 
 struct EditorMenuTab {
@@ -44,6 +44,9 @@ struct EditorMenuState {
     bool scoreOpen = false;
     bool libraryScoreOpen = false;
     bool hasRecentScores = false;
+    bool hasOtherScores = false;
+    bool hasRecovery = false;
+    bool hasBackups = false;
     bool scoreVisible = false;
     bool partOpen = false;
     bool canUndo = false;
@@ -87,6 +90,8 @@ struct EditorMenuState {
     bool playbackRepeats = true;
     bool playbackChordSymbols = true;
     bool playbackLoop = false;
+    bool metronome = false;
+    bool countIn = false;
     bool showInvisible = false;
     bool showUnprintable = false;
     bool showFrames = false;
@@ -131,7 +136,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
 
     switch (menu) {
     case EditorMenu::None:
-    case EditorMenu::FileRecent: return {};
+    case EditorMenu::FileRecent: case EditorMenu::FileSwitch: case EditorMenu::FileRecovery: case EditorMenu::FileBackups: return {};
     case EditorMenu::FileSaveOther:
         return {
             { u"Save a copy…", Action::SaveCopy, state.scoreOpen },
@@ -201,17 +206,21 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"New Score…", Action::NewScore, state.canCreateScore, u"Ctrl+N" },
             { u"Open…", Action::OpenScore, state.canCreateScore, u"Ctrl+O" },
             { u"Open recent", Action::MenuSubmenu, state.canCreateScore && state.hasRecentScores, u"", false, int(EditorMenu::FileRecent) },
+            { u"Switch score", Action::MenuSubmenu, state.hasOtherScores, u"Ctrl+Tab", false, int(EditorMenu::FileSwitch) },
             { u"Open from Downloads…", Action::OpenDownloads, state.canCreateScore },
             { u"Score Library…", Action::HomeLibrary, state.canCreateScore },
             { u"Save to Library", Action::LibrarySave, state.scoreOpen },
             { u"Remove from Library…", Action::LibraryRemove, state.libraryScoreOpen },
             { u"Close Score", Action::CloseScore, state.scoreOpen, u"Ctrl+W" },
-            { u"Save As…", Action::Save, state.scoreOpen, u"Ctrl+S" },
+            { u"Save", Action::Save, state.scoreOpen, u"Ctrl+S" },
+            { u"Save As…", Action::SaveAs, state.scoreOpen, u"Ctrl+Shift+S" },
             { u"Save other", Action::MenuSubmenu, state.scoreOpen, u"", false, int(EditorMenu::FileSaveOther) },
             { u"Project Properties…", Action::ProjectProperties, state.scoreOpen },
             { u"Export…", Action::Export, state.scoreOpen },
             { u"Export Part as MSCZ…", Action::PartExport, state.partOpen },
             { u"Parts…", Action::Parts, state.scoreVisible, u"", state.parts },
+            { u"Recover unsaved scores", Action::MenuSubmenu, state.hasRecovery, u"", false, int(EditorMenu::FileRecovery) },
+            { u"Open backup", Action::MenuSubmenu, state.hasBackups, u"", false, int(EditorMenu::FileBackups) },
         };
     case EditorMenu::Edit:
         return {
@@ -301,6 +310,8 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Instruments", Action::Instruments, state.scoreVisible, u"", state.instruments, 0, true },
             { u"Drumset Tools", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Drumset)].open, int(Panel::Drumset) },
             { u"Follow Playback", Action::PlaybackFollow, state.scoreVisible, u"", state.followPlayback, 0, true },
+            { u"Metronome", Action::Metronome, state.scoreVisible, u"", state.metronome },
+            { u"Count-in", Action::CountIn, state.scoreVisible, u"", state.countIn },
             { u"Play Repeats", Action::PlaybackRepeats, state.scoreVisible, u"", state.playbackRepeats },
             { u"Play Chord Symbols", Action::PlaybackChordSymbols, state.scoreVisible, u"", state.playbackChordSymbols },
             { u"Playback Tempo…", Action::PlaybackTempo, state.scoreVisible },

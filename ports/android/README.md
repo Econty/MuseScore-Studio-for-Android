@@ -1,4 +1,4 @@
-# MuseScore Studio for Android and Linux · v2026.12.49
+# MuseScore Studio for Android and Linux · v2026.12.50
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -17,12 +17,14 @@ This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf
 - The note input toolbar follows MuseScore 4.7.7's icons, colors, and ordering for its main tools. Tap the staff to enter notes. On a keyboard, `N` starts pitch-based input and `M` starts duration-based input. `A`–`G` enter pitches, `1`–`9` set duration, `0` enters a rest, and `Shift` plus a letter adds a note to a chord.
 - The MuseScore engine handles durations, dots, accidentals, voices, ties, triplets, and articulations. Actions support undo and redo. `Palettes` applies clefs, key signatures, time signatures, dynamics, and articulations to the selection. `Properties` shows the selected element and gives access to its visibility and note pitch.
 - `Home → Open…`, `File → Open…`, and `Ctrl+O` open the system file picker for MSCZ, MSCX, and other supported formats. Open files from local storage or an available Android document provider.
-- `File → Save As…` and `Save a Copy…` open the system picker for an MSCZ name and location. `Ctrl+S` opens Save As. Saving an unchanged MSCZ copies the original project bytes. Saving a changed MSCZ carries over its original sound and view configuration files.
+- **File → Switch score** and **Ctrl+Tab** switch between open documents with independent undo histories. **Ctrl+W** closes the active document.
+- **Ctrl+S** asks before replacing an open MSCZ or MSCX. New scores, imported formats and cached copies use the system picker. **Ctrl+Shift+S** saves under a new name. Use **Save As** if another program changed the original or the Android provider cannot update it in place.
+- **File → Recover unsaved scores** opens local snapshots. The app checks for changes every 30 seconds and on pause. Periodic writes wait during playback, dragging and text editing. **File → Open backup** opens the previous version from before an overwrite. The app keeps backups of up to eight recent files within a 128 MB limit.
 - **File → Save Selection…** saves selected measures and staves as a separate MSCZ. Select them on the score or in the Timeline, including from a part tab.
 - `File → Export…` asks for a format, then a file name and location. Android asks for a folder when exporting multiple PNG or SVG files. MIDI export lets you configure repeat expansion and RPN. LRC exports the first available lyrics with timestamps and follows repeats. **Enhanced LRC** adds word and syllable timestamps.
 - Audio export writes stereo WAV and FLAC at 48 kHz and 16 bits. MP3 uses 192 kbps and OGG Opus uses 128 kbps. The export follows repeats and mixer settings, asks to download missing sounds, and shows progress with a cancel option.
 - PDF saves the current page or all pages in one file with the physical paper dimensions. Notes and text use vector outlines. Pages with raster illustrations render as raster images in PDF. PNG and SVG save each page as a separate file. PNG supports 150 or 300 dpi, and both formats support white or transparent backgrounds. Export from continuous view uses the print layout.
-- Playback uses the MuseScore engine's MIDI events, the MS Basic sound bank from MuseScore Studio, and FluidSynth. OpenAL Soft outputs stereo PCM. The blue cursor follows audio playback, accounts for repeats, and scrolls the score. `View → Mixer` or `F10` gives access to per-part volume, Mute, and Solo during playback. Mixer settings apply to the current score session.
+- Playback uses the MuseScore engine's MIDI events, the MS Basic sound bank from MuseScore Studio, and FluidSynth. OpenAL Soft outputs stereo PCM. The blue cursor follows audio playback, accounts for repeats, and scrolls the score. `View → Mixer` or `F10` gives access to per-part volume, Mute, and Solo during playback. MSCZ stores the port’s volume, Mute and Solo settings by part ID in `Android/audiosettings.json`. Use MSCZ to retain mixer edits to an MSCX. The playback panel and **Tools → Editor controls** offer a metronome and one measure of count-in. Neither is mixed into exports.
 
 Work continues on the desktop interface and feature set. The remaining work includes the full Properties and palette features, workspaces, Muse Sounds, plugins, score SVG support, and additional formats. The Android target builds without Qt. The repository also contains the MuseScore Studio desktop sources. [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -67,7 +69,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - The library and recent scores show MSCZ covers. The app caches a reduced copy for the list and extracts the cover of an older entry when reopening it. Scores without covers use a document icon.
 - **File → Export** supports the current page, all pages, or individual numbers and ranges for PDF, PNG, and SVG. For example, **1, 3–5, 8** uses positions counted from the first page. PDF combines selected pages in one file. PNG and SVG prompt for a folder when multiple pages are selected.
 - Panels in **View** open independently. Drag the title bar to move a panel or dialog. Release it at a highlighted edge or at both highlighted edges of a corner. Pull the window away from an edge to undock that side.
-- Pinch a window with two fingers to resize it, or move both fingers in the same direction to reposition it. With a mouse, drag any edge or corner. Tap the visible part of a covered panel to bring it forward. **Ctrl+Tab** cycles through panels, **Alt+arrow keys** moves the selected panel, and **Alt+Enter** closes it.
+- Pinch a window with two fingers to resize it, or move both fingers in the same direction to reposition it. With a mouse, drag any edge or corner. Tap the visible part of a covered panel to bring it forward. With one score open, **Ctrl+Tab** cycles through panels, **Alt+arrow keys** moves the selected panel, and **Alt+Enter** closes it.
 - Workspaces save panel visibility, position, size, docking, and stacking order. In-app dialogs retain their position, size, and docking until the app restarts. By default, the original MuseScore Studio desktop splash screen appears for five seconds after the Android system splash. **Preferences → Startup** sets a duration of 1 to 15 seconds or disables it with **Turn off**. **Done** saves the setting for future launches, and **Reset** restores five seconds. The launcher icon uses the original mark on a solid blue background and follows the launcher's chosen shape.
 - Menus support Alt mnemonics, arrow keys, and Enter. **Format** changes or resets the stretch of selected measures. **Tools** contains the available editing commands, and **Help** opens the built-in guide.
 
@@ -152,7 +154,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.49](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.49)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.50](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.50)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

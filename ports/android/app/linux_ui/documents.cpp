@@ -10,6 +10,7 @@
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <vector>
 
 #include "global/types/string.h"
@@ -130,6 +131,18 @@ bool showDocumentPicker(ANativeActivity*, DocumentPicker picker, int request, co
 std::string documentResultUri(JNIEnv*, jobject data)
 {
     return data ? *reinterpret_cast<const std::string*>(data) : std::string();
+}
+
+bool replaceDocument(ANativeActivity*, const std::string& uri, const ByteArray& bytes, const ByteArray& original)
+{
+    struct stat info {};
+    if (bytes.empty() || lstat(uri.c_str(), &info) != 0 || !S_ISREG(info.st_mode)
+        || access(uri.c_str(), W_OK) != 0 || info.st_size != static_cast<off_t>(original.size())) {
+        return false;
+    }
+    return writeDocument(uri, [&](int fd) {
+        return writeAll(fd, bytes.constData(), bytes.size()) && fchmod(fd, info.st_mode & 0777) == 0 && fsync(fd) == 0;
+    });
 }
 
 bool saveDocument(ANativeActivity*, const DocumentDestination& destination, const ByteArray& bytes, const char*, const char* filename)

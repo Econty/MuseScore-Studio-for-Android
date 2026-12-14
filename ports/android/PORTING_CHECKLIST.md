@@ -2,26 +2,26 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md)
 
-**73.5% complete** · 158 of 215 tasks
+**75.8% complete** · 163 of 215 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.49**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.49) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.50**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.50) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
 ## 1. Files and projects
 
 - ✅ Open MSCZ, MSCX, and other supported files through the Android system file picker. Support the Android Open with menu.
-- ❌ Add recent files, document closing, and opening and switching between multiple scores.
+- ✅ Add recent files, document closing, and opening and switching between multiple scores.
 - ✅ Use the system picker for the name and folder in Save As and Save a Copy. Canceling the picker keeps the current score open.
 - ✅ Add **File → Save Selection**. Save selected measures and staves from a score or part to a separate MSCZ through the system file picker.
-- ❌ Add Save to write to the original file and confirm overwriting it.
+- ✅ Add Save to write to the original file and confirm overwriting it.
 - ❌ On Android, test opening MSCZ and MSCX from different document providers, canceling the picker, and saving before opening another score.
 - ✅ Show MSCZ thumbnails in the library and recent scores. Restore them after restarting and extract covers when reopening older entries.
-- ❌ Add autosave, backups, and session recovery after the process exits.
+- ✅ Add autosave, backups, and session recovery after the process exits.
 - ✅ Add **File → Project Properties** for title, subtitle, composer, lyricist, arranger, translator, copyright, and source. Verify MSCZ saving, editing from a part tab, undo, and redo.
 - ✅ Add creation date, work number, movement title, and movement number to **Project Properties**. Validate the date and store the values in standard MSCZ tags.
 - ✅ View, add, rename, and remove custom fields in **Project Properties → Custom fields**. Save them in MSCZ, validate field names, and support undo.
@@ -220,9 +220,9 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Adjust listening tempo from 25% to 200% with pitch preserved, and keep the cursor, selection, and seeking synchronized.
 - ✅ Add **View → Play Chord Symbols** to play the score with or without sound for chord symbols.
 - ✅ Add A–B looping over the selected range with playback panel markers, pause, and seeking within the loop.
-- ❌ Add a metronome and count-in.
+- ✅ Add a metronome and count-in.
 - ❌ Port sound selection, panning, level meters, master channel, effects, and sends.
-- ❌ Save and restore mixer settings in the project.
+- ✅ Save and restore mixer settings in the project.
 - ❌ Port SoundFont installation and selection, sound profiles, expressive playback, sound flags, and online sounds.
 - ❌ Port Muse Sounds once an Android-compatible MuseSampler library and distribution terms are available.
 - ❌ Port audio and MIDI settings, device switching, and handling of headphone and Bluetooth disconnects, Android audio focus, and interruptions.

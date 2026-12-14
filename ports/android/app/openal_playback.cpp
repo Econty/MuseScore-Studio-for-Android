@@ -2,6 +2,7 @@
 #include "openal_playback.h"
 
 #include "soundfont_synth.h"
+#include "playback_clicks.h"
 
 #include <algorithm>
 #include <array>
@@ -67,7 +68,7 @@ struct StreamResult {
 using Mix = std::shared_ptr<const std::vector<MixerTrackSettings>>;
 
 StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const SoundPlan& sounds,
-                    double start, const std::optional<PlaybackLoop>& loop,
+                    double start, const std::optional<PlaybackLoop>& loop, bool countIn, const std::atomic<bool>& metronome,
                     const std::function<Mix()>& currentMix,
                     const std::function<bool()>& current,
                     const std::function<bool()>& paused, const std::function<void(bool)>& waitForBuffers,
@@ -92,6 +93,7 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
     const auto loopEnd = loop ? SoundFontSynth::sampleFrame(loop->endSeconds) : 0;
     const auto startFrame = SoundFontSynth::sampleFrame(start);
     uint64_t renderFrame = startFrame;
+    PlaybackClicks clicks(playback, SoundFontSynth::sampleRate, start, countIn);
 
     Mix mix;
     const auto applyMix = [&] {
@@ -102,23 +104,23 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
             mix = std::move(latest);
             applyMix();
         }
-        if (loop) {
-            size_t filled = 0;
-            while (filled < blockSize) {
-                if (renderFrame >= loopEnd) {
-                    synth.seek(playback, sounds, loopStart);
-                    applyMix();
-                    renderFrame = loopStart;
-                }
-                const auto frames = std::min<uint64_t>(blockSize - filled, loopEnd - renderFrame);
-                if (!synth.render(playback, sounds, std::span(pcm).subspan(filled * 2, frames * 2))) {
-                    return;
-                }
-                filled += frames;
-                renderFrame += frames;
+        size_t filled = clicks.count(pcm);
+        while (filled < blockSize) {
+            if (loop && renderFrame >= loopEnd) {
+                synth.seek(playback, sounds, loopStart);
+                applyMix();
+                renderFrame = loopStart;
             }
-        } else if (!synth.render(playback, sounds, pcm)) {
-            return;
+            const auto frames = loop ? std::min<uint64_t>(blockSize - filled, loopEnd - renderFrame) : blockSize - filled;
+            auto stereo = std::span(pcm).subspan(filled * 2, frames * 2);
+            if (!synth.render(playback, sounds, stereo)) {
+                return;
+            }
+            if (metronome.load()) {
+                clicks.mix(stereo, renderFrame);
+            }
+            filled += frames;
+            renderFrame += frames;
         }
         alBufferData(buffer, AL_FORMAT_STEREO16, pcm.data(), sizeof(pcm), SoundFontSynth::sampleRate);
         alSourceQueueBuffers(source, 1, &buffer);
@@ -181,7 +183,7 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
             }
             // OpenAL's offset is relative to the first buffer still in the queue.
             const double seconds = static_cast<double>(removedFrames) / SoundFontSynth::sampleRate + offset - latency;
-            lastPosition = std::max(lastPosition, seconds);
+            lastPosition = std::max(lastPosition, seconds - double(clicks.leadFrames()) / SoundFontSynth::sampleRate);
             if (loop) {
                 const double frame = startFrame + lastPosition * SoundFontSynth::sampleRate;
                 const double scoreFrame = frame < loopEnd ? frame : loopStart + std::fmod(frame - loopEnd, loopEnd - loopStart);
@@ -220,7 +222,7 @@ std::optional<double> OpenAlPlayback::positionSeconds() const
 }
 
 void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify,
-                          double startSeconds, bool startPaused, std::optional<PlaybackLoop> loop)
+                          double startSeconds, bool startPaused, std::optional<PlaybackLoop> loop, bool countIn)
 {
     if (!playback || playback->events.empty()) {
         stop();
@@ -239,7 +241,7 @@ void OpenAlPlayback::play(std::shared_ptr<const ScorePlayback> playback, SoundPl
         if (loop && (startSeconds < loop->startSeconds || startSeconds >= loop->endSeconds - .001)) {
             startSeconds = loop->startSeconds;
         }
-        m_pending.emplace(Request { std::move(playback), std::move(sounds), std::move(notify), ++m_generation, startSeconds, loop });
+        m_pending.emplace(Request { std::move(playback), std::move(sounds), std::move(notify), ++m_generation, startSeconds, loop, countIn });
         m_failed = false;
         m_underruns = 0;
         m_positionSeconds = startSeconds;
@@ -317,7 +319,7 @@ void OpenAlPlayback::run()
                 std::lock_guard mixLock(m_mutex);
                 return m_mix;
             };
-            result = stream(synth, *request.playback, request.sounds, request.startSeconds, request.loop,
+            result = stream(synth, *request.playback, request.sounds, request.startSeconds, request.loop, request.countIn, m_metronome,
                             currentMix, current, [this] { return m_paused.load(); },
                             [&](bool wasPaused) {
                 std::unique_lock waitLock(m_mutex);

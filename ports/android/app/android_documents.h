@@ -45,6 +45,7 @@ bool showDocumentPicker(ANativeActivity* activity, DocumentPicker picker, int re
                         const char* mime = nullptr, std::u16string_view title = {});
 std::string documentResultUri(JNIEnv* env, jobject resultIntent);
 
+bool replaceDocument(ANativeActivity* activity, const std::string& uri, const ByteArray& bytes, const ByteArray& original);
 bool saveDocument(ANativeActivity* activity, const DocumentDestination& destination, const ByteArray& bytes,
                   const char* mime, const char* filename = nullptr);
 bool copyDocument(JNIEnv* env, jobject context, const DocumentDestination& destination, int source,

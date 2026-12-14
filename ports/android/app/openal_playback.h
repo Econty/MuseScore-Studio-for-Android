@@ -18,7 +18,9 @@ public:
     explicit OpenAlPlayback(std::filesystem::path cache) : m_cache(std::move(cache)) {}
     ~OpenAlPlayback();
     void play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify = {},
-              double startSeconds = 0., bool startPaused = false, std::optional<PlaybackLoop> loop = std::nullopt);
+              double startSeconds = 0., bool startPaused = false, std::optional<PlaybackLoop> loop = std::nullopt, bool countIn = false);
+    void setMetronome(bool enabled) { m_metronome = enabled; }
+    bool metronome() const { return m_metronome.load(); }
     void setMix(const std::vector<MixerTrackSettings>& tracks);
     void setPaused(bool paused);
     void stop();
@@ -38,6 +40,7 @@ private:
         uint64_t generation;
         double startSeconds;
         std::optional<PlaybackLoop> loop;
+        bool countIn;
     };
     void run();
 
@@ -52,6 +55,7 @@ private:
     std::atomic<bool> m_active = false;
     std::atomic<bool> m_paused = false;
     std::atomic<double> m_positionSeconds = -1.;
+    std::atomic<bool> m_metronome = false;
     std::atomic<bool> m_failed = false;
     std::atomic<unsigned> m_underruns = 0;
 };
