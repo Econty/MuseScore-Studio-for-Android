@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md)
 
-**73.2% complete** · 156 of 213 tasks
+**73.4% complete** · 157 of 214 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.47**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.47) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.48**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.48) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -136,6 +136,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Port **Tools → Enharmonic spelling**, both desktop shortcuts, and respelling with sharps or flats. Verify concert and written spelling on a transposing instrument in Linux.
 - ✅ Match **Tools → Remove selected range** and its two shortcuts. Check range deletion, barline joining, and undo against the desktop on Linux.
 - ✅ Port **Tools → Copy lyrics to clipboard**. Compare copied lyrics with the desktop and verify the menu and shortcut on Linux.
+- ✅ Port **Edit → Swap with clipboard**, its score context menu entry, and **Ctrl+Shift+X**. Verify the replacement, displaced clipboard contents, and undo against the desktop on Linux.
 - ✅ Toggle page margins, frames, irregular measure markers, and sound flags. Save status bar visibility for each workspace.
 - ✅ Implement closing a score, selecting all or a section, cutting, copying, pasting, and pasting at half or double duration through the app clipboard.
 - ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.

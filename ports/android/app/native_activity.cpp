@@ -2019,6 +2019,11 @@ private:
             });
             if (shortcut != m_shortcuts.end()) {
                 choice.shortcut = keyChordLabel(shortcut->chord);
+            } else if (choice.action == Action::SwapClipboard
+                       && std::none_of(m_shortcuts.begin(), m_shortcuts.end(), [](const auto& entry) {
+                return entry.chord == swapClipboardShortcut;
+            })) {
+                choice.shortcut = keyChordLabel(swapClipboardShortcut);
             } else if (choice.action == Action::ScoreUtility && choice.argument == int(ScoreUtility::EnharmonicCurrent)
                        && std::any_of(m_shortcuts.begin(), m_shortcuts.end(), [](const auto& entry) {
                 return entry.chord == KeyChord { AKEYCODE_J, AMETA_CTRL_ON };
@@ -5712,6 +5717,7 @@ private:
                 { u"Paste", Action::Paste, 0, false, m_score.hasSelection() && canPasteClipboard() },
                 { u"Paste at Half Duration", Action::Paste, -1, false, m_score.hasSelection() && canPasteClipboard() },
                 { u"Paste at Double Duration", Action::Paste, 1, false, m_score.hasSelection() && canPasteClipboard() },
+                { u"Swap with clipboard", Action::SwapClipboard, 0, false, m_score.hasSelection() },
                 { u"Delete", Action::Delete, 0, false, m_score.hasSelection() },
                 { u"Clear Selection", Action::ClearSelection, 0, false, m_score.hasSelection() },
             };
@@ -6354,6 +6360,20 @@ private:
             m_notice = readSystemClipboard() && m_score.pasteSelection(argument)
                        ? String() : String(u"Could not paste at the selected position");
             followInput();
+            break;
+        case Action::SwapClipboard:
+            if (!canPasteClipboard()) {
+                activate(Action::Copy);
+                break;
+            }
+            stopAudio();
+            if (readSystemClipboard() && m_score.swapWithClipboard()) {
+                m_privateClipboard = !writeSystemClipboard(m_score.clipboardMime(), m_score.clipboardBytes());
+                m_notice.clear();
+                followInput();
+            } else {
+                m_notice = u"Could not swap with clipboard";
+            }
             break;
         case Action::NewScore:
             if (m_initError) {
@@ -7678,6 +7698,10 @@ private:
             });
             if (mapped != m_shortcuts.end()) {
                 activate(mapped->action, mapped->argument);
+                return true;
+            }
+            if (!dismissAction() && chord == swapClipboardShortcut && m_score.hasSelection()) {
+                activate(Action::SwapClipboard);
                 return true;
             }
             if (!dismissAction() && key == AKEYCODE_J && (chord.modifiers == 0 || chord.modifiers == AMETA_CTRL_ON)

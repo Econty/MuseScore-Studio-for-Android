@@ -41,6 +41,7 @@ inline constexpr std::array defaultEditorShortcuts {
 };
 using EditorShortcuts = std::remove_cv_t<decltype(defaultEditorShortcuts)>;
 inline constexpr int editorModifierMask = AMETA_CTRL_ON | AMETA_SHIFT_ON | AMETA_ALT_ON | AMETA_META_ON;
+inline constexpr KeyChord swapClipboardShortcut { AKEYCODE_X, AMETA_CTRL_ON | AMETA_SHIFT_ON };
 
 inline String keyChordLabel(KeyChord chord)
 {

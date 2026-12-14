@@ -309,6 +309,7 @@ public:
     bool setClipboard(std::string mime, ByteArray bytes);
     bool hasClipboard() const { return !m_clipboardContents.empty(); }
     bool pasteSelection(int durationPower = 0);
+    bool swapWithClipboard();
     bool colorNotesByPitch();
     void runUtility(ScoreUtility command);
     bool canExchangeVoices() const;

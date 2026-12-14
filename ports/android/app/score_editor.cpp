@@ -258,6 +258,22 @@ bool ScoreSession::pasteSelection(int durationPower)
     return pasted;
 }
 
+bool ScoreSession::swapWithClipboard()
+{
+    if (!hasSelection() || !m_score->selection().canCopy()) {
+        return false;
+    }
+    const auto& selection = m_score->selection();
+    auto bytes = selection.mimeData();
+    auto mime = selection.mimeType().toStdString();
+    if (bytes.empty() || mime.empty() || !pasteSelection()) {
+        return false;
+    }
+    m_clipboardContents = std::move(bytes);
+    m_clipboardType = std::move(mime);
+    return true;
+}
+
 bool ScoreSession::colorNotesByPitch()
 {
     if (!m_score || m_score->readOnly() || m_score->selection().isLocked()) {

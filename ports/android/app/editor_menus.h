@@ -165,6 +165,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Cut", Action::Cut, selection, u"Ctrl+X" },
             { u"Copy", Action::Copy, selection, u"Ctrl+C" },
             { u"Paste", Action::Paste, selection && state.hasClipboard, u"Ctrl+V" },
+            { u"Swap with clipboard", Action::SwapClipboard, selection },
         };
         if (range) {
             choices.insert(choices.end(), {
@@ -222,6 +223,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Paste", Action::Paste, selection && state.hasClipboard, u"Ctrl+V" },
             { u"Paste at Half Duration", Action::Paste, selection && state.hasClipboard, u"", false, -1 },
             { u"Paste at Double Duration", Action::Paste, selection && state.hasClipboard, u"", false, 1 },
+            { u"Swap with clipboard", Action::SwapClipboard, selection },
             { u"Selection Actions…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Context) },
             { u"Selection Filter…", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::SelectionFilter)].open, int(Panel::SelectionFilter) },
             { u"Edit Selected Text", Action::ScoreText, state.canEditText, u"F2", false, int(ScoreTextKind::Edit) },
