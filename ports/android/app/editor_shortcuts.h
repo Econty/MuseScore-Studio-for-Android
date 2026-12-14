@@ -32,8 +32,8 @@ inline constexpr std::array defaultEditorShortcuts {
     EditorShortcut { u"Cut", Action::Cut, 0, { AKEYCODE_X } },
     EditorShortcut { u"Copy", Action::Copy, 0, { AKEYCODE_C } },
     EditorShortcut { u"Paste", Action::Paste, 0, { AKEYCODE_V } },
-    EditorShortcut { u"Paste at Half Duration", Action::Paste, -1, { AKEYCODE_V, AMETA_CTRL_ON | AMETA_SHIFT_ON } },
-    EditorShortcut { u"Paste at Double Duration", Action::Paste, 1, { AKEYCODE_D, AMETA_CTRL_ON | AMETA_SHIFT_ON } },
+    EditorShortcut { u"Paste half duration", Action::Paste, -1, { AKEYCODE_Q, AMETA_CTRL_ON | AMETA_SHIFT_ON } },
+    EditorShortcut { u"Paste double duration", Action::Paste, 1, { AKEYCODE_W, AMETA_CTRL_ON | AMETA_SHIFT_ON } },
     EditorShortcut { u"Select All", Action::SelectAll, 0, { AKEYCODE_A } },
     EditorShortcut { u"Go to Measure", Action::GoToMeasure, 0, { AKEYCODE_F } },
     EditorShortcut { u"Go to Rehearsal Mark", Action::EditPanel, int(EditPanel::Rehearsal), { AKEYCODE_F, AMETA_CTRL_ON | AMETA_SHIFT_ON } },
@@ -61,8 +61,9 @@ inline bool assignEditorShortcut(EditorShortcuts& shortcuts, size_t index, KeyCh
     }
     // Commands outside the editable table remain available with their original key bindings.
     switch (chord.key) {
-    case AKEYCODE_N: case AKEYCODE_O: case AKEYCODE_S: case AKEYCODE_W:
+    case AKEYCODE_N: case AKEYCODE_O: case AKEYCODE_S:
     case AKEYCODE_B: case AKEYCODE_Y: case AKEYCODE_I: return false;
+    case AKEYCODE_W: if (!(chord.modifiers & AMETA_SHIFT_ON)) { return false; } break;
     default: break;
     }
     for (size_t i = 0; i < shortcuts.size(); ++i) {
@@ -79,7 +80,7 @@ inline EditorShortcuts readEditorShortcuts(const std::filesystem::path& path)
     EditorShortcuts result = defaultEditorShortcuts;
     std::ifstream input(path);
     int version = 0;
-    if (!(input >> version) || version != 1) {
+    if (!(input >> version) || (version != 1 && version != 2)) {
         return result;
     }
     EditorShortcuts parsed = result;
@@ -93,6 +94,19 @@ inline EditorShortcuts readEditorShortcuts(const std::filesystem::path& path)
             return result;
         }
     }
+    // Version 1 stored the entire table, including defaults, after any shortcut edit.
+    // Migrate only unchanged paste bindings and never displace another command.
+    if (version == 1) {
+        for (size_t i = 0; i < parsed.size(); ++i) {
+            const auto& binding = parsed[i];
+            if (binding.action == Action::Paste && binding.argument != 0) {
+                const int oldKey = binding.argument < 0 ? AKEYCODE_V : AKEYCODE_D;
+                if (binding.chord == KeyChord { oldKey, AMETA_CTRL_ON | AMETA_SHIFT_ON }) {
+                    assignEditorShortcut(parsed, i, defaultEditorShortcuts[i].chord);
+                }
+            }
+        }
+    }
     return parsed;
 }
 
@@ -101,7 +115,7 @@ inline bool saveEditorShortcuts(const std::filesystem::path& path, const EditorS
     auto temporary = path;
     temporary += ".tmp";
     std::ofstream output(temporary, std::ios::trunc);
-    output << 1 << '\n';
+    output << 2 << '\n';
     for (const auto& shortcut : shortcuts) {
         output << shortcut.chord.key << ' ' << shortcut.chord.modifiers << '\n';
     }

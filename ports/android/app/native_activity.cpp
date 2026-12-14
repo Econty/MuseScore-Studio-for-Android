@@ -5715,8 +5715,8 @@ private:
                 { u"Edit Fretboard Diagram…", Action::FretOpen, 0, false, m_score.fretDiagramState().has_value() },
                 { u"Copy", Action::Copy, 0, false, m_score.hasSelection() },
                 { u"Paste", Action::Paste, 0, false, m_score.hasSelection() && canPasteClipboard() },
-                { u"Paste at Half Duration", Action::Paste, -1, false, m_score.hasSelection() && canPasteClipboard() },
-                { u"Paste at Double Duration", Action::Paste, 1, false, m_score.hasSelection() && canPasteClipboard() },
+                { u"Paste half duration", Action::Paste, -1, false, m_score.hasSelection() && canPasteClipboard() },
+                { u"Paste double duration", Action::Paste, 1, false, m_score.hasSelection() && canPasteClipboard() },
                 { u"Swap with clipboard", Action::SwapClipboard, 0, false, m_score.hasSelection() },
                 { u"Delete", Action::Delete, 0, false, m_score.hasSelection() },
                 { u"Clear Selection", Action::ClearSelection, 0, false, m_score.hasSelection() },
@@ -7745,7 +7745,12 @@ private:
             case AKEYCODE_COMMA: activate(Action::Preferences); return true;
             case AKEYCODE_S: activate(Action::Save); return true;
             case AKEYCODE_SPACE: if (!m_home) { activate(Action::PlaybackStop); return true; } break;
-            case AKEYCODE_W: activate(Action::CloseScore); return true;
+            case AKEYCODE_W:
+                if ((modifiers & editorModifierMask) == AMETA_CTRL_ON) {
+                    activate(Action::CloseScore);
+                    return true;
+                }
+                break;
             case AKEYCODE_Y: activate(Action::Redo); return true;
             case AKEYCODE_B: activate(Action::AppendMeasure); return true;
             case AKEYCODE_3: activate(Action::Triplet); return true;
