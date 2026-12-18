@@ -783,7 +783,7 @@ bool ScoreSession::holdsMidiNotes() const
     return m_score && !m_score->activeMidiPitches().empty();
 }
 
-std::shared_ptr<const ScorePlayback> ScoreSession::auditionNotes(std::optional<int> pitch, int velocity) const
+std::shared_ptr<const ScorePlayback> ScoreSession::auditionNotes(std::optional<int> pitch, int velocity, int durationMs) const
 {
     if (!m_score || !m_score->nstaves()) {
         return {};
@@ -823,11 +823,12 @@ std::shared_ptr<const ScorePlayback> ScoreSession::auditionNotes(std::optional<i
     if (playback->events.empty()) {
         return {};
     }
+    const double duration = std::clamp(durationMs, 50, 2000) / 1000.;
     const size_t count = playback->events.size();
     for (size_t i = 0; i < count; ++i) {
-        playback->events.push_back({ .23, 0, PlaybackEvent::Type::Note, playback->events[i].dataA, 0 });
+        playback->events.push_back({ duration, 0, PlaybackEvent::Type::Note, playback->events[i].dataA, 0 });
     }
-    playback->durationSeconds = .26;
+    playback->durationSeconds = duration + .03;
     return playback;
 }
 

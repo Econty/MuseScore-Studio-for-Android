@@ -18,7 +18,11 @@ public:
     explicit GlesPainter(bool loadFonts = true);
     void loadFonts();
     ~GlesPainter() override;
-    void setInterfaceTheme(InterfaceTheme theme) { m_theme = theme; }
+    void setInterfaceTheme(InterfaceTheme theme, int accent = defaultAccent)
+    {
+        m_theme = theme;
+        m_accent = accent;
+    }
     void setPageTint(const draw::Color& tint) { m_pageTint = tint; }
     void setOpacity(double opacity) { m_state.opacity = opacity; }
     bool ready() const { return m_program != 0; }
@@ -70,6 +74,7 @@ protected:
     void releaseGlResources();
 
 private:
+    int m_accent = defaultAccent;
     InterfaceTheme m_theme = InterfaceTheme::Light;
     draw::Color m_pageTint = draw::Color::WHITE;
     struct Vertex {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <array>
 #include <filesystem>
 #include <string_view>
 
@@ -18,6 +19,11 @@ inline constexpr int maxSplashSeconds = 15;
 enum class InterfaceLanguage { System, English, Russian };
 enum class InterfaceTheme { Light, Dark, HighContrast };
 
+inline constexpr std::array accentColors {
+    "#F28585", "#F0AE75", "#E1CC86", "#81C6C2", "#70AFEA", "#A29EEF", "#DC9EC6"
+};
+inline constexpr int defaultAccent = 4;
+
 struct InterfacePreferences {
     int scale = defaultInterfaceScale;
     bool windowGestures = true;
@@ -27,6 +33,12 @@ struct InterfacePreferences {
     bool warmPaper = false;
     bool auditionNotes = true;
     bool followPlayback = true;
+    bool startWithNewScore = false;
+    int accent = defaultAccent;
+    int defaultZoom = 100;
+    int zoomPrecision = 6;
+    int previewMs = 230;
+    int recoverySeconds = 30;
 
     bool operator==(const InterfacePreferences&) const = default;
 };

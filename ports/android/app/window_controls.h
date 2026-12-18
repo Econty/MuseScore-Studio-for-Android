@@ -4,6 +4,7 @@
 #include <span>
 
 #include "editor_controls.h"
+#include "editor_shortcuts.h"
 #include "interface_preferences.h"
 
 namespace muse::android {
@@ -11,7 +12,22 @@ int interfaceScaleAt(const RectF& track, double x);
 
 bool isUpwardTabSwipe(const PointF& delta, double threshold = 43.);
 
-enum class PreferencesTab { Appearance, Windows, Startup, Sounds, Editing, Services, Count };
+enum class PreferencesTab { General, Appearance, Canvas, Save, NoteInput, Score, Audio, Shortcuts, Advanced, Count };
+
+struct PreferencesView {
+    PreferencesTab tab = PreferencesTab::General;
+    RectF sidebar;
+    RectF body;
+    double sidebarScroll = 0.;
+    double scroll = 0.;
+    double maxScroll = 0.;
+    bool revealTab = true;
+    int languageCursor = -1;
+    EditorShortcuts shortcuts = defaultEditorShortcuts;
+    std::optional<size_t> capture;
+    bool shortcutError = false;
+    bool saveError = false;
+};
 struct WindowOverviewControls {
     RectF scrollArea;
     RectF panelScrollArea;
@@ -31,7 +47,7 @@ struct WindowPanel {
 };
 
 RectF drawPreferences(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences, bool allSoundsInstalled = false);
+                              const RectF& panel, PreferencesView& view, const InterfacePreferences& preferences, bool allSoundsInstalled);
 WindowOverviewControls drawWindowOverview(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
                                  double& scroll, double& panelScroll, const RectF& panel);

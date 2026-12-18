@@ -1,14 +1,14 @@
 # MuseScore Studio porting checklist
 
-[Russian translation](PORTING_CHECKLIST.ru.md)
+[Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**76.5% complete** · 169 of 221 tasks
+**76.9% complete** · 173 of 225 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.51**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.51) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.52**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.52) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -184,7 +184,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Close the top dialog with the system Back button and close tabs with an upward swipe. Horizontal swipes scroll the tab strip. Closing a part tab keeps the part in the document and available from the window overview. Closing a changed score prompts to save.
 - ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs.
 - ✅ Use the MuseScore Studio light theme's border and title bar colors. Use square corners and remove the corner resize indicator.
-- ✅ Render the original desktop splash screen, site address, and version in OpenGL ES. Show it for five seconds by default after the Android system splash. Store a duration of 1 to 15 seconds or disable it in **Preferences → Startup**.
+- ✅ Render the original desktop splash screen, site address, and version in OpenGL ES. Show it for five seconds by default after the Android system splash. Store a duration of 1 to 15 seconds or disable it in **Preferences → General**.
 - ✅ Dock windows to both edges at any corner. Save docking per workspace and allow each axis to be undocked independently.
 - ✅ Move in-app dialogs, including Preferences, to the shared window system with moving, resizing, docking, and double-tap-to-close on the title bar.
 - ❌ Verify the splash screen on cold start on physical Android devices with API 30 and API 31 or later.
@@ -239,7 +239,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Publish 17 MS Basic packs grouped by sound family on GitHub with a license and catalog. Preserve all 309 sounds and drumsets. [Packs and license](https://github.com/Econty/MuseScore-Studio-for-Android/tree/ms-basic-1)
 - ✅ When Play is pressed, show **Download missing sounds**, the instruments affected, and the download size. Support background downloading, progress, cancellation, error handling, and retrying.
 - ✅ Store downloaded packs inside the app for offline playback.
-- ✅ Add **Preferences → Sounds** to download all 17 packs or those for selected instruments. Shared and previously installed packs download once.
+- ✅ Add **Preferences → Audio & MIDI → Sounds** to download all 17 packs or those for selected instruments. Shared and previously installed packs download once.
 - ✅ Keep partial files between launches, reconnect automatically, and resume with HTTP Range. Download up to four packs in parallel and check SHA-256 before installation. Test interrupted connections, pausing, and resuming from the saved byte.
 - ✅ On Linux, compare all 309 sounds with the full bank and verify cursor movement with multiple packs. OpenAL reported the playback position without draining its queue. The APK dropped from 70.3 to 21.4 MiB.
 - ❌ On a physical Android device, test clean installation, the download dialog, connection loss, replay in airplane mode, and smooth cursor movement.
@@ -270,8 +270,12 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 
 ## 11. Preferences, accessibility, plugins, and services
 
-- ✅ Add **Preferences** with **Appearance** and **Windows & tabs** categories. Apply interface scaling immediately from 80% to 120%, with a default of 90%. Add gesture settings and save, cancel, and reset controls.
-- ✅ Add light and dark themes, high contrast, and warm score paper. Save note audition and follow playback settings. Open MIDI settings from **Editing**.
+- ✅ Add Preferences with live interface scaling from 80% to 120% (90% by default), gesture controls under Canvas, save, cancel and reset.
+- ✅ Add light and dark themes, high contrast and warm score paper. Save note audition and follow playback settings. Open MIDI settings from **Audio & MIDI**.
+- ✅ Align Home and Score tabs with the desktop, measure localized labels and use Noto Sans for regular and bold interface text.
+- ✅ Adapt the 880 × 640 Preferences layout with nine icon categories, independent scrolling, a language list, startup choices, theme previews and seven accent colors.
+- ✅ Persist initial score zoom, wheel precision, audition duration and the recovery interval. Read earlier preference files.
+- ✅ Edit shortcuts in Preferences, reject duplicate assignments and discard unconfirmed changes with Escape.
 - ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings.
 - ✅ Allow switching between the Android system language, English, and Russian. Translate the main menus, Preferences, and primary controls.
 - ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations.

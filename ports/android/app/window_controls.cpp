@@ -76,88 +76,410 @@ bool isUpwardTabSwipe(const PointF& delta, double threshold)
     return travel >= threshold && travel > std::abs(delta.x()) * 1.25;
 }
 
-RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
-                              const RectF& panel, PreferencesTab tab, InterfacePreferences preferences, bool allSoundsInstalled)
-{
-    openDialog(painter, buttons, screen, panel, u"Preferences", Action::PreferencesDone);
-    const double menuWidth = std::clamp(panel.width() * .30, 133., 154.);
-    const double mainTop = panel.top() + 45., footerTop = panel.bottom() - 43.;
-    painter.fillRect(RectF(panel.left() + 1., mainTop, menuWidth, footerTop - mainTop), Color("#E9EDF3"));
-    painter.fillRect(RectF(panel.left() + menuWidth, mainTop, 1., footerTop - mainTop), rule);
-    constexpr const char16_t* tabs[] { u"Appearance", u"Windows & tabs", u"Startup", u"Sounds", u"Editing", u"Services" };
-    const double rowHeight = std::clamp((footerTop - mainTop - 13.) / std::size(tabs), 12., 28.);
-    static_assert(std::size(tabs) == static_cast<size_t>(PreferencesTab::Count));
-    for (size_t i = 0; i < std::size(tabs); ++i) {
-        const RectF menu(panel.left() + 8., mainTop + 6. + i * (rowHeight + 2.), menuWidth - 16., rowHeight);
-        textButton(painter, buttons, menu, tabs[i], Action::PreferencesPage, static_cast<int>(i), tab == static_cast<PreferencesTab>(i), true, true);
-    }
+namespace {
+using Icon = ui::IconCode::Code;
+struct Category {
+    const char16_t* title;
+    Icon icon;
+};
+constexpr Category categories[] {
+    { u"General", Icon::SETTINGS_COG }, { u"Appearance", Icon::EYE_OPEN }, { u"Canvas", Icon::PAGE },
+    { u"Save & publish", Icon::CLOUD }, { u"Note input", Icon::EDIT }, { u"Score", Icon::SCORE },
+    { u"Audio & MIDI", Icon::AUDIO }, { u"Shortcuts", Icon::SHORTCUTS }, { u"Advanced", Icon::CONFIGURE }
+};
+static_assert(std::size(categories) == size_t(PreferencesTab::Count));
+constexpr const char16_t* languages[] { u"System default", u"English", u"Russian" };
 
-    RectF slider;
-    const double left = panel.left() + menuWidth + 15., right = panel.right() - 16.;
-    const double content = right - left;
-    const bool compact = footerTop - mainTop < 106.;
-    if (tab == PreferencesTab::Appearance) {
-        const double step = std::clamp((footerTop - mainTop - 8.) / 5., 20., 28.);
-        label(painter, RectF(left, mainTop + 2., content - 45., step), u"Interface scale", 14, ink);
-        label(painter, RectF(right - 49., mainTop + 2., 49., step), String::number(preferences.scale) + u"%", 14, blue,
-              AlignVCenter | AlignRight);
-        slider = RectF(left + 7., mainTop + step, content - 14., step);
-        const double fraction = static_cast<double>(preferences.scale - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
-        const double x = slider.left() + slider.width() * fraction;
-        const RectF track(slider.left(), slider.center().y() - 2., slider.width(), 4.);
-        rounded(painter, track, 2., Color("#C8D0E0"));
-        if (x > track.left()) {
-            rounded(painter, RectF(track.left(), track.top(), x - track.left(), 4.), 2., blue);
+void prefText(Painter& painter, const RectF& rect, const String& title, Color color, bool bold = false, int align = AlignVCenter)
+{
+    Font font(u"Studio UI", Font::Type::Text);
+    font.setPointSizeF(12. * 72. / draw::DPI);
+    font.setBold(bold);
+    painter.setFont(font);
+    painter.setPen(Pen(color));
+    painter.drawText(rect, align, title);
+}
+
+void prefIcon(Painter& painter, const RectF& rect, Icon icon, Color color, double size = 16.)
+{
+    Font font(u"MusescoreIcon", Font::Type::Icon);
+    font.setPointSizeF(size * 72. / draw::DPI);
+    painter.setFont(font);
+    painter.setPen(Pen(color));
+    painter.drawText(rect, AlignCenter, String::fromUcs4(static_cast<char32_t>(icon)));
+}
+}
+
+RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
+                      const RectF& panel, PreferencesView& view, const InterfacePreferences& prefs, bool allSoundsInstalled)
+{
+    // Paint swatches and both theme previews in their actual colors, including in dark mode.
+    const bool dark = prefs.theme == InterfaceTheme::Dark;
+    const bool contrast = prefs.theme == InterfaceTheme::HighContrast;
+    const Color text = dark ? Color("#F1F1F4") : contrast ? Color::BLACK : ink;
+    const Color edge = dark ? Color("#51545B") : contrast ? Color::BLACK : rule;
+    const Color base = dark ? Color("#292C31") : contrast ? Color::WHITE : windowTheme::background;
+    const Color surface = dark ? Color("#202227") : contrast ? Color::WHITE : windowTheme::secondary;
+    const Color field = dark ? Color("#414550") : Color("#D7DCE4");
+    const Color accent(accentColors[prefs.accent]);
+    const auto tint = [&](int weight) {
+        const auto mix = [&](int a, int b) { return (weight * a + (100 - weight) * b) / 100; };
+        return Color(mix(accent.red(), base.red()), mix(accent.green(), base.green()), mix(accent.blue(), base.blue()));
+    };
+    const bool narrow = panel.width() < 540.;
+    const bool shortPanel = panel.height() < 430.;
+    const double sidebar = narrow ? 46. : std::clamp(panel.width() / 4., russianInterface() ? 205. : 168., 220.);
+    const double footer = shortPanel ? 46. : 70.;
+    const double top = panel.top() + 32.;
+    const double bottom = panel.bottom() - footer;
+    const double height = std::max(1., bottom - top);
+    const double margin = panel.width() < 680. ? 12. : 30.;
+    const double left = panel.left() + sidebar + margin + 1.;
+    const double width = panel.right() - margin - left;
+    const double right = left + width;
+    const bool stacked = width < 405.;
+    view.sidebar = RectF(panel.left() + 1., top, sidebar - 1., height);
+    view.body = RectF(panel.left() + sidebar + 1., top, panel.width() - sidebar - 2., height);
+
+    const auto& category = categories[static_cast<size_t>(view.tab)];
+    openDialog(painter, buttons, screen, panel, {}, Action::PreferencesCancel);
+    painter.fillRect(panel, edge);
+    painter.fillRect(panel.adjusted(1., 1., -1., -1.), base);
+    prefText(painter, RectF(panel.left() + 15., panel.top(), panel.width() - 30., 31.),
+             narrow ? uiText(category.title) : uiText(u"Preferences"), text, true);
+    painter.fillRect(RectF(panel.left(), top - 1., panel.width(), 1.), edge);
+    painter.fillRect(view.body, surface);
+    painter.fillRect(RectF(panel.left() + sidebar, top, 1., height), edge);
+    painter.fillRect(RectF(panel.left(), bottom, panel.width(), 1.), edge);
+
+    const auto hit = [&](const RectF& area, Action action, int argument, const String& title, bool active = false) {
+        if (area.isValid()) {
+            buttons.push_back({ area, action, argument, title, active });
         }
-        rounded(painter, RectF(x - 7., track.center().y() - 7., 14., 14.), 7., blue);
-        constexpr const char16_t* languages[] { u"System", u"English", u"Russian" };
-        constexpr const char16_t* themes[] { u"Light", u"Dark", u"High contrast" };
-        textButton(painter, buttons, RectF(left, mainTop + 2. * step, content, step - 1.),
-                   uiText(u"Interface language") + u" · " + uiText(languages[static_cast<size_t>(preferences.language)]), Action::PreferencesLanguage);
-        textButton(painter, buttons, RectF(left, mainTop + 3. * step, content, step - 1.),
-                   uiText(u"Theme") + u" · " + uiText(themes[static_cast<size_t>(preferences.theme)]), Action::PreferencesTheme);
-        textButton(painter, buttons, RectF(left, mainTop + 4. * step, content, step - 1.),
-                   u"Warm paper", Action::PreferencesPaper, 0, preferences.warmPaper);
-    } else if (tab == PreferencesTab::Startup) {
-        label(painter, RectF(left, mainTop + 3., content, 24.), u"Splash screen", 15, ink);
-        const double top = mainTop + 32.;
-        const double step = std::min(38., content * .23);
-        const String duration = preferences.splashSeconds == 0 ? String(u"Off") : String::number(preferences.splashSeconds) + u" s";
-        textButton(painter, buttons, RectF(left, top, step, 29.), u"−", Action::SplashDuration, -1, false, preferences.splashSeconds > 0);
-        label(painter, RectF(left + step, top, content - 2. * step, 29.), duration, 16, blue, AlignCenter);
-        textButton(painter, buttons, RectF(right - step, top, step, 29.), u"+", Action::SplashDuration, 1, false,
-                   preferences.splashSeconds < maxSplashSeconds);
-        if (preferences.splashSeconds > 0) {
-            textButton(painter, buttons, RectF(left, top + 32., content, 26.), u"Turn off", Action::SplashDuration, 0);
+    };
+    constexpr double row = 36.;
+    const double inset = shortPanel ? 2. : 12.;
+    const double listHeight = 2. * inset + row * std::size(categories);
+    if (view.revealTab) {
+        const double y = inset + int(view.tab) * row;
+        view.sidebarScroll = std::max(y + row - height, std::min(view.sidebarScroll, y));
+        view.revealTab = false;
+    }
+    view.sidebarScroll = std::clamp(view.sidebarScroll, 0., std::max(0., listHeight - height));
+    painter.save();
+    painter.setClipRect(view.sidebar);
+    for (size_t i = 0; i < std::size(categories); ++i) {
+        const auto& entry = categories[i];
+        const bool selected = i == size_t(view.tab);
+        const RectF rect(view.sidebar.left(), top + inset + i * row - view.sidebarScroll, view.sidebar.width(), row);
+        const auto visible = rect.intersected(view.sidebar);
+        if (!visible.isValid()) {
+            continue;
         }
-    } else if (tab == PreferencesTab::Sounds) {
-        textButton(painter, buttons, RectF(left, mainTop + 8., content, 30.),
-                   allSoundsInstalled ? u"All sounds installed" : u"Download all sounds", Action::SoundLibraryAll, 0, false, !allSoundsInstalled);
-        textButton(painter, buttons, RectF(left, mainTop + 43., content, 30.), u"Choose instruments…", Action::SoundLibrary);
-    } else if (tab == PreferencesTab::Editing) {
-        textButton(painter, buttons, RectF(left, mainTop + 2., content, 27.), u"Audition notes", Action::PreferencesAudition, 0, preferences.auditionNotes);
-        textButton(painter, buttons, RectF(left, mainTop + 32., content, 27.), u"Follow playback", Action::PreferencesFollow, 0, preferences.followPlayback);
-        textButton(painter, buttons, RectF(left, mainTop + 62., content, 27.), u"MIDI input…", Action::PreferencesMidi);
-    } else if (tab == PreferencesTab::Services) {
-        textButton(painter, buttons, RectF(left, mainTop + 2., content, 27.), u"Diagnostics…", Action::Diagnostics);
-        textButton(painter, buttons, RectF(left, mainTop + 32., content, 27.), u"Check for updates…", Action::CheckUpdate);
-        textButton(painter, buttons, RectF(left, mainTop + 62., content, 27.), u"MuseScore Studio Handbook", Action::Handbook);
-    } else {
-        textButton(painter, buttons, RectF(left, mainTop + 9., content, 32.),
-                   preferences.windowGestures ? u"Swipe tabs to close  ·  On" : u"Swipe tabs to close  ·  Off",
-                   Action::ToggleWindowGestures, 0, preferences.windowGestures, true, true);
-        const double helpY = mainTop + (compact ? 43. : 49.);
-        label(painter, RectF(left, helpY, content, 20.), u"Double-tap title to close", 12, quiet);
-        label(painter, RectF(left, helpY + 20., content, 20.), u"Pinch or drag an edge", 12, quiet);
-        if (footerTop - mainTop > 117. && content >= 185.) {
-            label(painter, RectF(left, mainTop + 93., content, 22.), u"Drag title to an edge or corner to dock", 12, quiet);
+        if (selected) {
+            painter.fillRect(rect, tint(11));
+            painter.fillRect(RectF(rect.left(), rect.top(), 2., row), accent);
+        }
+        const double gutter = narrow ? rect.width() : sidebar >= 218. ? 55. : 34.;
+        prefIcon(painter, RectF(rect.left(), rect.top(), gutter, row), entry.icon, text);
+        if (!narrow) {
+            prefText(painter, rect.adjusted(gutter, 0., -3., 0.), uiText(entry.title), text, selected);
+        }
+        hit(visible, Action::PreferencesPage, int(i), uiText(entry.title), selected);
+    }
+    scrollIndicator(painter, view.sidebar, listHeight, view.sidebarScroll);
+    painter.restore();
+
+    const auto button = [&](const RectF& rect, const String& title, Action action, int argument,
+                            bool primary, bool enabled, const RectF& clip) {
+        const auto visible = rect.intersected(clip);
+        if (!visible.isValid()) {
+            return;
+        }
+        rounded(painter, rect, 3., primary ? tint(dark ? 39 : 76) : field);
+        prefText(painter, rect, title, enabled ? text : Color("#868796"), false, AlignCenter);
+        if (enabled) {
+            hit(visible, action, argument, title);
+        }
+    };
+    const double gap = narrow ? 5. : 10.;
+    const double buttonWidth = std::min(132., (panel.width() - 4. * gap) / 3.);
+    const double footerY = bottom + (footer - 30.) / 2.;
+    const double pad = narrow ? 5. : std::min(20., (panel.width() - 3. * buttonWidth - 2. * gap) / 2.);
+    button(RectF(panel.left() + pad, footerY, buttonWidth, 30.), uiText(narrow ? u"Reset" : u"Reset preferences"),
+           Action::PreferencesReset, 0, false, true, panel);
+    button(RectF(panel.right() - pad - 2. * buttonWidth - gap, footerY, buttonWidth, 30.), uiText(u"Cancel"),
+           Action::PreferencesCancel, 0, false, true, panel);
+    button(RectF(panel.right() - pad - buttonWidth, footerY, buttonWidth, 30.), u"OK", Action::PreferencesDone, 0, true, true, panel);
+
+    RectF slider, language;
+    // Measure first, then draw at the clamped offset. Resizing or changing
+    // categories must never leave a scrolled, empty page or stale touch zones.
+    auto layout = [&](bool draw) {
+        double y = top + (shortPanel ? 10. : 26.) - (draw ? view.scroll : 0.);
+        auto section = [&](const char16_t* title) {
+            if (draw) {
+                prefText(painter, RectF(left, y, width, 24.), uiText(title), text, true);
+            }
+            y += 39.;
+        };
+        auto divider = [&] {
+            if (draw) {
+                painter.fillRect(RectF(left, y + 16., width, 1.), edge);
+            }
+            y += 36.;
+        };
+        auto choice = [&](double x, double w, const char16_t* title, Action action, int arg, bool active, bool radio) {
+            if (!draw) {
+                return;
+            }
+            const RectF rect(x, y, w, 34.);
+            const auto cy = rect.center().y();
+            if (radio) {
+                rounded(painter, RectF(x, cy - 10., 20., 20.), 10., text);
+                rounded(painter, RectF(x + 1., cy - 9., 18., 18.), 9., base);
+                if (active) {
+                    rounded(painter, RectF(x + 5., cy - 5., 10., 10.), 5., accent);
+                }
+            } else {
+                const RectF box(x, cy - 10., 20., 20.);
+                rounded(painter, box, 2., field);
+                if (active) {
+                    prefIcon(painter, box, Icon::TICK, text, 15.);
+                }
+            }
+            prefText(painter, rect.adjusted(26., 0., 0., 0.), uiText(title), text);
+            hit(rect.intersected(view.body), action, arg, uiText(title), active);
+        };
+        auto check = [&](const char16_t* title, Action action, bool active) {
+            choice(left, width, title, action, 0, active, false);
+            y += 36.;
+        };
+        auto command = [&](const char16_t* title, Action action, bool enabled = true) {
+            if (draw) {
+                button(RectF(left, y, std::min(282., width), 30.), uiText(title), action, 0, false, enabled, view.body);
+            }
+            y += 40.;
+        };
+        auto number = [&](const char16_t* title, Action action, int value, const String& suffix, int step, int min, int max) {
+            if (draw) {
+                prefText(painter, RectF(left, y, stacked ? width : 218., 30.), uiText(title), text);
+            }
+            if (stacked) {
+                y += 30.;
+            }
+            if (draw) {
+                const double x = left + (stacked ? 0. : 220.);
+                button(RectF(x, y, 32., 30.), u"−", action, -step, false, value > min, view.body);
+                painter.fillRect(RectF(x + 33., y, 88., 30.), base);
+                prefText(painter, RectF(x + 33., y, 88., 30.), String::number(value) + suffix, text, false, AlignCenter);
+                button(RectF(x + 122., y, 32., 30.), u"+", action, step, false, value < max, view.body);
+            }
+            y += 42.;
+        };
+        switch (view.tab) {
+        case PreferencesTab::General:
+            section(u"Language");
+            if (draw) {
+                language = RectF(left, y, std::min(208., width), 30.);
+                rounded(painter, language, 3., field);
+                const auto selected = uiText(languages[size_t(prefs.language)]);
+                prefText(painter, language.adjusted(12., 0., -24., 0.), selected, text);
+                prefIcon(painter, RectF(language.right() - 28., y, 24., 30.), Icon::SMALL_ARROW_DOWN, text, 12.);
+                hit(language.intersected(view.body), Action::PreferencesLanguage, -1, selected);
+            }
+            y += 38.;
+            divider();
+            section(u"Program start");
+            choice(left, width, u"Start empty", Action::PreferencesStart, 0, !prefs.startWithNewScore, true);
+            y += 36.;
+            choice(left, width, u"Start with new score", Action::PreferencesStart, 1, prefs.startWithNewScore, true);
+            y += 36.;
+            divider();
+            section(u"Splash screen");
+            number(u"Duration", Action::SplashDuration, prefs.splashSeconds, russianInterface() ? u" с" : u" s", 1, 0, maxSplashSeconds);
+            command(u"Turn off", Action::SplashDuration, prefs.splashSeconds > 0);
+            divider();
+            section(u"Updates");
+            command(u"Check for updates…", Action::CheckUpdate);
+            break;
+        case PreferencesTab::Appearance: {
+            section(u"Theme");
+            const double column = std::min(220., width / 2.);
+            for (int i = 0; i < 2 && draw; ++i) {
+                const double x = left + column * i;
+                const double w = std::min(112., column - 6.);
+                const RectF preview(x, y, w, 84.);
+                const Color sampleInk(i ? "#E8E8E8" : "#111132");
+                rounded(painter, preview, 4., edge);
+                rounded(painter, preview.adjusted(1., 1., -1., -1.), 3., Color(i ? "#2C2C2F" : "#F5F5F6"));
+                painter.fillRect(preview.adjusted(16., 12., -1., -1.), Color(i ? "#1D1D1F" : "#E6E9ED"));
+                rounded(painter, preview.adjusted(26., 18., -10., -28.), 2., Color(i ? "#29292C" : "#F5F5F6"));
+                for (int j = 0; j < 3; ++j) {
+                    rounded(painter, RectF(x + 33., y + 25. + j * 10., (w - 50.) * (j == 2 ? .5 : 1.), 4.), 2., sampleInk);
+                }
+                const double half = (w - 44.) / 2.;
+                rounded(painter, RectF(x + 26., y + 64., half, 12.), 2., accent);
+                rounded(painter, RectF(x + 32. + half, y + 64., half, 12.), 2., Color(i ? "#525256" : "#D7DCE4"));
+                hit(preview.intersected(view.body), Action::PreferencesTheme, i, uiText(i ? u"Dark" : u"Light"), dark == bool(i));
+            }
+            y += 93.;
+            choice(left, column, u"Light", Action::PreferencesTheme, 0, !dark, true);
+            choice(left + column, column, u"Dark", Action::PreferencesTheme, 1, dark, true);
+            y += 44.;
+            choice(left, width, u"Enable high-contrast", Action::PreferencesTheme, 2, contrast, false);
+            y += 40.;
+            if (draw) {
+                prefText(painter, RectF(left, y, width, 30.), uiText(u"Accent color"), text);
+            }
+            if (width < 455.) {
+                y += 32.;
+            }
+            if (draw) {
+                const double x = left + (width < 455. ? 0. : std::min(220., width - 230.));
+                const double cell = std::min(46., (right - x) / accentColors.size());
+                const double d = std::min(28., cell - 6.);
+                for (size_t i = 0; i < accentColors.size(); ++i) {
+                    const double cx = x + cell * i + cell / 2.;
+                    const RectF circle(cx - d / 2., y + 15. - d / 2., d, d);
+                    if (int(i) == prefs.accent) {
+                        rounded(painter, circle.padded(4.), d / 2. + 4., text);
+                        rounded(painter, circle.padded(2.5), d / 2. + 2.5, surface);
+                    }
+                    rounded(painter, circle, d / 2., Color(accentColors[i]));
+                    hit(RectF(x + cell * i, y - 3., cell, 36.).intersected(view.body), Action::PreferencesAccent, int(i),
+                        uiText(u"Accent color") + u" " + String::number(int(i + 1)), int(i) == prefs.accent);
+                }
+            }
+            y += 40.;
+            divider();
+            section(u"Page");
+            check(u"Warm paper", Action::PreferencesPaper, prefs.warmPaper);
+            divider();
+            section(u"Interface scale");
+            if (draw) {
+                const RectF track(left + 8., y, width - 72., 30.);
+                const double f = double(prefs.scale - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
+                const double x = track.left() + track.width() * f;
+                rounded(painter, RectF(track.left(), y + 13., track.width(), 4.), 2., field);
+                if (f > 0.) {
+                    rounded(painter, RectF(track.left(), y + 13., x - track.left(), 4.), 2., accent);
+                }
+                rounded(painter, RectF(x - 8., y + 7., 16., 16.), 8., accent);
+                prefText(painter, RectF(right - 55., y, 55., 30.), String::number(prefs.scale) + u"%", text, false, AlignCenter);
+                slider = track.intersected(view.body);
+            }
+            y += 42.;
+            break;
+        }
+        case PreferencesTab::Canvas:
+            section(u"Zoom");
+            number(u"Default zoom", Action::PreferencesZoom, prefs.defaultZoom, u"%", 5, 25, 400);
+            number(u"Mouse zoom precision", Action::PreferencesPrecision, prefs.zoomPrecision, {}, 1, 1, 20);
+            divider();
+            section(u"Windows & tabs");
+            check(u"Swipe tabs to close", Action::ToggleWindowGestures, prefs.windowGestures);
+            for (auto title : { u"Double-tap title to close", u"Pinch or drag an edge", u"Drag title to an edge or corner to dock" }) {
+                if (draw) {
+                    label(painter, RectF(left, y, width, 24.), title, 12, text);
+                }
+                y += 24.;
+            }
+            break;
+        case PreferencesTab::Save:
+            section(u"Auto save");
+            number(u"Auto save every", Action::PreferencesInterval, prefs.recoverySeconds, russianInterface() ? u" с" : u" s", 30, 30, 1800);
+            break;
+        case PreferencesTab::NoteInput:
+            section(u"Note preview");
+            check(u"Audition notes", Action::PreferencesAudition, prefs.auditionNotes);
+            y += 7.;
+            number(u"Playback duration", Action::PreferencesDuration, prefs.previewMs, russianInterface() ? u" мс" : u" ms", 10, 50, 2000);
+            divider();
+            section(u"MIDI devices");
+            command(u"MIDI input…", Action::PreferencesMidi);
+            break;
+        case PreferencesTab::Score:
+            section(u"Playback");
+            check(u"Follow playback", Action::PreferencesFollow, prefs.followPlayback);
+            break;
+        case PreferencesTab::Audio:
+            section(u"Audio");
+            if (draw) {
+                prefText(painter, RectF(left, y, width, 30.), uiText(u"Audio driver"), text);
+                prefText(painter, RectF(left + std::min(220., width - 65.), y, 65., 30.), u"OpenAL", text);
+            }
+            y += 38.;
+            divider();
+            section(u"Sounds");
+            command(allSoundsInstalled ? u"All sounds installed" : u"Download all sounds", Action::SoundLibraryAll, !allSoundsInstalled);
+            command(u"Choose instruments…", Action::SoundLibrary);
+            divider();
+            section(u"MIDI devices");
+            command(u"MIDI input…", Action::PreferencesMidi);
+            break;
+        case PreferencesTab::Shortcuts:
+            section(u"Keyboard Shortcuts");
+            for (size_t i = 0; i < view.shortcuts.size(); ++i) {
+                if (draw) {
+                    const auto& entry = view.shortcuts[i];
+                    const RectF item(left, y, width, stacked ? 56. : 36.);
+                    const bool selected = view.capture == i;
+                    if (selected) {
+                        painter.fillRect(item, tint(24));
+                    }
+                    const auto key = selected ? uiText(view.shortcutError ? u"Shortcut in use" : u"Press Ctrl + letter") : keyChordLabel(entry.chord);
+                    prefText(painter, RectF(left + 4., y, width - (stacked ? 6. : 160.), stacked ? 28. : 36.), uiText(entry.name), text);
+                    prefText(painter, RectF(right - 155., y + (stacked ? 25. : 0.), 150., stacked ? 28. : 36.), key, text, false, AlignRight | AlignVCenter);
+                    painter.fillRect(RectF(left, item.bottom() - 1., width, 1.), edge);
+                    hit(item.intersected(view.body), Action::PreferencesShortcut, int(i), uiText(entry.name) + u" " + key, selected);
+                }
+                y += stacked ? 56. : 36.;
+            }
+            y += 15.;
+            command(u"Reset shortcuts", Action::PreferencesShortcutReset);
+            break;
+        case PreferencesTab::Advanced:
+            section(u"Services");
+            command(u"Diagnostics…", Action::Diagnostics);
+            command(u"Check for updates…", Action::CheckUpdate);
+            command(u"MuseScore Studio Handbook", Action::Handbook);
+            break;
+        case PreferencesTab::Count: break;
+        }
+        return y + 12. - top;
+    };
+    view.maxScroll = std::max(0., layout(false) - height);
+    view.scroll = std::clamp(view.scroll, 0., view.maxScroll);
+    painter.save();
+    painter.setClipRect(view.body);
+    layout(true);
+    scrollIndicator(painter, view.body, view.maxScroll + height, view.scroll);
+    painter.restore();
+    if (view.languageCursor >= 0 && language.isValid()) {
+        buttons.clear();
+        hit(screen, Action::PreferencesPopupClose, 0, {});
+        constexpr double menuHeight = 108.;
+        const double menuY = std::clamp(language.bottom(), top, std::max(top, bottom - menuHeight));
+        const RectF menu(language.left(), menuY, language.width(), menuHeight);
+        painter.fillRect(menu.padded(1.), edge);
+        painter.fillRect(menu, base);
+        for (int i = 0; i < 3; ++i) {
+            const RectF option(menu.left(), menuY + i * row, menu.width(), row);
+            if (view.languageCursor == i) {
+                painter.fillRect(option, tint(35));
+            }
+            if (int(prefs.language) == i) {
+                prefIcon(painter, RectF(option.left(), option.top(), 25., row), Icon::TICK, text);
+            }
+            prefText(painter, option.adjusted(26., 0., -4., 0.), uiText(languages[i]), text);
+            hit(option, Action::PreferencesLanguage, i, uiText(languages[i]), int(prefs.language) == i);
         }
     }
-    painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);
-    const double y = footerTop + 6.;
-    textButton(painter, buttons, RectF(panel.left() + 8., y, 84., 31.), u"Reset", Action::PreferencesReset);
-    textButton(painter, buttons, RectF(panel.right() - 158., y, 72., 31.), u"Cancel", Action::PreferencesCancel);
-    textButton(painter, buttons, RectF(panel.right() - 79., y, 69., 31.), u"Done", Action::PreferencesDone, 0, true);
+    if (view.saveError) {
+        painter.fillRect(RectF(panel.left() + 1., panel.top() + 1., panel.width() - 2., 30.), base);
+        label(painter, RectF(panel.left() + 8., panel.top(), panel.width() - 16., 31.), u"Could not save interface preferences", 12, text);
+    }
     return slider;
 }
 

@@ -153,8 +153,8 @@ void label(Painter& painter, const RectF& bounds, const String& value, int fontS
     if (!bounds.isValid() || value.empty()) {
         return;
     }
-    Font font(u"FreeSans", Font::Type::Text);
-    font.setPointSizeF(fontSize * 72. / draw::DPI);
+    Font font(u"Studio UI", Font::Type::Text);
+    font.setPointSizeF((fontSize == 13 ? 12 : fontSize) * 72. / draw::DPI);
     painter.setFont(font);
     painter.setPen(Pen(color));
     painter.drawText(bounds, alignment, value);

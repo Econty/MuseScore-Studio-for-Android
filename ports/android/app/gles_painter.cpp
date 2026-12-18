@@ -231,7 +231,14 @@ void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const 
     if (textureId) {
         m_batchTexture = textureId;
     }
-    const auto ink = mode <= 1 ? interfaceColor(color, m_theme) : color;
+    auto ink = mode <= 1 ? interfaceColor(color, m_theme) : color;
+    // Recolor UI selection fills only. Score rendering resets the accent.
+    if (mode == 0 && m_accent != defaultAccent && m_theme != InterfaceTheme::HighContrast
+        && (color == Color("#BCD9F3") || color == Color("#70AFEA"))) {
+        const Color accent(accentColors[m_accent]);
+        const int base = m_theme == InterfaceTheme::Dark ? 18 : 255;
+        ink = Color((accent.red() + base) / 2, (accent.green() + base) / 2, (accent.blue() + base) / 2, color.alpha());
+    }
     const std::array<GLubyte, 4> tint { static_cast<GLubyte>(ink.red()), static_cast<GLubyte>(ink.green()),
                                      static_cast<GLubyte>(ink.blue()), static_cast<GLubyte>(ink.alpha() * m_state.opacity) };
     auto append = [&](Vertex value) {

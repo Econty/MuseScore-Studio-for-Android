@@ -14,6 +14,8 @@ engraving = root / 'src/engraving'
 resources = [engraving / 'engraving.qrc', *sorted((engraving / 'data/fonts').glob('fonts_*.qrc'))]
 files = {
     'examples/Amazing Grace.mscz': root / 'demos/Amazing_grace.mscz',
+    'fonts/NotoSans-Regular.ttf': root / 'ports/android/fonts/NotoSans-Regular.ttf',
+    'fonts/NotoSans-Bold.ttf': root / 'ports/android/fonts/NotoSans-Bold.ttf',
     'fonts/MusescoreIcon.ttf': root / 'src/framework/ui/data/MusescoreIcon.ttf',
 }
 for resource in resources:
@@ -52,6 +54,7 @@ for name, source in templates.items():
     ''.join(f'{name}\n' for name in sorted(files.keys() | templates.keys() | {'templates/catalog.tsv'})), encoding='utf-8')
 
 notices = {
+    'NotoSans-OFL.txt': root / 'ports/android/fonts/OFL.txt',
     'MuseScore.txt': root / 'LICENSE.txt',
     'MuseScore-fonts.md': root / 'fonts/README.md',
 }

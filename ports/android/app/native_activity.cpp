@@ -535,6 +535,7 @@ public:
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
         m_preferences = loadInterfacePreferences(m_interfacePreferencesPath);
+        m_zoom = m_preferences.defaultZoom / 100.;
 #ifdef MUSE_LINUX_UI
         if (!std::filesystem::exists(m_interfacePreferencesPath)) {
             m_preferences.scale = 100;
@@ -616,6 +617,8 @@ public:
             } else {
                 m_notice = m_error;
             }
+        } else if (m_preferences.startWithNewScore && m_recovery.entries().empty()) {
+            m_catalog.open(CatalogPicker::Mode::NewScore);
         }
         __android_log_print(ANDROID_LOG_INFO, logTag, "Loaded score with %zu pages", m_score.pageCount());
     }
@@ -1140,12 +1143,12 @@ public:
             m_pageNavigator.prepare(m_provider, m_score, panelContent(navigator->bounds), m_density);
         }
 
-        m_provider->setInterfaceTheme(m_preferences.theme);
+        m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
         preparePanelImages(frames, playback, position.value_or(0.));
         m_transportTrack = {};
         m_timelineViewport = {};
         m_mixerFaders.clear();
-        m_provider->setInterfaceTheme(m_preferences.theme);
+        m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
         m_provider->startFrame(size.width(), size.height(), m_home ? windowTheme::secondary : Color("#B7BBC6"));
         m_buttons.clear();
         Painter painter(m_provider, "MuseScore Studio Android");
@@ -1158,7 +1161,7 @@ public:
             m_provider->setPageTint(m_preferences.warmPaper ? Color("#FFF4DB") : Color::WHITE);
             renderScore(painter, scorePages);
             m_provider->setPageTint(Color::WHITE);
-            m_provider->setInterfaceTheme(m_preferences.theme);
+            m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
             renderPanelDeck(painter, frames, playback, position.value_or(0.));
             if (m_statusBar) {
                 renderFooter(painter, width, height);
@@ -1283,10 +1286,12 @@ public:
             const double scale = m_preferencesDensity / m_density;
             painter.scale(scale, scale);
             const RectF preferencesScreen(0., 0., width / scale, height / scale);
-            const auto panel = dialogBounds(preferencesScreen, Action::PreferencesDone, { 568., 280. }, { 305., 216. });
-            const bool allSoundsInstalled = m_preferencesTab == PreferencesTab::Sounds
+            const auto panel = dialogBounds(preferencesScreen, Action::PreferencesDone, { 880., 672. }, { 338., 230. });
+            const bool allSoundsInstalled = m_preferencesView.tab == PreferencesTab::Audio
                                             && missingSoundPacks(m_soundCache, allSoundPacks()).empty();
-            m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesTab, m_preferences, allSoundsInstalled);
+            m_provider->setInterfaceTheme(InterfaceTheme::Light);
+            m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesView, m_preferences, allSoundsInstalled);
+            m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
             if (const auto* window = activeDialog()) {
                 drawDockCue(painter, window->stage(), window->bounds(), window->candidate());
             }
@@ -1309,7 +1314,7 @@ public:
         }
         renderSemanticFocus(painter);
 #ifdef MUSE_LINUX_UI
-        linux_ui::inspectControls(m_density, m_buttons);
+        linux_ui::inspectControls(m_preferencesOpen ? m_preferencesDensity : m_density, m_buttons);
 #endif
         painter.endDraw();
         if (!m_surface.swap()) {
@@ -1430,8 +1435,8 @@ private:
         m_realtimeDue.reset();
     }
 
-    static constexpr double menuHeight = 24.;
-    static constexpr double toolbarBottom = 63.;
+    static constexpr double menuHeight = 30.;
+    static constexpr double toolbarBottom = 66.;
     static constexpr double partTabHeight = 27.;
     static constexpr double footerHeight = 33.;
     static constexpr double brailleHeight = 49.;
@@ -1600,20 +1605,39 @@ private:
         requestFrame();
     }
 
-    void finishPreferences(bool save)
+    bool finishPreferences(bool save)
     {
         if (!m_preferencesOpen) {
-            return;
+            return true;
         }
         if (!save) {
             setInterfaceScale(m_originalPreferences.scale);
             m_preferences = m_originalPreferences;
-        } else if (m_preferences != m_originalPreferences && !saveInterfacePreferences(m_interfacePreferencesPath, m_preferences)) {
-            m_notice = u"Could not save interface preferences";
+        } else {
+            const auto& proposed = m_preferencesView.shortcuts;
+            const bool remapped = !std::equal(proposed.begin(), proposed.end(), m_shortcuts.begin(),
+                                              [](const auto& a, const auto& b) { return a.chord == b.chord; });
+            if (remapped && !saveEditorShortcuts(m_shortcutPath, proposed)) {
+                m_preferencesView.saveError = true;
+                return false;
+            }
+            if (m_preferences != m_originalPreferences && !saveInterfacePreferences(m_interfacePreferencesPath, m_preferences)) {
+                if (remapped) {
+                    saveEditorShortcuts(m_shortcutPath, m_shortcuts);
+                }
+                m_preferencesView.saveError = true;
+                return false;
+            }
+            m_shortcuts = proposed;
+            if (m_preferences.recoverySeconds != m_originalPreferences.recoverySeconds && m_recoveryFrame) {
+                m_recoveryFrame->activity = nullptr;
+                m_recoveryFrame = nullptr;
+            }
         }
         setInterfaceLanguage(m_preferences.language, m_systemRussian);
         m_followPlayback = m_preferences.followPlayback;
         m_preferencesOpen = false;
+        return true;
     }
 
     Action dialogKey(Action close) const
@@ -1737,7 +1761,15 @@ private:
 
     void scrollWindowOverview(const PointF& origin, double distance)
     {
-        if (m_windowPartsViewport.contains(origin)) {
+        if (m_preferencesOpen) {
+            auto& view = m_preferencesView;
+            if (view.sidebar.contains(origin)) {
+                view.sidebarScroll += distance;
+            } else if (view.body.contains(origin)) {
+                view.scroll += distance;
+            }
+            view.languageCursor = -1;
+        } else if (m_windowPartsViewport.contains(origin)) {
             m_windowPartScroll += distance;
         } else if (m_windowPanelsViewport.contains(origin)) {
             m_windowPanelScroll += distance;
@@ -1842,7 +1874,7 @@ private:
             nominalWidth += tabWidth;
         }
         const double scale = std::clamp((width - 48.) / nominalWidth, 0., 1.);
-        double menuX = 5.;
+        double menuX = 0.;
         for (size_t i = 0; i < tabs.size(); ++i) {
             const auto& menu = editorMenuTabs[i];
             const auto& [title, nominal] = tabs[i];
@@ -1854,34 +1886,58 @@ private:
                 m_menuX = menuX;
             }
             label(painter, tab.adjusted(4. * scale, 0., -4. * scale, 0.), title,
-                  std::max(1, static_cast<int>(13. * scale)), Color("#111132"), AlignCenter);
+                  std::max(1, static_cast<int>(12. * scale)), Color("#111132"), AlignCenter);
             m_buttons.push_back({ tab, Action::Menu, static_cast<int>(menu.menu), title, active });
             menuX += tabWidth;
         }
         tool(painter, RectF(width - 39., 0., 37., menuHeight), Icon::SETTINGS_COG, Action::Preferences, m_preferencesOpen);
         painter.fillRect(RectF(0, menuHeight - 1., width, 1.), Color("#CED1D4"));
 
-        button(painter, RectF(6, menuHeight + 4, 54, 29), u"Home", Action::Home, m_home);
-        button(painter, RectF(62, menuHeight + 4, 56, 29), u"Score", Action::Score, !m_home, 0, m_score.pageCount());
+        // Use the desktop navigation strip and measure translations before
+        // placing the action buttons. Keep the active tab underlined.
+        double left = 0.;
+        const auto tabButton = [&](const char16_t* name, Action action, bool selected, bool enabled) {
+            const auto title = uiText(name);
+            auto font = editorMenuFont(14);
+            font.setBold(selected);
+            const double w = std::ceil(FontMetrics(font).width(title)) + 24.;
+            const RectF tab(left, menuHeight, w, toolbarBottom - menuHeight);
+            if (selected) {
+                painter.fillRect(tab, windowTheme::secondary);
+                painter.fillRect(RectF(left, toolbarBottom - 2., w, 2.), windowTheme::accent);
+            }
+            painter.setFont(font);
+            painter.setPen(Pen(windowTheme::title));
+            painter.drawText(tab, AlignCenter, title);
+            if (enabled) {
+                m_buttons.push_back({ tab, action, 0, title, selected });
+            }
+            left += w;
+        };
+        tabButton(u"Home", Action::Home, m_home, true);
+        tabButton(u"Score", Action::Score, !m_home, m_score.pageCount());
+        left += 8.;
         if (m_home) {
             if (m_score.pageCount()) {
-                button(painter, RectF(126., menuHeight + 4., 82., 29.), u"Windows", Action::WindowOverview, m_windowOverview);
+                button(painter, RectF(left, menuHeight + 4., 92., 29.), u"Windows", Action::WindowOverview, m_windowOverview);
             }
             return;
         }
-        double left = 126.;
-        tool(painter, RectF(left, menuHeight + 4, 31, 29), Icon::NEW_FILE, Action::NewScore, false, bool(m_initError));
-        tool(painter, RectF(left + 34, menuHeight + 4, 31, 29), Icon::SAVE, Action::Save, false, m_score.pageCount());
-        if (width >= 490.) {
-            button(painter, RectF(left + 72, menuHeight + 4, 70, 29), u"Palettes", Action::Palettes, panelOpen(Panel::Palettes));
-            button(painter, RectF(left + 146, menuHeight + 4, 82, 29), u"Properties", Action::Properties, panelOpen(Panel::Properties));
+        const double room = width - 8. - left;
+        if (room >= 175.) {
+            tool(painter, RectF(left, menuHeight + 4, 31, 29), Icon::NEW_FILE, Action::NewScore, false, bool(m_initError));
+            tool(painter, RectF(left + 34, menuHeight + 4, 31, 29), Icon::SAVE, Action::Save, false, m_score.pageCount());
+        }
+        if (room >= 380.) {
+            button(painter, RectF(left + 72, menuHeight + 4, 80, 29), u"Palettes", Action::Palettes, panelOpen(Panel::Palettes));
+            button(painter, RectF(left + 156, menuHeight + 4, 88, 29), u"Properties", Action::Properties, panelOpen(Panel::Properties));
         }
         const double right = width - 8.;
-        if (width >= 548.) {
+        if (room >= 422. || (room >= 245. && room < 380.)) {
             tool(painter, RectF(right - 170., menuHeight + 4., 31., 29.), Icon::LIST, Action::WindowOverview,
                  m_windowOverview, m_score.pageCount());
         }
-        if (width >= 511.) {
+        if (room >= 383. || (room >= 210. && room < 380.)) {
             tool(painter, RectF(right - 136, menuHeight + 4, 31, 29), Icon::MIXER, Action::Mixer, panelOpen(Panel::Mixer), m_score.pageCount());
         }
         tool(painter, RectF(right - 102, menuHeight + 4, 31, 29), m_audio.playing() ? Icon::PAUSE : Icon::PLAY,
@@ -4279,7 +4335,7 @@ private:
             painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / zoom, caret.height()), Color("#0065BF"));
         }
         m_provider->setPageTint(Color::WHITE);
-        m_provider->setInterfaceTheme(m_preferences.theme);
+        m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
         painter.restore();
     }
 
@@ -4359,7 +4415,7 @@ private:
     {
         if (modifiers & AMETA_CTRL_ON) {
             const double steps = std::copysign(std::hypot(horizontal, vertical), vertical - horizontal);
-            setZoom(m_zoom * std::exp2(steps / 6.), anchor);
+            setZoom(m_zoom * std::exp2(steps / m_preferences.zoomPrecision), anchor);
             return;
         }
         const double dx = -horizontal * std::max(2., m_scoreCanvas.width() / 10.);
@@ -4530,7 +4586,7 @@ private:
                     }
                     owner->scheduleRecovery();
                 }
-            }, m_recoveryFrame, 30000);
+            }, m_recoveryFrame, 1000 * (m_preferencesOpen ? m_originalPreferences : m_preferences).recoverySeconds);
         }
     }
 
@@ -4881,7 +4937,7 @@ private:
         if (!restore) {
             m_page = 0;
             m_pan = {};
-            m_zoom = 1.;
+            m_zoom = m_preferences.defaultZoom / 100.;
             m_mixerSettings.clear();
             m_mixerDirty = false;
         }
@@ -5748,7 +5804,7 @@ private:
         if (!m_preferences.auditionNotes || m_audio.active() || m_audioExport || m_paused) {
             return;
         }
-        if (auto playback = m_score.auditionNotes(pitch, velocity)) {
+        if (auto playback = m_score.auditionNotes(pitch, velocity, m_preferences.previewMs)) {
             auto plan = planSounds(*playback);
             if (missingSoundPacks(m_soundCache, plan).empty()) {
                 m_audition.play(std::move(playback), std::move(plan));
@@ -6590,8 +6646,8 @@ private:
             }
             break;
         case Action::Diagnostics: case Action::CheckUpdate:
-            if (m_preferencesOpen) {
-                finishPreferences(true);
+            if (!finishPreferences(true)) {
+                break;
             }
             if (action == Action::CheckUpdate) {
                 startUpdateCheck();
@@ -6748,12 +6804,17 @@ private:
                 m_preferencesOpen = true;
                 m_preferencesDensity = m_density;
                 m_originalPreferences = m_preferences;
-                m_preferencesTab = PreferencesTab::Appearance;
+                m_preferencesView = {};
+                m_preferencesView.shortcuts = m_shortcuts;
             }
             break;
         case Action::PreferencesPage:
             if (argument >= 0 && argument < int(PreferencesTab::Count)) {
-                m_preferencesTab = static_cast<PreferencesTab>(argument);
+                m_preferencesView.tab = static_cast<PreferencesTab>(argument);
+                m_preferencesView.scroll = 0.;
+                m_preferencesView.revealTab = true;
+                m_preferencesView.languageCursor = -1;
+                m_preferencesView.capture.reset();
             }
             break;
         case Action::SplashDuration:
@@ -6782,17 +6843,49 @@ private:
         case Action::BrailleClear: m_braillePattern = m_brailleHeld = 0; break;
         case Action::NavNote: navigateSelection(argument, false); break;
         case Action::PreferencesLanguage:
-            m_preferences.language = static_cast<InterfaceLanguage>((static_cast<int>(m_preferences.language) + 1) % 3);
-            setInterfaceLanguage(m_preferences.language, m_systemRussian);
+            if (argument < 0) {
+                m_preferencesView.languageCursor = int(m_preferences.language);
+            } else if (argument < 3) {
+                m_preferencesView.languageCursor = -1;
+                m_preferences.language = static_cast<InterfaceLanguage>(argument);
+                setInterfaceLanguage(m_preferences.language, m_systemRussian);
+            }
+            break;
+        case Action::PreferencesPopupClose: m_preferencesView.languageCursor = -1; break;
+        case Action::PreferencesStart: m_preferences.startWithNewScore = argument != 0; break;
+        case Action::PreferencesZoom: m_preferences.defaultZoom = std::clamp(m_preferences.defaultZoom + argument, 25, 400); break;
+        case Action::PreferencesPrecision: m_preferences.zoomPrecision = std::clamp(m_preferences.zoomPrecision + argument, 1, 20); break;
+        case Action::PreferencesDuration: m_preferences.previewMs = std::clamp(m_preferences.previewMs + argument, 50, 2000); break;
+        case Action::PreferencesInterval: m_preferences.recoverySeconds = std::clamp(m_preferences.recoverySeconds + argument, 30, 1800); break;
+        case Action::PreferencesAccent:
+            if (size_t(argument) < accentColors.size()) {
+                m_preferences.accent = argument;
+            }
+            break;
+        case Action::PreferencesShortcut:
+            if (size_t(argument) < m_shortcuts.size()) {
+                m_preferencesView.capture = argument;
+                m_preferencesView.shortcutError = false;
+            }
+            break;
+        case Action::PreferencesShortcutReset:
+            m_preferencesView.shortcuts = defaultEditorShortcuts;
+            m_preferencesView.capture.reset();
             break;
         case Action::PreferencesTheme:
-            m_preferences.theme = static_cast<InterfaceTheme>((static_cast<int>(m_preferences.theme) + 1) % 3);
+            if (argument == 2 && m_preferences.theme == InterfaceTheme::HighContrast) {
+                m_preferences.theme = InterfaceTheme::Light;
+            } else if (argument >= 0 && argument <= 2) {
+                m_preferences.theme = static_cast<InterfaceTheme>(argument);
+            }
             break;
         case Action::PreferencesPaper: m_preferences.warmPaper = !m_preferences.warmPaper; break;
         case Action::PreferencesAudition: m_preferences.auditionNotes = !m_preferences.auditionNotes; break;
         case Action::PreferencesFollow: m_preferences.followPlayback = !m_preferences.followPlayback; break;
         case Action::PreferencesMidi:
-            finishPreferences(true);
+            if (!finishPreferences(true)) {
+                break;
+            }
             m_editPanel = EditPanel::Midi;
             m_editPage = 0;
             break;
@@ -6801,6 +6894,8 @@ private:
         case Action::PreferencesReset:
             setInterfaceScale(defaultInterfaceScale);
             m_preferences = {};
+            m_preferencesView.capture.reset();
+            m_preferencesView.shortcuts = defaultEditorShortcuts;
             setInterfaceLanguage(m_preferences.language, m_systemRussian);
             break;
         case Action::ToggleWindowGestures: m_preferences.windowGestures = !m_preferences.windowGestures; break;
@@ -7296,8 +7391,8 @@ private:
         case Action::SoundDownload: downloadSounds(); break;
         case Action::SoundCancel: closeSoundDialog(); break;
         case Action::SoundLibrary:
-            if (m_preferencesOpen) {
-                finishPreferences(true);
+            if (!finishPreferences(true)) {
+                break;
             }
             m_soundLibraryOpen = true;
             m_soundLibraryPage = 0;
@@ -7313,8 +7408,8 @@ private:
             }
             break;
         case Action::SoundLibraryAll: case Action::SoundLibrarySelected:
-            if (m_preferencesOpen) {
-                finishPreferences(true);
+            if (!finishPreferences(true)) {
+                break;
             }
             startLibraryDownload(action == Action::SoundLibraryAll ? allSoundPacks() : selectedSoundPacks());
             break;
@@ -7769,6 +7864,55 @@ private:
                 return true;
             }
         }
+        if (m_preferencesOpen) {
+            auto& view = m_preferencesView;
+            const int mods = AKeyEvent_getMetaState(event);
+            const bool cancel = key == AKEYCODE_BACK || key == AKEYCODE_ESCAPE;
+            const bool enter = key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER;
+            if (key == AKEYCODE_BACK) {
+                m_consumedBack = true;
+                if (AKeyEvent_getRepeatCount(event)) {
+                    return true;
+                }
+            }
+            if (view.languageCursor >= 0) {
+                if (cancel) {
+                    view.languageCursor = -1;
+                } else if (enter || key == AKEYCODE_SPACE) {
+                    activate(Action::PreferencesLanguage, view.languageCursor);
+                } else if (key == AKEYCODE_DPAD_DOWN || key == AKEYCODE_DPAD_UP) {
+                    view.languageCursor = (view.languageCursor + (key == AKEYCODE_DPAD_DOWN ? 1 : 2)) % 3;
+                }
+            } else if (view.capture) {
+                if (cancel) {
+                    view.capture.reset();
+                } else if (key >= AKEYCODE_A && key <= AKEYCODE_Z) {
+                    view.shortcutError = !assignEditorShortcut(view.shortcuts, *view.capture, { key, mods & editorModifierMask });
+                    if (!view.shortcutError) {
+                        view.capture.reset();
+                    }
+                }
+            } else if (handleControlFocus(key, mods)) {
+                return true;
+            } else if (cancel || enter) {
+                activate(cancel ? Action::PreferencesCancel : Action::PreferencesDone);
+            } else if (key == AKEYCODE_DPAD_LEFT || key == AKEYCODE_DPAD_RIGHT) {
+                const int direction = key == AKEYCODE_DPAD_LEFT ? -1 : 1;
+                if (view.tab == PreferencesTab::Appearance) {
+                    setInterfaceScale(std::clamp(m_preferences.scale + direction * interfaceScaleStep, minInterfaceScale, maxInterfaceScale));
+                } else if (view.tab == PreferencesTab::General) {
+                    activate(Action::SplashDuration, direction);
+                }
+            } else if (key == AKEYCODE_TAB || key == AKEYCODE_DPAD_DOWN || key == AKEYCODE_DPAD_UP) {
+                const int count = int(PreferencesTab::Count);
+                const bool back = key == AKEYCODE_DPAD_UP || (key == AKEYCODE_TAB && (mods & AMETA_SHIFT_ON));
+                activate(Action::PreferencesPage, (int(view.tab) + (back ? count - 1 : 1)) % count);
+            } else if (key == AKEYCODE_PAGE_UP || key == AKEYCODE_PAGE_DOWN) {
+                view.scroll += (key == AKEYCODE_PAGE_UP ? -1. : 1.) * view.body.height() * .85;
+            }
+            requestFrame();
+            return true;
+        }
         if (m_textPurpose == TextPurpose::None && !m_score.scoreTextActive() && !m_shortcutCapture
             && handleControlFocus(key, AKeyEvent_getMetaState(event))) {
             return true;
@@ -7866,20 +8010,6 @@ private:
                 activate(Action::EditPanelPage, key == AKEYCODE_PAGE_UP || key == AKEYCODE_DPAD_UP ? -1 : 1);
             } else if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
                 activate(Action::EditPanelClose);
-            }
-            return true;
-        }
-        if (m_preferencesOpen) {
-            if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
-                activate(Action::PreferencesDone);
-            } else if (m_preferencesTab == PreferencesTab::Appearance && (key == AKEYCODE_DPAD_LEFT || key == AKEYCODE_DPAD_RIGHT)) {
-                const int step = key == AKEYCODE_DPAD_LEFT ? -interfaceScaleStep : interfaceScaleStep;
-                setInterfaceScale(std::clamp(m_preferences.scale + step, minInterfaceScale, maxInterfaceScale));
-            } else if (m_preferencesTab == PreferencesTab::Startup && (key == AKEYCODE_DPAD_LEFT || key == AKEYCODE_DPAD_RIGHT)) {
-                activate(Action::SplashDuration, key == AKEYCODE_DPAD_LEFT ? -1 : 1);
-            } else if (key == AKEYCODE_TAB) {
-                const int count = int(PreferencesTab::Count);
-                activate(Action::PreferencesPage, (int(m_preferencesTab) + ((AKeyEvent_getMetaState(event) & AMETA_SHIFT_ON) ? count - 1 : 1)) % count);
             }
             return true;
         }
@@ -8506,7 +8636,7 @@ private:
             const int buttons = AMotionEvent_getButtonState(event);
             m_secondaryPointer = (buttons & AMOTION_EVENT_BUTTON_SECONDARY) != 0;
             m_middlePointer = (buttons & AMOTION_EVENT_BUTTON_TERTIARY) != 0;
-            if (m_preferencesOpen && m_interfaceSlider.isValid() && m_interfaceSlider.padded(7.).contains(point)) {
+            if (m_preferencesOpen && m_interfaceSlider.isValid() && m_preferencesView.body.contains(point) && m_interfaceSlider.padded(7.).contains(point)) {
                 m_adjustInterfaceScale = true;
                 setInterfaceScale(interfaceScaleAt(m_interfaceSlider, point.x()));
                 return true;
@@ -8968,7 +9098,7 @@ private:
     String m_graphicsRenderer;
     InterfacePreferences m_preferences;
     InterfacePreferences m_originalPreferences;
-    PreferencesTab m_preferencesTab = PreferencesTab::Appearance;
+    PreferencesView m_preferencesView;
     double m_preferencesDensity = 1.;
     bool m_preferencesOpen = false;
     bool m_adjustInterfaceScale = false;

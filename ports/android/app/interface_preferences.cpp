@@ -37,7 +37,7 @@ int setting(std::istream& input, int minimum, int maximum, int fallback)
 InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 {
     std::ifstream file(path);
-    const int version = setting(file, 1, 3, 0);
+    const int version = setting(file, 1, 4, 0);
     if (!version) {
         return {};
     }
@@ -57,6 +57,14 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
         result.auditionNotes = setting(file, 0, 1, 1);
         result.followPlayback = setting(file, 0, 1, 1);
     }
+    if (version >= 4) {
+        result.startWithNewScore = setting(file, 0, 1, 0);
+        result.accent = setting(file, 0, int(accentColors.size()) - 1, defaultAccent);
+        result.defaultZoom = setting(file, 25, 400, 100);
+        result.zoomPrecision = setting(file, 1, 20, 6);
+        result.previewMs = setting(file, 50, 2000, 230);
+        result.recoverySeconds = setting(file, 30, 1800, 30);
+    }
     return result;
 }
 
@@ -70,9 +78,11 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     FILE* file = fdopen(fd, "w");
     bool written = false;
     if (file) {
-        written = std::fprintf(file, "3 %d %d %d %d %d %d %d %d\n", preferences.scale, preferences.windowGestures,
+        written = std::fprintf(file, "4 %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", preferences.scale, preferences.windowGestures,
                                preferences.splashSeconds, static_cast<int>(preferences.language), static_cast<int>(preferences.theme),
-                               preferences.warmPaper, preferences.auditionNotes, preferences.followPlayback) > 0;
+                               preferences.warmPaper, preferences.auditionNotes, preferences.followPlayback,
+                               preferences.startWithNewScore, preferences.accent, preferences.defaultZoom,
+                               preferences.zoomPrecision, preferences.previewMs, preferences.recoverySeconds) > 0;
         written = std::fclose(file) == 0 && written;
     } else {
         close(fd);

@@ -327,7 +327,7 @@ public:
     void midiNote(int pitch, int velocity);
     void clearMidiNotes();
     bool holdsMidiNotes() const;
-    std::shared_ptr<const ScorePlayback> auditionNotes(std::optional<int> pitch = {}, int velocity = 90) const;
+    std::shared_ptr<const ScorePlayback> auditionNotes(std::optional<int> pitch = {}, int velocity = 90, int durationMs = 230) const;
     void enterNote(int note, bool addToChord, size_t page);
     bool enterDrumShortcut(char16_t key);
     void enterRest(size_t page);

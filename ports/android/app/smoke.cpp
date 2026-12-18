@@ -1658,9 +1658,9 @@ static bool testMidiEntryAndAudition()
         std::cerr << "Real-time MIDI notes must form a chord at the current input position\n";
         return false;
     }
-    const auto audition = score.auditionNotes(60, 82);
+    const auto audition = score.auditionNotes(60, 82, 500);
     if (!audition || audition->events.size() != 2 || audition->channels.size() != 1
-        || audition->events[0].dataA != 60 || audition->events[0].dataB != 82 || audition->events[1].dataB != 0) {
+        || audition->events[1].seconds != .5 || audition->events[0].dataA != 60 || audition->events[0].dataB != 82 || audition->events[1].dataB != 0) {
         std::cerr << "Note audition did not prepare a timed instrument event\n";
         return false;
     }
@@ -2217,7 +2217,17 @@ static bool testAndroidPreferencesAndExtensions()
     const auto first = loadInterfacePreferences(path);
     std::ofstream(path) << "2 100 1 0\n";
     const auto second = loadInterfacePreferences(path);
+    std::ofstream(path) << "3 95 0 7 2 1 1 0 0\n";
+    const auto third = loadInterfacePreferences(path);
+    std::ofstream(path) << "4 100 1 5 0 0 0 1 1 0 99 0 0 -1 10\n";
+    const auto invalid = loadInterfacePreferences(path);
     auto changed = second;
+    changed.startWithNewScore = true;
+    changed.accent = 2;
+    changed.defaultZoom = 130;
+    changed.zoomPrecision = 9;
+    changed.previewMs = 500;
+    changed.recoverySeconds = 120;
     changed.language = InterfaceLanguage::Russian;
     changed.theme = InterfaceTheme::Dark;
     changed.warmPaper = true;
@@ -2232,6 +2242,10 @@ static bool testAndroidPreferencesAndExtensions()
     const auto extension = readScoreExtension("MuseScore Android Extension 1\r\nSpell pitches\r\nspell-pitches\r\n");
     return expectAndroidFeature(first.scale == 115 && !first.windowGestures && first.splashSeconds == 5, "read v1 interface preferences")
            && expectAndroidFeature(second.scale == 100 && second.windowGestures && second.splashSeconds == 0, "read v2 interface preferences")
+           && expectAndroidFeature(third.language == InterfaceLanguage::Russian && third.theme == InterfaceTheme::Dark
+                                   && third.defaultZoom == 100 && third.recoverySeconds == 30, "upgrade v3 interface preferences")
+           && expectAndroidFeature(invalid.accent == defaultAccent && invalid.defaultZoom == 100 && invalid.zoomPrecision == 6
+                                   && invalid.previewMs == 230 && invalid.recoverySeconds == 30, "reject invalid preference values")
            && expectAndroidFeature(saved, "persist and restore current preferences")
            && expectAndroidFeature(translated, "switch locale and fall back")
            && expectAndroidFeature(uiText(u"Preferences") == u"Preferences", "explicit language overrides device language")

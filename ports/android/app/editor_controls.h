@@ -47,7 +47,9 @@ enum class Action {
     ViewMode, ViewModeMenu, FullScreen, MenuSubmenu, ShowStatusBar, ShowScoreMarks,
     Play, PlayFromSelection, PlaybackStop, PlaybackControls, PlaybackFollow, PlaybackRepeats, PlaybackChordSymbols, PlaybackTempo, PlaybackLoop, Metronome, CountIn, SoundDownload, SoundCancel, SoundLibrary, SoundLibraryClose, SoundLibrarySearch, SoundLibraryPage, SoundLibraryToggle, SoundLibrarySelected, SoundLibraryAll, Previous, Next, Shrink, Enlarge, Fit, Page, PitchDown, PitchUp, Undo, Redo,
     NoteInput, RealtimeAdvance, MidiConnect, MidiLearn, MidiClear, RepeatBarline, RepeatEnding, RepeatMarker, RepeatJump, RepeatEdit, RehearsalMark, SaveUnrolled, Pad, Accidental, Tie, PartialTie, LaissezVibrer, Slur, Articulation, Tremolo, Triplet, Tuplet, CustomTuplet, GraceNote, BeamMode, Flip, Voice, Delete, AppendMeasure, MeasureEdit, Visibility, MeasureStretch,
-    ClearRecentScores, SwapClipboard
+    ClearRecentScores, SwapClipboard,
+    PreferencesStart, PreferencesAccent, PreferencesZoom, PreferencesPrecision, PreferencesDuration,
+    PreferencesInterval, PreferencesShortcut, PreferencesShortcutReset, PreferencesPopupClose
 };
 
 struct EditorButton {

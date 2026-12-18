@@ -1,10 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.51
+# MuseScore Studio for Android and Linux · v2026.12.52
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
 
-In **v2026.12.51**, Save prompts for a new file for pre-4.0 scores. The port checks for external changes before overwriting a current score. Additional editing actions are under **Edit → More commands**. [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.51)
+In **v2026.12.52**, the Home and Score tabs and nine Preferences pages follow the desktop layout. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.52)
 
 ## Features
 
@@ -21,7 +21,7 @@ In **v2026.12.51**, Save prompts for a new file for pre-4.0 scores. The port che
 - `Home → Open…`, `File → Open…`, and `Ctrl+O` open the system file picker for MSCZ, MSCX, and other supported formats. Open files from local storage or an available Android document provider.
 - **File → Switch score** and **Ctrl+Tab** switch between open documents with independent undo histories. **Ctrl+W** closes the active document.
 - **Ctrl+S** asks before replacing an open MSCZ or MSCX. New scores, imported formats and cached copies use the system picker. **Ctrl+Shift+S** saves under a new name. Use **Save As** if another program changed the original or the Android provider cannot update it in place.
-- **File → Recover unsaved scores** opens local snapshots. The app checks for changes every 30 seconds and on pause. Periodic writes wait during playback, dragging and text editing. **File → Open backup** opens the previous version from before an overwrite. The app keeps backups of up to eight recent files within a 128 MB limit.
+- **File → Recover unsaved scores** opens local snapshots. The app checks for changes every 30 seconds by default and on pause. Periodic writes wait during playback, dragging and text editing. **File → Open backup** opens the previous version from before an overwrite. The app keeps backups of up to eight recent files within a 128 MB limit.
 - **File → Save Selection…** saves selected measures and staves as a separate MSCZ. Select them on the score or in the Timeline, including from a part tab.
 - `File → Export…` asks for a format, then a file name and location. Android asks for a folder when exporting multiple PNG or SVG files. MIDI export lets you configure repeat expansion and RPN. LRC exports the first available lyrics with timestamps and follows repeats. **Enhanced LRC** adds word and syllable timestamps.
 - Audio export writes stereo WAV and FLAC at 48 kHz and 16 bits. MP3 uses 192 kbps and OGG Opus uses 128 kbps. The export follows repeats and mixer settings, asks to download missing sounds, and shows progress with a cancel option.
@@ -49,8 +49,8 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - **Properties → Element properties…** offers **General**, **Notation**, **Text**, and **Playback** tabs for the selection. Edit noteheads and stems, accidentals, slurs, ties, hairpins, tuplet brackets, text, and frames. **Playback** includes tempo overrides, dynamics, fermata duration, breath pauses, and note tuning in cents. Changes apply when selected and support **Edit → Undo**. Measure and staff properties are available from **Format**. Use **String Tuning…** and **Harp Pedals…** when the relevant tuning indication or harp diagram is selected.
 - **Format → Measure Properties…** shows the nominal time signature and allows changing the actual duration and measure numbering offset. **Staves** sets visibility, stems, and hiding an empty staff for the current measure. Navigating to an adjacent measure applies the current changes and keeps the dialog open.
 
-- The gear icon, **Edit → Preferences…**, and **Ctrl+,** open Preferences with the category list on the left. **Appearance** changes interface scaling from 80% to 120% in 5% increments, with a default of 90%. Changes appear immediately. **Done** saves, **Cancel** restores the previous settings, and **Reset** shows the defaults. The score zoom is set in the status bar.
-- **Preferences → Appearance** offers English, Russian, and the Android system language, light and dark themes, high contrast, and warm paper. **Editing** controls note audition and follow playback. **Services** opens the handbook, copies device details, and checks GitHub for releases manually.
+- The gear icon, **Edit → Preferences…** and **Ctrl+,** open Preferences. Choose the language and startup behavior in **General**. **Appearance** previews light and dark themes, high contrast, seven accent colors, warm paper and interface scaling from 80% to 120% in 5% steps (90% by default). **OK** saves changes. **Cancel** or **Esc** discards them, including an unconfirmed reset.
+- **Canvas** sets the initial score zoom and Ctrl+wheel precision. **Save & publish** sets the recovery interval from 30 seconds to 30 minutes. **Note input** controls note audition and preview duration from 50 to 2,000 ms. **Score** controls playback following. In **Shortcuts**, select a command and press a new key combination. **Advanced** opens diagnostics, the handbook and update checks.
 - When the interface or score font lacks a Chinese, Japanese, or Korean character, the app selects a glyph from Android system fonts based on the device language. PDF and SVG use outlines from the same glyphs. The fallback fonts are provided by Android.
 - MSCZ scores display embedded SVG and SVGZ with curves, shapes, transforms, and translucent fills and strokes. OpenGL ES draws these paths on screen, and PDF and SVG preserve them as vectors. Saving MSCZ packages the original attachment. SVG gradients, masks, filters, text, and references are tracked in the checklist.
 - With TalkBack enabled, Android receives the names and states of OpenGL buttons and menus. On an external keyboard, **F6** starts control navigation, **Tab** and **Shift+Tab** move focus, **Enter** or **Space** activates a command, and **Esc** exits.
@@ -64,7 +64,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - **Add → Rhythm and Tuplets** contains grace notes, ties, beam grouping, additional durations, and tuplets. In **Custom Tuplet**, enter the ratio of actual to normal notes, such as **5:4**.
 - **Add** inserts measures before or after the selection or appends them. **Tools** can delete time, split at the selected note, or join a range of measures. **Add → Repeats and Rehearsal Marks** adds repeats and jumps and shows editable fields for the selected mark. **Save with Repeats Unrolled** opens the picker to save a separate MSCZ copy.
 - **Tools → MIDI Input and Remote** connects to a USB keyboard or searches for a Bluetooth LE keyboard. To learn an assignment, select a command, play the note or move the controller, and close the dialog. Note audition uses installed sound packs. **Format → Drumset → Sound** sets pad positions, and **Kit** sets the number of columns.
-- **Tools → Editor controls → Windows & Tabs** lists the full score, open and closed part tabs, and panel visibility controls. Closing a tab keeps the part in the document. Reopen it from this overview or **Parts…**. **Preferences → Windows & tabs** can disable swipe-to-close for tabs.
+- **Tools → Editor controls → Windows & Tabs** lists the full score, open and closed part tabs, and panel visibility controls. Closing a tab keeps the part in the document. Reopen it from this overview or **Parts…**. **Preferences → Canvas** can disable swipe-to-close for tabs.
 - **Tools → Editor controls → Display Mode** offers five MuseScore layout modes. The mode picker is also available in the wide status bar. Click the zoom percentage for Page width, Whole page, and Two pages presets. Page view places adjacent pages in the same viewport. The wheel scrolls vertically, **Shift + wheel** scrolls horizontally, and **Ctrl + wheel** zooms around the pointer. **PgUp** and **PgDown** scroll by a screen. Add **Ctrl** to move by a page.
 - **View → Navigator** shows page thumbnails. **Edit → Go to Measure** (Ctrl+F) jumps by measure number. **View → Timeline** (F12) shows instrument activity, score metadata, and the current playback measure. **Marks** switches to tempo, key signatures, time signatures, rehearsal marks, and repeats. Swipe the Timeline or use Shift with the wheel to scroll horizontally.
 - Saving a new or changed MSCZ embeds a PNG thumbnail of the first page with a 512-pixel long edge. Exporting a part as MSCZ embeds that part's thumbnail. Thumbnail rendering uses a separate EGL surface and restores the window context afterward. Large PNG exports are tiled to preserve transparency and resolution.
@@ -72,7 +72,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - **File → Export** supports the current page, all pages, or individual numbers and ranges for PDF, PNG, and SVG. For example, **1, 3–5, 8** uses positions counted from the first page. PDF combines selected pages in one file. PNG and SVG prompt for a folder when multiple pages are selected.
 - Panels in **View** open independently. Drag the title bar to move a panel or dialog. Release it at a highlighted edge or at both highlighted edges of a corner. Pull the window away from an edge to undock that side.
 - Pinch a window with two fingers to resize it, or move both fingers in the same direction to reposition it. With a mouse, drag any edge or corner. Tap the visible part of a covered panel to bring it forward. With one score open, **Ctrl+Tab** cycles through panels, **Alt+arrow keys** moves the selected panel, and **Alt+Enter** closes it.
-- Workspaces save panel visibility, position, size, docking, and stacking order. In-app dialogs retain their position, size, and docking until the app restarts. By default, the original MuseScore Studio desktop splash screen appears for five seconds after the Android system splash. **Preferences → Startup** sets a duration of 1 to 15 seconds or disables it with **Turn off**. **Done** saves the setting for future launches, and **Reset** restores five seconds. The launcher icon uses the original mark on a solid blue background and follows the launcher's chosen shape.
+- Workspaces save panel visibility, position, size, docking, and stacking order. In-app dialogs retain their position, size, and docking until the app restarts. By default, the original MuseScore Studio desktop splash screen appears for five seconds after the Android system splash. **Preferences → General** sets a duration of 1 to 15 seconds or disables it with **Turn off**. **OK** saves the setting for future launches, and **Reset preferences** restores five seconds. The launcher icon uses the original mark on a solid blue background and follows the launcher's chosen shape.
 - Menus support Alt mnemonics, arrow keys, and Enter. **Format** changes or resets the stretch of selected measures. **Tools** contains the available editing commands, and **Help** opens the built-in guide.
 
 ### Additional interface features
@@ -126,7 +126,7 @@ To loop, select a range in the score or Timeline and enable **Tools → Editor c
 
 ## On-demand sounds
 
-**Preferences → Sounds → Download all sounds** downloads the full 54.1 MiB MS Basic library. **Choose instruments…** offers search and multiple instrument selection. On first playback of a score, **Download missing sounds** fetches its required sounds. Instruments share MS Basic packs, so each pack is downloaded once.
+**Preferences → Audio & MIDI → Sounds → Download all sounds** downloads the full 54.1 MiB MS Basic library. **Choose instruments…** offers search and multiple instrument selection. On first playback of a score, **Download missing sounds** fetches its required sounds. Instruments share MS Basic packs, so each pack is downloaded once.
 
 Up to four packs download in parallel. After an interruption, the app reconnects automatically and requests the remaining bytes with HTTP Range. **Pause** closes the dialog and saves progress. Starting the download again resumes from the saved position, including after an app restart. After a SHA-256 check, the pack is available for offline playback.
 
@@ -156,7 +156,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.51](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.51)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.52](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.52)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

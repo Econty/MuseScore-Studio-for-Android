@@ -7,6 +7,7 @@
 #include <optional>
 
 #include "draw/fontmetrics.h"
+#include "draw/types/fontstypes.h"
 #include "editor_controls.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
@@ -424,8 +425,8 @@ inline constexpr double editorMenuAccessoryGap = 16.;
 
 inline draw::Font editorMenuFont(int size)
 {
-    draw::Font font(u"FreeSans", draw::Font::Type::Text);
-    font.setPointSizeF(size * 72. / draw::DPI);
+    draw::Font font(u"Studio UI", draw::Font::Type::Text);
+    font.setPointSizeF((size == 13 ? 12 : size) * 72. / draw::DPI);
     return font;
 }
 
