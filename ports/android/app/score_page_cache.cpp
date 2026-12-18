@@ -19,14 +19,14 @@ RectF paddedCoverage(const RectF& visible, const RectF& page, double maxSpan)
 {
     const double width = std::min({ maxSpan, page.width(), visible.width() * 1.65 });
     const double height = std::min({ maxSpan, page.height(), visible.height() * 1.65 });
-    const double left = std::clamp(visible.center().x() - width / 2., page.left(), page.right() - width);
-    const double top = std::clamp(visible.center().y() - height / 2., page.top(), page.bottom() - height);
+    const double left = std::clamp(visible.center().x() - width / 2., page.left(), std::max(page.left(), page.right() - width));
+    const double top = std::clamp(visible.center().y() - height / 2., page.top(), std::max(page.top(), page.bottom() - height));
     return RectF(left, top, width, height);
 }
 }
 
 bool ScorePageCache::prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
-                             size_t page, const RectF& visible, double scale, bool zooming)
+                             size_t page, const RectF& visible, double scale, bool zooming, size_t pixelBudget)
 {
     if (m_unavailable || !visible.isValid() || scale <= 0.) {
         return false;
@@ -38,9 +38,10 @@ bool ScorePageCache::prepare(const std::shared_ptr<GlesPainter>& provider, const
         }
     }
     if (!m_pixelLimit) {
-        GLint driverLimit = 0;
+        GLint driverLimit = 0, stencilLimit = 0;
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &driverLimit);
-        m_pixelLimit = std::min(textureLimit, driverLimit);
+        glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &stencilLimit);
+        m_pixelLimit = std::min({ 4096, driverLimit, stencilLimit });
     }
     const auto size = score.pageSize(page);
     const RectF pageBounds(0, 0, size.width(), size.height());
@@ -48,9 +49,18 @@ bool ScorePageCache::prepare(const std::shared_ptr<GlesPainter>& provider, const
     if (std::max(visible.width(), visible.height()) > maxSpan) {
         return false;
     }
-    const RectF cover = paddedCoverage(visible, pageBounds, maxSpan);
-    const int width = std::min(m_pixelLimit, static_cast<int>(std::ceil(cover.width() * scale)));
-    const int height = std::min(m_pixelLimit, static_cast<int>(std::ceil(cover.height() * scale)));
+    const auto pixelsFor = [&](double span) {
+        return std::min(m_pixelLimit, static_cast<int>(std::ceil(span * scale)));
+    };
+    RectF cover = paddedCoverage(visible, pageBounds, maxSpan);
+    if (size_t(pixelsFor(cover.width())) * pixelsFor(cover.height()) > pixelBudget) {
+        cover = visible;
+    }
+    const int width = pixelsFor(cover.width());
+    const int height = pixelsFor(cover.height());
+    if (size_t(width) * height > pixelBudget) {
+        return false;
+    }
     if (!allocate(width, height)) {
         return false;
     }

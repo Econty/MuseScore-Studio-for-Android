@@ -17,6 +17,16 @@ constexpr std::pair<std::u16string_view, const char16_t*> russianMessages[] {
 #include "interface_ru.inc"
 };
 
+// uiText uses binary search. An out-of-order addition can hide unrelated labels.
+static_assert([] {
+    for (size_t i = 1; i < std::size(russianMessages); ++i) {
+        if (russianMessages[i - 1].first >= russianMessages[i].first) {
+            return false;
+        }
+    }
+    return true;
+}(), "Keep Russian interface keys sorted and unique");
+
 int setting(std::istream& input, int minimum, int maximum, int fallback)
 {
     int value = fallback;

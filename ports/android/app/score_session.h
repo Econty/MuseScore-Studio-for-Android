@@ -295,6 +295,7 @@ public:
     bool canUndo() const;
     bool canRedo() const;
     bool hasUnsavedChanges() const;
+    bool needsFormatUpgrade() const { return m_legacySource; }
     bool openedNativeArchive() const { return !m_savedArchive.empty(); }
     void swapDocument(ScoreSession& other);
     void markSaved(const ByteArray& archive = {});
@@ -438,6 +439,7 @@ private:
     mu::engraving::Score* m_score = nullptr;
     String m_openedTitle;
     ByteArray m_savedArchive;
+    bool m_legacySource = false;
     ByteArray m_clipboardContents;
     std::string m_clipboardType;
     uint64_t m_paintRevision = 0;

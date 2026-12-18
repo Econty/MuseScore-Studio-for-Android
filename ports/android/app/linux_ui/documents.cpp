@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "android_documents.h"
+#include "document_guard.h"
 #include "platform.h"
 
 #include <array>
@@ -141,7 +142,17 @@ bool replaceDocument(ANativeActivity*, const std::string& uri, const ByteArray& 
         return false;
     }
     return writeDocument(uri, [&](int fd) {
-        return writeAll(fd, bytes.constData(), bytes.size()) && fchmod(fd, info.st_mode & 0777) == 0 && fsync(fd) == 0;
+        if (!writeAll(fd, bytes.constData(), bytes.size()) || fchmod(fd, info.st_mode & 0777) || fsync(fd)) {
+            return false;
+        }
+        const int current = open(uri.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+        if (current < 0) {
+            return false;
+        }
+        struct stat latest {};
+        const bool unchanged = !fstat(current, &latest) && latest.st_dev == info.st_dev
+                               && latest.st_ino == info.st_ino && matchesDocument(current, original);
+        return close(current) == 0 && unchanged;
     });
 }
 

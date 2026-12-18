@@ -22,7 +22,8 @@ public:
     ScorePageCache& operator=(const ScorePageCache&) = delete;
 
     bool prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
-                 size_t page, const RectF& visible, double pixelsPerUnit, bool zooming);
+                 size_t page, const RectF& visible, double pixelsPerUnit, bool zooming, size_t pixelBudget = 2048 * 2048);
+    size_t pixels() const { return static_cast<size_t>(m_width) * m_height; }
     void paint(GlesPainter& provider) const;
     void release();
     static RasterPage capturePrintedPage(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,

@@ -16,7 +16,7 @@
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
-    FileRecent, FileSwitch, FileRecovery, FileBackups, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic
+    FileRecent, FileSwitch, FileRecovery, FileBackups, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic, EditMore
 };
 
 struct EditorMenuTab {
@@ -226,24 +226,28 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Undo", Action::Undo, state.scoreVisible && state.canUndo, u"Ctrl+Z" },
             { u"Redo", Action::Redo, state.scoreVisible && state.canRedo, u"Ctrl+Shift+Z" },
-            { u"Undo History…", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::History)].open, int(Panel::History) },
-            { u"Cut", Action::Cut, selection, u"Ctrl+X" },
+            { u"History", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::History)].open, int(Panel::History) },
+            { u"Cut", Action::Cut, selection, u"Ctrl+X", false, 0, true },
             { u"Copy", Action::Copy, selection, u"Ctrl+C" },
             { u"Paste", Action::Paste, selection && state.hasClipboard, u"Ctrl+V" },
             { u"Paste half duration", Action::Paste, selection && state.hasClipboard, u"", false, -1 },
             { u"Paste double duration", Action::Paste, selection && state.hasClipboard, u"", false, 1 },
             { u"Swap with clipboard", Action::SwapClipboard, selection },
+            { u"Delete", Action::Delete, selection, u"Del / Backspace" },
+            { u"Select all", Action::SelectAll, state.scoreVisible, u"Ctrl+A", false, 0, true },
+            { u"Select section", Action::SelectSection, state.scoreVisible && state.canSelectSection },
+            { u"Go to Measure…", Action::GoToMeasure, state.scoreVisible, u"Ctrl+F" },
+            { u"More commands", Action::MenuSubmenu, true, u"", false, int(EditorMenu::EditMore) },
+            { u"Preferences…", Action::Preferences, true, u"Ctrl+,", false, 0, true },
+        };
+    case EditorMenu::EditMore:
+        return {
             { u"Selection Actions…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Context) },
             { u"Selection Filter…", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::SelectionFilter)].open, int(Panel::SelectionFilter) },
             { u"Edit Selected Text", Action::ScoreText, state.canEditText, u"F2", false, int(ScoreTextKind::Edit) },
-            { u"Select All", Action::SelectAll, state.scoreVisible, u"Ctrl+A" },
-            { u"Select Section", Action::SelectSection, state.scoreVisible && state.canSelectSection },
             { u"Clear Selection", Action::ClearSelection, selection },
-            { u"Delete", Action::Delete, selection, u"Delete" },
-            { u"Go to Measure…", Action::GoToMeasure, state.scoreVisible, u"Ctrl+F" },
             { u"Go to Rehearsal Mark…", Action::EditPanel, state.scoreVisible, u"", false, static_cast<int>(EditPanel::Rehearsal) },
             { u"Keyboard Shortcuts…", Action::EditPanel, true, u"", false, static_cast<int>(EditPanel::Shortcuts) },
-            { u"Preferences…", Action::Preferences, true, u"Ctrl+," },
         };
     case EditorMenu::View: {
         std::vector<EditorMenuChoice> choices {
@@ -431,6 +435,27 @@ inline double editorMenuAccessoryWidth(const EditorMenuChoice& choice, const dra
                     choice.action == Action::MenuSubmenu ? 9. : 0.);
 }
 
+inline ui::IconCode::Code editorMenuIcon(const EditorMenuChoice& choice)
+{
+    using Icon = ui::IconCode::Code;
+    switch (choice.action) {
+    case Action::Undo: return Icon::UNDO;
+    case Action::Redo: return Icon::REDO;
+    case Action::Cut: return Icon::CUT;
+    case Action::Copy: return Icon::COPY;
+    case Action::Paste: return choice.argument == 0 ? Icon::PASTE : Icon::NONE;
+    case Action::Delete: return Icon::DELETE_TANK;
+    default: return Icon::NONE;
+    }
+}
+
+inline double editorMenuGutter(const std::vector<EditorMenuChoice>& choices)
+{
+    return std::any_of(choices.begin(), choices.end(), [](const auto& choice) {
+        return choice.checked || editorMenuIcon(choice) != ui::IconCode::Code::NONE;
+    }) ? editorMenuCheckWidth + 5. : 0.;
+}
+
 inline double editorMenuWidth(const std::vector<EditorMenuChoice>& choices)
 {
     const draw::FontMetrics titleMetrics(editorMenuFont(13));
@@ -441,7 +466,7 @@ inline double editorMenuWidth(const std::vector<EditorMenuChoice>& choices)
         width = std::max(width, std::ceil(titleMetrics.width(choice.displayTitle()))
                          + (accessory > 0. ? accessory + editorMenuAccessoryGap : 0.));
     }
-    return std::max(130., width + 2. * (editorMenuPadding + editorMenuLabelPadding) + editorMenuCheckWidth);
+    return std::max(130., width + 2. * (editorMenuPadding + editorMenuLabelPadding) + editorMenuGutter(choices));
 }
 
 inline double editorMenuMaxScroll(size_t count, double availableHeight)
@@ -462,6 +487,7 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
     painter.save();
     painter.setClipRect(bounds);
     const FontMetrics shortcutMetrics(editorMenuFont(12));
+    const auto gutter = editorMenuGutter(choices);
     for (size_t i = 0; i < choices.size(); ++i) {
         const double y = bounds.top() + editorMenuPadding + i * editorMenuRowHeight - scroll;
         const RectF row(bounds.left() + editorMenuPadding, y, bounds.width() - 2. * editorMenuPadding, editorMenuRowHeight);
@@ -476,18 +502,25 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         if (choice.separator) {
             painter.fillRect(RectF(row.left(), row.top(), row.width(), 1.), Color("#CED1D4"));
         }
+        const Color ink(choice.enabled ? "#111132" : "#868796");
         if (choice.checked) {
             const PointF start(row.left() + editorMenuLabelPadding, row.center().y());
             painter.setPen(Pen(Color("#111132"), 1.25));
             painter.drawLine(start, start + PointF(4., 4.));
             painter.drawLine(start + PointF(4., 4.), start + PointF(10., -3.));
+        } else if (const auto symbol = editorMenuIcon(choice); symbol != ui::IconCode::Code::NONE) {
+            Font font(u"MusescoreIcon", Font::Type::Icon);
+            font.setPointSizeF(15. * 72. / draw::DPI);
+            painter.setFont(font);
+            painter.setPen(Pen(ink));
+            painter.drawText(RectF(row.left() + editorMenuLabelPadding - 2., y, editorMenuCheckWidth, row.height()),
+                             AlignCenter, String::fromUcs4(static_cast<char32_t>(symbol)));
         }
-        const Color ink(choice.enabled ? "#111132" : "#868796");
         const double accessory = editorMenuAccessoryWidth(choice, shortcutMetrics);
         const double right = row.right() - editorMenuLabelPadding;
         const double reserved = accessory > 0. ? accessory + editorMenuAccessoryGap : 0.;
         const auto title = choice.displayTitle();
-        label(painter, row.adjusted(editorMenuLabelPadding + editorMenuCheckWidth, 0.,
+        label(painter, row.adjusted(editorMenuLabelPadding + gutter, 0.,
                                     -editorMenuLabelPadding - reserved, 0.), title, 13, ink);
         if (!choice.shortcut.empty()) {
             label(painter, RectF(right - accessory, y, accessory + 1., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);

@@ -1,8 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.50
+# MuseScore Studio for Android and Linux · v2026.12.51
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
+
+In **v2026.12.51**, Save prompts for a new file for pre-4.0 scores. The port checks for external changes before overwriting a current score. Additional editing actions are under **Edit → More commands**. [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.51)
 
 ## Features
 
@@ -92,7 +94,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 
 ## Text, harmony, and note tools
 
-- **Add → Text and Harmony…** adds text to the score. Double-tap text or use **Edit → Edit Selected Text** or **F2** to open the editor. Tap to place the cursor or drag over the text to select it. Formatting controls are in the top toolbar. **Done** applies the edit, and **Cancel** restores the original text.
+- **Add → Text and Harmony…** adds text to the score. Double-tap text or use **Edit → More commands → Edit Selected Text** or **F2** to open the editor. Tap to place the cursor or drag over the text to select it. Formatting controls are in the top toolbar. **Done** applies the edit, and **Cancel** restores the original text.
 - **Properties → Text → Text style** applies a style to selected regular, staff, or system text. The list includes custom styles from the score.
 - For lyrics, select a note and **Lyrics** or press **Ctrl+L**. The toolbar arrows move between notes, **Hyphen** connects syllables, **Extend** extends a melisma, and **−/+** switch verses. Space, hyphen, and underscore at the end of a syllable also advance the cursor.
 - **Chord Symbol** (**Ctrl+K**), **Roman Numeral Analysis**, **Nashville Number**, and **Figured Bass** are available in the same menu. In chord symbol entry, **Tab** and **Shift+Tab** move between notes. **Tools → Realize Chord Symbols…** converts selected chord symbols into notes using the symbols' settings or a chosen interpretation, voicing, and duration.
@@ -154,7 +156,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.50](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.50)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.51](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.51)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

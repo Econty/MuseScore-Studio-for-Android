@@ -331,6 +331,7 @@ Ret ScoreSession::open(const std::string& path)
     }
     replaceScore(std::move(score));
     markSaved(suffix == "mscz" ? runtime().files->readFile(path).val : ByteArray());
+    m_legacySource = (suffix == "mscx" || suffix == "mscz") && m_masterScore->mscVersion() < 400;
     return make_ok();
 }
 
@@ -364,6 +365,7 @@ void ScoreSession::swapDocument(ScoreSession& other)
     swap(m_closedPartTabs, other.m_closedPartTabs);
     swap(m_openedTitle, other.m_openedTitle);
     swap(m_savedArchive, other.m_savedArchive);
+    swap(m_legacySource, other.m_legacySource);
     for (auto* session : { this, &other }) {
         if (session->m_masterScore) {
             session->m_masterScore->setExpandRepeats(session->m_playbackRepeats);
@@ -382,6 +384,7 @@ void ScoreSession::closeScore()
     m_score = nullptr;
     m_masterScore.reset();
     m_savedArchive.clear();
+    m_legacySource = false;
     m_playbackEvents.reset();
     ++m_paintRevision;
 }
@@ -749,7 +752,7 @@ ByteArray ScoreSession::saveScore(bool createThumbnail, const ByteArray& mixer) 
     if (!m_score) {
         return {};
     }
-    if (mixer.empty() && !m_savedArchive.empty() && !hasUnsavedChanges()) {
+    if (!m_legacySource && mixer.empty() && !m_savedArchive.empty() && !hasUnsavedChanges()) {
         return m_savedArchive;
     }
     ByteArray bytes;

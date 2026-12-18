@@ -44,7 +44,7 @@ public:
     }
     bool activate()
     {
-        m_active = m_context && makeCurrent(m_context);
+        m_active = m_active || (m_context && makeCurrent(m_context));
         return m_active;
     }
 
@@ -67,14 +67,13 @@ struct StreamResult {
 
 using Mix = std::shared_ptr<const std::vector<MixerTrackSettings>>;
 
-StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const SoundPlan& sounds,
+StreamResult stream(AudioDevice& device, SoundFontSynth& synth, const ScorePlayback& playback, const SoundPlan& sounds,
                     double start, const std::optional<PlaybackLoop>& loop, bool countIn, const std::atomic<bool>& metronome,
                     const std::function<Mix()>& currentMix,
                     const std::function<bool()>& current,
                     const std::function<bool()>& paused, const std::function<void(bool)>& waitForBuffers,
                     const std::function<void(double)>& onPosition)
 {
-    AudioDevice device;
     if (!current() || !device.activate()) {
         return { false, 0 };
     }
@@ -146,13 +145,18 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
             }
             continue;
         }
-        ALint processed = 0;
+        ALint queued = 0, processed = 0;
+        alGetSourcei(source, AL_BUFFERS_QUEUED, &queued);
         alGetSourcei(source, AL_BUFFERS_PROCESSED, &processed);
-        while (processed-- > 0 && current()) {
+        const ALint outstanding = queued - processed;
+        auto refill = [&] {
             ALuint buffer = 0;
             alSourceUnqueueBuffers(source, 1, &buffer);
             removedFrames += blockSize;
             queue(buffer);
+        };
+        while (processed-- > 0 && current()) {
+            refill();
         }
         ALint pending = 0;
         alGetSourcei(source, AL_BUFFERS_QUEUED, &pending);
@@ -164,6 +168,15 @@ StreamResult stream(SoundFontSynth& synth, const ScorePlayback& playback, const 
         if (state != AL_PLAYING) {
             if (state == AL_STOPPED) {
                 ++underruns;
+                // The device may have drained the old tail during synthesis.
+                // Restarting with it still queued replays already heard notes.
+                for (ALint i = 0; i < outstanding && current(); ++i) {
+                    refill();
+                }
+                alGetSourcei(source, AL_BUFFERS_QUEUED, &pending);
+                if (!pending || !current()) {
+                    break;
+                }
             }
             alSourcePlay(source);
         }
@@ -302,8 +315,16 @@ void OpenAlPlayback::shutdown()
 void OpenAlPlayback::run()
 {
     SoundFontSynth synth;
+    std::optional<AudioDevice> device;
     for (;;) {
         std::unique_lock lock(m_mutex);
+        // Retain the thread-local context only for an immediate seek. Never
+        // block the UI on an OpenAL device close while holding the mutex.
+        if (!m_pending && device) {
+            lock.unlock();
+            device.reset();
+            lock.lock();
+        }
         m_changed.wait(lock, [this] { return m_shutdown || m_pending.has_value(); });
         if (m_shutdown) {
             return;
@@ -319,7 +340,10 @@ void OpenAlPlayback::run()
                 std::lock_guard mixLock(m_mutex);
                 return m_mix;
             };
-            result = stream(synth, *request.playback, request.sounds, request.startSeconds, request.loop, request.countIn, m_metronome,
+            if (!device) {
+                device.emplace();
+            }
+            result = stream(*device, synth, *request.playback, request.sounds, request.startSeconds, request.loop, request.countIn, m_metronome,
                             currentMix, current, [this] { return m_paused.load(); },
                             [&](bool wasPaused) {
                 std::unique_lock waitLock(m_mutex);
@@ -343,6 +367,12 @@ void OpenAlPlayback::run()
             });
         }
 
+        if (!result.success) {
+            device.reset();
+        }
+        if (result.underruns) {
+            __android_log_print(ANDROID_LOG_WARN, "MuseScoreAndroid", "OpenAL playback underruns: %u", result.underruns);
+        }
         lock.lock();
         if (!current()) {
             continue;
@@ -355,9 +385,6 @@ void OpenAlPlayback::run()
         lock.unlock();
         if (!result.success) {
             __android_log_print(ANDROID_LOG_ERROR, "MuseScoreAndroid", "SoundFont or OpenAL playback failed");
-        }
-        if (result.underruns) {
-            __android_log_print(ANDROID_LOG_WARN, "MuseScoreAndroid", "OpenAL playback underruns: %u", result.underruns);
         }
         if (request.notify) {
             request.notify();

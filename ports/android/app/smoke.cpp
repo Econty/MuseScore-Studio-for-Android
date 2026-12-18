@@ -10,6 +10,7 @@
 #include <zlib.h>
 
 #include "braille_music.h"
+#include "document_guard.h"
 #include "interface_preferences.h"
 #include "score_extension.h"
 
@@ -56,6 +57,42 @@ static ByteArray readFile(const std::filesystem::path& path)
     input.seekg(0);
     input.read(reinterpret_cast<char*>(bytes.data()), size);
     return input ? bytes : ByteArray();
+}
+
+static bool testDocumentGuard()
+{
+    using namespace android;
+    char name[] = "./score-guard-XXXXXX";
+    const int fd = mkstemp(name);
+    if (fd < 0) {
+        return false;
+    }
+    const int readOnly = open(name, O_RDONLY);
+    unlink(name);
+    const ByteArray original("original"), changed("modified"), shorter("new");
+    int ends[2];
+    bool ok = readOnly >= 0 && write(fd, original.constData(), original.size()) == ssize_t(original.size())
+              && !replaceDocumentBytes(fd, shorter, changed)
+              && !replaceDocumentBytes(readOnly, shorter, original)
+              && !replaceDocumentBytes(fd, {}, original)
+              && matchesDocument(fd, original)
+              && replaceDocumentBytes(fd, shorter, original)
+              && matchesDocument(fd, shorter)
+              && replaceDocumentBytes(fd, changed, shorter)
+              && matchesDocument(fd, changed);
+    if (pipe(ends) == 0) {
+        ok = ok && !matchesDocument(ends[0], original) && !replaceDocumentBytes(ends[1], changed, original);
+        close(ends[0]);
+        close(ends[1]);
+    } else {
+        ok = false;
+    }
+    close(fd);
+    close(readOnly);
+    if (!ok) {
+        std::cerr << "Document overwrite guard failed\n";
+    }
+    return ok;
 }
 
 static bool testNoteEntry()
@@ -2507,14 +2544,14 @@ int main(int argc, char** argv)
     android::ScoreSession roundTrip;
     const Ret reopened = roundTrip.openScore("round-trip.mscz", saved);
     const auto reopenedNotes = roundTrip.noteEvents();
-    if (!reopened || reopenedNotes.size() != notes.size() || pitches(reopenedNotes) != pitches(notes)
+    if (!reopened || roundTrip.needsFormatUpgrade() || reopenedNotes.size() != notes.size() || pitches(reopenedNotes) != pitches(notes)
         || roundTrip.measureCount() != score.measureCount() || roundTrip.partNames() != score.partNames()
         || roundTrip.metadata() != score.metadata()) {
         std::cerr << "MSCZ save and reload failed. Bytes " << saved.size() << ", return code " << reopened.code()
                   << ", original events " << notes.size() << ", reopened events " << reopenedNotes.size() << '\n';
         return 1;
     }
-    if (!testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
+    if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector() || !testInlineScoreText() || !testPalettes()

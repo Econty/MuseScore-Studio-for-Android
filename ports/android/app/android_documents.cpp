@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "android_documents.h"
+#include "document_guard.h"
 
 #include <array>
 #include <cerrno>
@@ -232,17 +233,7 @@ bool replaceDocument(ANativeActivity* activity, const std::string& path, const B
     if (fd < 0) {
         return false;
     }
-    // Reject pipes and non-truncatable providers before changing any bytes.
-    bool ok = lseek(fd, 0, SEEK_END) == static_cast<off_t>(original.size())
-              && ftruncate(fd, original.size()) == 0;
-    const auto store = [&](const ByteArray& data) {
-        return lseek(fd, 0, SEEK_SET) == 0 && writeBytes(fd, data.constData(), data.size())
-               && ftruncate(fd, data.size()) == 0 && fsync(fd) == 0;
-    };
-    if (ok && !store(bytes)) {
-        store(original);
-        ok = false;
-    }
+    const bool ok = replaceDocumentBytes(fd, bytes, original);
     return close(fd) == 0 && ok;
 }
 

@@ -136,6 +136,7 @@ void ScoreSession::markSaved(const ByteArray& archive)
     if (m_score) {
         m_score->undoStack()->setClean();
         m_savedArchive = archive;
+        m_legacySource = false;
     }
 }
 

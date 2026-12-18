@@ -3219,6 +3219,7 @@ private:
         if (track.volume != volume) {
             track.volume = volume;
             m_mixerDirty = true;
+            m_checkpointRevision.reset();
             m_audio.setMix(m_mixerTracks);
             requestFrame();
         }
@@ -4093,15 +4094,39 @@ private:
             });
             setCurrentPage(largest->index);
         }
+        if (pages.empty() || (m_scoreDrag && m_dragging)) {
+            return pages;
+        }
+        // Keep the old two 2048² targets' total budget. Reserve visible pixels
+        // for each page before spending the remainder on scroll margins.
+        constexpr size_t totalPixels = 2 * 2048 * 2048;
+        std::array<size_t, std::tuple_size_v<decltype(m_pageCaches)>> budgets {};
+        const double densityScale = scale * m_density;
+        size_t remaining = totalPixels;
+        size_t active = 0;
+        for (const auto& page : pages) {
+            auto& slot = budgets[page.index % budgets.size()];
+            const double pixels = std::ceil(page.clip.width() * densityScale) * std::ceil(page.clip.height() * densityScale);
+            if (!slot && pixels > 0 && pixels <= remaining) {
+                slot = static_cast<size_t>(pixels);
+                remaining -= slot;
+                ++active;
+            }
+        }
+        for (size_t i = 0; i < budgets.size(); ++i) {
+            if (budgets[i]) {
+                budgets[i] += remaining / active;
+            }
+            if (m_pageCaches[i].pixels() > budgets[i]) {
+                m_pageCaches[i].release();
+            }
+        }
         for (auto& page : pages) {
-            if (m_scoreDrag && m_dragging) {
-                continue;
-            }
-            if (pages.size() > m_pageCaches.size() && page.index != m_page) {
-                continue;
-            }
-            auto& cache = m_pageCaches[page.index % m_pageCaches.size()];
-            if (cache.prepare(m_provider, m_score, page.index, page.clip, scale * m_density, m_pinching)) {
+            const size_t slot = page.index % budgets.size();
+            // Never overwrite a texture already referenced by this frame.
+            const size_t budget = std::exchange(budgets[slot], 0);
+            auto& cache = m_pageCaches[slot];
+            if (budget && cache.prepare(m_provider, m_score, page.index, page.clip, densityScale, m_pinching, budget)) {
                 page.cache = &cache;
             }
         }
@@ -4459,6 +4484,7 @@ private:
 
     void clearRecovery()
     {
+        m_checkpointRevision.reset();
         if (!m_recoveryId.empty()) {
             m_recovery.removeLibraryScore(m_recoveryId);
             m_recoveryId.clear();
@@ -4472,9 +4498,14 @@ private:
             clearRecovery();
             return;
         }
+        const auto revision = std::make_pair(m_score.paintRevision(), m_score.historyIndex());
+        if (!m_recoveryId.empty() && m_checkpointRevision == revision) {
+            return;
+        }
         const auto id = m_recovery.remember(projectBytes(false), m_score.title(), m_recoveryId);
         if (!id.empty()) {
             m_recoveryId = id;
+            m_checkpointRevision = revision;
         } else {
             m_notice = u"Could not create a recovery copy";
         }
@@ -4518,12 +4549,24 @@ private:
             }
             m_originalXml = true;
         }
+        if (m_score.needsFormatUpgrade()) {
+            m_notice = u"Older score. Save as a new MSCZ file.";
+        }
         m_originalUri = uri;
         m_originalBytes = bytes;
     }
 
+    bool requiresSaveAs() const
+    {
+        return m_score.needsFormatUpgrade() || m_originalUri.empty() || (m_originalXml && m_mixerDirty);
+    }
+
     bool overwriteOriginal()
     {
+        if (m_score.needsFormatUpgrade()) {
+            m_notice = u"Older score. Save as a new MSCZ file.";
+            return false;
+        }
         std::string origin;
         if (m_originalUri.empty() || (m_originalXml && m_mixerDirty) || readPickedFile(m_originalUri, origin) != m_originalBytes) {
             m_notice = u"Original changed or unavailable. Use Save As.";
@@ -4574,7 +4617,6 @@ private:
 
     bool saveScoreTo(const DocumentDestination& destination, bool copy)
     {
-        const ByteArray archive = projectBytes(true);
         if (std::any_of(m_otherScores.begin(), m_otherScores.end(), [&](const auto& item) {
             return item->uri == destination.uri;
         })) {
@@ -4588,6 +4630,7 @@ private:
             m_notice = u"Could not save the score";
             return false;
         }
+        const ByteArray archive = projectBytes(true);
         const bool saved = !archive.empty() && saveDocument(m_activity, destination, archive, scoreMime);
         if (saved) {
             const auto id = m_recentScores.remember(archive, m_score.title(), RecentScores::importedId(destination.uri));
@@ -4889,6 +4932,7 @@ private:
         swap(other.xml, m_originalXml);
         swap(other.restored, m_restored);
         swap(other.recovery, m_recoveryId);
+        m_checkpointRevision.reset();
         swap(other.recent, m_recentId);
         swap(other.library, m_libraryId);
         swap(other.mixer, m_mixerSettings);
@@ -6325,7 +6369,7 @@ private:
             }
             return;
         }
-        if (save && (m_originalUri.empty() || (m_originalXml && m_mixerDirty))) {
+        if (save && requiresSaveAs()) {
             chooseSaveLocation(FileRequest::SaveBeforeSwitch);
             return;
         }
@@ -7051,6 +7095,7 @@ private:
             bool& checked = action == Action::MixerMute ? track.muted : track.solo;
             checked = !checked;
             m_mixerDirty = true;
+            m_checkpointRevision.reset();
             m_audio.setMix(m_mixerTracks);
             break;
         }
@@ -7412,7 +7457,7 @@ private:
             break;
         }
         case Action::Save:
-            if (m_originalUri.empty() || (m_originalXml && m_mixerDirty)) {
+            if (requiresSaveAs()) {
                 chooseSaveLocation(FileRequest::Save);
             } else {
                 stopAudio();
@@ -8857,7 +8902,7 @@ private:
     int m_audioNotification = -1;
     Surface m_surface;
     std::shared_ptr<GlesPainter> m_provider;
-    std::array<ScorePageCache, 2> m_pageCaches;
+    std::array<ScorePageCache, 16> m_pageCaches;
     PanelDeck m_deck;
     std::array<PanelImage, panelIndex(Panel::Count)> m_closingPanels {};
     bool m_deckTouch = false;
@@ -8979,6 +9024,7 @@ private:
     bool m_originalXml = false;
     bool m_restored = false;
     std::string m_recoveryId;
+    std::optional<std::pair<uint64_t, size_t>> m_checkpointRevision;
     FrameRequest* m_recoveryFrame = nullptr;
     std::optional<RecentDocument> m_recentDocument;
     std::optional<FileRequest> m_filePicker;

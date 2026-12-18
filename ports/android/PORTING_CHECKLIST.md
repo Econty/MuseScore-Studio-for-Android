@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md)
 
-**75.8% complete** · 163 of 215 tasks
+**76.5% complete** · 169 of 221 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.50**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.50) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.51**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.51) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -26,6 +26,9 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add creation date, work number, movement title, and movement number to **Project Properties**. Validate the date and store the values in standard MSCZ tags.
 - ✅ View, add, rename, and remove custom fields in **Project Properties → Custom fields**. Save them in MSCZ, validate field names, and support undo.
 - ✅ Test metadata exchange with MuseScore Studio 4.7.7 on desktop. Verify reading and resaving the date, work number, and a Cyrillic custom field in both directions through MSCZ.
+- ✅ Compare the original bytes immediately before replacement, including same-size edits. Read back in-place Android writes before marking a score saved.
+- ✅ Skip redundant recovery writes for an unchanged score and mixer. Verify across two 30-second intervals on Linux.
+- ✅ Warn on pre-4.0 scores and route Save to a new file. Compare all 175 pitches and durations in the MuseScore 2.0.2 Amazing Grace demo with the 4.7.8 conversion.
 - ❌ Port legacy score migration, import warnings, damaged document validation, and batch conversion.
 
 ## 2. New score wizard, instruments, and parts
@@ -124,6 +127,7 @@ This section lists implemented features and remaining Android tests.
 
 ### Menus, toolbars, and status bar
 
+- ✅ Group Edit commands, add desktop icons and verify submenu navigation by mouse and keyboard. Check Russian translation key ordering at compile time.
 - ✅ Expand File, Edit, View, and Add and add working commands to Format, Tools, and Help.
 - ✅ Add menu scrolling, keyboard navigation, and view mode and zoom controls in the status bar.
 - ✅ Port the **View → Toolbars**, **Workspaces**, and **Show** submenus for mouse, touch, and keyboard use. Verify mouse and keyboard operation on Linux.
@@ -147,6 +151,7 @@ This section lists implemented features and remaining Android tests.
 
 ### View modes
 
+- ✅ Cache three or more visible pages within 8,388,608 pixels. Measure repeated menu redraws on a 120-page score on Linux.
 - ✅ Port page, continuous horizontal, continuous vertical, single-system, and floating layouts through the MuseScore engine. Verify rendering, playback cursor placement, and export after switching views on Linux.
 - ✅ Display adjacent pages and select notes on any visible page. Port zoom around the pointer, horizontal scrolling with Shift, screen and page navigation, and the **Two pages** preset. Repeat the workflows on Linux.
 
@@ -213,6 +218,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 
 ## 9. Playback, sound, and mixer
 
+- ✅ Reuse OpenAL during seeks and remove consumed buffers on starvation. Exercise a forced synthesis delay on Linux.
 - ✅ Add pause, resume, stop, seeking, playback from the current position or selection, elapsed time, and measure and beat indicators. On Linux, test the OpenAL playback clock during pause and seek, restarting sustained notes that span a seek, and trailing rest duration.
 - ✅ Add **Follow Playback** to toggle automatic scrolling.
 - ❌ Test playback controls on Android while switching apps, pausing, seeking, and changing audio output.
