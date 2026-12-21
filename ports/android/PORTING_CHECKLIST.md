@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**76.9% complete** · 173 of 225 tasks
+**76.9% complete** · 176 of 229 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.52**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.52) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.53**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.53) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -276,6 +276,9 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Adapt the 880 × 640 Preferences layout with nine icon categories, independent scrolling, a language list, startup choices, theme previews and seven accent colors.
 - ✅ Persist initial score zoom, wheel precision, audition duration and the recovery interval. Read earlier preference files.
 - ✅ Edit shortcuts in Preferences, reject duplicate assignments and discard unconfirmed changes with Escape.
+- ✅ Port desktop score inversion including dark theme only. Use the same page settings in the magnifier and navigator.
+- ✅ Add RGB page and background colors, eight bundled textures, a background per theme and a separate appearance reset.
+- ❌ Pick custom page and background images from the system file browser and retain access across restarts.
 - ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings.
 - ✅ Allow switching between the Android system language, English, and Russian. Translate the main menus, Preferences, and primary controls.
 - ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations.
@@ -295,6 +298,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Support desktop-compatible MSCZ attachment names and render embedded SVG and SVGZ paths, transforms, solid fills, and strokes. Preserve original attachments when editing and export supported paths to PDF and SVG.
 - ❌ Add SVG gradients, masks, filters, text, and references. Verify remaining embedded images, fonts, and complex elements in OpenGL ES.
 - ✅ Use Android system font fallback for Chinese, Japanese, and Korean text in the interface, score, PDF, and SVG. Verify sizes, bitmap glyphs, and vector outlines from font collections.
+- ✅ Preserve subpixel staff lines in OpenGL ES. Check all five lines at 80%, 100% and 125% on Linux.
 - ✅ Use offscreen OpenGL ES for `painterForImage` and `saveAsPng`, page thumbnails in the Navigator, and embedded MSCZ thumbnails. Share framebuffer readback between thumbnails and tiled PNG export.
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.

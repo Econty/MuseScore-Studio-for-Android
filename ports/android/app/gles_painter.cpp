@@ -281,7 +281,7 @@ bool GlesPainter::endTarget(bool)
 
 void GlesPainter::drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv)
 {
-    blit(bounds, m_pageTint, texture, 2, uv);
+    blit(bounds, Color::WHITE, texture, 2, uv);
 }
 
 void GlesPainter::drawPanelTexture(const RectF& bounds, GLuint texture, double blur)
@@ -414,6 +414,34 @@ void GlesPainter::strokeSegment(const PointF& from, const PointF& to, double hal
     if (cap && pen().capStyle() == PenCapStyle::SquareCap) {
         start -= tangential;
         end += tangential;
+    }
+    // A subpixel staff line can miss every sample center in a single-sample
+    // framebuffer. Integrate its width across pixel rows (columns for stems)
+    // instead of rounding to a solid pixel. Keep the strips in the same batch.
+    if (cap && pen().capStyle() != PenCapStyle::RoundCap && (from.y() == to.y() || from.x() == to.x())) {
+        const auto a = screenPoint(start + normal);
+        const auto b = screenPoint(start - normal);
+        const auto c = screenPoint(end + normal);
+        const bool horizontal = a.y() == c.y() && a.x() == b.x();
+        const bool vertical = a.x() == c.x() && a.y() == b.y();
+        const auto [low, high] = std::minmax({ horizontal ? a.y() : a.x(), horizontal ? b.y() : b.x() });
+        if ((horizontal || vertical) && high > low && high - low <= 3.) {
+            const auto at = [&](const PointF& p, double v) {
+                return screenVertex(horizontal ? PointF(p.x(), v) : PointF(v, p.y()));
+            };
+            const double first = std::floor(low);
+            for (int i = 0; i < 4 && first + i < high; ++i) {
+                const double row = first + i;
+                const double coverage = std::min(high, row + 1.) - std::max(low, row);
+                auto ink = pen().color();
+                ink.setAlpha(int(std::lround(ink.alpha() * coverage)));
+                if (ink.alpha()) {
+                    const std::array strip { at(a, row), at(a, row + 1.), at(c, row), at(c, row + 1.) };
+                    draw(GL_TRIANGLE_STRIP, strip, ink);
+                }
+            }
+            return;
+        }
     }
     const std::array vertices { vertex(start + normal), vertex(start - normal), vertex(end + normal), vertex(end - normal) };
     draw(GL_TRIANGLE_STRIP, vertices, pen().color());

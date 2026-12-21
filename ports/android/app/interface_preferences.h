@@ -24,13 +24,40 @@ inline constexpr std::array accentColors {
 };
 inline constexpr int defaultAccent = 4;
 
+// Preferences/AppearancePreferencesPage.qml and NotationConfiguration defaults.
+inline constexpr int defaultPaper = 0xF9F9F9;
+inline constexpr int warmPaper = 0xFFF4DB;
+inline constexpr std::array wallpaperFiles {
+    "paper1.png", "paper2.png", "paper3.png", "paper4.png", "paper5.png", "paper6.png", "paper7.png", "background1.png"
+};
+
+struct CanvasFill {
+    int rgb;
+    int wallpaper = 0;
+    bool useImage = false;
+
+    draw::Color color() const { return draw::Color(rgb >> 16, (rgb >> 8) & 255, rgb & 255); }
+    bool operator==(const CanvasFill&) const = default;
+};
+
 struct InterfacePreferences {
     int scale = defaultInterfaceScale;
     bool windowGestures = true;
     int splashSeconds = defaultSplashSeconds;
     InterfaceLanguage language = InterfaceLanguage::System;
     InterfaceTheme theme = InterfaceTheme::Light;
-    bool warmPaper = false;
+    bool invertScore = false;
+    bool onlyInvertInDarkTheme = false;
+    CanvasFill paper { defaultPaper };
+    std::array<CanvasFill, 3> backgrounds {{ { 0xBCC1CC, 7 }, { 0x27272B, 7 }, { 0x000000, 7 } }};
+
+    bool shouldInvertScore() const
+    {
+        return invertScore && (!onlyInvertInDarkTheme || theme == InterfaceTheme::Dark);
+    }
+    CanvasFill& fill(bool background) { return background ? backgrounds[size_t(theme)] : paper; }
+    const CanvasFill& fill(bool background) const { return background ? backgrounds[size_t(theme)] : paper; }
+
     bool auditionNotes = true;
     bool followPlayback = true;
     bool startWithNewScore = false;

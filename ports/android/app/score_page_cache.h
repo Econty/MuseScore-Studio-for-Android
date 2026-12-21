@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "score_paper.h"
+
 #include <GLES2/gl2.h>
 #include <memory>
 
@@ -22,7 +24,8 @@ public:
     ScorePageCache& operator=(const ScorePageCache&) = delete;
 
     bool prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
-                 size_t page, const RectF& visible, double pixelsPerUnit, bool zooming, size_t pixelBudget = 2048 * 2048);
+                 size_t page, const RectF& visible, double pixelsPerUnit, bool zooming, size_t pixelBudget,
+                 const ScorePaper& paper);
     size_t pixels() const { return static_cast<size_t>(m_width) * m_height; }
     void paint(GlesPainter& provider) const;
     void release();
@@ -39,6 +42,7 @@ private:
     int m_height = 0;
     int m_pixelLimit = 0;
     size_t m_page = 0;
+    ScorePaper m_paper;
     uint64_t m_revision = 0;
     RectF m_raster;
     RectF m_bounds;

@@ -18,6 +18,8 @@ files = {
     'fonts/NotoSans-Bold.ttf': root / 'ports/android/fonts/NotoSans-Bold.ttf',
     'fonts/MusescoreIcon.ttf': root / 'src/framework/ui/data/MusescoreIcon.ttf',
 }
+for wallpaper in (root / 'share/wallpapers').glob('*.png'):
+    files[f'wallpapers/{wallpaper.name}'] = wallpaper
 for resource in resources:
     for group in ET.parse(resource).getroot().findall('qresource'):
         prefix = group.get('prefix', '/').strip('/')
@@ -54,6 +56,7 @@ for name, source in templates.items():
     ''.join(f'{name}\n' for name in sorted(files.keys() | templates.keys() | {'templates/catalog.tsv'})), encoding='utf-8')
 
 notices = {
+    'Wallpapers.txt': root / 'share/wallpapers/COPYRIGHT',
     'NotoSans-OFL.txt': root / 'ports/android/fonts/OFL.txt',
     'MuseScore.txt': root / 'LICENSE.txt',
     'MuseScore-fonts.md': root / 'fonts/README.md',

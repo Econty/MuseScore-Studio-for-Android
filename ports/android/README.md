@@ -1,10 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.52
+# MuseScore Studio for Android and Linux · v2026.12.53
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
 
-In **v2026.12.52**, the Home and Score tabs and nine Preferences pages follow the desktop layout. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.52)
+In **v2026.12.53**, Appearance adds score inversion, custom page and background colors and bundled textures. Thin staff lines remain visible at fractional pixel widths. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.53)
 
 ## Features
 
@@ -50,6 +50,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - **Format → Measure Properties…** shows the nominal time signature and allows changing the actual duration and measure numbering offset. **Staves** sets visibility, stems, and hiding an empty staff for the current measure. Navigating to an adjacent measure applies the current changes and keeps the dialog open.
 
 - The gear icon, **Edit → Preferences…** and **Ctrl+,** open Preferences. Choose the language and startup behavior in **General**. **Appearance** previews light and dark themes, high contrast, seven accent colors, warm paper and interface scaling from 80% to 120% in 5% steps (90% by default). **OK** saves changes. **Cancel** or **Esc** discards them, including an unconfirmed reset.
+- In **Appearance**, invert the score in all themes or only in dark mode. Inversion forces black paper. Otherwise, press a color swatch and adjust the RGB channels with sliders or the − and + buttons. Choose **Image** to open the gallery of eight bundled textures. Each theme remembers its own background. Resetting appearance keeps other settings including interface scale.
 - **Canvas** sets the initial score zoom and Ctrl+wheel precision. **Save & publish** sets the recovery interval from 30 seconds to 30 minutes. **Note input** controls note audition and preview duration from 50 to 2,000 ms. **Score** controls playback following. In **Shortcuts**, select a command and press a new key combination. **Advanced** opens diagnostics, the handbook and update checks.
 - When the interface or score font lacks a Chinese, Japanese, or Korean character, the app selects a glyph from Android system fonts based on the device language. PDF and SVG use outlines from the same glyphs. The fallback fonts are provided by Android.
 - MSCZ scores display embedded SVG and SVGZ with curves, shapes, transforms, and translucent fills and strokes. OpenGL ES draws these paths on screen, and PDF and SVG preserve them as vectors. Saving MSCZ packages the original attachment. SVG gradients, masks, filters, text, and references are tracked in the checklist.
@@ -156,7 +157,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.52](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.52)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.53](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.53)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

@@ -2221,6 +2221,10 @@ static bool testAndroidPreferencesAndExtensions()
     const auto third = loadInterfacePreferences(path);
     std::ofstream(path) << "4 100 1 5 0 0 0 1 1 0 99 0 0 -1 10\n";
     const auto invalid = loadInterfacePreferences(path);
+    std::ofstream(path) << "4 100 1 5 0 1 1 0 1 0 3 125 6 160 60\n";
+    const auto legacy = loadInterfacePreferences(path);
+    std::ofstream(path) << "5 100 1 5 0 1 0 1 0 3 125 6 160 60 0 0 16777216 -1 2 0 99 0\n";
+    const auto invalidFill = loadInterfacePreferences(path);
     auto changed = second;
     changed.startWithNewScore = true;
     changed.accent = 2;
@@ -2230,7 +2234,14 @@ static bool testAndroidPreferencesAndExtensions()
     changed.recoverySeconds = 120;
     changed.language = InterfaceLanguage::Russian;
     changed.theme = InterfaceTheme::Dark;
-    changed.warmPaper = true;
+    changed.invertScore = true;
+    changed.onlyInvertInDarkTheme = true;
+    changed.paper = { 0xF4F2EA, 4, true };
+    changed.fill(true) = { 0x123456, 6, true };
+    auto light = changed;
+    light.theme = InterfaceTheme::Light;
+    auto always = light;
+    always.onlyInvertInDarkTheme = false;
     changed.auditionNotes = false;
     changed.followPlayback = false;
     const bool saved = saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed;
@@ -2246,6 +2257,14 @@ static bool testAndroidPreferencesAndExtensions()
                                    && third.defaultZoom == 100 && third.recoverySeconds == 30, "upgrade v3 interface preferences")
            && expectAndroidFeature(invalid.accent == defaultAccent && invalid.defaultZoom == 100 && invalid.zoomPrecision == 6
                                    && invalid.previewMs == 230 && invalid.recoverySeconds == 30, "reject invalid preference values")
+           && expectAndroidFeature(legacy.paper.rgb == warmPaper && !legacy.auditionNotes && legacy.defaultZoom == 125
+                                   && legacy.followPlayback && legacy.recoverySeconds == 60, "preserve warm paper and v4 fields")
+           && expectAndroidFeature(invalidFill.paper.rgb == defaultPaper && !invalidFill.paper.useImage
+                                   && invalidFill.paper.wallpaper == 0 && invalidFill.backgrounds[0].wallpaper == 7, "validate wallpaper and RGB")
+           && expectAndroidFeature(changed.shouldInvertScore() && !light.shouldInvertScore() && always.shouldInvertScore()
+                                   && !second.shouldInvertScore(), "follow desktop score inversion rules")
+           && expectAndroidFeature(changed.fill(true).color() == draw::Color("#123456")
+                                   && light.fill(true).color() == draw::Color("#BCC1CC"), "keep separate theme backgrounds")
            && expectAndroidFeature(saved, "persist and restore current preferences")
            && expectAndroidFeature(translated, "switch locale and fall back")
            && expectAndroidFeature(uiText(u"Preferences") == u"Preferences", "explicit language overrides device language")

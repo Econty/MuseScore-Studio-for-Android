@@ -449,7 +449,7 @@ String ScoreSession::composer() const
     return m_score ? m_score->metaTag(u"composer") : String();
 }
 
-void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& visible, bool background) const
+void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& visible, const ScorePaper& paper) const
 {
     if (index >= pageCount()) {
         return;
@@ -458,7 +458,16 @@ void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& 
     auto renderer = modularity::globalIoc()->resolve<Renderer>("android");
     Renderer::ScorePaintOptions options;
     options.isSetViewport = false;
-    options.printPageBackground = background;
+    // NotationPainting::paintPageSheet. Keep tiling anchored at the page
+    // origin when the viewport cache or the magnifier paints only a crop.
+    const RectF sheet(PointF(), pageSize(index));
+    const RectF area = visible.isValid() ? sheet.intersected(visible) : sheet;
+    painter.fillRect(area, paper.color);
+    if (paper.wallpaper) {
+        painter.drawTiledPixmap(area, *paper.wallpaper, area.topLeft());
+    }
+    options.printPageBackground = false;
+    options.invertColors = paper.invert;
     options.fromPage = static_cast<int>(index);
     options.toPage = options.fromPage;
     if (visible.isValid()) {
@@ -469,7 +478,7 @@ void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& 
         const auto* page = m_score->pages().at(index);
         const auto margins = page->ldata()->bbox().adjusted(page->lm(), page->tm(), -page->rm(), -page->bm());
         painter.save();
-        painter.setPen(draw::Pen(draw::Color("#D4D6DE"), 0.));
+        painter.setPen(draw::Pen(draw::Color(paper.invert ? "#454545" : "#D4D6DE"), 0.));
         painter.setBrush(draw::BrushStyle::NoBrush);
         painter.drawRect(margins);
         if (!page->isOdd()) {

@@ -49,7 +49,9 @@ enum class Action {
     NoteInput, RealtimeAdvance, MidiConnect, MidiLearn, MidiClear, RepeatBarline, RepeatEnding, RepeatMarker, RepeatJump, RepeatEdit, RehearsalMark, SaveUnrolled, Pad, Accidental, Tie, PartialTie, LaissezVibrer, Slur, Articulation, Tremolo, Triplet, Tuplet, CustomTuplet, GraceNote, BeamMode, Flip, Voice, Delete, AppendMeasure, MeasureEdit, Visibility, MeasureStretch,
     ClearRecentScores, SwapClipboard,
     PreferencesStart, PreferencesAccent, PreferencesZoom, PreferencesPrecision, PreferencesDuration,
-    PreferencesInterval, PreferencesShortcut, PreferencesShortcutReset, PreferencesPopupClose
+    PreferencesInterval, PreferencesShortcut, PreferencesShortcutReset, PreferencesPopupClose,
+    PreferencesInvert, PreferencesDarkOnly, PreferencesColor, PreferencesWallpaper, PreferencesImage,
+    PreferencesColorEditor, PreferencesFillReset, PreferencesChannel, PreferencesRestoreAppearance
 };
 
 struct EditorButton {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "score_paper.h"
+
 #include <array>
 #include <functional>
 #include <memory>
@@ -229,7 +231,7 @@ public:
     void toggleShowInvisible();
     void toggleShowUnprintable();
     void toggleShowMark(ScoreDisplayMark mark);
-    void paintPage(draw::Painter& painter, size_t index, const RectF& visible = {}, bool background = true) const;
+    void paintPage(draw::Painter& painter, size_t index, const RectF& visible = {}, const ScorePaper& paper = {}) const;
     void paintPrintedPage(draw::Painter& painter, size_t index, const RectF& visible = {}) const;
     uint64_t paintRevision() const { return m_paintRevision; }
     std::vector<NoteEvent> noteEvents() const;

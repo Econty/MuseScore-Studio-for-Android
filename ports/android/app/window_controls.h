@@ -23,6 +23,11 @@ struct PreferencesView {
     double maxScroll = 0.;
     bool revealTab = true;
     int languageCursor = -1;
+    int colorEditor = -1;
+    int imageEditor = -1;
+    std::array<const draw::Pixmap*, wallpaperFiles.size()> previews {};
+    std::array<RectF, 3> colorTracks {};
+    int channelDrag = -1;
     EditorShortcuts shortcuts = defaultEditorShortcuts;
     std::optional<size_t> capture;
     bool shortcutError = false;

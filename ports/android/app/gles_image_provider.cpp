@@ -342,6 +342,11 @@ ByteArray encodeScorePreview(const ByteArray& png, int dimensionLimit)
     return encodePngAtResolution(preview, 0);
 }
 
+Size rasterImageSize(const ByteArray& data)
+{
+    return imageSize(openImage(data));
+}
+
 void registerImageProvider()
 {
     static const bool registered = [] {

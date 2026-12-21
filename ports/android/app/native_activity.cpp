@@ -712,6 +712,7 @@ public:
         m_score.finishScoreText(true);
         closeAndroidKeyboard();
         m_adjustInterfaceScale = false;
+        m_preferencesView.channelDrag = -1;
         m_partTabDrag.reset();
         cancelDialogInput();
         m_deck.cancel();
@@ -1133,14 +1134,15 @@ public:
             m_timeline.sync(m_score.timelineSelection(), m_playbackCursor ? std::optional(m_playbackCursor->tick) : std::nullopt,
                             (m_followPlayback || m_seekPreview.has_value()) && m_scrollPanel != Panel::Timeline && !m_scrolling);
         }
-        const auto scorePages = prepareScoreViewport();
+        const auto paper = scorePaper();
+        const auto scorePages = prepareScoreViewport(paper);
 
         const auto frames = m_home ? std::vector<PanelFrame>() : m_deck.frames(now);
         const auto navigator = std::find_if(frames.begin(), frames.end(), [](const PanelFrame& frame) { return frame.panel == Panel::Navigator; });
         if (navigator == frames.end()) {
             m_pageNavigator.release();
         } else if (!(m_scoreDrag && m_dragging)) {
-            m_pageNavigator.prepare(m_provider, m_score, panelContent(navigator->bounds), m_density);
+            m_pageNavigator.prepare(m_provider, m_score, panelContent(navigator->bounds), m_density, paper);
         }
 
         m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
@@ -1149,7 +1151,10 @@ public:
         m_timelineViewport = {};
         m_mixerFaders.clear();
         m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
-        m_provider->startFrame(size.width(), size.height(), m_home ? windowTheme::secondary : Color("#B7BBC6"));
+        if (!m_home) {
+            m_provider->setInterfaceTheme(InterfaceTheme::Light);
+        }
+        m_provider->startFrame(size.width(), size.height(), m_home ? windowTheme::secondary : m_preferences.fill(true).color());
         m_buttons.clear();
         Painter painter(m_provider, "MuseScore Studio Android");
         painter.scale(m_density, m_density);
@@ -1157,10 +1162,10 @@ public:
             m_homeScreen.paint(painter, m_buttons, RectF(0., m_headerHeight, width, height - m_headerHeight),
                                m_recentScores.entries(), m_scoreLibrary.entries(), bool(m_initError), uiMessage(m_notice.empty() ? m_error : m_notice));
         } else {
-            m_provider->setInterfaceTheme(InterfaceTheme::Light);
-            m_provider->setPageTint(m_preferences.warmPaper ? Color("#FFF4DB") : Color::WHITE);
-            renderScore(painter, scorePages);
-            m_provider->setPageTint(Color::WHITE);
+            if (const auto* image = wallpaper(m_preferences.fill(true))) {
+                painter.drawTiledPixmap(m_scoreCanvas, *image);
+            }
+            renderScore(painter, scorePages, paper);
             m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
             renderPanelDeck(painter, frames, playback, position.value_or(0.));
             if (m_statusBar) {
@@ -1290,6 +1295,11 @@ public:
             const bool allSoundsInstalled = m_preferencesView.tab == PreferencesTab::Audio
                                             && missingSoundPacks(m_soundCache, allSoundPacks()).empty();
             m_provider->setInterfaceTheme(InterfaceTheme::Light);
+            if (m_preferencesView.imageEditor >= 0) {
+                for (size_t i = 0; i < wallpaperFiles.size(); ++i) {
+                    m_preferencesView.previews[i] = wallpaper({ 0, int(i), true });
+                }
+            }
             m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesView, m_preferences, allSoundsInstalled);
             m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
             if (const auto* window = activeDialog()) {
@@ -1592,6 +1602,23 @@ private:
     }
 
     double partTabTop() const { return toolbarBottom + (m_deck.dockedToolbar() ? PanelDeck::toolbarHeight : 0.); }
+
+    void setColorChannel(int channel, int delta, std::optional<double> x = {})
+    {
+        const auto& view = m_preferencesView;
+        if (size_t(channel) >= view.colorTracks.size() || view.colorEditor < 0) {
+            return;
+        }
+        auto& rgb = m_preferences.fill(view.colorEditor).rgb;
+        const int shift = 16 - 8 * channel;
+        int value = ((rgb >> shift) & 255) + delta;
+        const auto& track = view.colorTracks[channel];
+        if (x && track.isValid()) {
+            value = int(std::lround(255. * (*x - track.left()) / track.width()));
+        }
+        rgb = (rgb & ~(255 << shift)) | (std::clamp(value, 0, 255) << shift);
+        requestFrame();
+    }
 
     void setInterfaceScale(int percent)
     {
@@ -4113,7 +4140,29 @@ private:
         return {};
     }
 
-    std::vector<VisiblePage> prepareScoreViewport()
+    const Pixmap* wallpaper(const CanvasFill& fill)
+    {
+        if (!fill.useImage || size_t(fill.wallpaper) >= wallpaperFiles.size()) {
+            return nullptr;
+        }
+        auto& cached = m_wallpapers[fill.wallpaper];
+        if (!cached) {
+            const auto bytes = readAsset(m_activity->assetManager, std::string("wallpapers/") + wallpaperFiles[fill.wallpaper]);
+            cached.emplace(bytes, bytes.empty() ? Size() : rasterImageSize(bytes));
+        }
+        return cached->isNull() || cached->width() <= 0 || cached->height() <= 0 ? nullptr : &*cached;
+    }
+
+    ScorePaper scorePaper()
+    {
+        if (m_preferences.shouldInvertScore()) {
+            return { Color::BLACK, nullptr, true };
+        }
+        const auto& fill = m_preferences.paper;
+        return { fill.useImage ? Color::WHITE : fill.color(), wallpaper(fill), false };
+    }
+
+    std::vector<VisiblePage> prepareScoreViewport(const ScorePaper& paper)
     {
         if (!m_score.pageCount() || !m_scoreCanvas.isValid()) {
             return {};
@@ -4182,7 +4231,7 @@ private:
             // Never overwrite a texture already referenced by this frame.
             const size_t budget = std::exchange(budgets[slot], 0);
             auto& cache = m_pageCaches[slot];
-            if (budget && cache.prepare(m_provider, m_score, page.index, page.clip, densityScale, m_pinching, budget)) {
+            if (budget && cache.prepare(m_provider, m_score, page.index, page.clip, densityScale, m_pinching, budget, paper)) {
                 page.cache = &cache;
             }
         }
@@ -4320,26 +4369,24 @@ private:
         painter.setClipRect(window);
 
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
-        const Color paper(m_preferences.warmPaper ? "#FFF4DB" : "#FFFFFF");
-        m_provider->setPageTint(paper);
-        painter.fillRect(window, paper);
+        const auto paper = scorePaper();
+        painter.fillRect(window, paper.color);
         const double scale = pageScale();
         const auto sample = (lens.position - pageOffset(lens.page, scale)) * (1. / scale);
         const double zoom = scale * 2.;
         painter.translate(window.center() - sample * zoom);
         painter.scale(zoom, zoom);
         const auto visible = RectF(sample - PointF(window.width(), window.height()) * (.5 / zoom), window.size() * (1. / zoom));
-        m_score.paintPage(painter, lens.page, visible, !m_preferences.warmPaper);
+        m_score.paintPage(painter, lens.page, visible, paper);
         if (const auto text = m_score.scoreTextPosition(); text && text->page == lens.page) {
             const auto& caret = text->caret;
             painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / zoom, caret.height()), Color("#0065BF"));
         }
-        m_provider->setPageTint(Color::WHITE);
         m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
         painter.restore();
     }
 
-    void renderScore(Painter& painter, const std::vector<VisiblePage>& pages)
+    void renderScore(Painter& painter, const std::vector<VisiblePage>& pages, const ScorePaper& paper)
     {
         if (!m_score.pageCount()) {
             label(painter, m_scoreCanvas.adjusted(14, 14, -14, -14), m_error, 16, Color("#28384B"), AlignCenter);
@@ -4353,14 +4400,13 @@ private:
         for (const auto& page : pages) {
             painter.save();
             const auto sheet = m_score.pageSize(page.index);
-            painter.fillRect(RectF(page.origin, sheet * scale).padded(1.), Color("#C0C9D6"));
+            painter.fillRect(RectF(page.origin, sheet * scale).padded(1.), Color(paper.invert ? "#454545" : "#C0C9D6"));
             painter.translate(page.origin);
             painter.scale(scale, scale);
             if (page.cache) {
                 page.cache->paint(*m_provider);
             } else {
-                painter.fillRect(page.clip, Color(m_preferences.warmPaper ? "#FFF4DB" : "#FFFFFF"));
-                m_score.paintPage(painter, page.index, page.clip, !m_preferences.warmPaper);
+                m_score.paintPage(painter, page.index, page.clip, paper);
             }
             if (m_playbackCursor && m_playbackCursor->page == page.index) {
                 const RectF& line = m_playbackCursor->rect;
@@ -6813,6 +6859,8 @@ private:
                 m_preferencesView.tab = static_cast<PreferencesTab>(argument);
                 m_preferencesView.scroll = 0.;
                 m_preferencesView.revealTab = true;
+                m_preferencesView.colorEditor = m_preferencesView.imageEditor = -1;
+                m_preferencesView.channelDrag = -1;
                 m_preferencesView.languageCursor = -1;
                 m_preferencesView.capture.reset();
             }
@@ -6879,7 +6927,50 @@ private:
                 m_preferences.theme = static_cast<InterfaceTheme>(argument);
             }
             break;
-        case Action::PreferencesPaper: m_preferences.warmPaper = !m_preferences.warmPaper; break;
+        case Action::PreferencesPaper:
+            m_preferences.paper.rgb = m_preferences.paper.rgb == warmPaper ? defaultPaper : warmPaper;
+            break;
+        case Action::PreferencesInvert:
+            m_preferences.invertScore = !m_preferences.invertScore;
+            break;
+        case Action::PreferencesDarkOnly:
+            m_preferences.onlyInvertInDarkTheme = !m_preferences.onlyInvertInDarkTheme;
+            break;
+        case Action::PreferencesColor:
+            m_preferences.fill(argument).useImage = false;
+            m_preferencesView.colorEditor = m_preferencesView.imageEditor = -1;
+            break;
+        case Action::PreferencesColorEditor:
+            m_preferencesView.colorEditor = m_preferencesView.colorEditor == argument ? -1 : argument;
+            m_preferencesView.imageEditor = -1;
+            break;
+        case Action::PreferencesWallpaper:
+            m_preferences.fill(argument).useImage = true;
+            m_preferencesView.imageEditor = m_preferencesView.imageEditor == argument ? -1 : argument;
+            m_preferencesView.colorEditor = -1;
+            break;
+        case Action::PreferencesImage:
+            if (m_preferencesView.imageEditor >= 0 && size_t(argument) < wallpaperFiles.size()) {
+                m_preferences.fill(m_preferencesView.imageEditor).wallpaper = argument;
+                m_preferencesView.imageEditor = -1;
+            }
+            break;
+        case Action::PreferencesFillReset:
+            m_preferences.fill(argument).rgb = argument ? InterfacePreferences().backgrounds[size_t(m_preferences.theme)].rgb : defaultPaper;
+            break;
+        case Action::PreferencesChannel:
+            setColorChannel(std::abs(argument) - 1, argument < 0 ? -1 : 1);
+            break;
+        case Action::PreferencesRestoreAppearance: {
+            const InterfacePreferences defaults;
+            m_preferences.theme = defaults.theme;
+            m_preferences.accent = defaults.accent;
+            m_preferences.backgrounds = defaults.backgrounds;
+            m_preferences.paper = defaults.paper;
+            m_preferences.invertScore = m_preferences.onlyInvertInDarkTheme = false;
+            m_preferencesView.colorEditor = m_preferencesView.imageEditor = -1;
+            break;
+        }
         case Action::PreferencesAudition: m_preferences.auditionNotes = !m_preferences.auditionNotes; break;
         case Action::PreferencesFollow: m_preferences.followPlayback = !m_preferences.followPlayback; break;
         case Action::PreferencesMidi:
@@ -6894,6 +6985,7 @@ private:
         case Action::PreferencesReset:
             setInterfaceScale(defaultInterfaceScale);
             m_preferences = {};
+            m_preferencesView.colorEditor = m_preferencesView.imageEditor = -1;
             m_preferencesView.capture.reset();
             m_preferencesView.shortcuts = defaultEditorShortcuts;
             setInterfaceLanguage(m_preferences.language, m_systemRussian);
@@ -8547,6 +8639,15 @@ private:
             }
             return true;
         }
+        if (m_preferencesOpen && m_preferencesView.channelDrag >= 0) {
+            if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
+                setColorChannel(m_preferencesView.channelDrag, 0, point.x());
+            }
+            if (action != AMOTION_EVENT_ACTION_MOVE) {
+                m_preferencesView.channelDrag = -1;
+            }
+            return true;
+        }
         if (m_adjustInterfaceScale) {
             if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
                 setInterfaceScale(interfaceScaleAt(m_interfaceSlider, point.x()));
@@ -8636,6 +8737,16 @@ private:
             const int buttons = AMotionEvent_getButtonState(event);
             m_secondaryPointer = (buttons & AMOTION_EVENT_BUTTON_SECONDARY) != 0;
             m_middlePointer = (buttons & AMOTION_EVENT_BUTTON_TERTIARY) != 0;
+            if (m_preferencesOpen && m_preferencesView.body.contains(point)) {
+                for (size_t i = 0; i < m_preferencesView.colorTracks.size(); ++i) {
+                    const auto& track = m_preferencesView.colorTracks[i];
+                    if (track.isValid() && track.padded(4.).contains(point)) {
+                        m_preferencesView.channelDrag = int(i);
+                        setColorChannel(int(i), 0, point.x());
+                        return true;
+                    }
+                }
+            }
             if (m_preferencesOpen && m_interfaceSlider.isValid() && m_preferencesView.body.contains(point) && m_interfaceSlider.padded(7.).contains(point)) {
                 m_adjustInterfaceScale = true;
                 setInterfaceScale(interfaceScaleAt(m_interfaceSlider, point.x()));
@@ -9049,6 +9160,7 @@ private:
     bool m_engravingStarted = false;
     std::optional<double> m_introStarted;
     Pixmap m_splash;
+    std::array<std::optional<Pixmap>, wallpaperFiles.size()> m_wallpapers;
     FrameRequest* m_pendingFrame = nullptr;
     FrameRequest* m_realtimeFrame = nullptr;
     const std::filesystem::path m_soundCache;

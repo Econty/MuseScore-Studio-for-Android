@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.52
+# Desktop interface comparison · v2026.12.53
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -8,12 +8,20 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | --- | --- | --- |
 | Main window | Home and Score tabs sized to the translated text, active underline, Noto Sans regular and bold | Extra touch controls, different toolbar groups and partially translated palette and wizard labels |
 | Preferences | Sidebar with icons, separate scrolling, Reset preferences, Cancel and OK | Nine of fifteen categories. MIDI mappings, Video, Percussion, Import, Folders and Braille have no dedicated pages |
-| General and Appearance | Language list, startup and splash controls, two theme previews, high contrast and seven accents | Startup offers Home or a new score. Page and background images and individual colors are missing. The port adds warm paper and interface scaling |
+| General and Appearance | Language, startup, splash, theme previews, high contrast, accents, inversion, RGB and eight bundled textures | Startup offers Home or a new score. Image selection is limited to a built-in gallery. Font and advanced interface color controls are missing |
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
-## Linux checks
+## Appearance changes in v2026.12.53
+
+The shared C++ implementation adapts the grid and control dependencies from [PageSection.qml](../../src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml) and [ColorAndWallpaperSection.qml](../../src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml), the inversion rule and colors from [NotationConfiguration](../../src/notation/internal/notationconfiguration.cpp) and the page fill from [NotationPainting](../../src/notation/internal/notationpainting.cpp). It uses the engraving engine's invertColors option. Print rendering stays independent of screen appearance.
+
+On Amazing Grace in Studio 4.7.8, inversion disabled paper controls and displayed light notation on a black page. In the port, tested both inversion modes, theme changes, an RGB slider, paper3.png and background1.png. At 1280 × 800 the score screenshots after canceling an appearance reset, scrolling away and back and relaunching the unpacked build each matched the initial textured view pixel for pixel. Checked Russian labels and scrolling at 640 × 360. Navigator and magnifier checks on a touch device remain open.
+
+At 100% the first staff originally showed two of five lines. Accounting for partial pixel coverage restored all five. In the inverted 1280 × 800 capture the lines fell near rows 306, 313, 319, 326 and 333 in the port and 305, 312, 319, 325 and 332 in Studio. All five were also visible at 80% and 125% in the port. Glyph metrics and antialiasing still differ.
+
+## Earlier Linux checks · v2026.12.52
 
 Compared General, Appearance, Canvas, Save & publish, Note input and Audio & MIDI visually with the reference. Opened all nine port categories by mouse at 1280 × 800. Checked Russian labels and Page Down at 640 × 360. At that size the footer stays visible while the content scrolls. The two builds still differ in icon details, control rendering and page contents.
 

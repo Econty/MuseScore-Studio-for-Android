@@ -16,7 +16,7 @@ namespace muse::android {
 class PageNavigator
 {
 public:
-    void prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score, const RectF& panel, double density)
+    void prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score, const RectF& panel, double density, const ScorePaper& paper)
     {
         const RectF list = panel.adjusted(5., 34., -5., -3.);
         m_list = list.isValid() ? list : RectF();
@@ -38,7 +38,7 @@ public:
             const auto size = score.pageSize(page);
             entry.size = size;
             entry.scale = size.width() > 0. && size.height() > 0. ? std::min(80. / size.height(), (m_list.width() * .47) / size.width()) : 0.;
-            entry.ready = entry.cache.prepare(provider, score, page, RectF(PointF(), size), entry.scale * density, false);
+            entry.ready = entry.cache.prepare(provider, score, page, RectF(PointF(), size), entry.scale * density, false, 2048 * 2048, paper);
         }
     }
 

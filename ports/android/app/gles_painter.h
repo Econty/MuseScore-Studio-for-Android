@@ -23,7 +23,6 @@ public:
         m_theme = theme;
         m_accent = accent;
     }
-    void setPageTint(const draw::Color& tint) { m_pageTint = tint; }
     void setOpacity(double opacity) { m_state.opacity = opacity; }
     bool ready() const { return m_program != 0; }
     void startFrame(int width, int height, const draw::Color& background);
@@ -76,7 +75,6 @@ protected:
 private:
     int m_accent = defaultAccent;
     InterfaceTheme m_theme = InterfaceTheme::Light;
-    draw::Color m_pageTint = draw::Color::WHITE;
     struct Vertex {
         GLfloat x, y, u, v;
         std::array<GLubyte, 4> color {};

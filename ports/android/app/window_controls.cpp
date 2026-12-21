@@ -212,6 +212,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
            Action::PreferencesCancel, 0, false, true, panel);
     button(RectF(panel.right() - pad - buttonWidth, footerY, buttonWidth, 30.), u"OK", Action::PreferencesDone, 0, true, true, panel);
 
+    view.colorTracks = {};
     RectF slider, language;
     // Measure first, then draw at the clamped offset. Resizing or changing
     // categories must never leave a scrolled, empty page or stale touch zones.
@@ -229,7 +230,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             }
             y += 36.;
         };
-        auto choice = [&](double x, double w, const char16_t* title, Action action, int arg, bool active, bool radio) {
+        auto choice = [&](double x, double w, const char16_t* title, Action action, int arg, bool active, bool radio, bool enabled = true) {
             if (!draw) {
                 return;
             }
@@ -249,7 +250,13 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 }
             }
             prefText(painter, rect.adjusted(26., 0., 0., 0.), uiText(title), text);
-            hit(rect.intersected(view.body), action, arg, uiText(title), active);
+            if (enabled) {
+                hit(rect.intersected(view.body), action, arg, uiText(title), active);
+            } else {
+                auto overlay = surface;
+                overlay.setAlpha(190);
+                painter.fillRect(rect, overlay);
+            }
         };
         auto check = [&](const char16_t* title, Action action, bool active) {
             choice(left, width, title, action, 0, active, false);
@@ -354,8 +361,111 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             y += 40.;
             divider();
             section(u"Page");
-            check(u"Warm paper", Action::PreferencesPaper, prefs.warmPaper);
+            // PageSection.qml. Follow the same two-column grid until the
+            // translated controls need a second line on a phone.
+            const bool wrapToggle = width < (russianInterface() ? 550. : 448.);
+            if (draw) {
+                const RectF toggle(left, y, wrapToggle ? width : (russianInterface() ? 252. : 208.), 34.);
+                const double cy = toggle.center().y();
+                rounded(painter, RectF(left, cy - 10., 36., 20.), 10., prefs.invertScore ? accent : field);
+                rounded(painter, RectF(left + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), 8., Color::WHITE);
+                prefText(painter, toggle.adjusted(42., 0., 0., 0.), uiText(u"Invert score colors"), text);
+                hit(toggle.intersected(view.body), Action::PreferencesInvert, 0, uiText(u"Invert score colors"), prefs.invertScore);
+            }
+            if (wrapToggle) {
+                y += 36.;
+            }
+            const double second = left + (wrapToggle ? 0. : (russianInterface() ? 264. : 220.));
+            choice(second, right - second, u"Only invert colors in dark theme", Action::PreferencesDarkOnly, 0,
+                   prefs.onlyInvertInDarkTheme, false, prefs.invertScore);
+            y += 36.;
+
+            // ColorAndWallpaperSection.qml, shared by Page and Background.
+            for (int target = 0; target < 2; ++target) {
+                if (target) {
+                    divider();
+                    section(u"Background");
+                }
+                const auto& fill = prefs.fill(target);
+                const bool enabled = target || !prefs.shouldInvertScore();
+                const double x = left + std::clamp(width - 250., 112., 220.);
+                const double w = std::min(250., right - x);
+                const RectF chip(x, y + 2., std::min(112., w), 30.);
+                choice(left, x - left - 6., u"Color", Action::PreferencesColor, target, !fill.useImage, true, enabled);
+                if (draw) {
+                    rounded(painter, chip, 3., edge);
+                    rounded(painter, chip.padded(-1.), 2., enabled && !fill.useImage ? fill.color() : field);
+                    if (enabled && !fill.useImage) {
+                        hit(chip.intersected(view.body), Action::PreferencesColorEditor, target,
+                            uiText(target ? u"Background color" : u"Page color"), view.colorEditor == target);
+                    }
+                }
+                y += 42.;
+                if (enabled && !fill.useImage && view.colorEditor == target) {
+                    constexpr const char16_t* channels[] { u"Red", u"Green", u"Blue" };
+                    for (int i = 0; i < 3; ++i) {
+                        if (draw) {
+                            const int value = (fill.rgb >> (16 - 8 * i)) & 255;
+                            const RectF track(left + 68., y, width - 182., 30.);
+                            const double dx = track.width() * value / 255.;
+                            prefText(painter, RectF(left, y, 65., 30.), uiText(channels[i]), text);
+                            rounded(painter, RectF(track.left(), y + 13., track.width(), 4.), 2., field);
+                            rounded(painter, RectF(track.left(), y + 13., dx, 4.), 2., accent);
+                            rounded(painter, RectF(track.left() + dx - 7., y + 8., 14., 14.), 7., accent);
+                            view.colorTracks[i] = track.intersected(view.body);
+                            button(RectF(right - 100., y, 30., 30.), u"−", Action::PreferencesChannel, -i - 1, false, value > 0, view.body);
+                            prefText(painter, RectF(right - 70., y, 40., 30.), String::number(value), text, false, AlignCenter);
+                            button(RectF(right - 30., y, 30., 30.), u"+", Action::PreferencesChannel, i + 1, false, value < 255, view.body);
+                        }
+                        y += 38.;
+                    }
+                    if (draw) {
+                        char hex[8];
+                        std::snprintf(hex, sizeof(hex), "#%06X", unsigned(fill.rgb));
+                        prefText(painter, RectF(left, y, 78., 30.), String::fromAscii(hex), text);
+                        button(RectF(right - 96., y, 96., 30.), uiText(u"Reset"), Action::PreferencesFillReset, target, false, true, view.body);
+                    }
+                    y += 40.;
+                }
+                choice(left, x - left - 6., u"Image", Action::PreferencesWallpaper, target, fill.useImage, true, enabled);
+                if (draw) {
+                    const RectF path(x, y + 2., w, 30.);
+                    const bool active = enabled && fill.useImage;
+                    const RectF browse(path.right() - 30., path.top(), 30., 30.);
+                    const auto filename = path.adjusted(0., 0., -40., 0.);
+                    rounded(painter, filename, 3., active ? field : base);
+                    rounded(painter, browse, 3., active ? field : base);
+                    prefIcon(painter, browse, Icon::OPEN_FILE, active ? text : edge);
+                    if (active) {
+                        const auto name = String::fromAscii(wallpaperFiles[fill.wallpaper]);
+                        prefText(painter, filename.adjusted(6., 0., -2., 0.), name, text);
+                        hit(path.intersected(view.body), Action::PreferencesWallpaper, target, name, view.imageEditor == target);
+                    }
+                }
+                y += 42.;
+                if (enabled && fill.useImage && view.imageEditor == target) {
+                    const int columns = width >= 440. ? 4 : 2;
+                    const double cell = width / columns;
+                    if (draw) {
+                        for (int i = 0; i < int(wallpaperFiles.size()); ++i) {
+                            const RectF tile(left + cell * (i % columns), y + (i / columns) * 74., cell - 6., 66.);
+                            const auto name = String::fromAscii(wallpaperFiles[i]);
+                            rounded(painter, tile, 3., fill.wallpaper == i ? accent : field);
+                            if (const auto* image = view.previews[i]) {
+                                painter.drawTiledPixmap(tile.adjusted(2., 2., -2., -24.), *image);
+                            }
+                            prefText(painter, RectF(tile.left(), tile.bottom() - 24., tile.width(), 24.), name,
+                                     fill.wallpaper == i ? Color::BLACK : text, false, AlignCenter);
+                            hit(tile.intersected(view.body), Action::PreferencesImage, i, name, fill.wallpaper == i);
+                        }
+                    }
+                    y += 74. * ((wallpaperFiles.size() + columns - 1) / columns);
+                }
+            }
             divider();
+            if (!prefs.shouldInvertScore() && !prefs.paper.useImage) {
+                check(u"Warm paper", Action::PreferencesPaper, prefs.paper.rgb == warmPaper);
+            }
             section(u"Interface scale");
             if (draw) {
                 const RectF track(left + 8., y, width - 72., 30.);
@@ -370,6 +480,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 slider = track.intersected(view.body);
             }
             y += 42.;
+            divider();
+            command(u"Reset appearance to default", Action::PreferencesRestoreAppearance);
             break;
         }
         case PreferencesTab::Canvas:

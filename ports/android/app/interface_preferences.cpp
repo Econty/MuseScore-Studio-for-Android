@@ -37,7 +37,7 @@ int setting(std::istream& input, int minimum, int maximum, int fallback)
 InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 {
     std::ifstream file(path);
-    const int version = setting(file, 1, 4, 0);
+    const int version = setting(file, 1, 5, 0);
     if (!version) {
         return {};
     }
@@ -53,7 +53,9 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
     if (version >= 3) {
         result.language = static_cast<InterfaceLanguage>(setting(file, 0, 2, 0));
         result.theme = static_cast<InterfaceTheme>(setting(file, 0, 2, 0));
-        result.warmPaper = setting(file, 0, 1, 0);
+        if (version < 5 && setting(file, 0, 1, 0)) {
+            result.paper.rgb = warmPaper;
+        }
         result.auditionNotes = setting(file, 0, 1, 1);
         result.followPlayback = setting(file, 0, 1, 1);
     }
@@ -64,6 +66,19 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
         result.zoomPrecision = setting(file, 1, 20, 6);
         result.previewMs = setting(file, 50, 2000, 230);
         result.recoverySeconds = setting(file, 30, 1800, 30);
+    }
+    if (version >= 5) {
+        result.invertScore = setting(file, 0, 1, 0);
+        result.onlyInvertInDarkTheme = setting(file, 0, 1, 0);
+        auto readFill = [&](CanvasFill& fill) {
+            fill.rgb = setting(file, 0, 0xFFFFFF, fill.rgb);
+            fill.wallpaper = setting(file, 0, int(wallpaperFiles.size()) - 1, fill.wallpaper);
+            fill.useImage = setting(file, 0, 1, 0);
+        };
+        readFill(result.paper);
+        for (auto& background : result.backgrounds) {
+            readFill(background);
+        }
     }
     return result;
 }
@@ -78,11 +93,20 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     FILE* file = fdopen(fd, "w");
     bool written = false;
     if (file) {
-        written = std::fprintf(file, "4 %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", preferences.scale, preferences.windowGestures,
+        written = std::fprintf(file, "5 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
                                preferences.splashSeconds, static_cast<int>(preferences.language), static_cast<int>(preferences.theme),
-                               preferences.warmPaper, preferences.auditionNotes, preferences.followPlayback,
+                               preferences.auditionNotes, preferences.followPlayback,
                                preferences.startWithNewScore, preferences.accent, preferences.defaultZoom,
-                               preferences.zoomPrecision, preferences.previewMs, preferences.recoverySeconds) > 0;
+                               preferences.zoomPrecision, preferences.previewMs, preferences.recoverySeconds,
+                               preferences.invertScore, preferences.onlyInvertInDarkTheme) > 0;
+        auto writeFill = [&](const CanvasFill& fill) {
+            return std::fprintf(file, " %d %d %d", fill.rgb, fill.wallpaper, fill.useImage) > 0;
+        };
+        written = written && writeFill(preferences.paper);
+        for (const auto& background : preferences.backgrounds) {
+            written = written && writeFill(background);
+        }
+        written = written && std::fputc('\n', file) != EOF;
         written = std::fclose(file) == 0 && written;
     } else {
         close(fd);

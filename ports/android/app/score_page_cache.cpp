@@ -26,12 +26,12 @@ RectF paddedCoverage(const RectF& visible, const RectF& page, double maxSpan)
 }
 
 bool ScorePageCache::prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
-                             size_t page, const RectF& visible, double scale, bool zooming, size_t pixelBudget)
+                             size_t page, const RectF& visible, double scale, bool zooming, size_t pixelBudget, const ScorePaper& paper)
 {
     if (m_unavailable || !visible.isValid() || scale <= 0.) {
         return false;
     }
-    if (m_texture && m_page == page && m_revision == score.paintRevision() && m_bounds.padded(.0001).contains(visible)) {
+    if (m_texture && m_page == page && m_paper == paper && m_revision == score.paintRevision() && m_bounds.padded(.0001).contains(visible)) {
         const double ratio = scale / m_scale;
         if (zooming ? ratio >= .75 && ratio <= 1.25 : std::abs(ratio - 1.) < .001) {
             return true;
@@ -66,16 +66,17 @@ bool ScorePageCache::prepare(const std::shared_ptr<GlesPainter>& provider, const
     }
 
     glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
-    provider->startFrame(width, height, draw::Color::WHITE);
+    provider->startFrame(width, height, paper.color);
     draw::Painter painter(provider, "score page cache");
     painter.translate(-cover.left() * scale, -cover.top() * scale);
     painter.scale(scale, scale);
     const RectF raster(cover.left(), cover.top(), width / scale, height / scale);
-    score.paintPage(painter, page, raster.intersected(pageBounds));
+    score.paintPage(painter, page, raster.intersected(pageBounds), paper);
     painter.endDraw();
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     m_page = page;
+    m_paper = paper;
     m_revision = score.paintRevision();
     m_raster = raster;
     m_bounds = raster.intersected(pageBounds);
