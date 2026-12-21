@@ -1,10 +1,10 @@
-# MuseScore Studio для Android и Linux · v2026.12.53
+# MuseScore Studio для Android и Linux · v2026.12.54
 
 [Английская версия](README.md)
 
 Предварительная версия порта на базе `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). Интерфейс, файловая логика и редактор работают на C++20. Класс `FileActivity` на Java передаёт в C++ результат системного выбора файлов и текст с экранной клавиатуры Android. Цель `musescore_android` собирает штатное ядро нотной вёрстки без Qt. EGL и OpenGL ES 2.0 выводят интерфейс и партитуру, FreeType и HarfBuzz готовят глифы, OpenAL Soft выводит звук через Android OpenSL ES.
 
-В **v2026.12.53** добавлены инверсия цветов и выбор цвета и текстуры для страницы и фона. Исправлено исчезновение тонких линеек нотного стана. [Сравнение с настольной версией](INTERFACE_PARITY.ru.md) · [Проверки и ограничения](releases/v2026.12.53.ru.md)
+**v2026.12.54** · При сильном уменьшении партитуры тонкие линии сохраняют минимальную видимость. Ноты, текст и значки уменьшаются с усреднением прозрачности. Для сглаживания контуров приложение запрашивает 4× MSAA, затем 2×, если 4× недоступно. [Сравнение с настольной версией](INTERFACE_PARITY.ru.md) · [Проверки и ограничения](releases/v2026.12.54.ru.md)
 
 ## Возможности
 
@@ -157,7 +157,7 @@ build-android-host/app/android_score_smoke build-android-host/assets --tablature
 
 ## Запуск интерфейса порта на Linux
 
-В релизе есть готовый архив для Linux x86‑64. Распакуйте его и запустите `./start.sh`. Путь к партитуре можно передать первым аргументом. [Релиз v2026.12.53](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.53)
+В релизе есть готовый архив для Linux x86‑64. Распакуйте его и запустите `./start.sh`. Путь к партитуре можно передать первым аргументом. [Релиз v2026.12.54](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.54)
 
 Цель `musescore_linux` использует тот же редактор, OpenGL ES и OpenAL, что и порт Android. Для сборки на Debian и Ubuntu установите пакеты `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, `libstb-dev` и укажите установленный Android NDK в `ANDROID_NDK_HOME`. Системные диалоги файлов используют `zenity`.
 

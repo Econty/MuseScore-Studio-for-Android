@@ -409,11 +409,11 @@ public:
 
         EGLConfig config = nullptr;
         EGLint count = 0;
-        for (EGLint multisampling : { 1, 0 }) {
+        for (EGLint samples : { 4, 2, 0 }) {
             const EGLint attributes[] = {
                 EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
                 EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_STENCIL_SIZE, 8,
-                EGL_SAMPLE_BUFFERS, multisampling, EGL_SAMPLES, multisampling ? 4 : 0, EGL_NONE
+                EGL_SAMPLE_BUFFERS, samples ? 1 : 0, EGL_SAMPLES, samples, EGL_NONE
             };
             if (eglChooseConfig(m_display, attributes, &config, 1, &count) && count) {
                 break;

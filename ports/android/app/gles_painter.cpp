@@ -138,7 +138,9 @@ void GlesPainter::releaseGlResources()
         glDeleteTextures(1, &atlas.id);
     }
     m_textures.clear();
-    m_glyphTextures.clear();
+    for (auto& level : m_glyphTextures) {
+        level.clear();
+    }
     m_atlases.clear();
     if (m_vertexBuffer) {
         glDeleteBuffers(1, &m_vertexBuffer);
@@ -432,7 +434,9 @@ void GlesPainter::strokeSegment(const PointF& from, const PointF& to, double hal
             const double first = std::floor(low);
             for (int i = 0; i < 4 && first + i < high; ++i) {
                 const double row = first + i;
-                const double coverage = std::min(high, row + 1.) - std::max(low, row);
+                // Keep a faint hairline at overview zoom without snapping its position.
+                const double overlap = std::min(high, row + 1.) - std::max(low, row);
+                const double coverage = overlap * std::max(1., .32 / (high - low));
                 auto ink = pen().color();
                 ink.setAlpha(int(std::lround(ink.alpha() * coverage)));
                 if (ink.alpha()) {
@@ -570,16 +574,20 @@ GLuint GlesPainter::texture(const ByteArray& key, const uint8_t* pixels, int wid
     return id;
 }
 
-GlesPainter::GlyphTexture GlesPainter::glyphTexture(const GlyphBitmap& glyph)
+GlesPainter::GlyphTexture GlesPainter::glyphTexture(const GlyphBitmap& glyph, int level)
 {
     const auto* key = glyph.alpha.constData();
-    if (const auto found = m_glyphTextures.find(key); found != m_glyphTextures.end()) {
+    if (const auto found = m_glyphTextures[level].find(key); found != m_glyphTextures[level].end()) {
         return found->second;
     }
     constexpr size_t maxPages = 4;
     const int size = std::min(1024, m_textureLimit);
-    const int width = static_cast<int>(glyph.width);
-    const int height = static_cast<int>(glyph.height);
+    // Filter individual masks before packing. Whole-atlas mipmaps would
+    // bleed adjacent glyphs into small noteheads, text and icons.
+    const int step = 1 << level;
+    const int w = int(glyph.width), h = int(glyph.height);
+    const int width = (w + step - 1) / step;
+    const int height = (h + step - 1) / step;
     if (width + 2 < size && height + 2 < size) {
         auto fits = [&](AtlasPage& atlas) {
             if (atlas.x + width + 1 >= size) {
@@ -604,15 +612,34 @@ GlesPainter::GlyphTexture GlesPainter::glyphTexture(const GlyphBitmap& glyph)
         if (!m_atlases.empty() && fits(m_atlases.back())) {
             auto& atlas = m_atlases.back();
             glBindTexture(GL_TEXTURE_2D, atlas.id);
-            glTexSubImage2D(GL_TEXTURE_2D, 0, atlas.x, atlas.y, width, height, GL_ALPHA, GL_UNSIGNED_BYTE, key);
+            std::vector<uint8_t> filtered;
+            if (level) {
+                filtered.resize(size_t(width) * height);
+                for (int y = 0; y < height; ++y) {
+                    const int top = y * h / height, bottom = (y + 1) * h / height;
+                    for (int x = 0; x < width; ++x) {
+                        const int left = x * w / width, right = (x + 1) * w / width;
+                        unsigned sum = 0;
+                        for (int j = top; j < bottom; ++j) {
+                            for (int i = left; i < right; ++i) {
+                                sum += key[j * w + i];
+                            }
+                        }
+                        const unsigned count = (right - left) * (bottom - top);
+                        filtered[y * width + x] = uint8_t((sum + count / 2) / count);
+                    }
+                }
+            }
+            glTexSubImage2D(GL_TEXTURE_2D, 0, atlas.x, atlas.y, width, height, GL_ALPHA, GL_UNSIGNED_BYTE,
+                            level ? filtered.data() : key);
             const double pixel = 1. / size;
             const RectF uv(atlas.x * pixel, atlas.y * pixel, width * pixel, height * pixel);
             atlas.x += width + 2;
             atlas.rowHeight = std::max(atlas.rowHeight, height + 2);
-            return m_glyphTextures.emplace(key, GlyphTexture { atlas.id, uv, glyph.alpha }).first->second;
+            return m_glyphTextures[level].emplace(key, GlyphTexture { atlas.id, uv, glyph.alpha }).first->second;
         }
     }
-    return { texture(glyph.alpha, key, width, height, GL_ALPHA), RectF(0, 0, 1, 1), {} };
+    return { texture(glyph.alpha, key, w, h, GL_ALPHA), RectF(0, 0, 1, 1), {} };
 }
 
 void GlesPainter::text(const Font& font, const PointF& position, const std::u32string& value)
@@ -628,10 +655,17 @@ void GlesPainter::paintGlyphs(std::span<const GlyphBitmap> glyphs, const PointF&
 {
     for (const GlyphBitmap& glyph : glyphs) {
         const RectF bounds = glyph.rect.translated(position);
-        if (m_state.clipping && m_state.clipDefined && !m_state.clip.intersects(screenRect(bounds))) {
+        const auto pixels = screenRect(bounds);
+        if (m_state.clipping && m_state.clipDefined && !m_state.clip.intersects(pixels)) {
             continue;
         }
-        const auto texture = glyphTexture(glyph);
+        int level = 0;
+        while (level + 1 < int(m_glyphTextures.size())
+               && glyph.width >= pixels.width() * (2 << level)
+               && glyph.height >= pixels.height() * (2 << level)) {
+            ++level;
+        }
+        const auto texture = glyphTexture(glyph, level);
         blit(bounds, pen().color(), texture.id, 1, texture.uv);
     }
 }

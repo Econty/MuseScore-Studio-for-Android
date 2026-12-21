@@ -1,10 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.53
+# MuseScore Studio for Android and Linux · v2026.12.54
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
 
-In **v2026.12.53**, Appearance adds score inversion, custom page and background colors and bundled textures. Thin staff lines remain visible at fractional pixel widths. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.53)
+**v2026.12.54** · Thin staff lines retain a minimum weight at overview zoom. Downscaled text, icons and music symbols use filtered alpha masks. Window rendering requests 4× MSAA with 2× and single-sample fallbacks. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.54)
 
 ## Features
 
@@ -157,7 +157,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.53](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.53)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.54](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.54)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

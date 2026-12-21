@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.53
+# Desktop interface comparison · v2026.12.54
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -13,7 +13,13 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
-## Appearance changes in v2026.12.53
+## Antialiasing · v2026.12.54
+
+Thin staff lines retain a minimum weight at overview zoom. Downscaled text, icons and music symbols use filtered alpha masks. Window rendering requests 4× MSAA with 2× and single-sample fallbacks.
+
+Checked Amazing Grace at 25% and 100% and the Appearance controls on Linux. Core checks passed on four inputs. Verified APK signature, version and alignment. No physical Android tests. Staff lines can merge when their spacing drops below one pixel.
+
+## Appearance changes in v2026.12.54
 
 The shared C++ implementation adapts the grid and control dependencies from [PageSection.qml](../../src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml) and [ColorAndWallpaperSection.qml](../../src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml), the inversion rule and colors from [NotationConfiguration](../../src/notation/internal/notationconfiguration.cpp) and the page fill from [NotationPainting](../../src/notation/internal/notationpainting.cpp). It uses the engraving engine's invertColors option. Print rendering stays independent of screen appearance.
 

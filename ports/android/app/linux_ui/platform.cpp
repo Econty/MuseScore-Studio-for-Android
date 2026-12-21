@@ -440,8 +440,16 @@ int main(int argc, char** argv)
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    ANativeWindow window { SDL_CreateWindow("MuseScore Studio Android port · Linux", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                            1280, 800, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI) };
+    ANativeWindow window {};
+    for (int samples : { 4, 2, 0 }) {
+        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples ? 1 : 0);
+        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
+        window.window = SDL_CreateWindow("MuseScore Studio Android port · Linux", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                            1280, 800, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+        if (window.window) {
+            break;
+        }
+    }
     if (!window.window) {
         std::cerr << SDL_GetError() << '\n';
         SDL_Quit();

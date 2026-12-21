@@ -124,7 +124,7 @@ private:
     void circle(const PointF& center, double radius, const draw::Color& color);
     void text(const draw::Font& font, const PointF& position, const std::u32string& value);
     void paintGlyphs(std::span<const draw::GlyphBitmap> glyphs, const PointF& position);
-    GlyphTexture glyphTexture(const draw::GlyphBitmap& glyph);
+    GlyphTexture glyphTexture(const draw::GlyphBitmap& glyph, int level);
     GLuint texture(const ByteArray& key, const uint8_t* pixels, int width, int height, GLenum format);
     GLuint pixmapTexture(const draw::Pixmap& pixmap);
     void synchronizeClip();
@@ -136,7 +136,7 @@ private:
     State m_state;
     std::vector<State> m_saved;
     std::unordered_map<const uint8_t*, Texture> m_textures;
-    std::unordered_map<const uint8_t*, GlyphTexture> m_glyphTextures;
+    std::array<std::unordered_map<const uint8_t*, GlyphTexture>, 6> m_glyphTextures;
     std::vector<AtlasPage> m_atlases;
     std::vector<Vertex> m_batch;
     GLuint m_batchTexture = 0;

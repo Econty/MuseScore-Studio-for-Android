@@ -8,7 +8,7 @@
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.53**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.53) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.54**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.54) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -298,7 +298,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Support desktop-compatible MSCZ attachment names and render embedded SVG and SVGZ paths, transforms, solid fills, and strokes. Preserve original attachments when editing and export supported paths to PDF and SVG.
 - ❌ Add SVG gradients, masks, filters, text, and references. Verify remaining embedded images, fonts, and complex elements in OpenGL ES.
 - ✅ Use Android system font fallback for Chinese, Japanese, and Korean text in the interface, score, PDF, and SVG. Verify sizes, bitmap glyphs, and vector outlines from font collections.
-- ✅ Preserve subpixel staff lines in OpenGL ES. Check all five lines at 80%, 100% and 125% on Linux.
+- ✅ Preserve subpixel staff lines in OpenGL ES. Check all five lines at 80%, 100% and 125% on Linux. Thin staff lines retain a minimum weight at overview zoom. Downscaled text, icons and music symbols use filtered alpha masks. Window rendering requests 4× MSAA with 2× and single-sample fallbacks.
 - ✅ Use offscreen OpenGL ES for `painterForImage` and `saveAsPng`, page thumbnails in the Navigator, and embedded MSCZ thumbnails. Share framebuffer readback between thumbnails and tiled PNG export.
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
