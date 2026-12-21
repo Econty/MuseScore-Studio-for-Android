@@ -1,10 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.54
+# MuseScore Studio for Android and Linux · v2026.12.55
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
 
-**v2026.12.54** · Thin staff lines retain a minimum weight at overview zoom. Downscaled text, icons and music symbols use filtered alpha masks. Window rendering requests 4× MSAA with 2× and single-sample fallbacks. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.54)
+**v2026.12.55** · Hold an edge for 230 ms and drag with one finger. A floating corner changes both dimensions. Drag the inner boundary of a docked group. Early swipes remain available for scrolling. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.55)
 
 ## Features
 
@@ -71,7 +71,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - Saving a new or changed MSCZ embeds a PNG thumbnail of the first page with a 512-pixel long edge. Exporting a part as MSCZ embeds that part's thumbnail. Thumbnail rendering uses a separate EGL surface and restores the window context afterward. Large PNG exports are tiled to preserve transparency and resolution.
 - The library and recent scores show MSCZ covers. The app caches a reduced copy for the list and extracts the cover of an older entry when reopening it. Scores without covers use a document icon.
 - **File → Export** supports the current page, all pages, or individual numbers and ranges for PDF, PNG, and SVG. For example, **1, 3–5, 8** uses positions counted from the first page. PDF combines selected pages in one file. PNG and SVG prompt for a folder when multiple pages are selected.
-- Panels in **View** open independently. Drag the title bar to move a panel or dialog. Release it at a highlighted edge or at both highlighted edges of a corner. Pull the window away from an edge to undock that side.
+- Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.
 - Pinch a window with two fingers to resize it, or move both fingers in the same direction to reposition it. With a mouse, drag any edge or corner. Tap the visible part of a covered panel to bring it forward. With one score open, **Ctrl+Tab** cycles through panels, **Alt+arrow keys** moves the selected panel, and **Alt+Enter** closes it.
 - Workspaces save panel visibility, position, size, docking, and stacking order. In-app dialogs retain their position, size, and docking until the app restarts. By default, the original MuseScore Studio desktop splash screen appears for five seconds after the Android system splash. **Preferences → General** sets a duration of 1 to 15 seconds or disables it with **Turn off**. **OK** saves the setting for future launches, and **Reset preferences** restores five seconds. The launcher icon uses the original mark on a solid blue background and follows the launcher's chosen shape.
 - Menus support Alt mnemonics, arrow keys, and Enter. **Format** changes or resets the stretch of selected measures. **Tools** contains the available editing commands, and **Help** opens the built-in guide.
@@ -157,7 +157,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.54](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.54)
+The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.55](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.55)
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

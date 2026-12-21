@@ -27,13 +27,14 @@ public:
     static constexpr double header = 32.;
     static constexpr double toolbarHeight = 42.;
 
-    explicit PanelDeck(SizeF minimum = { 202., 86. }) : m_minimum(minimum) {}
+    explicit PanelDeck(SizeF minimum = { 202., 86. }, bool dialog = false) : m_minimum(minimum), m_dialog(dialog) {}
     void restore(const PanelPlacements& layout);
     const PanelPlacements& layout() const { return m_layout; }
     void setStage(const RectF& stage);
     void setReducedMotion(bool reduced) { m_reducedMotion = reduced; }
     bool reducedMotion() const { return m_reducedMotion; }
     bool dockedToolbar() const;
+    static constexpr double tabHeight = 27.;
     bool dockedSidebar(Panel panel) const;
     std::optional<Panel> sidebar(DockEdge edge) const;
     void selectSidebar(Panel panel);
@@ -49,7 +50,8 @@ public:
     RectF bounds(Panel panel) const { return m_windows[panelIndex(panel)].bounds; }
     const RectF& stage() const { return m_stage; }
     RectF grip(Panel panel) const;
-    WindowEdges resizeEdges(Panel panel, const PointF& point) const;
+    WindowEdges resizeEdges(Panel panel, const PointF& point, bool touch = false) const;
+    void checkEdgeHold(const PointF& point, double now);
     bool covered(Panel panel) const;
     bool animating(double now) const;
 
@@ -117,6 +119,7 @@ private:
     std::optional<Panel> m_active;
     std::optional<Input> m_input;
     double m_lastFrame = 0.;
+    bool m_dialog;
     bool m_reducedMotion = false;
 };
 }

@@ -7,7 +7,7 @@ namespace muse::android {
 class DialogWindow
 {
 public:
-    explicit DialogWindow(SizeF minimum) : m_deck(minimum) {}
+    explicit DialogWindow(SizeF minimum) : m_deck(minimum, true) {}
 
     RectF layout(const RectF& area, const SizeF& preferred, double now, bool reducedMotion, bool alignTop = false)
     {
@@ -41,6 +41,7 @@ public:
         return m_deck.begin(slot, point, touch, now, allowTitleDrag);
     }
 
+    void checkEdgeHold(const PointF& point, double now) { m_deck.checkEdgeHold(point, now); }
     void move(const PointF& point, double now) { m_deck.update(point, now); }
     void beginPinch(const PointF& a, const PointF& b) { m_deck.beginPinch(a, b); }
     void pinch(const PointF& a, const PointF& b) { m_deck.pinch(a, b); }

@@ -1121,7 +1121,10 @@ public:
             const auto right = m_deck.sidebar(DockEdge::Right);
             const double leftWidth = left ? m_deck.bounds(*left).width() : 0.;
             const double rightWidth = right ? m_deck.bounds(*right).width() : 0.;
-            m_scoreCanvas = m_canvas.adjusted(leftWidth, m_headerHeight - toolbarBottom, -rightWidth, 0.);
+            const auto top = m_deck.sidebar(DockEdge::Top);
+            const auto bottom = m_deck.sidebar(DockEdge::Bottom);
+            m_scoreCanvas = m_canvas.adjusted(leftWidth, m_headerHeight - toolbarBottom + (top ? m_deck.bounds(*top).height() : 0.),
+                                              -rightWidth, bottom ? -m_deck.bounds(*bottom).height() : 0.);
         }
         const auto playback = !m_home && panelOpen(Panel::Playback) ? m_score.playbackEvents() : nullptr;
         auto position = m_seekPreview ? m_seekPreview : m_audio.positionSeconds();
@@ -1447,7 +1450,7 @@ private:
 
     static constexpr double menuHeight = 30.;
     static constexpr double toolbarBottom = 66.;
-    static constexpr double partTabHeight = 27.;
+    static constexpr double partTabHeight = PanelDeck::tabHeight;
     static constexpr double footerHeight = 33.;
     static constexpr double brailleHeight = 49.;
     double statusBarHeight() const { return m_statusBar ? footerHeight : 0.; }
@@ -1719,6 +1722,9 @@ private:
             return false;
         }
         auto [close, window] = *m_dialogInput;
+        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
+            window->checkEdgeHold(point, windowClock());
+        }
         const auto mode = window->mode();
         if (window != activeDialog() || !mode) {
             cancelDialogInput();
@@ -3474,16 +3480,22 @@ private:
                 if (sidebar) {
                     const auto edge = m_deck.layout()[index].edge;
                     double x = titleBar.right() + 1.;
-                    for (const auto tab : { Panel::Palettes, Panel::Layout, Panel::Properties }) {
+                    const auto count = std::count_if(dockTabs.begin(), dockTabs.end(), [&](Panel tab) {
+                        return m_deck.isOpen(tab) && m_deck.dockedSidebar(tab) && m_deck.layout()[panelIndex(tab)].edge == edge;
+                    });
+                    for (const auto tab : dockTabs) {
                         if (!m_deck.isOpen(tab) || !m_deck.dockedSidebar(tab) || m_deck.layout()[panelIndex(tab)].edge != edge) {
                             continue;
                         }
-                        const double cell = std::min((panel.width() - 17.) / 3., 89.);
+                        const double cell = std::min((panel.width() - 17.) / std::max<int>(1, count), 126.);
                         const RectF bounds(x, panel.top(), cell, partTabHeight);
                         if (tab != frame.panel) {
                             painter.fillRect(bounds.adjusted(0., 0., -1., -1.), windowTheme::secondary);
                         }
+                        painter.save();
+                        painter.setClipRect(bounds);
                         button(painter, bounds, panelTitles[panelIndex(tab)], Action::DockTab, false, int(tab));
+                        painter.restore();
                         x += cell;
                     }
                     painter.fillRect(RectF(x, panel.top(), std::max(0., panel.right() - x - 1.), partTabHeight), windowTheme::secondary);
@@ -8441,6 +8453,13 @@ private:
 
     bool handleDeckMotion(AInputEvent* event, int action, const PointF& point, size_t count, double density)
     {
+        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && !m_activeFader && !m_draggingSeek) {
+            m_deck.checkEdgeHold(point, windowClock());
+            if (m_deck.mode() == PanelDeck::Mode::Resize) {
+                m_palettePress.reset();
+                m_scrollPanel.reset();
+            }
+        }
         const auto mode = m_deck.mode();
         if (!mode || action == AMOTION_EVENT_ACTION_DOWN || action == AMOTION_EVENT_ACTION_SCROLL) {
             return false;

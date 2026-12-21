@@ -8,7 +8,7 @@
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.54**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.54) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android and Linux build is **v2026.12.55**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.55) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -185,8 +185,8 @@ This section lists implemented features and remaining Android tests.
 - ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs.
 - ✅ Use the MuseScore Studio light theme's border and title bar colors. Use square corners and remove the corner resize indicator.
 - ✅ Render the original desktop splash screen, site address, and version in OpenGL ES. Show it for five seconds by default after the Android system splash. Store a duration of 1 to 15 seconds or disable it in **Preferences → General**.
-- ✅ Dock windows to both edges at any corner. Save docking per workspace and allow each axis to be undocked independently.
-- ✅ Move in-app dialogs, including Preferences, to the shared window system with moving, resizing, docking, and double-tap-to-close on the title bar.
+- ✅ Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.
+- ✅ Hold an edge for 230 ms and drag with one finger. A floating corner changes both dimensions. Drag the inner boundary of a docked group. Early swipes remain available for scrolling.
 - ❌ Verify the splash screen on cold start on physical Android devices with API 30 and API 31 or later.
 - ✅ Add a larger adaptive MuseScore icon with a solid blue background for Android icon masks.
 - ✅ Add fallback fonts for UI text. Verify the checkmark, Shift, and Delete indicators in OpenGL ES.

@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.54
+# Desktop interface comparison · v2026.12.55
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -13,13 +13,21 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
-## Antialiasing · v2026.12.54
+## Panel docking · v2026.12.55
+
+Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.
+
+Hold an edge for 230 ms and drag with one finger. A floating corner changes both dimensions. Drag the inner boundary of a docked group. Early swipes remain available for scrolling.
+
+The C++ port adapts the group rules from NotationPage.qml without Qt. Linux checks on Amazing Grace covered tab switching, moving Mixer to the top, resizing and restoring after relaunch. Touch was tested in the C++ model only. Physical Android checks and multiple independent splits on a single edge remain open.
+
+## Antialiasing · v2026.12.55
 
 Thin staff lines retain a minimum weight at overview zoom. Downscaled text, icons and music symbols use filtered alpha masks. Window rendering requests 4× MSAA with 2× and single-sample fallbacks.
 
 Checked Amazing Grace at 25% and 100% and the Appearance controls on Linux. Core checks passed on four inputs. Verified APK signature, version and alignment. No physical Android tests. Staff lines can merge when their spacing drops below one pixel.
 
-## Appearance changes in v2026.12.54
+## Appearance changes in v2026.12.55
 
 The shared C++ implementation adapts the grid and control dependencies from [PageSection.qml](../../src/preferences/qml/MuseScore/Preferences/internal/PageSection.qml) and [ColorAndWallpaperSection.qml](../../src/preferences/qml/MuseScore/Preferences/internal/ColorAndWallpaperSection.qml), the inversion rule and colors from [NotationConfiguration](../../src/notation/internal/notationconfiguration.cpp) and the page fill from [NotationPainting](../../src/notation/internal/notationpainting.cpp). It uses the engraving engine's invertColors option. Print rendering stays independent of screen appearance.
 

@@ -125,13 +125,13 @@ PanelPlacements migratePanelPlacements(const WorkspaceLayout& layout)
     side(Panel::Instruments, layout.dock == Dock::Instruments, layout.sidebarFloat, left, width);
     side(Panel::Navigator, layout.dock == Dock::Pages, layout.sidebarFloat, left, width);
     side(Panel::Properties, layout.properties, layout.propertiesFloat, right, layout.propertiesFraction * 960.);
-    set(Panel::Layout, false, DockEdge::None, .70, .28, 0., 0.);
-    set(Panel::SelectionFilter, false, DockEdge::None, .75, .38, 0., 0.);
-    set(Panel::History, false, DockEdge::None, .80, .55, 0., 0.);
+    set(Panel::Layout, false, left, .70, .28, 0., 0.);
+    set(Panel::SelectionFilter, false, left, .75, .38, 0., 0.);
+    set(Panel::History, false, right, .80, .55, 0., 0.);
     set(Panel::Mixer, layout.mixer, DockEdge::Bottom, .65, 1., 0., layout.bottomHeights[MixerPanel]);
     set(Panel::Timeline, layout.timeline, DockEdge::Bottom, .35, 1., 0., layout.bottomHeights[TimelinePanel]);
     set(Panel::Piano, false, DockEdge::Bottom, .50, 1., 0., 0.);
-    set(Panel::Drumset, false, DockEdge::None, .45, .35, 0., 0.);
+    set(Panel::Drumset, false, DockEdge::Bottom, .45, .35, 0., 0.);
     set(Panel::Percussion, false, DockEdge::Bottom, .65, 1., 0., 0.);
     set(Panel::Playback, layout.playback, DockEdge::Bottom, .5, 1., 0., std::max(98., layout.bottomHeights[PlaybackPanel]));
     set(Panel::NoteInput, layout.noteToolbar, DockEdge::Top, .5, 0., 0., std::max(100., layout.noteToolbarHeight + 48.));

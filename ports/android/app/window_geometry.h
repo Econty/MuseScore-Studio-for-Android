@@ -23,12 +23,11 @@ struct WindowEdges {
     }
 };
 
-inline WindowEdges windowEdgesAt(const RectF& bounds, const PointF& point)
+inline WindowEdges windowEdgesAt(const RectF& bounds, const PointF& point, double edgeBand = 6.)
 {
     if (!bounds.isValid() || !bounds.contains(point)) {
         return {};
     }
-    constexpr double edgeBand = 6.;
     const double x = std::min(edgeBand, bounds.width() / 3.);
     const double y = std::min(edgeBand, bounds.height() / 3.);
     return { point.x() - bounds.left() <= x, bounds.right() - point.x() <= x,

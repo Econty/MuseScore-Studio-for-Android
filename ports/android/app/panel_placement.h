@@ -44,6 +44,37 @@ constexpr DockEdge combineDock(DockEdge horizontal, DockEdge vertical)
     return vertical == DockEdge::Top ? DockEdge::TopRight : DockEdge::BottomRight;
 }
 
+// NotationPage.qml: verticalPanelDropDestinations and horizontalPanelDropDestinations.
+// Instruments is a separate view of Layout in the port.
+inline constexpr std::array dockTabs { Panel::Palettes, Panel::Layout, Panel::Properties, Panel::Instruments,
+    Panel::SelectionFilter, Panel::History, Panel::Mixer, Panel::Timeline, Panel::Piano, Panel::Percussion, Panel::Drumset };
+
+constexpr bool verticalPanel(Panel p)
+{
+    return p == Panel::Palettes || p == Panel::Layout || p == Panel::Properties || p == Panel::Instruments
+           || p == Panel::SelectionFilter || p == Panel::History;
+}
+constexpr bool horizontalPanel(Panel p)
+{
+    return p == Panel::Mixer || p == Panel::Timeline || p == Panel::Piano || p == Panel::Percussion || p == Panel::Drumset;
+}
+constexpr DockEdge panelDestination(Panel p, DockEdge edge)
+{
+    if (verticalPanel(p)) {
+        return horizontalDock(edge);
+    }
+    if (p == Panel::Drumset) {
+        return DockEdge::Bottom;
+    }
+    if (horizontalPanel(p) || p == Panel::Playback || p == Panel::Extensions) {
+        return verticalDock(edge);
+    }
+    if (p == Panel::NoteInput) {
+        return verticalDock(edge) == DockEdge::Top ? DockEdge::Top : DockEdge::None;
+    }
+    return edge; // Navigator retains the port's edge and corner snaps.
+}
+
 struct PanelPlacement {
     bool open = false;
     DockEdge edge = DockEdge::None;
