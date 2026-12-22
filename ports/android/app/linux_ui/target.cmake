@@ -19,7 +19,8 @@ add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp nati
     window_controls.cpp panel_deck.cpp recent_scores.cpp)
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidManifest.xml" version_line REGEX "android:versionName")
 string(REGEX MATCH "v[0-9]+\\.[0-9]+\\.[0-9]+" port_version "${version_line}")
-target_compile_definitions(musescore_linux PRIVATE MUSE_LINUX_UI EGL_NO_X11 ANDROID_PORT_VERSION="${port_version}")
+target_compile_definitions(musescore_linux PRIVATE MUSE_LINUX_UI EGL_NO_X11)
+set_property(SOURCE native_activity.cpp APPEND PROPERTY COMPILE_DEFINITIONS ANDROID_PORT_VERSION="${port_version}")
 target_include_directories(musescore_linux PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
     "${MUSE_SDL2_HEADERS}" "${MUSE_SDL2_HEADERS}/../${CMAKE_LIBRARY_ARCHITECTURE}" "${MUSE_STB_HEADERS}")
 target_compile_options(musescore_linux PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui/ndk_compat.h"

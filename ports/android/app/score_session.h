@@ -399,6 +399,8 @@ public:
     ItemPropertyValue itemProperty(ItemProperty property) const;
     String itemPropertyChoice(ItemProperty property, int value) const;
     ItemPropertyValues itemProperties() const;
+    String inspectorHeadGlyph(int group) const;
+    void saveItemStyle(ItemProperty field);
     void resetItemProperty(ItemProperty property);
     void changeItemProperty(ItemProperty property, double change = 0., std::optional<int> choice = {});
     bool changeItemPropertyText(ItemProperty property, const String& text);

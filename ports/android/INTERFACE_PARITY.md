@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.56
+# Desktop interface comparison · v2026.12.57
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -12,6 +12,10 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
+
+## v2026.12.57
+
+Properties (F8) adds a responsive notehead grid, color swatches and style saving for supported settings. Compared the score and note panels with MuseScore Studio 4.7.8 for Linux. Spacing, fonts and grid scrolling differ. Specialized ornament and volta editors remain incomplete. [Model inventory](INSPECTOR_MODELS.md)
 
 ## Properties panel · v2026.12.56
 

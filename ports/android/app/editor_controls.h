@@ -31,7 +31,7 @@ enum class Action {
     WindowOverview, WindowOverviewClose, WindowScoreClose, WindowSidebar, WindowPartOpen, PartTabClose,
     ProjectProperties, ProjectPropertiesSave, ProjectPropertiesCancel, MetadataField, CatalogDetails, CatalogDetailsBack,
     ProjectMetadataTab, ProjectMetadataPage, ProjectMetadataAdd, ProjectMetadataRename, ProjectMetadataValue, ProjectMetadataRemove,
-    InspectorSection, InspectorPopup, InspectorTab, InspectorPick, InspectorAdjust, InspectorChoice, InspectorBeamMode, InspectorParentheses, InspectorReset, InspectorStyle, InspectorText,
+    InspectorSection, InspectorPopup, InspectorTab, InspectorPick, InspectorAdjust, InspectorChoice, InspectorBeamMode, InspectorParentheses, InspectorReset, InspectorSaveStyle, InspectorColor, InspectorHead, InspectorMore, InspectorStyle, InspectorText,
     LayoutDialog, LayoutPick, LayoutAdjust, LayoutMore, LayoutTab, LayoutApply, LayoutCancel, LayoutReset, LayoutText,
     RunLayoutCommand, StyleImport, StyleExport,
     DrumsetImport, DrumsetExport,

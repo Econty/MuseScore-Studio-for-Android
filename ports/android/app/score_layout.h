@@ -172,7 +172,20 @@ enum class ItemProperty {
     DynamicSymbolScale, DynamicAvoidBarlines, DynamicCenter, DynamicAtPrevious, DynamicSpeed,
     NoteTuning, NoteVelocity, WrittenTempo, Tempo, FermataStretch, BreathPause, HairpinMethod, HairpinSingleNote,
     VoiceScope, BendStart, BendEnd, SlideLine, SlidePlayback, SlideText, TextStyle, BeamMode, BeamDirection, BeamHorizontal,
-    BeamGrowLeft, BeamGrowRight, PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, Reset
+    BeamGrowLeft, BeamGrowRight, BeamLeft, BeamRight, BeamCross, StemX, StemY, FlagX, FlagY,
+    AlignWithOtherRests, BarlineShowTips, BoxAutosize, CreateSystemHeader, Diagonal, ExcludeVerticalAlign,
+    FretNut, FretShowFingerings, HarmonyDoNotStackModifiers, LockAspectRatio, LineVisible, MarkerCenterOnSymbol,
+    MmrestNumberVisible, NumbersOnly, PlayRepeats, SizeIsSpatium, SnapToDynamics, StaffGenClef,
+    StaffGenKeysig, StaffGenTimesig, StaffInvisible, StaffShowBarlines, StaffShowLedgerlines, StaffStemless,
+    StartOnUpperNote, StartWithLongNames, StartWithMeasureOne, Autoscale, BracketRightSide, ImageWidth,
+    ImageHeight, BoxHeight, BoxWidth, TopMargin, BottomMargin, LeftMargin,
+    RightMargin, TopGap, BottomGap, StaffLines, LineDistance, StaffYoffset,
+    SymbolAngle, MmrestNumberOffset, MeasureRepeatNumberPos, GapBetweenTextAndLine, BeginHookHeight, EndHookHeight,
+    DashLineLen, DashGapLen, FretFrameDiagramScale, FretFrameTextScale, FretFrameChordsPerRow, FretFrameColumnGap,
+    FretFrameRowGap, FretFrets, FretStrings, FretOffset, HarmonyBassScale, StepOffset,
+    RepeatCount, TempoChangeFactor, Verse, Z, BeginText, EndText,
+    ContinueText, GlissText, JumpTo, PlayUntil, ContinueAt, Label,
+    PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, Reset
 };
 enum class ItemPropertySection { General, Notation, Text, Playback, Count };
 enum class ItemPropertyControl { Toggle, Number, Choice, Color, Text };
@@ -190,6 +203,8 @@ struct ItemPropertyValue {
     bool mixed = false;
     double number = 0.;
     String text;
+    bool styled = false;
+    bool modified = false;
 };
 using ItemPropertyValues = std::array<ItemPropertyValue, static_cast<size_t>(ItemProperty::Reset)>;
 const ItemPropertySpec& itemPropertySpec(ItemProperty property);

@@ -19,6 +19,10 @@ private:
     std::bitset<Count> m_collapsed;
     int m_popup = None;
     int m_tab = Head;
+    bool m_more = false;
+    bool m_colors = false;
+    double m_popupScroll = 0.;
+    double m_lastScroll = 0.;
     std::optional<ItemProperty> m_choice;
     std::optional<uint64_t> m_revision;
     ItemPropertyValues m_values;

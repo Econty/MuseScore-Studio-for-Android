@@ -9,6 +9,8 @@
 
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/beam.h"
+#include "engraving/dom/hook.h"
+#include "engraving/infrastructure/smufl.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
@@ -24,7 +26,7 @@ using namespace mu::engraving;
 using Section = ItemPropertySection;
 using Control = ItemPropertyControl;
 
-enum class Target { Selection, Tuplet, Chord, Stem, Accidental, Spanner, Text, Barline, Clef, Beam };
+enum class Target { Selection, Tuplet, Chord, Stem, Accidental, Spanner, Text, Barline, Clef, Beam, Flag };
 
 struct Binding {
     Pid pid;
@@ -161,6 +163,85 @@ constexpr Binding bindings[] {
     { Pid::BEAM_NO_SLOPE, toggle(u"Force horizontal", Section::Notation), Target::Beam },
     { Pid::GROW_LEFT, number(u"Feathering left", Section::Notation, .1, 0., 4.), Target::Beam },
     { Pid::GROW_RIGHT, number(u"Feathering right", Section::Notation, .1, 0., 4.), Target::Beam },
+    { Pid::BEAM_POS, number(u"Beam height left", Section::Notation, .25, -100., 100.), Target::Beam },
+    { Pid::BEAM_POS, number(u"Beam height right", Section::Notation, .25, -100., 100.), Target::Beam },
+    { Pid::BEAM_CROSS_STAFF_MOVE, number(u"Move cross-staff beam", Section::Notation, 1., -16., 16.), Target::Beam },
+    { Pid::OFFSET, number(u"Stem offset X", Section::Notation, .25, -100., 100.), Target::Stem },
+    { Pid::OFFSET, number(u"Stem offset Y", Section::Notation, .25, -100., 100.), Target::Stem },
+    { Pid::OFFSET, number(u"Flag offset X", Section::Notation, .25, -100., 100.), Target::Flag },
+    { Pid::OFFSET, number(u"Flag offset Y", Section::Notation, .25, -100., 100.), Target::Flag },
+    { Pid::ALIGN_WITH_OTHER_RESTS, toggle(u"Align with other rests", Section::Notation) },
+    { Pid::BARLINE_SHOW_TIPS, toggle(u"Show tips", Section::Notation) },
+    { Pid::BOX_AUTOSIZE, toggle(u"Automatic height", Section::Notation) },
+    { Pid::CREATE_SYSTEM_HEADER, toggle(u"Create system header", Section::Notation) },
+    { Pid::DIAGONAL, toggle(u"Diagonal", Section::Notation), Target::Spanner },
+    { Pid::EXCLUDE_VERTICAL_ALIGN, toggle(u"Exclude from vertical alignment", Section::Notation) },
+    { Pid::FRET_NUT, toggle(u"Show nut", Section::Notation) },
+    { Pid::FRET_SHOW_FINGERINGS, toggle(u"Show fingerings", Section::Notation) },
+    { Pid::HARMONY_DO_NOT_STACK_MODIFIERS, toggle(u"Do not stack modifiers", Section::Notation) },
+    { Pid::LOCK_ASPECT_RATIO, toggle(u"Lock aspect ratio", Section::Notation) },
+    { Pid::LINE_VISIBLE, toggle(u"Show line", Section::Notation), Target::Spanner },
+    { Pid::MARKER_CENTER_ON_SYMBOL, toggle(u"Center on symbol", Section::Notation) },
+    { Pid::MMREST_NUMBER_VISIBLE, toggle(u"Show number", Section::Notation) },
+    { Pid::NUMBERS_ONLY, toggle(u"Numbers only", Section::Notation), Target::Spanner },
+    { Pid::PLAY_REPEATS, toggle(u"Play repeats", Section::Notation) },
+    { Pid::SIZE_IS_SPATIUM, toggle(u"Scale with staff size", Section::Notation) },
+    { Pid::SNAP_TO_DYNAMICS, toggle(u"Snap to dynamics", Section::Notation) },
+    { Pid::STAFF_GEN_CLEF, toggle(u"Generate clefs", Section::Notation) },
+    { Pid::STAFF_GEN_KEYSIG, toggle(u"Generate key signatures", Section::Notation) },
+    { Pid::STAFF_GEN_TIMESIG, toggle(u"Generate time signatures", Section::Notation) },
+    { Pid::STAFF_INVISIBLE, toggle(u"Invisible staff", Section::Notation) },
+    { Pid::STAFF_SHOW_BARLINES, toggle(u"Show barlines", Section::Notation) },
+    { Pid::STAFF_SHOW_LEDGERLINES, toggle(u"Show ledger lines", Section::Notation) },
+    { Pid::STAFF_STEMLESS, toggle(u"Stemless staff", Section::Notation) },
+    { Pid::START_ON_UPPER_NOTE, toggle(u"Start on upper note", Section::Notation) },
+    { Pid::START_WITH_LONG_NAMES, toggle(u"Start with long instrument names", Section::Notation) },
+    { Pid::START_WITH_MEASURE_ONE, toggle(u"Restart measure numbering", Section::Notation) },
+    { Pid::AUTOSCALE, toggle(u"Auto scale", Section::Notation) },
+    { Pid::BRACKET_RIGHT_SIDE, toggle(u"Right bracket", Section::Notation) },
+    { Pid::IMAGE_WIDTH, number(u"Image width", Section::Notation, .1, 0.1, 1000) },
+    { Pid::IMAGE_HEIGHT, number(u"Image height", Section::Notation, .1, 0.1, 1000) },
+    { Pid::BOX_HEIGHT, number(u"Frame height", Section::Notation, .5, 0, 500) },
+    { Pid::BOX_WIDTH, number(u"Frame width", Section::Notation, .5, 0, 500) },
+    { Pid::TOP_MARGIN, number(u"Top margin", Section::Notation, .5, 0, 100) },
+    { Pid::BOTTOM_MARGIN, number(u"Bottom margin", Section::Notation, .5, 0, 100) },
+    { Pid::LEFT_MARGIN, number(u"Left margin", Section::Notation, .5, 0, 100) },
+    { Pid::RIGHT_MARGIN, number(u"Right margin", Section::Notation, .5, 0, 100) },
+    { Pid::TOP_GAP, number(u"Top gap", Section::Notation, .5, 0, 100) },
+    { Pid::BOTTOM_GAP, number(u"Bottom gap", Section::Notation, .5, 0, 100) },
+    { Pid::STAFF_LINES, number(u"Staff lines", Section::Notation, 1, 1, 12) },
+    { Pid::LINE_DISTANCE, number(u"Line distance", Section::Notation, .1, .1, 10) },
+    { Pid::STAFF_YOFFSET, number(u"Staff offset", Section::Notation, .25, -50, 50) },
+    { Pid::SYMBOL_ANGLE, number(u"Symbol rotation", Section::Notation, 1, -360, 360) },
+    { Pid::MMREST_NUMBER_OFFSET, number(u"Number offset", Section::Notation, .25, -50, 50) },
+    { Pid::MEASURE_REPEAT_NUMBER_POS, number(u"Repeat number position", Section::Notation, .25, -50, 50) },
+    { Pid::GAP_BETWEEN_TEXT_AND_LINE, number(u"Text gap", Section::Notation, .1, 0, 20), Target::Spanner },
+    { Pid::BEGIN_HOOK_HEIGHT, number(u"Start hook height", Section::Notation, .1, -20, 20), Target::Spanner },
+    { Pid::END_HOOK_HEIGHT, number(u"End hook height", Section::Notation, .1, -20, 20), Target::Spanner },
+    { Pid::DASH_LINE_LEN, number(u"Dash length", Section::Notation, .1, .1, 50), Target::Spanner },
+    { Pid::DASH_GAP_LEN, number(u"Dash spacing", Section::Notation, .1, .1, 50), Target::Spanner },
+    { Pid::FRET_FRAME_DIAGRAM_SCALE, number(u"Diagram scale", Section::Notation, .1, .1, 5) },
+    { Pid::FRET_FRAME_TEXT_SCALE, number(u"Text scale", Section::Notation, .1, .1, 5) },
+    { Pid::FRET_FRAME_CHORDS_PER_ROW, number(u"Chords per row", Section::Notation, 1, 1, 32) },
+    { Pid::FRET_FRAME_COLUMN_GAP, number(u"Column gap", Section::Notation, .1, 0, 50) },
+    { Pid::FRET_FRAME_ROW_GAP, number(u"Row gap", Section::Notation, .1, 0, 50) },
+    { Pid::FRET_FRETS, number(u"Frets", Section::Notation, 1, 1, 24) },
+    { Pid::FRET_STRINGS, number(u"Strings", Section::Notation, 1, 1, 12) },
+    { Pid::FRET_OFFSET, number(u"Fret offset", Section::Notation, 1, 0, 24) },
+    { Pid::HARMONY_BASS_SCALE, number(u"Bass note scale", Section::Notation, .1, .1, 5) },
+    { Pid::STEP_OFFSET, number(u"Step offset", Section::Notation, 1, -50, 50) },
+    { Pid::REPEAT_COUNT, number(u"Repeat count", Section::Notation, 1, 2, 100) },
+    { Pid::TEMPO_CHANGE_FACTOR, number(u"Tempo change factor", Section::Notation, .05, .05, 5), Target::Spanner },
+    { Pid::VERSE, number(u"Verse index", Section::Notation, 1, 0, 99) },
+    { Pid::Z, number(u"Stacking order", Section::General, 1, -10000, 10000) },
+    { Pid::BEGIN_TEXT, { u"Start text", Section::Notation, Control::Text, 0., 0., 0., {} }, Target::Spanner },
+    { Pid::END_TEXT, { u"End text", Section::Notation, Control::Text, 0., 0., 0., {} }, Target::Spanner },
+    { Pid::CONTINUE_TEXT, { u"Continuation text", Section::Notation, Control::Text, 0., 0., 0., {} }, Target::Spanner },
+    { Pid::GLISS_TEXT, { u"Glissando text", Section::Notation, Control::Text, 0., 0., 0., {} }, Target::Spanner },
+    { Pid::JUMP_TO, { u"Jump to", Section::Notation, Control::Text, 0., 0., 0., {} } },
+    { Pid::PLAY_UNTIL, { u"Play until", Section::Notation, Control::Text, 0., 0., 0., {} } },
+    { Pid::CONTINUE_AT, { u"Continue at", Section::Notation, Control::Text, 0., 0., 0., {} } },
+    { Pid::LABEL, { u"Marker label", Section::Notation, Control::Text, 0., 0., 0., {} } },
     { Pid::POSITION_LINKED_TO_MASTER, toggle(u"Position", Section::General) },
     { Pid::APPEARANCE_LINKED_TO_MASTER, toggle(u"Style/appearance", Section::General) },
     { Pid::TEXT_LINKED_TO_MASTER, toggle(u"Text", Section::General), Target::Text },
@@ -189,6 +270,9 @@ EngravingItem* propertyTarget(EngravingItem* item, ItemProperty field, bool rang
     } else if (target == Target::Beam && !item->isBeam()) {
         const auto* cr = item->isNote() ? toNote(item)->chord() : item->isChordRest() ? toChordRest(item) : nullptr;
         item = cr ? cr->beam() : nullptr;
+    } else if (target == Target::Flag && !item->isHook()) {
+        auto* chord = item->isNote() ? toNote(item)->chord() : item->isChord() ? toChord(item) : nullptr;
+        item = chord ? chord->hook() : nullptr;
     } else if (target == Target::Stem && !item->isStem()) {
         const auto* chord = item->isNote() ? toNote(item)->chord() : item->isChord() ? toChord(item) : nullptr;
         item = chord ? chord->stem() : nullptr;
@@ -198,13 +282,15 @@ EngravingItem* propertyTarget(EngravingItem* item, ItemProperty field, bool rang
         item = toSpannerSegment(item)->spanner();
     }
     if (!item || (item->generated() && target != Target::Barline && target != Target::Clef && target != Target::Stem
-                  && target != Target::Accidental && target != Target::Beam)
+                  && target != Target::Accidental && target != Target::Beam && target != Target::Flag)
         || (target == Target::Text && !item->isTextBase())
         || (target == Target::Clef && !item->isClef())
         || (target == Target::Barline && !item->isBarLine())) {
         return nullptr;
     }
     switch (field) {
+    case ItemProperty::ExcludeVerticalAlign: return item->isFretDiagram() || item->isHarmony() ? item : nullptr;
+    case ItemProperty::BeamCross: return toBeam(item)->cross() ? item : nullptr;
     case ItemProperty::PositionLinked: case ItemProperty::AppearanceLinked: case ItemProperty::TextLinked:
         return !item->score()->isMaster() && !item->isLayoutBreak() && !item->isFBox() && !item->isAccidental() && !item->isSoundFlag()
                ? item : nullptr;
@@ -238,7 +324,7 @@ void visitItems(Score* score, ItemProperty field, Visitor visit)
     const auto& selection = score->selection();
     std::unordered_set<EngravingItem*> visited;
     for (auto* item : selection.elements()) {
-        if (!item || item->isMeasureBase()) {
+        if (!item || item->isMeasure()) {
             continue;
         }
         auto* target = propertyTarget(item, field, selection.isRange());
@@ -251,8 +337,10 @@ void visitItems(Score* score, ItemProperty field, Visitor visit)
 double numericProperty(ItemProperty field, const Binding& binding, const PropertyValue& value, const EngravingItem& item)
 {
     switch (field) {
-    case ItemProperty::OffsetX: return value.value<PointF>().x() / item.spatium();
-    case ItemProperty::OffsetY: return value.value<PointF>().y() / item.spatium();
+    case ItemProperty::BeamLeft: return value.value<PairF>().first;
+    case ItemProperty::BeamRight: return value.value<PairF>().second;
+    case ItemProperty::StemX: case ItemProperty::FlagX: case ItemProperty::OffsetX: return value.value<PointF>().x() / item.spatium();
+    case ItemProperty::StemY: case ItemProperty::FlagY: case ItemProperty::OffsetY: return value.value<PointF>().y() / item.spatium();
     case ItemProperty::TextAlignH: return static_cast<int>(value.value<Align>().horizontal);
     case ItemProperty::TextAlignV: return static_cast<int>(value.value<Align>().vertical);
     default: break;
@@ -311,6 +399,7 @@ PropertyValue choiceValue(ItemProperty field, const PropertyValue& before, int v
 ItemPropertyValue collectProperty(Score* score, ItemProperty field)
 {
     ItemPropertyValue result;
+    Sid style = Sid::NOSTYLE;
     const auto& binding = bindings[static_cast<size_t>(field)];
     visitItems(score, field, [&](const EngravingItem* item) {
         const auto value = item->getProperty(binding.pid);
@@ -326,8 +415,16 @@ ItemPropertyValue collectProperty(Score* score, ItemProperty field)
         }
         if (!result.supported) {
             result = { true, false, number, content };
+            style = item->getPropertyStyle(binding.pid);
+            result.styled = style != Sid::NOSTYLE && MStyle::valueType(style) == value.type() && value.type() != P_TYPE::POINT;
         } else {
             result.mixed = std::abs(result.number - number) > 1e-6 || result.text != content;
+            result.styled = result.styled && item->getPropertyStyle(binding.pid) == style;
+        }
+        if (!result.modified) {
+            const auto standard = item->propertyDefault(binding.pid);
+            result.modified = item->propertyFlags(binding.pid) == PropertyFlags::UNSTYLED
+                              || (standard.isValid() && standard != value);
         }
         return !result.mixed;
     });
@@ -358,10 +455,21 @@ PropertyValue adjustedValue(ItemProperty field, const Binding& binding, const It
         } else if (field == ItemProperty::BendEnd) {
             next = std::max(next, item.getProperty(Pid::BEND_START_TIME_FACTOR).toReal());
         }
+        if (binding.pid == Pid::BEAM_POS) {
+            auto pos = before.value<PairF>();
+            if (item.getProperty(Pid::BEAM_NO_SLOPE).toBool()) {
+                pos.first = pos.second = next;
+            } else if (field == ItemProperty::BeamLeft) {
+                pos.first = next;
+            } else {
+                pos.second = next;
+            }
+            return PropertyValue::fromValue(pos);
+        }
         switch (before.type()) {
         case P_TYPE::POINT: {
             auto point = before.value<PointF>();
-            if (field == ItemProperty::OffsetX) {
+            if (field == ItemProperty::OffsetX || field == ItemProperty::StemX || field == ItemProperty::FlagX) {
                 point.setX(next * item.spatium());
             } else {
                 point.setY(next * item.spatium());
@@ -415,6 +523,9 @@ void applyChanges(Pid pid, const std::vector<PropertyChange>& changes)
             if (pid == Pid::TEXT_STYLE) {
                 rememberTextFormatting(*change.item);
             }
+            if (pid == Pid::BEAM_POS) {
+                change.item->undoChangeProperty(Pid::USER_MODIFIED, true);
+            }
             const auto flags = change.item->propertyFlags(pid);
             change.item->undoChangeProperty(pid, change.value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
         }
@@ -459,13 +570,58 @@ ItemPropertyValues ScoreSession::itemProperties() const
     return result;
 }
 
+String ScoreSession::inspectorHeadGlyph(int group) const
+{
+    if (!m_score || group < 0 || group > int(NoteHeadGroup::HEAD_HEAVY_CROSS_HAT)) {
+        return {};
+    }
+    const auto type = group == int(NoteHeadGroup::HEAD_BREVIS_ALT) ? NoteHeadType::HEAD_BREVIS : NoteHeadType::HEAD_QUARTER;
+    return String::fromUcs4(Smufl::smuflCode(Note::noteHead(0, NoteHeadGroup(group), type)));
+}
+
+void ScoreSession::saveItemStyle(ItemProperty field)
+{
+    if (!canChangeLayout() || field >= ItemProperty::PositionLinked || itemProperty(field).mixed) {
+        return;
+    }
+    const auto pid = bindings[size_t(field)].pid;
+    Sid style = Sid::NOSTYLE;
+    PropertyValue value;
+    std::vector<EngravingItem*> items;
+    bool compatible = true;
+    visitItems(m_score, field, [&](EngravingItem* item) {
+        auto current = item->getProperty(pid);
+        if (!current.isValid()) {
+            return true;
+        }
+        const auto sid = item->getPropertyStyle(pid);
+        if (sid == Sid::NOSTYLE || (style != Sid::NOSTYLE && (sid != style || current != value))
+            || MStyle::valueType(sid) != current.type() || current.type() == P_TYPE::POINT) {
+            compatible = false;
+            return false;
+        }
+        items.push_back(item);
+        value = current;
+        style = sid;
+        return true;
+    });
+    if (compatible && !items.empty()) {
+        edit("Save as default style for this score", [&] {
+            m_score->undoChangeStyleVal(style, value);
+            for (auto* item : items) {
+                item->undoResetProperty(pid);
+            }
+        });
+    }
+}
+
 void ScoreSession::resetItemProperty(ItemProperty field)
 {
     if (field >= ItemProperty::PositionLinked) {
         return;
     }
     const auto& binding = bindings[size_t(field)];
-    const auto pid = binding.pid;
+    const auto pid = binding.pid == Pid::BEAM_POS ? Pid::USER_MODIFIED : binding.pid;
     std::vector<EngravingItem*> targets;
     std::vector<PropertyChange> components;
     visitItems(m_score, field, [&](EngravingItem* item) {
@@ -513,10 +669,10 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
         std::vector<std::pair<EngravingItem*, Pid>> reset;
         for (size_t i = 0; i < std::size(bindings); ++i) {
             // Keep part membership and synchronization independent of appearance resets.
-            if (ItemProperty(i) >= ItemProperty::PositionLinked) {
+            if (ItemProperty(i) >= ItemProperty::PositionLinked || bindings[i].spec.control == Control::Text) {
                 continue;
             }
-            const auto pid = bindings[i].pid;
+            const auto pid = bindings[i].pid == Pid::BEAM_POS ? Pid::USER_MODIFIED : bindings[i].pid;
             visitItems(m_score, static_cast<ItemProperty>(i), [&](EngravingItem* item) {
                 if (item->getProperty(pid).isValid() && item->propertyDefault(pid).isValid() && registered[item].insert(pid).second) {
                     reset.emplace_back(item, pid);
@@ -576,7 +732,7 @@ bool ScoreSession::changeItemPropertyText(ItemProperty field, const String& text
             || number < binding.spec.minimum || number > binding.spec.maximum
             || ((field == ItemProperty::Velocity || field == ItemProperty::NoteVelocity || field == ItemProperty::VelocityChange
                  || field == ItemProperty::AccidentalOrder || field == ItemProperty::CapoFret || field == ItemProperty::BarlineFrom
-                 || field == ItemProperty::BarlineTo || field == ItemProperty::FrameRound) && std::trunc(number) != number)) {
+                 || field == ItemProperty::BarlineTo || field == ItemProperty::FrameRound || field == ItemProperty::BeamCross || field == ItemProperty::Z) && std::trunc(number) != number)) {
             return false;
         }
         std::vector<PropertyChange> changes;
@@ -599,7 +755,10 @@ bool ScoreSession::changeItemPropertyText(ItemProperty field, const String& text
         return supported;
     }
     PropertyValue value;
-    if (field == ItemProperty::FontFamily && !input.empty() && input.size() <= 120) {
+    if (binding.spec.control == Control::Text && field != ItemProperty::FontFamily
+        && field != ItemProperty::FrameFill && field != ItemProperty::FrameBorder && input.size() <= 1024) {
+        value = input;
+    } else if (field == ItemProperty::FontFamily && !input.empty() && input.size() <= 120) {
         value = input;
     } else if (field == ItemProperty::Color || field == ItemProperty::FrameBorder || field == ItemProperty::FrameFill) {
         if (!input.empty() && input[0] != u'#') {

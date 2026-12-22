@@ -1056,6 +1056,36 @@ static bool testElementInspector()
         }
         return false;
     };
+    if (!click(Action::InspectorMore, u"Show more")) {
+        return false;
+    }
+    for (double width : { 202., 240., 300. }) {
+        const auto controls = render(2000., width);
+        if (std::count_if(controls.begin(), controls.end(), [](const auto& button) {
+            return button.action == Action::InspectorHead && button.argument / 100 == int(ItemProperty::NoteHead);
+        }) != 26) {
+            std::cerr << "Missing notehead buttons\n";
+            return false;
+        }
+    }
+    if (!click(Action::InspectorPopup, u"Appearance") || !click(Action::InspectorColor, selected(ItemProperty::Color).text)) {
+        std::cerr << "Color popup did not open\n";
+        return false;
+    }
+    inspector.activate(Action::InspectorColor, 0xff0000, score);
+    if (!equal(score, ItemProperty::Color, 0xff0000) || !click(Action::InspectorPopup, u"Close")) {
+        return false;
+    }
+    score.undoRedo(true);
+    const auto beamLeft = selected(ItemProperty::BeamLeft);
+    if (beamLeft.supported) {
+        score.changeItemProperty(ItemProperty::BeamLeft, .5);
+        if (!equal(score, ItemProperty::BeamLeft, beamLeft.number + .5)) {
+            std::cerr << "Cannot set beam endpoint height\n";
+            return false;
+        }
+        score.undoRedo(true);
+    }
     const auto originalBeam = selected(ItemProperty::BeamMode);
     if (!originalBeam.supported || !click(Action::InspectorTab, u"Beam")
         || !click(Action::InspectorBeamMode, u"No beam") || !equal(score, ItemProperty::BeamMode, int(BeamMode::NONE))) {
@@ -1084,6 +1114,9 @@ static bool testElementInspector()
     inspector.activate(Action::InspectorReset, int(ItemProperty::NoteTuning), score);
     if (!equal(score, ItemProperty::NoteTuning, tuning)) {
         std::cerr << "Reset did not restore the note tuning\n";
+        return false;
+    }
+    if (!click(Action::InspectorPopup, u"Close")) {
         return false;
     }
     setInterfaceLanguage(InterfaceLanguage::Russian, false);

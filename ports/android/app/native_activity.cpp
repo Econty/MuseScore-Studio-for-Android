@@ -6578,10 +6578,11 @@ private:
             openTextEntry(TextPurpose::Inspector, current.mixed ? String() : number ? String::number(current.number, 2) : current.text);
             break;
         }
-        case Action::InspectorSection: case Action::InspectorPopup: case Action::InspectorTab:
+        case Action::InspectorMore: case Action::InspectorSection: case Action::InspectorPopup: case Action::InspectorTab:
             m_inspector.activate(action, argument, m_score);
             break;
         case Action::InspectorPick: case Action::InspectorAdjust: case Action::InspectorChoice: case Action::InspectorStyle:
+        case Action::InspectorSaveStyle: case Action::InspectorColor: case Action::InspectorHead:
         case Action::InspectorBeamMode: case Action::InspectorReset: case Action::InspectorParentheses:
             if (action != Action::InspectorPick || argument == int(ItemProperty::Reset)
                 || itemPropertySpec(ItemProperty(argument)).control != ItemPropertyControl::Choice) {

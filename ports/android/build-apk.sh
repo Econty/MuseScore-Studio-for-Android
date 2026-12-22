@@ -67,10 +67,31 @@ done
 
 android_jar="$ANDROID_SDK_ROOT/platforms/android-35/android.jar"
 activity_class="org/musescore/studio/androidport/FileActivity"
-mkdir -p "$apk_stage/classes"
-"$JAVAC" -source 8 -target 8 -encoding UTF-8 -proc:none -bootclasspath "$android_jar" \
-    -d "$apk_stage/classes" "$port_dir/java/${activity_class%/*}/"*.java
-"$build_tools/d8" --min-api 30 --lib "$android_jar" --output "$apk_stage" "$apk_stage/classes/${activity_class%/*}/"*.class
+# Reuse the bridge only for identical sources, platform and compiler inputs.
+java_sources=("$port_dir/java/${activity_class%/*}/"*.java)
+dex_key=$(python3 - "$0" "$android_jar" "$build_tools/d8" "$build_tools/lib/d8.jar"     "$(command -v "$JAVAC")" "$("$JAVAC" -version 2>&1)" "${java_sources[@]}" <<'PYTHON'
+import hashlib, pathlib, sys
+digest = hashlib.sha256()
+for arg in sys.argv[1:]:
+    digest.update(arg.encode() + b"\0")
+    path = pathlib.Path(arg)
+    if path.is_file():
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+print(digest.hexdigest())
+PYTHON
+)
+dex_cache="$build_dir/bridge-$dex_key.dex"
+if [[ -s $dex_cache ]]; then
+    cp "$dex_cache" "$apk_stage/classes.dex"
+    echo "Reusing Android bridge"
+else
+    mkdir -p "$apk_stage/classes"
+    "$JAVAC" -source 8 -target 8 -encoding UTF-8 -proc:none -bootclasspath "$android_jar" \
+        -d "$apk_stage/classes" "$port_dir/java/${activity_class%/*}/"*.java
+    "$build_tools/d8" --min-api 30 --lib "$android_jar" --output "$apk_stage" "$apk_stage/classes/${activity_class%/*}/"*.class
+    cp "$apk_stage/classes.dex" "$apk_stage/bridge.dex"
+    mv "$apk_stage/bridge.dex" "$dex_cache"
+fi
 "$build_tools/aapt2" link -I "$android_jar" \
     --manifest "$port_dir/AndroidManifest.xml" --debug-mode "$apk_stage/compiled-resources.zip" -A "$asset_dir" -o "$apk_stage/unsigned.apk"
 (
