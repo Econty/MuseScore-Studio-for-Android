@@ -11,7 +11,7 @@ FetchContent_Declare(openal_soft
     URL_HASH SHA256=7e1fecdeb45e7f78722b776c5cf30bd33934b961d7fd2a11e0494e064cc631ce)
 FetchContent_MakeAvailable(openal_soft)
 
-add_library(musescore_android SHARED native_activity.cpp android_documents.cpp editor_controls.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
+add_library(musescore_android SHARED native_activity.cpp android_documents.cpp editor_controls.cpp inspector_panel.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
     gles_image_provider.cpp gles_raster.cpp android_font_fallback.cpp openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp window_controls.cpp
     panel_deck.cpp recent_scores.cpp)
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidManifest.xml" android_port_version_line REGEX "android:versionName")

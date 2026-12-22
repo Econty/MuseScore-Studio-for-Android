@@ -31,6 +31,7 @@ enum class Action {
     WindowOverview, WindowOverviewClose, WindowScoreClose, WindowSidebar, WindowPartOpen, PartTabClose,
     ProjectProperties, ProjectPropertiesSave, ProjectPropertiesCancel, MetadataField, CatalogDetails, CatalogDetailsBack,
     ProjectMetadataTab, ProjectMetadataPage, ProjectMetadataAdd, ProjectMetadataRename, ProjectMetadataValue, ProjectMetadataRemove,
+    InspectorSection, InspectorPopup, InspectorTab, InspectorPick, InspectorAdjust, InspectorChoice, InspectorBeamMode, InspectorParentheses, InspectorReset, InspectorStyle, InspectorText,
     LayoutDialog, LayoutPick, LayoutAdjust, LayoutMore, LayoutTab, LayoutApply, LayoutCancel, LayoutReset, LayoutText,
     RunLayoutCommand, StyleImport, StyleExport,
     DrumsetImport, DrumsetExport,
@@ -67,6 +68,7 @@ void label(draw::Painter& painter, const RectF& bounds, const String& value, int
 void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 const String& title, Action action, int argument = 0, bool active = false,
                 bool enabled = true, bool leftAligned = false, const RectF& clip = {});
+void drawEditorIcon(draw::Painter& painter, const RectF& bounds, ui::IconCode::Code icon, bool enabled);
 void iconButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 ui::IconCode::Code icon, Action action, int argument = 0, bool active = false, bool enabled = true,
                 const RectF& clip = {}, const String& title = {});

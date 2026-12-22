@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_session.h"
+#include "engraving/dom/system.h"
+#include "engraving/rendering/score/systemlayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -40,6 +42,8 @@ constexpr StyleBinding styleBindings[] {
     { Sid::maxSystemDistance, { u"System distance (max.)", StyleKind::Number, .5, 0., 80. } },
     { Sid::enableVerticalSpread, { u"Spread systems vertically", StyleKind::Toggle } },
     { Sid::hideEmptyStaves, { u"Hide empty staves", StyleKind::Toggle } },
+    { Sid::dontHideStavesInFirstSystem, { u"Don’t hide empty staves in first system", StyleKind::Toggle } },
+    { Sid::alwaysShowBracketsWhenEmptyStavesAreHidden, { u"Show brackets when spanning a single staff", StyleKind::Toggle } },
     { Sid::createMultiMeasureRests, { u"Multi-measure rests", StyleKind::Toggle } },
     { Sid::concertPitch, { u"Concert pitch", StyleKind::Toggle } },
     { Sid::measureSpacing, { u"Measure spacing", StyleKind::Number, .1, .1, 5. } },
@@ -363,6 +367,15 @@ bool ScoreSession::importStyle(const ByteArray& data)
     return loaded;
 }
 
+bool ScoreSession::selectedSystemsLocked() const
+{
+    if (!hasRangeSelection()) {
+        return false;
+    }
+    const auto systems = m_score->selection().selectedSystems();
+    return !systems.empty() && std::all_of(systems.begin(), systems.end(), [](const System* system) { return system->isLocked(); });
+}
+
 bool ScoreSession::canRunLayoutCommand(LayoutCommand command) const
 {
     if (!canChangeLayout()) {
@@ -379,6 +392,28 @@ bool ScoreSession::canRunLayoutCommand(LayoutCommand command) const
                && selection.endMeasureBase()->system()
                && (command != LayoutCommand::PreviousSystem || selection.endMeasureBase()->prevNonVBoxSystem())
                && (command != LayoutCommand::NextSystem || selection.startMeasureBase()->nextNonVBoxSystem());
+    // EmptyStavesVisibilitySettingsModel checks the selected staves for hiding
+    // and every staff in the selected systems for showing and resetting.
+    case LayoutCommand::HideEmpty: case LayoutCommand::ShowEmpty: case LayoutCommand::ResetEmpty: {
+        if (!hasRangeSelection()) {
+            return false;
+        }
+        const bool hide = command == LayoutCommand::HideEmpty;
+        for (const auto* system : selection.selectedSystems()) {
+            for (staff_idx_t i = hide ? selection.staffStart() : 0; i < (hide ? selection.staffEnd() : m_score->nstaves()); ++i) {
+                if (command == LayoutCommand::ResetEmpty) {
+                    for (const auto* mb : system->measures()) {
+                        if (mb->isMeasure() && toMeasure(mb)->hideStaffIfEmpty(i) != AutoOnOff::AUTO) {
+                            return true;
+                        }
+                    }
+                } else if (system->staff(i)->show() == hide && mu::engraving::rendering::score::SystemLayout::canChangeSysStaffVisibility(system, i)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
     case LayoutCommand::LockAllSystems:
         return layoutMode() == LayoutMode::PAGE || layoutMode() == LayoutMode::SYSTEM;
     default:
@@ -411,6 +446,18 @@ bool ScoreSession::runLayoutCommand(LayoutCommand command)
         case LayoutCommand::MakeSystem: EditSystemLocks::makeIntoSystem(m_score, selection.startMeasureBase(), selection.endMeasureBase()); break;
         case LayoutCommand::PreviousSystem: EditSystemLocks::moveMeasureToPrevSystem(m_score, selection.endMeasureBase()); break;
         case LayoutCommand::NextSystem: EditSystemLocks::moveMeasureToNextSystem(m_score, selection.startMeasureBase()); break;
+        case LayoutCommand::HideEmpty: case LayoutCommand::ShowEmpty: case LayoutCommand::ResetEmpty: {
+            const bool hide = command == LayoutCommand::HideEmpty;
+            const auto mode = hide ? AutoOnOff::ON : command == LayoutCommand::ShowEmpty ? AutoOnOff::OFF : AutoOnOff::AUTO;
+            const auto first = hide ? selection.staffStart() : 0;
+            const auto end = hide ? selection.staffEnd() : m_score->nstaves();
+            for (auto* system : selection.selectedSystems()) {
+                for (staff_idx_t i = first; i < end; ++i) {
+                    m_score->cmdSetHideStaffIfEmptyOverride(i, system, mode);
+                }
+            }
+            break;
+        }
         case LayoutCommand::ResetPositions: m_score->cmdResetAllPositions(false); break;
         }
     });

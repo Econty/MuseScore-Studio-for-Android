@@ -1,10 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.55
+# MuseScore Studio for Android and Linux · v2026.12.56
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
 
-**v2026.12.55** · Hold an edge for 230 ms and drag with one finger. A floating corner changes both dimensions. Drag the inner boundary of a docked group. Early swipes remain available for scrolling. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.55)
+**v2026.12.56** · Open Properties with F8. With nothing selected, adjust the score display. Select a note, text or a measure range to edit it directly in the panel. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.56)
 
 ## Features
 
@@ -46,7 +46,7 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - **Format → Page Settings** sets paper size and orientation, margins for odd and even pages, staff size, and the first page number.
 - **Format → Style** sets staff and system spacing, numbering, headers and footers, music font, and text sizes. **Load Style…** and **Save Style…** import and export **.mss** files.
 - **Format → System Layout** sets the number of measures per system and manages system locks. **Format** adds or removes breaks and **Add** inserts frames. **Tools → Transpose…** transposes the selection or score by interval or key.
-- **Properties → Element properties…** offers **General**, **Notation**, **Text**, and **Playback** tabs for the selection. Edit noteheads and stems, accidentals, slurs, ties, hairpins, tuplet brackets, text, and frames. **Playback** includes tempo overrides, dynamics, fermata duration, breath pauses, and note tuning in cents. Changes apply when selected and support **Edit → Undo**. Measure and staff properties are available from **Format**. Use **String Tuning…** and **Harp Pedals…** when the relevant tuning indication or harp diagram is selected.
+- In **Properties**, tap a heading to collapse a section. Open **Playback** or **Appearance** in **General**. For notes, switch between **Head**, **Stem** and **Beam**. Step buttons apply relative changes. Tap the number for an absolute value across the selection. The undo arrow beside a field restores the default. Edit noteheads and stems, accidentals, slurs, ties, hairpins, tuplet brackets, text, and frames. **Playback** includes tempo overrides, dynamics, fermata duration, breath pauses, and note tuning in cents. Changes apply when selected and support **Edit → Undo**. Measure and staff properties are available from **Format**. Use **String Tuning…** and **Harp Pedals…** when the relevant tuning indication or harp diagram is selected.
 - **Format → Measure Properties…** shows the nominal time signature and allows changing the actual duration and measure numbering offset. **Staves** sets visibility, stems, and hiding an empty staff for the current measure. Navigating to an adjacent measure applies the current changes and keeps the dialog open.
 
 - The gear icon, **Edit → Preferences…** and **Ctrl+,** open Preferences. Choose the language and startup behavior in **General**. **Appearance** previews light and dark themes, high contrast, seven accent colors, warm paper and interface scaling from 80% to 120% in 5% steps (90% by default). **OK** saves changes. **Cancel** or **Esc** discards them, including an unconfirmed reset.

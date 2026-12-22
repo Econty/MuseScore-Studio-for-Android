@@ -14,7 +14,7 @@ find_library(MUSE_GLES_LIBRARY NAMES GLESv2 libGLESv2.so.2 REQUIRED)
 find_package(OpenAL REQUIRED)
 
 add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp native_activity.cpp
-    editor_controls.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
+    editor_controls.cpp inspector_panel.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
     gles_image_provider.cpp gles_raster.cpp openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp
     window_controls.cpp panel_deck.cpp recent_scores.cpp)
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidManifest.xml" version_line REGEX "android:versionName")

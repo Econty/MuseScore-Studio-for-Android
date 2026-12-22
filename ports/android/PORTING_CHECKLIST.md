@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**76.9% complete** · 176 of 229 tasks
+**77.0% complete** · 177 of 230 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android and Linux build is **v2026.12.55**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.55) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android build is **v2026.12.56**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.56) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -95,6 +95,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 
 ## 7. Properties, style, and layout
 
+- ✅ Edit score, selection and measure settings in the scrollable Properties panel (F8), including note tabs, empty staff visibility and part synchronization.
 - ✅ Bulk-edit shared properties of selected elements in **Element Properties**. The dialog supports offsets, padding, color, visibility, autoplace, playback, and resetting supported properties.
 - ✅ Add basic measure and staff properties, text font size, tuplet number and bracket display, and transposition by interval or key.
 - ✅ Edit dynamics velocity, capo position, the seven harp pedals, and string pitches in a selected tuning indication. **Staff Properties** supports scale, extra distance, hiding staff lines, and joined barlines.

@@ -3,10 +3,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
 
 #include "engraving/dom/accidental.h"
+#include "engraving/dom/beam.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
@@ -22,7 +24,7 @@ using namespace mu::engraving;
 using Section = ItemPropertySection;
 using Control = ItemPropertyControl;
 
-enum class Target { Selection, Tuplet, Chord, Stem, Accidental, Spanner, Text, Barline, Clef };
+enum class Target { Selection, Tuplet, Chord, Stem, Accidental, Spanner, Text, Barline, Clef, Beam };
 
 struct Binding {
     Pid pid;
@@ -48,6 +50,7 @@ constexpr const char16_t* speeds[] { u"Slow", u"Normal", u"Fast" };
 constexpr const char16_t* curves[] { u"Linear", u"Exponential", u"Ease in", u"Ease out", u"Ease in and out" };
 constexpr const char16_t* slideLines[] { u"Straight", u"Wavy" };
 constexpr const char16_t* slideStyles[] { u"Chromatic", u"White keys", u"Black keys", u"Diatonic", u"Portamento" };
+constexpr const char16_t* beamModes[] { u"Auto", u"No beam", u"Break beam left", u"Break inner beams (8th)", u"Break inner beams (16th)", u"Join beams", u"End beam" };
 constexpr const char16_t* scopes[] { u"All instrument voices", u"All staff voices", u"Selected voice" };
 
 constexpr ItemPropertySpec toggle(const char16_t* label, Section section)
@@ -153,6 +156,15 @@ constexpr Binding bindings[] {
     { Pid::GLISS_SHOW_TEXT, toggle(u"Show glissando text", Section::Notation), Target::Spanner },
     { Pid::TEXT_STYLE, { u"Text style", Section::Text, Control::Choice, 0., int(TextStyleType::DEFAULT) + 1.,
                         int(TextStyleType::TEXT_TYPES) - 1., {} }, Target::Text },
+    { Pid::BEAM_MODE, choice(u"Beam mode", Section::Notation, beamModes), Target::Chord },
+    { Pid::STEM_DIRECTION, choice(u"Beam direction", Section::Notation, upDown), Target::Beam },
+    { Pid::BEAM_NO_SLOPE, toggle(u"Force horizontal", Section::Notation), Target::Beam },
+    { Pid::GROW_LEFT, number(u"Feathering left", Section::Notation, .1, 0., 4.), Target::Beam },
+    { Pid::GROW_RIGHT, number(u"Feathering right", Section::Notation, .1, 0., 4.), Target::Beam },
+    { Pid::POSITION_LINKED_TO_MASTER, toggle(u"Position", Section::General) },
+    { Pid::APPEARANCE_LINKED_TO_MASTER, toggle(u"Style/appearance", Section::General) },
+    { Pid::TEXT_LINKED_TO_MASTER, toggle(u"Text", Section::General), Target::Text },
+    { Pid::EXCLUDE_FROM_OTHER_PARTS, toggle(u"Exclude from parts", Section::General) },
 };
 static_assert(std::size(bindings) == static_cast<size_t>(ItemProperty::Reset));
 
@@ -174,6 +186,9 @@ EngravingItem* propertyTarget(EngravingItem* item, ItemProperty field, bool rang
         if (!item || !item->isChord() || (field == ItemProperty::StemSlash && toChord(item)->noteType() == NoteType::NORMAL)) {
             return nullptr;
         }
+    } else if (target == Target::Beam && !item->isBeam()) {
+        const auto* cr = item->isNote() ? toNote(item)->chord() : item->isChordRest() ? toChordRest(item) : nullptr;
+        item = cr ? cr->beam() : nullptr;
     } else if (target == Target::Stem && !item->isStem()) {
         const auto* chord = item->isNote() ? toNote(item)->chord() : item->isChord() ? toChord(item) : nullptr;
         item = chord ? chord->stem() : nullptr;
@@ -183,13 +198,17 @@ EngravingItem* propertyTarget(EngravingItem* item, ItemProperty field, bool rang
         item = toSpannerSegment(item)->spanner();
     }
     if (!item || (item->generated() && target != Target::Barline && target != Target::Clef && target != Target::Stem
-                  && target != Target::Accidental)
+                  && target != Target::Accidental && target != Target::Beam)
         || (target == Target::Text && !item->isTextBase())
         || (target == Target::Clef && !item->isClef())
         || (target == Target::Barline && !item->isBarLine())) {
         return nullptr;
     }
     switch (field) {
+    case ItemProperty::PositionLinked: case ItemProperty::AppearanceLinked: case ItemProperty::TextLinked:
+        return !item->score()->isMaster() && !item->isLayoutBreak() && !item->isFBox() && !item->isAccidental() && !item->isSoundFlag()
+               ? item : nullptr;
+    case ItemProperty::ExcludeFromParts: return item->canBeExcludedFromOtherParts() ? item : nullptr;
     case ItemProperty::TextStyle:
         return item->type() == ElementType::TEXT || item->type() == ElementType::STAFF_TEXT
                || item->type() == ElementType::SYSTEM_TEXT ? item : nullptr;
@@ -259,6 +278,7 @@ double numericProperty(ItemProperty field, const Binding& binding, const Propert
 PropertyValue choiceValue(ItemProperty field, const PropertyValue& before, int value)
 {
     switch (before.type()) {
+    case P_TYPE::BEAM_MODE: return static_cast<BeamMode>(value);
     case P_TYPE::TEXT_STYLE: return static_cast<TextStyleType>(value);
     case P_TYPE::PLACEMENT_V: return static_cast<PlacementV>(value);
     case P_TYPE::DIRECTION_V: return static_cast<DirectionV>(value);
@@ -320,7 +340,7 @@ PropertyValue adjustedValue(ItemProperty field, const Binding& binding, const It
     const auto& spec = binding.spec;
     switch (spec.control) {
     case Control::Toggle: {
-        const bool enabled = aggregate.mixed || aggregate.number == 0.;
+        const bool enabled = choice ? *choice != 0 : aggregate.mixed || aggregate.number == 0.;
         if (binding.fontStyleBit) {
             const int mask = std::max(0, before.toInt());
             return enabled ? mask | binding.fontStyleBit : mask & ~binding.fontStyleBit;
@@ -439,6 +459,50 @@ ItemPropertyValues ScoreSession::itemProperties() const
     return result;
 }
 
+void ScoreSession::resetItemProperty(ItemProperty field)
+{
+    if (field >= ItemProperty::PositionLinked) {
+        return;
+    }
+    const auto& binding = bindings[size_t(field)];
+    const auto pid = binding.pid;
+    std::vector<EngravingItem*> targets;
+    std::vector<PropertyChange> components;
+    visitItems(m_score, field, [&](EngravingItem* item) {
+        const auto before = item->getProperty(pid);
+        if (!before.isValid()) {
+            return true;
+        }
+        const auto standard = item->propertyDefault(pid);
+        if (!standard.isValid() || before == standard) {
+            return true;
+        }
+        // Horizontal and vertical editors share a single engraving property.
+        if (pid == Pid::OFFSET || pid == Pid::ALIGN) {
+            const auto number = numericProperty(field, binding, standard, *item);
+            const auto after = pid == Pid::ALIGN ? choiceValue(field, before, int(number))
+                               : adjustedValue(field, binding, {}, before, number - numericProperty(field, binding, before, *item), {}, *item);
+            if (after != before) {
+                components.push_back({ item, after });
+            }
+        } else if (!binding.fontStyleBit) {
+            targets.push_back(item);
+        }
+        return true;
+    });
+    if (!targets.empty() || !components.empty()) {
+        edit("Reset property", [&] {
+            applyChanges(pid, components);
+            for (auto* item : targets) {
+                if (pid == Pid::TEXT_STYLE) {
+                    rememberTextFormatting(*item);
+                }
+                item->undoResetProperty(pid);
+            }
+        });
+    }
+}
+
 void ScoreSession::changeItemProperty(ItemProperty field, double change, std::optional<int> choice)
 {
     if (!std::isfinite(change)) {
@@ -448,6 +512,10 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
         std::unordered_map<EngravingItem*, std::unordered_set<Pid>> registered;
         std::vector<std::pair<EngravingItem*, Pid>> reset;
         for (size_t i = 0; i < std::size(bindings); ++i) {
+            // Keep part membership and synchronization independent of appearance resets.
+            if (ItemProperty(i) >= ItemProperty::PositionLinked) {
+                continue;
+            }
             const auto pid = bindings[i].pid;
             visitItems(m_score, static_cast<ItemProperty>(i), [&](EngravingItem* item) {
                 if (item->getProperty(pid).isValid() && item->propertyDefault(pid).isValid() && registered[item].insert(pid).second) {
@@ -472,7 +540,8 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
     if (binding.spec.control == Control::Color && (change < 0. || change > 0xffffff)) {
         return;
     }
-    if (choice && (binding.spec.control != Control::Choice || *choice < binding.spec.minimum || *choice > binding.spec.maximum)) {
+    if (choice && !(field == ItemProperty::NoteParentheses && (*choice == 0 || *choice == 1))
+        && (binding.spec.control != Control::Choice || *choice < binding.spec.minimum || *choice > binding.spec.maximum)) {
         return;
     }
     const auto current = collectProperty(m_score, field);
@@ -494,11 +563,45 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
 
 bool ScoreSession::changeItemPropertyText(ItemProperty field, const String& text)
 {
+    if (field == ItemProperty::Reset) {
+        return false;
+    }
     auto input = text.trimmed();
+    const auto& binding = bindings[static_cast<size_t>(field)];
+    if (binding.spec.control == Control::Number) {
+        const auto bytes = input.replace(u',', u'.').toStdString();
+        char* end = nullptr;
+        const double number = std::strtod(bytes.c_str(), &end);
+        if (bytes.empty() || end != bytes.c_str() + bytes.size() || !std::isfinite(number)
+            || number < binding.spec.minimum || number > binding.spec.maximum
+            || ((field == ItemProperty::Velocity || field == ItemProperty::NoteVelocity || field == ItemProperty::VelocityChange
+                 || field == ItemProperty::AccidentalOrder || field == ItemProperty::CapoFret || field == ItemProperty::BarlineFrom
+                 || field == ItemProperty::BarlineTo || field == ItemProperty::FrameRound) && std::trunc(number) != number)) {
+            return false;
+        }
+        std::vector<PropertyChange> changes;
+        bool supported = false;
+        visitItems(m_score, field, [&](EngravingItem* item) {
+            const auto before = item->getProperty(binding.pid);
+            if (before.isValid()) {
+                supported = true;
+                const auto delta = number - numericProperty(field, binding, before, *item);
+                auto after = adjustedValue(field, binding, {}, before, delta, {}, *item);
+                if (after.isValid() && before != after) {
+                    changes.push_back({ item, std::move(after) });
+                }
+            }
+            return true;
+        });
+        if (!changes.empty()) {
+            edit("Edit element properties", [&] { applyChanges(binding.pid, changes); });
+        }
+        return supported;
+    }
     PropertyValue value;
     if (field == ItemProperty::FontFamily && !input.empty() && input.size() <= 120) {
         value = input;
-    } else if (field == ItemProperty::FrameBorder || field == ItemProperty::FrameFill) {
+    } else if (field == ItemProperty::Color || field == ItemProperty::FrameBorder || field == ItemProperty::FrameFill) {
         if (!input.empty() && input[0] != u'#') {
             input.prepend(u'#');
         }

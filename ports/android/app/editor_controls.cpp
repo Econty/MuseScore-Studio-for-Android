@@ -196,17 +196,22 @@ String actionTitle(Action action, int argument)
     }
 }
 
+void drawEditorIcon(Painter& painter, const RectF& bounds, Icon icon, bool enabled)
+{
+    Font font(u"MusescoreIcon", Font::Type::Icon);
+    font.setPointSizeF(18. * 72. / draw::DPI);
+    painter.setFont(font);
+    painter.setPen(Pen(enabled ? Color("#111132") : Color("#A1A4B0")));
+    painter.drawText(bounds, AlignCenter, String::fromUcs4(static_cast<char32_t>(icon)));
+}
+
 void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 Icon icon, Action action, int argument, bool active, bool enabled, const RectF& clip, const String& title)
 {
     if (active) {
         painter.fillRect(bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
     }
-    Font font(u"MusescoreIcon", Font::Type::Icon);
-    font.setPointSizeF(18. * 72. / draw::DPI);
-    painter.setFont(font);
-    painter.setPen(Pen(enabled ? Color("#111132") : Color("#A1A4B0")));
-    painter.drawText(bounds, AlignCenter, String::fromUcs4(static_cast<char32_t>(icon)));
+    drawEditorIcon(painter, bounds, icon, enabled);
     const RectF hitArea = clip.isValid() ? bounds.intersected(clip) : bounds;
     if (enabled && hitArea.isValid()) {
         buttons.push_back({ hitArea, action, argument, title.empty() ? actionTitle(action, argument) : title, active });

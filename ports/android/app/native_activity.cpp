@@ -51,6 +51,7 @@
 #include "editor_shortcuts.h"
 #include "export_page_range.h"
 #include "layout_dialog.h"
+#include "inspector_panel.h"
 #include "midi_input.h"
 #include "catalog_picker.h"
 
@@ -1250,6 +1251,7 @@ public:
                                  : m_textPurpose == TextPurpose::Metadata ? metadataFieldTitle()
                                  : m_textPurpose == TextPurpose::CustomMetadataName ? uiText(u"Field name…")
                                  : m_textPurpose == TextPurpose::CustomMetadataValue ? m_customMetadataKey.value_or(String())
+                                 : m_textPurpose == TextPurpose::Inspector ? uiText(itemPropertySpec(m_inspectorField).label)
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
                                  : m_textPurpose == TextPurpose::CatalogSearch ? u"Search instruments or templates"
                                  : m_textPurpose == TextPurpose::SoundLibrarySearch ? u"Search instruments"
@@ -1812,7 +1814,7 @@ private:
         requestFrame();
     }
 
-    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, CustomMetadataName, CustomMetadataValue, Layout, MeasureCount, ExportPages, PlaybackTempo, TupletRatio, RehearsalLabel, RepeatProperty,
+    enum class TextPurpose { None, NewWorkspace, RenameWorkspace, SearchLibrary, Rehearsal, Metadata, CustomMetadataName, CustomMetadataValue, Layout, Inspector, MeasureCount, ExportPages, PlaybackTempo, TupletRatio, RehearsalLabel, RepeatProperty,
                              CatalogSearch, SoundLibrarySearch, PaletteSearch, InstrumentName, InstrumentTuning, NewPart, RenamePart, CopyPart };
     enum class ExportFormat { MusicXml, CompressedMusicXml, Mei, Lrc, Midi, Wave, Flac, Mp3, Ogg, Pdf, Png, Svg };
     enum class ExportPageScope { Current, All, Range };
@@ -3569,7 +3571,7 @@ private:
             m_pageNavigator.paint(painter, *m_provider, m_buttons, bounds, m_page);
             break;
         case Panel::Properties:
-            renderProperties(painter, bounds);
+            m_inspector.paint(painter, m_buttons, bounds, m_panelScroll[panelIndex(panel)], m_score);
             break;
         case Panel::Mixer:
             if (m_mixerScore) {
@@ -3776,7 +3778,7 @@ private:
         case Panel::Palettes: m_paletteScroll += delta.y(); break;
         case Panel::Instruments: m_instrumentScroll += delta.y(); break;
         case Panel::NoteInput: m_toolbarScroll += delta.x(); break;
-        case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Layout:
+        case Panel::Properties: case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Layout:
         case Panel::Drumset: case Panel::Extensions:
             m_panelScroll[panelIndex(panel)] += delta.y();
             break;
@@ -3793,7 +3795,7 @@ private:
         case Panel::Timeline: return m_timelineViewport.contains(point);
         case Panel::Navigator: return m_pageNavigator.contains(point);
         case Panel::NoteInput: return m_noteToolbar.contains(point);
-        case Panel::Layout: case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Drumset: case Panel::Extensions:
+        case Panel::Layout: case Panel::Properties: case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Drumset: case Panel::Extensions:
             return m_panelBodies[panelIndex(panel)].contains(point);
         default:
             return false;
@@ -4004,30 +4006,6 @@ private:
                 m_notice = u"This element cannot be applied to the selection";
             }
         }
-    }
-
-    void renderProperties(Painter& painter, const RectF& panel)
-    {
-        const double x = panel.left();
-        const double width = panel.width();
-        painter.fillRect(panel, Color("#F5F5F6"));
-        painter.fillRect(RectF(x, panel.top(), 1., panel.height()), Color("#CED1D4"));
-        painter.save();
-        painter.setClipRect(panel);
-        label(painter, RectF(x + 13, panel.top(), width - 20, 32), u"Properties", 15, Color("#111132"));
-        if (m_score.hasSelection()) {
-            const auto name = m_score.selectedItemName();
-            label(painter, RectF(x + 13., panel.top() + 36., width - 20., 25.), name.empty() ? String(u"Selection") : name, 14, Color("#111132"));
-            button(painter, RectF(x + 8., panel.top() + 67., width - 16., 28.), u"Element properties…", Action::LayoutDialog,
-                   false, int(LayoutDialogKind::Elements), m_score.canChangeLayout(), false, panel);
-            if (m_score.hasSelectedNote()) {
-                button(painter, RectF(x + 8., panel.top() + 100., (width - 16.) / 2., 28.), u"Pitch ↓", Action::PitchDown, false, 0, true, false, panel);
-                button(painter, RectF(x + width / 2., panel.top() + 100., (width - 16.) / 2., 28.), u"Pitch ↑", Action::PitchUp, false, 0, true, false, panel);
-            }
-        } else {
-            label(painter, RectF(x + 13., panel.top() + 38., width - 20., 25.), u"No selection", 13, Color("#575766"));
-        }
-        painter.restore();
     }
 
     double basePageScale() const
@@ -5701,6 +5679,13 @@ private:
                 }
             }
             break;
+        case TextPurpose::Inspector:
+            stopAudio();
+            if (!m_score.changeItemPropertyText(m_inspectorField, value)) {
+                m_textError = u"Check the value and try again";
+                return;
+            }
+            break;
         case TextPurpose::Layout:
             if (m_layoutDialog && !m_layoutDialog->setTextValue(m_layoutTextField, m_textEntry.value(), m_score)) {
                 m_textError = u"Check the value and try again";
@@ -6585,6 +6570,24 @@ private:
                                   rename ? field->first : field->second);
                 }
             }
+            break;
+        case Action::InspectorText: {
+            m_inspectorField = static_cast<ItemProperty>(argument);
+            const auto current = m_score.itemProperty(m_inspectorField);
+            const bool number = itemPropertySpec(m_inspectorField).control == ItemPropertyControl::Number;
+            openTextEntry(TextPurpose::Inspector, current.mixed ? String() : number ? String::number(current.number, 2) : current.text);
+            break;
+        }
+        case Action::InspectorSection: case Action::InspectorPopup: case Action::InspectorTab:
+            m_inspector.activate(action, argument, m_score);
+            break;
+        case Action::InspectorPick: case Action::InspectorAdjust: case Action::InspectorChoice: case Action::InspectorStyle:
+        case Action::InspectorBeamMode: case Action::InspectorReset: case Action::InspectorParentheses:
+            if (action != Action::InspectorPick || argument == int(ItemProperty::Reset)
+                || itemPropertySpec(ItemProperty(argument)).control != ItemPropertyControl::Choice) {
+                stopAudio();
+            }
+            m_inspector.activate(action, argument, m_score);
             break;
         case Action::LayoutDialog: {
             const auto kind = static_cast<LayoutDialogKind>(argument);
@@ -9272,6 +9275,8 @@ private:
     std::optional<String> m_customMetadataKey;
     int m_customMetadataPage = 0;
     bool m_showCustomMetadata = false;
+    InspectorPanel m_inspector;
+    ItemProperty m_inspectorField = ItemProperty::FontFamily;
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;
     size_t m_metadataField = 0;

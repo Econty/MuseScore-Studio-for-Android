@@ -20,7 +20,7 @@ struct PageSettings {
 };
 
 enum class StyleField {
-    StaffDistance, SystemDistance, MaxSystemDistance, VerticalSpread, EmptyStaves, MultiMeasureRests, ConcertPitch,
+    StaffDistance, SystemDistance, MaxSystemDistance, VerticalSpread, EmptyStaves, KeepFirstSystem, SingleStaffBrackets, MultiMeasureRests, ConcertPitch,
     MeasureSpacing, MinMeasureWidth, MinNoteDistance, StaffLineWidth, StemWidth, LedgerLineWidth, LedgerLineLength,
     BeamWidth, BeamMinLength, BarWidth, EndBarWidth, BracketWidth, HairpinLineWidth, SlurEndWidth, SlurMidWidth,
     CourtesyClef, CourtesyKey, CourtesyTime, SmallStaffScale,
@@ -53,7 +53,7 @@ const StyleFieldSpec& styleFieldSpec(StyleField field);
 
 enum class LayoutCommand {
     LineBreak, PageBreak, SectionBreak, HorizontalFrame, VerticalFrame, TextFrame, FretFrame,
-    LockSelectedSystems, LockAllSystems, MakeSystem, PreviousSystem, NextSystem, ResetPositions
+    LockSelectedSystems, LockAllSystems, MakeSystem, PreviousSystem, NextSystem, ResetPositions, HideEmpty, ShowEmpty, ResetEmpty
 };
 
 enum class MeasureNumber { Auto, Show, Hide };
@@ -171,7 +171,8 @@ enum class ItemProperty {
     TextAlignH, TextAlignV, FrameType, FrameWidth, FramePadding, FrameRound, FrameBorder, FrameFill,
     DynamicSymbolScale, DynamicAvoidBarlines, DynamicCenter, DynamicAtPrevious, DynamicSpeed,
     NoteTuning, NoteVelocity, WrittenTempo, Tempo, FermataStretch, BreathPause, HairpinMethod, HairpinSingleNote,
-    VoiceScope, BendStart, BendEnd, SlideLine, SlidePlayback, SlideText, TextStyle, Reset
+    VoiceScope, BendStart, BendEnd, SlideLine, SlidePlayback, SlideText, TextStyle, BeamMode, BeamDirection, BeamHorizontal,
+    BeamGrowLeft, BeamGrowRight, PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, Reset
 };
 enum class ItemPropertySection { General, Notation, Text, Playback, Count };
 enum class ItemPropertyControl { Toggle, Number, Choice, Color, Text };

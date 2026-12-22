@@ -12,6 +12,7 @@
 #include "braille_music.h"
 #include "document_guard.h"
 #include "interface_preferences.h"
+#include "inspector_panel.h"
 #include "score_extension.h"
 
 #include "draw/bufferedpaintprovider.h"
@@ -1035,6 +1036,80 @@ static bool testElementInspector()
         const auto actual = session.itemProperty(field);
         return actual.supported && !actual.mixed && std::abs(actual.number - value) < 1e-6;
     };
+    InspectorPanel inspector;
+    double scroll = 0.;
+    auto render = [&](double height, double width = 240.) {
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Android Properties panel");
+        std::vector<EditorButton> buttons;
+        inspector.paint(painter, buttons, RectF(15., 32., width, height), scroll, score);
+        painter.endDraw();
+        return buttons;
+    };
+    auto click = [&](Action action, const String& title) {
+        const auto buttons = render(2000.);
+        for (const auto& button : buttons) {
+            if (button.action == action && button.title == title) {
+                inspector.activate(button.action, button.argument, score);
+                return true;
+            }
+        }
+        return false;
+    };
+    const auto originalBeam = selected(ItemProperty::BeamMode);
+    if (!originalBeam.supported || !click(Action::InspectorTab, u"Beam")
+        || !click(Action::InspectorBeamMode, u"No beam") || !equal(score, ItemProperty::BeamMode, int(BeamMode::NONE))) {
+        std::cerr << "Beam tab did not update the selected chord\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (!equal(score, ItemProperty::BeamMode, originalBeam.number)
+        || score.changeItemPropertyText(ItemProperty::NoteTuning, u"45c")
+        || score.changeItemPropertyText(ItemProperty::NoteTuning, u"201")
+        || !score.changeItemPropertyText(ItemProperty::NoteTuning, u"12,5")
+        || !equal(score, ItemProperty::NoteTuning, 12.5)) {
+        std::cerr << "Inspector undo or numeric input failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (!click(Action::InspectorPopup, u"Playback")) {
+        std::cerr << "Playback inspector unavailable for a note\n";
+        return false;
+    }
+    const double tuning = selected(ItemProperty::NoteTuning).number;
+    inspector.activate(Action::InspectorAdjust, int(ItemProperty::NoteTuning) + 1, score);
+    if (!equal(score, ItemProperty::NoteTuning, tuning + 1.)) {
+        return false;
+    }
+    inspector.activate(Action::InspectorReset, int(ItemProperty::NoteTuning), score);
+    if (!equal(score, ItemProperty::NoteTuning, tuning)) {
+        std::cerr << "Reset did not restore the note tuning\n";
+        return false;
+    }
+    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    const auto narrow = render(2000., 202.);
+    setInterfaceLanguage(InterfaceLanguage::English, false);
+    if (std::none_of(narrow.begin(), narrow.end(), [](const auto& b) {
+        return b.action == Action::InspectorPopup && b.title == u"Воспроизведение" && b.bounds.width() >= 170.;
+    })) {
+        std::cerr << "The narrow Russian inspector did not reflow\n";
+        return false;
+    }
+    scroll = 10000.;
+    const auto scrolled = render(120.);
+    if (scroll <= 0. || scrolled.empty() || std::any_of(scrolled.begin(), scrolled.end(), [](const auto& button) {
+        return button.bounds.top() < 32. || button.bounds.bottom() > 152.001;
+    })) {
+        std::cerr << "Inspector hit regions escaped the viewport\n";
+        return false;
+    }
+    score.clearSelection();
+    const auto display = render(600.);
+    if (scroll != 0. || std::none_of(display.begin(), display.end(), [](const auto& b) { return b.action == Action::ShowInvisible; })
+        || !selectFirstNote(score)) {
+        std::cerr << "Inspector did not switch between score and selection\n";
+        return false;
+    }
     const auto initialHead = selected(ItemProperty::NoteHead);
     const auto initialWidth = selected(ItemProperty::TupletWidth);
     const auto initialTuning = selected(ItemProperty::NoteTuning);
@@ -1063,6 +1138,25 @@ static bool testElementInspector()
         std::cerr << "The inspector did not report mixed notehead shapes\n";
         return false;
     }
+    // This score contains only one measure. Deleting it must remain disabled.
+    if (!click(Action::InspectorPopup, u"Insert measures")) {
+        std::cerr << "Measure tools unavailable for a range\n";
+        return false;
+    }
+    const auto range = render(2000.);
+    if (std::none_of(range.begin(), range.end(), [](const auto& b) {
+        return b.action == Action::MeasureEdit && b.argument == int(MeasureEdit::InsertAfter);
+    }) || std::any_of(range.begin(), range.end(), [](const auto& b) {
+        return b.action == Action::MeasureEdit && b.argument == int(MeasureEdit::Delete);
+    })) {
+        std::cerr << "Incorrect measure commands for a one-measure score\n";
+        return false;
+    }
+    if (!score.changeItemPropertyText(ItemProperty::NoteTuning, u"-10") || !equal(score, ItemProperty::NoteTuning, -10.)) {
+        std::cerr << "Absolute input across mixed notes failed\n";
+        return false;
+    }
+    score.undoRedo(true);
     score.changeItemProperty(ItemProperty::NoteHead);
     if (!equal(score, ItemProperty::NoteHead, initialHead.number)) {
         return false;

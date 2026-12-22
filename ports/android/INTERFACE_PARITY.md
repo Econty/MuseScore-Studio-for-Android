@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.55
+# Desktop interface comparison · v2026.12.56
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -12,6 +12,12 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
+
+## Properties panel · v2026.12.56
+
+The reference is the 4.7.7 inspector in `src/inspector/qml/MuseScore/Inspector`. The C++ implementation in `app/inspector_panel.cpp` follows its section order, 12 px margins, general settings grid and note tabs. The engraving engine handles edits, resets and undo. The panel uses the port’s OpenGL ES renderer.
+
+Choices, Playback and Appearance expand inline. Colors use hex entry. Some specialized controls, including exact beam endpoint heights and setting a style from a property menu, remain unavailable.
 
 ## Panel docking · v2026.12.55
 
