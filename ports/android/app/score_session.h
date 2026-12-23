@@ -59,6 +59,7 @@ enum class SelectionMode { Single, Add, Range, Context };
 struct SelectionFilterOption {
     String label;
     bool included;
+    bool available = true;
 };
 
 struct RehearsalLocation {

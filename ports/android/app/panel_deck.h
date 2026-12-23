@@ -37,7 +37,8 @@ public:
     static constexpr double tabHeight = 27.;
     bool dockedSidebar(Panel panel) const;
     std::optional<Panel> sidebar(DockEdge edge) const;
-    void selectSidebar(Panel panel);
+    void selectSidebar(Panel panel, double now = -1.);
+    static void closeFrame(PanelFrame& frame, double elapsed);
     void setOpen(Panel panel, bool open, double now);
     bool isOpen(Panel panel) const { return m_layout[panelIndex(panel)].open; }
     void detach(Panel panel, double now);

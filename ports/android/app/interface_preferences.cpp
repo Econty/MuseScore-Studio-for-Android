@@ -42,8 +42,8 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
         return {};
     }
     InterfacePreferences result;
-    result.scale = setting(file, minInterfaceScale, maxInterfaceScale, defaultInterfaceScale);
-    if (result.scale % interfaceScaleStep != 0) {
+    result.scale = setting(file, 0, maxInterfaceScale, defaultInterfaceScale);
+    if ((result.scale && result.scale < minInterfaceScale) || result.scale % interfaceScaleStep != 0) {
         result.scale = defaultInterfaceScale;
     }
     result.windowGestures = setting(file, 0, 1, 1);

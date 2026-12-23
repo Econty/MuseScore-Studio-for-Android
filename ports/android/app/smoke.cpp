@@ -2354,6 +2354,13 @@ static bool testPalettes()
                 && find(Group::Type::Dynamic)->cells.size() > 30, "expanded key, meter and dynamics palettes")) {
         return false;
     }
+    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    const auto clefs = palettes.search(u"КЛЮЧИ", false);
+    const auto treble = palettes.search(u"скрипичный", false);
+    setInterfaceLanguage(InterfaceLanguage::English, false);
+    if (!expect(!clefs.empty() && !treble.empty(), "localized group and clef search")) {
+        return false;
+    }
     const auto symbols = palettes.search(u"gClef", true);
     auto provider = std::make_shared<draw::BufferedPaintProvider>();
     draw::Painter painter(provider, "Android palette previews");
@@ -2454,7 +2461,15 @@ static bool testAndroidPreferencesAndExtensions()
     always.onlyInvertInDarkTheme = false;
     changed.auditionNotes = false;
     changed.followPlayback = false;
+    static_assert(interfaceDensity(3., 0) == 1. && interfaceDensity(2.5, 20) == .5);
     const bool saved = saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed;
+    for (const int percent : { 0, 20, 75, 120 }) {
+        changed.scale = percent;
+        if (!expectAndroidFeature(saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed,
+                                  "persist desktop pixel mode and manual scale")) {
+            return false;
+        }
+    }
     std::error_code error;
     std::filesystem::remove_all(directory, error);
     setInterfaceLanguage(changed.language, false);

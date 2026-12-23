@@ -469,18 +469,19 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             section(u"Interface scale");
             if (draw) {
                 const RectF track(left + 8., y, width - 72., 30.);
-                const double f = double(prefs.scale - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
+                const double f = double((prefs.scale ? prefs.scale : minInterfaceScale) - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
                 const double x = track.left() + track.width() * f;
                 rounded(painter, RectF(track.left(), y + 13., track.width(), 4.), 2., field);
                 if (f > 0.) {
                     rounded(painter, RectF(track.left(), y + 13., x - track.left(), 4.), 2., accent);
                 }
                 rounded(painter, RectF(x - 8., y + 7., 16., 16.), 8., accent);
-                prefText(painter, RectF(right - 55., y, 55., 30.), String::number(prefs.scale) + u"%", text, false, AlignCenter);
+                prefText(painter, RectF(right - 55., y, 55., 30.), prefs.scale ? String::number(prefs.scale) + u"%" : String(u"1:1"), text, false, AlignCenter);
                 slider = track.intersected(view.body);
             }
             y += 42.;
             divider();
+            command(u"Desktop size (1:1 pixels)", Action::DesktopDensity, prefs.scale != 0);
             command(u"Reset appearance to default", Action::PreferencesRestoreAppearance);
             break;
         }

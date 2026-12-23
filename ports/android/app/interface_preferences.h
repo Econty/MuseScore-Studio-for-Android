@@ -10,11 +10,17 @@
 
 namespace muse::android {
 inline constexpr int defaultInterfaceScale = 90;
-inline constexpr int minInterfaceScale = 80;
+inline constexpr int minInterfaceScale = 20;
 inline constexpr int maxInterfaceScale = 120;
 inline constexpr int interfaceScaleStep = 5;
 inline constexpr int defaultSplashSeconds = 5;
 inline constexpr int maxSplashSeconds = 15;
+
+// Zero is a persisted 1:1 pixel mode, independent of Android density.
+inline constexpr double interfaceDensity(double density, int percent)
+{
+    return percent == 0 ? 1. : density * percent / 100.;
+}
 
 enum class InterfaceLanguage { System, English, Russian };
 enum class InterfaceTheme { Light, Dark, HighContrast };

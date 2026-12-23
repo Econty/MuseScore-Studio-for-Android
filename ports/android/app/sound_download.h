@@ -3,12 +3,27 @@
 
 #include <atomic>
 #include <memory>
+#include <mutex>
+#include <map>
 
 #include <jni.h>
 
 #include "sound_packs.h"
 
 namespace muse::android {
+// Only requested on opening Learn. The worker holds no Activity or GL objects.
+class LessonCovers
+{
+public:
+    using Images = std::map<int, std::vector<uint8_t>>;
+    static std::shared_ptr<LessonCovers> start(JavaVM* vm, std::vector<std::string> ids, int frameFd);
+    Images take();
+
+private:
+    Images m_images;
+    std::mutex m_mutex;
+};
+
 class SoundDownload
 {
 public:

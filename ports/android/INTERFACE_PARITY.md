@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.58
+# Desktop interface comparison · v2026.12.59
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -12,6 +12,38 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
+
+## v2026.12.59
+
+- **Preferences → Appearance → Interface scale** offers 20% to 120% in 5% steps. Desktop size maps one UI unit to one screen pixel independently of Android density. Choose OK to save.
+- **Home → Scores**. Recent scores and Library offer grid and list views, search and sorting. The app uses the MSCZ cover or renders the first page from the local copy and caches the thumbnail separately. Recents holds up to 32 entries within 128 MB. Library holds up to 128 entries within 512 MB.
+- **Learn** opens with F1. Search 34 lessons from the MuseScore Get started playlist and open videos on YouTube. Classes links to Mastering MuseScore.
+- **Instruments** displays parts and staves in a tree with visibility and settings controls. **Selection filter** keeps voices independent of bulk actions. The Chords section appears for ranges containing multi-note chords.
+- **Palettes** uses Russian headings, a compact grid and bilingual search in the Russian interface.
+- Editor panels and dialogs shrink, fade and blur on close. Switching docked tabs briefly shows both layers and keeps the sidebar width.
+
+Compared with MuseScore Studio 4.7.8 for Linux using the Linux build of the port. Checked scaling, thumbnail generation, opening staff properties and toggling filters. Gesture and animation tests, Amazing Grace and Adeste smoke tests, APK signature checks and 16 KB alignment checks passed.
+
+Spacing, fonts and available commands still differ. Library is local. The playlist is bundled. Android fetches covers from YouTube and shows a play icon when unavailable. Android system windows control their own animations. Installation, animation performance and network cover loading on a physical Android device remain unverified.
+
+<details>
+<summary>Russian interface captured on the Linux build of the port</summary>
+
+![Interface scale](docs/home/scale.png)
+
+![Scores](docs/home/scores.png)
+
+![Get started](docs/home/learn.png)
+
+![Classes](docs/home/classes.png)
+
+![Instruments](docs/home/instruments.png)
+
+![Selection filter](docs/home/filter.png)
+
+![Palettes](docs/home/palettes.png)
+
+</details>
 
 ## v2026.12.58
 

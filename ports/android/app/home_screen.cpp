@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "home_screen.h"
+#include "draw/types/fontstypes.h"
 #include "interface_preferences.h"
 
 #include <algorithm>
-#include <array>
+#include <chrono>
+#include <cstdio>
+#include <ctime>
 #include <utility>
+#ifndef MUSE_LINUX_UI
+#include "gles_image_provider.h"
+#include "sound_download.h"
+#endif
 
 namespace muse::android {
 using namespace draw;
@@ -51,27 +58,120 @@ void scoreRow(Painter& painter, std::vector<EditorButton>& buttons, const Recent
     }
 }
 
-struct HelpTopic {
+struct Video {
     const char16_t* title;
-    std::array<const char16_t*, 3> lines;
+    const char16_t* author;
+    const char* id;
+    int seconds;
+};
+constexpr Video videos[] {
+#include "learn_videos.inc"
 };
 
-constexpr HelpTopic topics[] = {
-    { u"Open a score", { u"Choose Open on Home or File → Open.", u"Select a score in Android’s file picker.", u"It appears in Recent scores." } },
-    { u"Start a new score", { u"Choose New score, then add instruments", u"or start with a template. Open Amazing", u"Grace to try editing an example." } },
-    { u"Enter notes", { u"Choose a duration on the toolbar.", u"Turn on note input and tap the staff.", u"With a keyboard, press N to toggle it." } },
-    { u"Navigate and play", { u"Drag to move and pinch to zoom.", u"Tap Play to hear your score. Downloaded", u"sounds are available offline." } },
-    { u"Select in Timeline", { u"Open View → Timeline (F12). Tap an", u"instrument cell to select its measure.", u"Turn on Range and tap both endpoints." } },
-    { u"Customize the editor", { u"Editing and Review save panel layouts.", u"Use Customize Note Input Toolbar in", u"View to choose the tools in each layout." } },
-    { u"Keep scores in Library", { u"Use File → Save to Library to keep a", u"local copy. Open Library on Home to", u"browse or search your saved scores." } },
-    { u"Save your work", { u"Use File → Save As to choose a name", u"and location in Android’s file picker.", u"Use File → Export for other formats." } }
-};
+void heading(Painter& painter, const RectF& r, const String& value, int size)
+{
+    Font font(u"Studio UI", Font::Type::Text);
+    font.setBold(true);
+    font.setPointSizeF(size * 72. / draw::DPI);
+    painter.setFont(font);
+    painter.setPen(Pen(Color("#111132")));
+    painter.drawText(r, AlignVCenter, value);
 }
+
+void coverImage(Painter& painter, const RectF& bounds, const Pixmap& pixmap)
+{
+    if (pixmap.isNull()) {
+        return;
+    }
+    const double scale = std::min(bounds.width() / pixmap.width(), bounds.height() / pixmap.height());
+    painter.save();
+    painter.translate(bounds.center() - PointF(pixmap.width(), pixmap.height()) * (scale / 2.));
+    painter.scale(scale, scale);
+    painter.drawPixmap(PointF(), pixmap);
+    painter.restore();
+}
+
+std::vector<String> wrap(std::u16string text, size_t count, size_t limit = 0)
+{
+    std::vector<String> lines;
+    while (!text.empty()) {
+        size_t end = std::min(text.size(), count);
+        const auto newline = text.find(u'\n');
+        if (newline <= end) {
+            end = newline;
+        } else if (end < text.size()) {
+            if (limit && lines.size() + 1 == limit) {
+                lines.emplace_back((text.substr(0, end - 1) + u"…").c_str());
+                break;
+            }
+            const auto space = text.rfind(u' ', end);
+            if (space != std::u16string::npos && space > 0) {
+                end = space;
+            }
+        }
+        lines.emplace_back(text.substr(0, end).c_str());
+        text.erase(0, end + (end < text.size() && (text[end] == u' ' || text[end] == u'\n')));
+    }
+    return lines;
+}
+
+String dateLabel(std::filesystem::file_time_type date)
+{
+    const auto instant = std::chrono::system_clock::now()
+                         + std::chrono::duration_cast<std::chrono::system_clock::duration>(date - decltype(date)::clock::now());
+    const auto time = std::chrono::system_clock::to_time_t(instant);
+    std::tm local {};
+    localtime_r(&time, &local);
+    const auto now = std::time(nullptr);
+    std::tm today {};
+    localtime_r(&now, &today);
+    for (int i = 0; i < 2; ++i) {
+        if (local.tm_year == today.tm_year && local.tm_yday == today.tm_yday) {
+            return uiText(i ? u"Yesterday" : u"Today");
+        }
+        --today.tm_mday;
+        today.tm_isdst = -1;
+        std::mktime(&today);
+    }
+    char buffer[24];
+    std::strftime(buffer, sizeof(buffer), "%d.%m.%Y", &local);
+    return String::fromUtf8(buffer);
+}
+}
+
+std::string HomeScreen::videoUrl(int index)
+{
+    if (index < 0 || size_t(index) >= std::size(videos)) {
+        return {};
+    }
+    return std::string("https://www.youtube.com/watch?v=") + videos[index].id;
+}
+
+#ifndef MUSE_LINUX_UI
+void HomeScreen::prepareLessonCovers(JavaVM* vm, int frameFd)
+{
+    if (!m_download) {
+        std::vector<std::string> ids;
+        for (const auto& video : videos) {
+            ids.emplace_back(video.id);
+        }
+        m_download = LessonCovers::start(vm, std::move(ids), frameFd);
+    }
+    for (const auto& [index, bytes] : m_download->take()) {
+        const ByteArray data(bytes.data(), bytes.size());
+        const auto size = rasterImageSize(data);
+        if (size.width() > 0 && size.height() > 0 && size.width() <= 640 && size.height() <= 360) {
+            m_covers[index] = Pixmap(data, size);
+        }
+    }
+}
+#endif
 
 void HomeScreen::show(Tab tab)
 {
     if (m_tab != tab) {
         m_tab = tab;
+        m_libraryQuery.clear();
         m_offset = 0.;
     }
 }
@@ -110,112 +210,197 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         return;
     }
 
-    const Color text("#111132");
-    const Color secondary("#55556E");
-    const Color track("#D5DAE3");
-    const double inset = std::clamp(screen.width() * .035, 12., 32.);
-    const double left = screen.left() + inset;
-    const double width = screen.width() - 2. * inset;
-    const double tabWidth = std::min(138., (width - 12.) / 3.);
-    const double tabsY = screen.top() + 6.;
-    painter.fillRect(RectF(screen.left(), screen.top(), screen.width(), 44.), Color("#F5F5F6"));
-    textButton(painter, buttons, RectF(left, tabsY, tabWidth, 32.), u"Recent scores", Action::HomeRecent, 0, m_tab == Tab::Recent);
-    textButton(painter, buttons, RectF(left + tabWidth + 6., tabsY, tabWidth, 32.), u"Library", Action::HomeLibrary, 0, m_tab == Tab::Library);
-    textButton(painter, buttons, RectF(left + 2. * (tabWidth + 6.), tabsY, tabWidth, 32.), u"Getting started", Action::HomeHelp,
-               0, m_tab == Tab::Help);
-
-    struct LibraryMatch {
-        size_t index;
-        String key;
+    using Icon = ui::IconCode::Code;
+    const Color text("#111132"), secondary("#55556E"), track("#D5DAE3"), accent("#70B6F7");
+    const bool learn = m_tab == Tab::Help;
+    const bool recentTab = m_tab == Tab::Recent;
+    const bool compact = screen.width() < 660. || screen.height() < 520.;
+    const double rail = compact ? 43. : 76.;
+    const double left = screen.left() + rail + (compact ? 10. : 47.);
+    const double width = std::max(1., screen.right() - left - (compact ? 8. : 20.));
+    const double top = screen.top() + (compact ? 5. : 48.);
+    const double right = left + width;
+    painter.fillRect(screen, Color("#E6E9ED"));
+    painter.fillRect(RectF(screen.left(), screen.top(), rail, screen.height()), Color("#F5F5F6"));
+    const auto navigation = [&](int row, Icon icon, Action action, const char16_t* title, bool selected) {
+        const RectF area(screen.left(), top + row * 44., rail, 44.);
+        if (selected) {
+            painter.fillRect(area, Color("#E7EFF6"));
+            painter.fillRect(RectF(area.left(), area.top(), 2., area.height()), accent);
+        }
+        drawEditorIcon(painter, area, icon, true);
+        buttons.push_back({ area, action, 0, uiText(title), selected });
     };
-    std::vector<LibraryMatch> matches;
-    if (m_tab == Tab::Library) {
-        const auto query = librarySortKey(m_libraryQuery);
-        for (size_t i = 0; i < library.size(); ++i) {
-            auto key = librarySortKey(library[i].title);
-            if (query.empty() || key.contains(query)) {
-                matches.push_back({ i, std::move(key) });
-            }
+    navigation(0, Icon::MUSIC_NOTES, Action::HomeRecent, u"Scores", !learn);
+    navigation(1, Icon::LEARN, Action::HomeHelp, u"Learn", learn);
+    const double searchWidth = std::clamp(width * .42, 35., 220.);
+    const RectF search(right - searchWidth, top + 5., searchWidth, 31.);
+    heading(painter, RectF(left, top, width - searchWidth - 4., 40.), uiText(learn ? u"Learn" : u"Scores"),
+            width < 300. ? 17 : compact ? 22 : 30);
+    painter.fillRect(search, track);
+    painter.fillRect(search.adjusted(1., 1., -1., -1.), Color::WHITE);
+    drawEditorIcon(painter, RectF(search.left(), search.top(), 30., 30.), Icon::SEARCH, true);
+    label(painter, search.adjusted(30., 0., -4., 0.), m_libraryQuery.empty() ? uiText(u"Search") : m_libraryQuery, 13, secondary);
+    buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
+
+    const bool stacked = !learn && width < 344.;
+    const double tabs = top + (compact ? 42. : 88.);
+    const double tabWidth = std::min(learn ? 120. : 166., (width - (learn || stacked ? 0. : 98.)) / 2.);
+    for (int i = 0; i < 2; ++i) {
+        const auto title = uiText(learn ? (i ? u"Classes" : u"Get started") : (i ? u"Library" : u"New & recent"));
+        const bool selected = (learn ? m_advanced : !recentTab) == bool(i);
+        const RectF tab(left + i * tabWidth, tabs, tabWidth - 3., 32.);
+        if (selected) {
+            heading(painter, tab, title, tabWidth < 135. ? 12 : 14);
+            painter.fillRect(RectF(tab.left(), tab.bottom() - 2., std::min(tab.width(), title.size() * 8.), 2.), accent);
+        } else {
+            label(painter, tab, title, tabWidth < 135. ? 12 : 14, secondary);
         }
-        if (m_libraryByTitle) {
-            std::stable_sort(matches.begin(), matches.end(), [](const auto& left, const auto& right) { return left.key < right.key; });
-        }
+        buttons.push_back({ tab, learn ? Action::LearnTab : i ? Action::HomeLibrary : Action::HomeRecent, i, title, selected });
     }
-    constexpr double rowHeight = 38.;
-    const double contentHeight = m_tab == Tab::Help ? std::size(topics) * 94.
-                                 : m_tab == Tab::Library ? 52. + std::max(matches.size() * rowHeight, 48.)
-                                 : 93. + std::max(recent.size() * rowHeight, 42.);
-    const double statusHeight = notice.empty() ? 0. : 27.;
-    if (statusHeight > 0.) {
-        label(painter, RectF(left, screen.bottom() - statusHeight, width, statusHeight), notice, 13, secondary);
+    const double toolbar = tabs + (stacked ? 32. : 0.);
+    if (!learn) {
+        iconButton(painter, buttons, RectF(right - 96., toolbar, 30., 30.), Icon::ARROW_DOWN,
+                   Action::LibrarySort, 0, m_libraryByTitle, true, {}, uiText(m_libraryByTitle ? u"Order: A–Z" : u"Order: Recent"));
+        iconButton(painter, buttons, RectF(right - 64., toolbar, 30., 30.), Icon::GRID, Action::HomeGrid, 0,
+                   m_grid, true, {}, uiText(u"Grid view"));
+        iconButton(painter, buttons, RectF(right - 32., toolbar, 30., 30.), Icon::LIST, Action::HomeList, 0,
+                   !m_grid, true, {}, uiText(u"List view"));
     }
-    m_viewport = RectF(left, screen.top() + 46., width, std::max(0., screen.height() - 51. - statusHeight));
+    const double bottom = screen.bottom() - (compact ? 5. : 34.);
+    const double buttonWidth = std::min(width / (learn ? 1. : 3.) - 4., 144.);
+    auto footer = [&](double x, const char16_t* title, Action action, bool primary) {
+        const RectF rect(x, bottom - 31., buttonWidth, 31.);
+        painter.fillRect(rect, primary ? Color("#91C4F1") : track);
+        textButton(painter, buttons, rect, title, action, 0, false, learn || scoreOperationsAvailable);
+    };
+    if (!learn) {
+        footer(left, u"Amazing Grace", Action::Example, false);
+        footer(right - 2. * buttonWidth - 5., u"New score", Action::NewScore, true);
+        footer(right - buttonWidth, u"Open other…", Action::OpenScore, false);
+    }
+    if (learn) {
+        navigation(2, Icon::QUESTION_MARK, Action::Handbook, u"Handbook", false);
+    }
+    const double status = notice.empty() || learn ? 0. : 24.;
+    label(painter, RectF(left, bottom - 56., width, status), notice, 13, secondary);
+    const double start = toolbar + (compact ? 38. : 65.);
+    m_viewport = RectF(left, start, width, (learn ? screen.bottom() - 6. : bottom - 39. - status) - start);
     if (!m_viewport.isValid()) {
         return;
     }
-    m_maxOffset = std::max(0., contentHeight - m_viewport.height());
-    m_offset = std::clamp(m_offset, 0., m_maxOffset);
-    const double body = m_viewport.top() - m_offset;
-    const double contentWidth = width - (m_maxOffset > 0. ? 11. : 0.);
-    painter.save();
-    painter.setClipRect(m_viewport);
-    if (m_tab == Tab::Help) {
-        for (size_t i = 0; i < std::size(topics); ++i) {
-            const double y = body + i * 94.;
-            const RectF card(left, y + 3., contentWidth, 87.);
-            if (!card.intersects(m_viewport)) {
-                continue;
-            }
-            painter.fillRect(card, Color::WHITE);
-            label(painter, card.adjusted(10., 2., -10., -62.), topics[i].title, 15, text);
-            for (size_t line = 0; line < topics[i].lines.size(); ++line) {
-                label(painter, RectF(left + 10., y + 29. + line * 17., contentWidth - 20., 17.),
-                      topics[i].lines[line], 13, secondary);
-            }
+    const auto& entries = recentTab ? recent : library;
+    const auto query = librarySortKey(m_libraryQuery);
+    std::vector<int> matches;
+    std::vector<String> course;
+    if (learn && m_advanced) {
+        const auto description = russianInterface()
+            ? u"Добро пожаловать в Освоение MuseScore — самый полный ресурс для изучения самого популярного в мире программного обеспечения для нотной записи! Меня зовут Марк Сабателла, и я помогаю разрабатывать, поддерживать и продвигать MuseScore с момента его первого выпуска более десяти лет назад.  \n\nНезависимо от того, начинаете ли вы работать с нотным программным обеспечением или являетесь опытным пользователем, стремящимся изучить передовые технологии гравировки и воспроизведения, мой ведущий онлайн-курс Освоение MuseScore охватывает все, что вам нужно знать, чтобы получить максимум от MuseScore. \n\nКроме того, Освоение MuseScore — это сообщество музыкантов, поддерживающих вас, с площадками для дискуссий, живыми трансляциями и другими сопутствующими курсами и услугами, которые помогут вам создавать свою лучшую музыку. Воспользуйтесь этой возможностью и изучите MuseScore у одного из самых признанных экспертов!\n\n(Примечание: Освоение MuseScore доступно только на английском языке)"
+            : u"Welcome to Mastering MuseScore – the most comprehensive resource for learning the world’s most popular music notation software! My name is Marc Sabatella, and I have been helping develop, support, and promote MuseScore since its initial release over ten years ago.\n\nWhether you are just getting started with music notation software, or are a power user eager to explore advanced engraving and playback techniques, my flagship online course Mastering MuseScore covers everything you need to know to get the most out of MuseScore.\n\nIn addition, Mastering MuseScore features a supportive community of musicians, with discussion spaces, live streams, and other related courses and services to help you create your best music. Take advantage of this opportunity to learn MuseScore from one of its most recognized experts!\n\n(Note: Mastering MuseScore is available in English only)";
+        if (query.empty() || librarySortKey(String(description) + u" Marc Sabatella " + uiText(u"Marc Sabatella")).contains(query)) {
+            course = wrap(description, size_t(std::max(12., (width - 52.) / 7.6)));
         }
-    } else if (m_tab == Tab::Library) {
-        const double orderWidth = std::min(126., contentWidth / 3.);
-        const RectF search(left, body + 5., contentWidth - orderWidth - 6., 33.);
-        const RectF order(search.right() + 6., search.top(), orderWidth, search.height());
-        painter.fillRect(search, Color::WHITE);
-        painter.fillRect(order, Color::WHITE);
-        textButton(painter, buttons, search, m_libraryQuery.empty() ? uiText(u"Search scores…") : uiText(u"Search:") + u" " + m_libraryQuery,
-                   Action::LibrarySearch, 0, false, true, true, m_viewport);
-        textButton(painter, buttons, order, m_libraryByTitle ? u"Order: A–Z" : u"Order: Recent", Action::LibrarySort,
-                   0, false, true, false, m_viewport);
-        if (matches.empty()) {
-            label(painter, RectF(left, body + 48., contentWidth, 32.),
-                  m_libraryQuery.empty() ? u"Use File → Save to Library from an open score." : u"No scores match this search.", 13, secondary);
-        }
-        for (size_t row = 0; row < matches.size(); ++row) {
-            const RectF bounds(left, body + 47. + row * rowHeight, contentWidth, rowHeight - 3.);
-            if (bounds.intersects(m_viewport)) {
-                const size_t index = matches[row].index;
-                scoreRow(painter, buttons, library[index], bounds, m_viewport, Action::LibraryScore, index, scoreOperationsAvailable);
+    } else if (learn) {
+        for (size_t i = 0; i < std::size(videos); ++i) {
+            if (query.empty() || librarySortKey(String(videos[i].title) + u" " + videos[i].author).contains(query)) {
+                matches.push_back(int(i));
             }
         }
     } else {
-        const double cardWidth = std::min(172., (contentWidth - 16.) / 3.);
-        const RectF create(left, body + 8., cardWidth, 36.);
-        const RectF open(left + cardWidth + 8., body + 8., cardWidth, 36.);
-        const RectF example(left + 2. * (cardWidth + 8.), body + 8., cardWidth, 36.);
-        painter.fillRect(create, Color::WHITE);
-        painter.fillRect(open, Color::WHITE);
-        painter.fillRect(example, Color::WHITE);
-        textButton(painter, buttons, create, u"New score…", Action::NewScore, 0, true, scoreOperationsAvailable, false, m_viewport);
-        textButton(painter, buttons, open, u"Open…", Action::OpenScore, 0, false, scoreOperationsAvailable, false, m_viewport);
-        textButton(painter, buttons, example, u"Amazing Grace", Action::Example, 0, false, scoreOperationsAvailable, false, m_viewport);
-        label(painter, RectF(left, body + 48., contentWidth, 34.), u"Recent scores", 17, text);
-        if (recent.empty()) {
-            label(painter, RectF(left, body + 82., contentWidth, 24.), u"Open a score with the file picker.", 13, secondary);
-            label(painter, RectF(left, body + 103., contentWidth, 24.), u"Find instructions under Getting started.", 13, secondary);
+        if (m_grid && recentTab && query.empty()) {
+            matches.push_back(-1);
         }
-        for (size_t i = 0; i < recent.size(); ++i) {
-            const RectF bounds(left, body + 85. + i * rowHeight, contentWidth, rowHeight - 3.);
-            if (!bounds.intersects(m_viewport)) {
-                continue;
+        for (size_t i = 0; i < entries.size(); ++i) {
+            if (query.empty() || librarySortKey(entries[i].title).contains(query)) {
+                matches.push_back(int(i));
             }
-            scoreRow(painter, buttons, recent[i], bounds, m_viewport, Action::RecentScore, i, scoreOperationsAvailable);
+        }
+        if (m_libraryByTitle) {
+            std::stable_sort(matches.begin() + (!matches.empty() && matches.front() == -1), matches.end(), [&](int a, int b) {
+                return librarySortKey(entries[a].title) < librarySortKey(entries[b].title);
+            });
+        }
+    }
+    const bool grid = m_grid || learn;
+    const double gap = compact ? 14. : learn ? 52. : 60.;
+    const double available = std::max(1., width - 9.);
+    const int columns = grid ? std::max(1, int((available + gap) / ((learn ? 244. : compact ? 118. : 172.) + gap))) : 1;
+    const double tile = std::min(learn ? 252. : 172., (available + gap) / columns - gap);
+    const double cover = tile * (learn ? 9. / 16. : 1.30);
+    const double rowHeight = !grid ? 49. : cover + (learn ? 112. : 80.);
+    const double contentHeight = course.empty() ? ((matches.size() + columns - 1) / columns) * rowHeight
+                                                : 225. + 20. * course.size();
+    m_maxOffset = std::max(0., contentHeight - m_viewport.height());
+    m_offset = std::clamp(m_offset, 0., m_maxOffset);
+    const double body = start - m_offset;
+    painter.save();
+    painter.setClipRect(m_viewport);
+    if (!course.empty()) {
+        painter.fillRect(RectF(left, body, available, contentHeight), Color("#F5F5F6"));
+        const double portrait = compact ? 60. : 110.;
+        coverImage(painter, RectF(left + 16., body + 16., portrait, portrait), instructor);
+        const double x = left + portrait + 32.;
+        label(painter, RectF(x, body + 21., right - x, 19.), u"Instructor", 12, secondary);
+        heading(painter, RectF(x, body + 42., right - x, 32.), uiText(u"Marc Sabatella"), compact ? 16 : 22);
+        label(painter, RectF(x, body + 76., right - x, 22.), u"Creator, Mastering MuseScore", 14, text);
+        double y = body + 140.;
+        for (const auto& line : course) {
+            label(painter, RectF(left + 20., y, available - 40., 20.), line, 14, text);
+            y += 20.;
+        }
+        textButton(painter, buttons, RectF(left + 16., y + 20., std::min(260., available - 32.), 34.),
+                   u"Mastering MuseScore", Action::LearnCourse, 0, true, true, false, m_viewport);
+    } else if (matches.empty()) {
+        label(painter, m_viewport, learn ? u"No results found" : query.empty() && !recentTab
+              ? u"Use File → Save to Library from an open score." : u"No scores match this search.", 14, secondary, AlignCenter);
+    }
+    for (size_t i = 0; i < matches.size(); ++i) {
+        const int index = matches[i];
+        const double x = left + (i % columns) * (tile + gap);
+        const double y = body + (i / columns) * rowHeight;
+        const RectF card(x, y, grid ? tile : available, rowHeight - 5.);
+        if (!card.intersects(m_viewport)) {
+            continue;
+        }
+        const auto action = recentTab ? Action::RecentScore : Action::LibraryScore;
+        if (!grid) {
+            scoreRow(painter, buttons, entries[index], card, m_viewport, action, index, scoreOperationsAvailable);
+            continue;
+        }
+        const RectF page(x, y, tile, cover);
+        if (learn) {
+            const auto& video = videos[index];
+            const auto coverIt = m_covers.find(index);
+            if (coverIt != m_covers.end()) {
+                coverImage(painter, page, coverIt->second);
+            } else {
+                painter.fillRect(page, Color("#D9DFE7"));
+                drawEditorIcon(painter, page, Icon::PLAY_FILL, true);
+            }
+            double lineY = page.bottom() + 7.;
+            for (const auto& line : wrap(video.title, size_t(std::max(6., tile / 8.6)), 2)) {
+                heading(painter, RectF(x, lineY, tile, 21.), line, 16);
+                lineY += 21.;
+            }
+            heading(painter, RectF(x, page.bottom() + 55., tile, 19.), String(video.author), 13);
+            char duration[20];
+            std::snprintf(duration, sizeof(duration), "%d:%02d", video.seconds / 60, video.seconds % 60);
+            label(painter, RectF(x, page.bottom() + 78., tile, 18.), String::fromUtf8(duration), 13, secondary);
+            buttons.push_back({ card.intersected(m_viewport), Action::LearnVideo, index, String(video.title) });
+        } else {
+            painter.fillRect(page.translated(1., 2.), Color("#DDE1E6"));
+            painter.fillRect(page, Color::WHITE);
+            const String title = index < 0 ? uiText(u"New score") : entries[index].title;
+            if (index < 0) {
+                label(painter, page, u"+", 64, text, AlignCenter);
+            } else {
+                coverImage(painter, page.adjusted(3., 3., -3., -3.), entries[index].preview);
+                label(painter, RectF(x, page.bottom() + 38., tile, 18.), dateLabel(entries[index].modified), 12, secondary, AlignCenter);
+            }
+            label(painter, RectF(x, page.bottom() + 12., tile, 23.), title, 14, text, AlignCenter);
+            if (scoreOperationsAvailable) {
+                buttons.push_back({ card.intersected(m_viewport), index < 0 ? Action::NewScore : action, std::max(index, 0), title });
+            }
         }
     }
     painter.restore();

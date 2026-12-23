@@ -8,7 +8,7 @@
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android build is **v2026.12.58**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.58) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android build is **v2026.12.59**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.59) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -20,7 +20,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add **File → Save Selection**. Save selected measures and staves from a score or part to a separate MSCZ through the system file picker.
 - ✅ Add Save to write to the original file and confirm overwriting it.
 - ❌ On Android, test opening MSCZ and MSCX from different document providers, canceling the picker, and saving before opening another score.
-- ✅ Show MSCZ thumbnails in the library and recent scores. Restore them after restarting and extract covers when reopening older entries.
+- ✅ Use MSCZ covers and automatically render and cache the first page for scores without a cover.
 - ✅ Add autosave, backups, and session recovery after the process exits.
 - ✅ Add **File → Project Properties** for title, subtitle, composer, lyricist, arranger, translator, copyright, and source. Verify MSCZ saving, editing from a part tab, undo, and redo.
 - ✅ Add creation date, work number, movement title, and movement number to **Project Properties**. Validate the date and store the values in standard MSCZ tags.
@@ -35,7 +35,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 
 - ✅ Add title, subtitle, composer, lyricist, and copyright fields to the new score wizard for instrument-based and template-based scores. Put the title, subtitle, composer, and lyricist in a frame on the first page.
 - ✅ Port search by name, category, and genre, category filtering, manual ordering, and soloists. Configure tempo, beat unit, and dotted beats. Apply the selected time signature, key signature, measure count, pickup, and tempo when creating a score from a template.
-- ✅ Support instrument replacement and instrument changes within a score. Allow editing long and short instrument names.
+- ✅ Support instrument replacement and instrument changes within a score. Allow editing long and short instrument names. Expand staves in the instrument tree, toggle visibility and open staff properties.
 - ✅ Add creating, removing, and linking staves, staff types, string tunings, drumsets, brackets, and joined barlines.
 - ✅ Add empty and composite parts, copying instrumentation, style, and visibility, renaming parts, and resetting their formatting.
 - ✅ Configure part instrumentation and staff and voice visibility. Open selected parts or all parts at once.
@@ -44,7 +44,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 ## 3. Selection, clipboard, and editing
 
 - ✅ Add measure and staff range selection in the score and Timeline, multiple selection, Select All, and Select Section.
-- ✅ Add Go to Measure and search by rehearsal mark name, select similar elements across the score or within a staff, and the selection filter.
+- ✅ Add Go to Measure and search by rehearsal mark name, select similar elements across the score or within a staff, and the selection filter. Separate voice toggles, chord note filters and notation element checkboxes.
 - ✅ Integrate the Android system clipboard for cutting, copying, and exchanging passages between scores. Support normal paste and pasting at half or double duration.
 - ✅ Add Copy Lyrics, context menus on long press or right click, and dragging selected elements and handles.
 - ✅ Show an animated touch magnifier over notation and inline text. Update dragged items and handles during the gesture and make the result undoable.
@@ -72,7 +72,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add palettes for repeats, barlines, layout, brackets, beams, and lines.
 - ✅ Add palettes for ornaments, breaths and caesuras, grace notes, noteheads, arpeggios, and tremolos.
 - ✅ Add palettes for harp, guitar, fingering, fretboard diagrams, accordion, bagpipes, and handbells.
-- ✅ Add the Master Palette, name and SMuFL symbol search, More elements, applying a palette item to a selection, and dragging onto a staff.
+- ✅ Add the Master Palette, name and SMuFL symbol search, More elements, applying a palette item to a selection, and dragging onto a staff. Localize palette groups and items, support Russian search and use a compact grid.
 - ✅ Store a custom palette and allow adding and removing cells. Import and export notation elements in .mpal format.
 - ✅ Add guitar bends, slides, and hammer-ons and pull-offs from palettes. Edit bend timing, slide appearance and playback, tablature staves, tuning, capo settings, harp pedals, and drumset layouts.
 - ❌ Port the graphical bend curve editor, full management of multiple custom palettes, and .mpal archives with embedded images.
@@ -185,7 +185,7 @@ This section lists implemented features and remaining Android tests.
 
 - ✅ Add visibility controls for every editor panel in the **View** menu and **Windows & Tabs** overview.
 - ✅ Close the top dialog with the system Back button and close tabs with an upward swipe. Horizontal swipes scroll the tab strip. Closing a part tab keeps the part in the document and available from the window overview. Closing a changed score prompts to save.
-- ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs.
+- ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs. Share the closing effect across dialogs and panels. Animate layer changes when switching docked tabs.
 - ✅ Use the MuseScore Studio light theme's border and title bar colors. Use square corners and remove the corner resize indicator.
 - ✅ Render the original desktop splash screen, site address, and version in OpenGL ES. Show it for five seconds by default after the Android system splash. Store a duration of 1 to 15 seconds or disable it in **Preferences → General**.
 - ✅ Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.
@@ -197,12 +197,12 @@ This section lists implemented features and remaining Android tests.
 
 ### Home and help
 
-- ✅ Add the Home screen, recent scores with local copies, and Getting started help.
+- ✅ Show recent and library scores on Home with grid and list views, search and sorting.
 - ✅ Add a local Home library with independent copies, title search, sorting, reopening, and confirmation before deleting a copy.
 - ✅ Add **File → Open from Downloads** for scores in `Download/MuseScore` that the app can access through MediaStore.
-- ✅ Add **Home → Open…** and **File → Open…** to pick scores from local storage and available Android document providers.
+- ✅ Add **Home → Open other…** and **File → Open…** to pick scores from local storage and available Android document providers.
 - ❌ On Android, test the library and opening from Downloads across restarts, Cyrillic file names, storage quotas, missing files, and the prompt for unsaved changes.
-- ✅ Add Getting started instructions for Timeline range selection and note input toolbar customization.
+- ✅ Support lesson search, video links and Classes in Learn.
 - ✅ Link to the full MuseScore Studio handbook in Help and add a tutorial on saving scores to the library.
 - ❌ Move the complete tutorials into the app and add context-sensitive help for individual tools.
 
@@ -273,7 +273,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 
 ## 11. Preferences, accessibility, plugins, and services
 
-- ✅ Add Preferences with live interface scaling from 80% to 120% (90% by default), gesture controls under Canvas, save, cancel and reset.
+- ✅ Add Preferences with live interface scaling from 20% to 120% and 1:1 desktop sizing (90% by default), gesture controls under Canvas, save, cancel and reset.
 - ✅ Add light and dark themes, high contrast and warm score paper. Save note audition and follow playback settings. Open MIDI settings from **Audio & MIDI**.
 - ✅ Align Home and Score tabs with the desktop, measure localized labels and use Noto Sans for regular and bold interface text.
 - ✅ Adapt the 880 × 640 Preferences layout with nine icon categories, independent scrolling, a language list, startup choices, theme previews and seven accent colors.

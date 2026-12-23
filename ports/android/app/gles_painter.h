@@ -27,6 +27,7 @@ public:
     bool ready() const { return m_program != 0; }
     void startFrame(int width, int height, const draw::Color& background);
     void drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv);
+    void flush();
     void drawPanelTexture(const RectF& bounds, GLuint texture, double blur);
 
     bool isActive() const override { return m_active; }
@@ -115,7 +116,6 @@ private:
     Vertex screenVertex(const PointF& screen, float u = 0, float v = 0) const;
     Vertex vertex(const PointF& point, float u = 0, float v = 0) const;
     void draw(GLenum topology, std::span<const Vertex> vertices, const draw::Color& color, GLuint texture = 0, int mode = 0);
-    void flush();
     void blit(const RectF& rect, const draw::Color& color, GLuint texture, int mode, const RectF& uv = RectF(0, 0, 1, 1));
     void screenQuad(const RectF& rect, const draw::Color& color);
     void fill(const std::vector<Polygon>& contours, const RectF& bounds, bool winding);

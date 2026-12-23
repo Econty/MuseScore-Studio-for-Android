@@ -75,7 +75,7 @@ struct File {
 enum class TransferResult { Complete, Retry, Unavailable, StorageError, Cancelled };
 
 TransferResult receive(JNIEnv* env, const std::string& url, const File& file, uint64_t offset, uint64_t size,
-                       const std::atomic<bool>& cancelled, std::atomic<uint64_t>& received, auto notify)
+                       const std::atomic<bool>& cancelled, std::atomic<uint64_t>& received, auto notify, std::vector<uint8_t>* cover = nullptr)
 {
     const LocalFrame frame { env };
     if (!frame.valid) {
@@ -176,6 +176,9 @@ TransferResult receive(JNIEnv* env, const std::string& url, const File& file, ui
     notify(true);
     while (offset < size && !cancelled) {
         const int count = env->CallIntMethod(transfer.input, read, javaBuffer);
+        if (cover && count == -1 && !failed(env) && !cover->empty()) {
+            return TransferResult::Complete;
+        }
         if (failed(env) || count <= 0) {
             return TransferResult::Retry;
         }
@@ -185,6 +188,11 @@ TransferResult receive(JNIEnv* env, const std::string& url, const File& file, ui
         env->GetByteArrayRegion(javaBuffer, 0, count, buffer.data());
         if (failed(env)) {
             return TransferResult::Unavailable;
+        }
+        if (cover) {
+            cover->insert(cover->end(), buffer.data(), buffer.data() + count);
+            offset += count;
+            continue;
         }
         for (int position = 0; position < count;) {
             const auto written = ::write(file.fd, buffer.data() + position, count - position);
@@ -268,6 +276,58 @@ bool hashMatches(JNIEnv* env, const File& file, const char* expected)
     }
     return true;
 }
+}
+
+LessonCovers::Images LessonCovers::take()
+{
+    std::lock_guard lock(m_mutex);
+    Images images;
+    images.swap(m_images);
+    return images;
+}
+
+std::shared_ptr<LessonCovers> LessonCovers::start(JavaVM* vm, std::vector<std::string> ids, int frameFd)
+{
+    auto result = std::make_shared<LessonCovers>();
+    const int fd = frameFd < 0 ? -1 : fcntl(frameFd, F_DUPFD_CLOEXEC, 0);
+    try {
+        std::thread([vm, fd, owner = std::weak_ptr(result), ids = std::move(ids)] {
+            const File notification { fd };
+            JNIEnv* env = nullptr;
+            if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) {
+                return;
+            }
+            std::atomic<bool> cancelled = false;
+            std::atomic<uint64_t> received = 0;
+            int failures = 0;
+            for (size_t i = 0; i < ids.size() && !owner.expired() && failures < 3; ++i) {
+                const auto url = "https://i.ytimg.com/vi/" + ids[i] + "/mqdefault.jpg";
+                std::vector<uint8_t> bytes;
+                constexpr size_t limit = 128 * 1024;
+                if (receive(env, url, File { -1 }, 0, limit, cancelled, received, [](bool) {}, &bytes) != TransferResult::Complete
+                    || bytes.size() >= limit || bytes.size() < 4 || bytes[0] != 0xff || bytes[1] != 0xd8) {
+                    ++failures;
+                    continue;
+                }
+                failures = 0;
+                if (auto target = owner.lock()) {
+                    std::lock_guard lock(target->m_mutex);
+                    target->m_images.emplace(int(i), std::move(bytes));
+                    const uint64_t one = 1;
+                    if (fd >= 0) {
+                        const auto written = ::write(fd, &one, sizeof(one));
+                        (void)written;
+                    }
+                }
+            }
+            vm->DetachCurrentThread();
+        }).detach();
+    } catch (const std::system_error&) {
+        if (fd >= 0) {
+            ::close(fd);
+        }
+    }
+    return result;
 }
 
 SoundDownload::SoundDownload(int frameFd) : m_frameFd(frameFd >= 0 ? fcntl(frameFd, F_DUPFD_CLOEXEC, 0) : -1)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_palettes.h"
+#include "interface_preferences.h"
 #include "score_session.h"
 
 #include <algorithm>
@@ -65,12 +66,23 @@ ScorePalettes::ScorePalettes(std::filesystem::path localFile) : m_localFile(std:
 std::vector<ScorePalettes::CellPtr> ScorePalettes::search(const String& query, bool symbols) const
 {
     std::vector<CellPtr> matches;
+    const auto fold = [](String text) {
+        for (size_t i = 0; i < text.size(); ++i) {
+            if (text[i] >= u'А' && text[i] <= u'Я') { text[i] += 32; }
+            if (text[i] == u'Ё') { text[i] = u'ё'; }
+        }
+        return text;
+    };
+    const auto key = fold(query);
+    const auto matchesName = [&](const String& name) {
+        return name.contains(query, CaseInsensitive) || fold(uiMessage(name)).contains(key, CaseInsensitive);
+    };
     if (symbols) {
         for (int id = 1; id < static_cast<int>(SymId::lastSym); ++id) {
             const auto sym = static_cast<SymId>(id);
             const auto label = SymNames::userNameForSymId(sym).translated();
             const auto code = String::fromAscii(SymNames::nameForSymId(sym).ascii());
-            if ((!query.empty() && !label.contains(query, CaseInsensitive) && !code.contains(query, CaseInsensitive))
+            if ((!query.empty() && !matchesName(label) && !code.contains(query, CaseInsensitive))
                 || !gpaletteScore->engravingFont()->isValid(sym)) {
                 continue;
             }
@@ -84,7 +96,7 @@ std::vector<ScorePalettes::CellPtr> ScorePalettes::search(const String& query, b
     } else {
         for (const auto& group : m_master->groups) {
             for (const auto& cell : group->cells) {
-                if (cell->name.contains(query, CaseInsensitive) || group->name.contains(query, CaseInsensitive)) {
+                if (matchesName(cell->name) || matchesName(group->name)) {
                     matches.push_back(cell);
                 }
             }
@@ -111,7 +123,7 @@ bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF&
     const auto scale = std::min({ bounds.width() / shape.width(), bounds.height() / shape.height(), .8 * cell.mag });
     painter.save();
     painter.setClipRect(bounds);
-    painter.translate(bounds.center() - shape.center() * scale);
+    painter.translate(bounds.center() - (shape.center() + item->pos()) * scale);
     painter.scale(scale, scale);
     mu::notation::EngravingItemPreviewPainter::PaintParams params;
     params.painter = &painter;

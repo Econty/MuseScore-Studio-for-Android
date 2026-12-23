@@ -20,14 +20,15 @@
 namespace muse::android {
 namespace {
 namespace fs = std::filesystem;
-constexpr size_t maxRecentEntries = 8;
+constexpr size_t maxRecentEntries = 32;
+constexpr size_t maxBackups = 8;
 constexpr size_t maxLibraryEntries = 128;
 constexpr uintmax_t maxStoredBytes = 128 * 1024 * 1024;
 constexpr uintmax_t maxLibraryBytes = 512 * 1024 * 1024;
 constexpr size_t maxTitleBytes = 4096;
 constexpr uint32_t previewFlag = 1u << 31;
 constexpr size_t maxPreviewBytes = 96 * 1024;
-constexpr int previewSide = 128;
+constexpr int previewSide = 288;
 constexpr char archivePreviewPath[] = "Thumbnails/thumbnail.png";
 constexpr auto extension = ".recent";
 
@@ -182,15 +183,50 @@ RecentScores::RecentScores(const char* dataPath, Storage storage) : m_storage(st
     }
 }
 
+void RecentScores::cachePreview(const Entry& entry, const ByteArray& png)
+{
+    if (m_directory.empty() || !validId(entry.id) || png.empty() || png.size() > maxPreviewBytes) { return; }
+    const auto bounds = pngSize(png, previewSide);
+    if (!bounds.width()) { return; }
+    const CacheLock lock(m_directory);
+    std::error_code error;
+    if (!lock || fs::last_write_time(m_directory / (entry.id + extension), error) != entry.modified || error) { return; }
+    const auto path = m_directory / (entry.id + ".png");
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(png.constChar(), png.size());
+    out.close();
+    if (out) {
+        fs::last_write_time(path, entry.modified, error);
+        for (auto& current : m_entries) {
+            if (current.id == entry.id && current.modified == entry.modified) { current.preview = draw::Pixmap(png, bounds); }
+        }
+    }
+}
+
 void RecentScores::refresh()
 {
     m_entries.clear();
     if (m_directory.empty()) {
         return;
     }
-    const auto maxEntries = m_storage == Storage::Library ? maxLibraryEntries : maxRecentEntries;
+    const auto maxEntries = m_storage == Storage::Library ? maxLibraryEntries : m_storage == Storage::Backups ? maxBackups : maxRecentEntries;
     for (auto& record : records(m_directory, true)) {
         if (validId(record.id) && !record.title.empty()) {
+            if (record.preview.isNull()) {
+                const auto path = m_directory / (record.id + ".png");
+                std::error_code error;
+                if (fs::last_write_time(path, error) == record.modified && !error) {
+                    const auto size = fs::file_size(path, error);
+                    if (!error && size && size <= maxPreviewBytes) {
+                        ByteArray data(size);
+                        std::ifstream in(path, std::ios::binary);
+                        if (in.read(reinterpret_cast<char*>(data.data()), size)) {
+                            const auto bounds = pngSize(data, previewSide);
+                            if (bounds.width()) { record.preview = draw::Pixmap(data, bounds); }
+                        }
+                    }
+                }
+            }
             m_entries.push_back({ std::move(record.id), std::move(record.title), std::move(record.preview), record.modified });
             if (m_entries.size() == maxEntries) {
                 break;
@@ -306,6 +342,9 @@ std::string RecentScores::rememberRecord(const ByteArray& contents, const String
         return {};
     }
 
+    // A replacement may have the same filesystem timestamp as the old score.
+    std::error_code ignored;
+    fs::remove(m_directory / (storedId + ".png"), ignored);
     if (m_storage == Storage::Library) {
         refresh();
         return storedId;
@@ -314,9 +353,10 @@ std::string RecentScores::rememberRecord(const ByteArray& contents, const String
     size_t count = 0;
     uintmax_t storedBytes = 0;
     for (const auto& record : records(m_directory)) {
-        if (record.title.empty() || count >= maxRecentEntries || record.bytes > maxStoredBytes - storedBytes) {
+        if (record.title.empty() || count >= (m_storage == Storage::Backups ? maxBackups : maxRecentEntries) || record.bytes > maxStoredBytes - storedBytes) {
             std::error_code removal;
             fs::remove(m_directory / (record.id + extension), removal);
+            fs::remove(m_directory / (record.id + ".png"), removal);
         } else {
             ++count;
             storedBytes += record.bytes;
@@ -342,7 +382,13 @@ bool RecentScores::touch(const Entry& entry, const ByteArray& openedScore)
         return false;
     }
     std::error_code error;
-    fs::last_write_time(m_directory / (entry.id + extension), fs::file_time_type::clock::now(), error);
+    const auto stamp = fs::file_time_type::clock::now();
+    fs::last_write_time(m_directory / (entry.id + extension), stamp, error);
+    std::error_code ignored;
+    const auto cached = m_directory / (entry.id + ".png");
+    if (!error && fs::last_write_time(cached, ignored) == entry.modified && !ignored) {
+        fs::last_write_time(cached, stamp, ignored);
+    }
     refresh();
     return !error;
 }
@@ -358,6 +404,10 @@ bool RecentScores::removeLibraryScore(std::string_view id)
     }
     std::error_code error;
     const bool removed = fs::remove(m_directory / (std::string(id) + extension), error);
+    if (removed) {
+        std::error_code ignored;
+        fs::remove(m_directory / (std::string(id) + ".png"), ignored);
+    }
     refresh();
     return removed && !error;
 }
@@ -376,7 +426,7 @@ bool RecentScores::clearRecentScores()
     for (auto item = fs::directory_iterator(m_directory, scanError); !scanError && item != fs::directory_iterator();
          item.increment(scanError)) {
         const auto& path = item->path();
-        if (path.extension() == extension && validId(path.stem().string())) {
+        if ((path.extension() == extension || path.extension() == ".png") && validId(path.stem().string())) {
             std::error_code removal;
             fs::remove(path, removal);
             cleared &= !removal;

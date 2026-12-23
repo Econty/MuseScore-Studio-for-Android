@@ -188,6 +188,28 @@ std::vector<SelectionFilterOption> ScoreSession::selectionFilters() const
         result.push_back({ entry.label, filter.isFiltered(entry.option) });
     }
     result.push_back({ u"Single notes in mixed chords", filter.includeSingleNotes() });
+    // Match the range used by NotesInChordSelectionFilterModel, including
+    // chords whose notes were excluded by the current filter.
+    const auto& selection = m_score->selection();
+    size_t voices = 0;
+    if (selection.isRange()) {
+        for (auto* segment = selection.startSegment(); segment && segment != selection.endSegment() && voices < 8;
+             segment = segment->next1MM()) {
+            if (!segment->enabled() || !segment->isChordRestType()) {
+                continue;
+            }
+            for (auto track = staff2track(selection.staffStart()); track < staff2track(selection.staffEnd()); ++track) {
+                const auto* item = segment->element(track);
+                if (item && item->isChord()) {
+                    voices = std::max(voices, toChord(item)->notes().size());
+                }
+            }
+        }
+    }
+    for (size_t i = 4; i < 12; ++i) {
+        result[i].available = voices > 1 && i - 4 < voices;
+    }
+    result.back().available = voices > 1;
     return result;
 }
 

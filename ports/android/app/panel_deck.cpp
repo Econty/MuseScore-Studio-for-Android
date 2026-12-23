@@ -122,9 +122,38 @@ std::optional<Panel> PanelDeck::sidebar(DockEdge edge) const
     return front;
 }
 
-void PanelDeck::selectSidebar(Panel panel)
+void PanelDeck::selectSidebar(Panel panel, double now)
 {
     if (dockedSidebar(panel) && isOpen(panel)) {
+        const auto edge = m_layout[panelIndex(panel)].edge;
+        const auto previous = sidebar(edge);
+        if (previous && *previous != panel && verticalPanel(panel)) {
+            // The width belongs to the dock. Keep the score still when the
+            // incoming tab was last used at a different width.
+            auto& selected = m_windows[panelIndex(panel)];
+            m_layout[panelIndex(panel)].width = bounds(*previous).width();
+            selected.target = selected.bounds = initialBounds(panel);
+        }
+        const bool coveredByWindow = covered(panel) && m_active != panel;
+        if ((previous && *previous != panel) || coveredByWindow) {
+            const double start = now < 0. ? m_lastFrame : now;
+            const PointF direction = edge == DockEdge::Left ? PointF(12., 0.) : edge == DockEdge::Right ? PointF(-12., 0.)
+                                     : edge == DockEdge::Top ? PointF(0., 10.) : PointF(0., -10.);
+            // Displace visible windows crossed by this layer, including a
+            // floating window covering the already selected tab of a dock.
+            const auto& selected = m_windows[panelIndex(panel)];
+            for (size_t i = 0; i < m_windows.size(); ++i) {
+                const auto other = static_cast<Panel>(i);
+                if (other != panel && m_layout[i].open && m_layout[i].layer > m_layout[panelIndex(panel)].layer
+                    && m_windows[i].bounds.intersects(selected.bounds)
+                    && (!dockedSidebar(other) || sidebar(m_layout[i].edge) == other)) {
+                    m_windows[i].yield = -direction;
+                    animate(other, Animation::Yield, start);
+                }
+            }
+            m_windows[panelIndex(panel)].yield = direction;
+            animate(panel, Animation::Surface, start);
+        }
         m_layout[panelIndex(panel)].layer = ++m_layer;
         m_active = panel;
     }
@@ -280,7 +309,7 @@ void PanelDeck::raise(Panel panel, double now)
         return;
     }
     if (dockedSidebar(panel)) {
-        selectSidebar(panel);
+        selectSidebar(panel, now);
         return;
     }
     auto& layout = m_layout[panelIndex(panel)];
@@ -811,13 +840,27 @@ void PanelDeck::advance(double now)
     }
 }
 
+void PanelDeck::closeFrame(PanelFrame& frame, double elapsed)
+{
+    const double t = std::clamp(elapsed / 560., 0., 1.);
+    constexpr double times[] { 0., .23, .52, .76, 1. };
+    const double scales[] { 1., .94, .61, .24, std::min(42. / frame.bounds.width(), 5. / frame.bounds.height()) };
+    constexpr double alphas[] { 1., 1., .72, .22, 0. };
+    const size_t end = std::min<size_t>(4, std::upper_bound(std::begin(times), std::end(times), t) - std::begin(times));
+    const double fraction = (t - times[end - 1]) / (times[end] - times[end - 1]);
+    frame.scale = mix(scales[end - 1], scales[end], fraction);
+    frame.opacity = mix(alphas[end - 1], alphas[end], fraction);
+    frame.blur = t < .62 ? 6. * std::clamp((t - .28) / .34, 0., 1.) : mix(6., 15., (t - .62) / .38);
+}
+
 std::vector<PanelFrame> PanelDeck::frames(double now) const
 {
     std::vector<PanelFrame> result;
     for (size_t index = 0; index < m_windows.size(); ++index) {
         const auto panel = static_cast<Panel>(index);
         const auto& window = m_windows[index];
-        if (dockedSidebar(panel) && sidebar(m_layout[index].edge) != panel) {
+        const bool backgroundTab = dockedSidebar(panel) && sidebar(m_layout[index].edge) != panel;
+        if (backgroundTab && window.animation != Animation::Closing && window.animation != Animation::Yield) {
             continue;
         }
         if (!window.bounds.isValid()) {
@@ -828,7 +871,7 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
         if (!open && (window.animation != Animation::Closing || elapsed >= 560.)) {
             continue;
         }
-        PanelFrame frame { panel, window.bounds, {}, 1., 1., open, m_active == panel, m_input && m_input->panel == panel && m_input->moved };
+        PanelFrame frame { panel, window.bounds, {}, 1., 1., open && !backgroundTab, m_active == panel, m_input && m_input->panel == panel && m_input->moved };
         switch (window.animation) {
         case Animation::Opening: {
             const double t = ease(elapsed / 340.);
@@ -837,22 +880,14 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
             frame.offset = PointF(0., 12. * (1. - t));
             break;
         }
-        case Animation::Closing: {
-            const double t = std::clamp(elapsed / 560., 0., 1.);
-            constexpr double times[] { 0., .23, .52, .76, 1. };
-            const double scales[] { 1., .94, .61, .24, std::min(42. / window.bounds.width(), 5. / window.bounds.height()) };
-            constexpr double alphas[] { 1., 1., .72, .22, 0. };
-            const size_t end = std::min<size_t>(4, std::upper_bound(std::begin(times), std::end(times), t) - std::begin(times));
-            const double fraction = (t - times[end - 1]) / (times[end] - times[end - 1]);
-            frame.scale = mix(scales[end - 1], scales[end], fraction);
-            frame.opacity = mix(alphas[end - 1], alphas[end], fraction);
-            frame.blur = t < .62 ? 6. * std::clamp((t - .28) / .34, 0., 1.) : mix(6., 15., (t - .62) / .38);
-            break;
-        }
+        case Animation::Closing: closeFrame(frame, elapsed); break;
         case Animation::Surface: {
             const double t = std::min(1., elapsed / 380.);
             frame.scale = 1. - .012 * (1. - t) + .021 * std::sin(t * 3.141592653589793);
             frame.opacity = mix(.8, 1., ease(t));
+            if (dockedSidebar(panel)) {
+                frame.offset = window.yield * (std::sin(t * 2. * 3.141592653589793) * (1. - t));
+            }
             break;
         }
         case Animation::Yield: {
@@ -860,6 +895,9 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
             const double pulse = std::sin(t * 3.141592653589793);
             frame.offset = window.yield * pulse;
             frame.scale = 1. - .017 * pulse;
+            if (backgroundTab) {
+                frame.opacity = 1. - ease(t);
+            }
             break;
         }
         case Animation::Detach:

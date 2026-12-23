@@ -23,9 +23,10 @@ public:
         std::filesystem::file_time_type modified {};
     };
 
-    enum class Storage { Recent, Library };
+    enum class Storage { Recent, Library, Backups };
     explicit RecentScores(const char* dataPath, Storage storage = Storage::Recent);
     void refresh();
+    void cachePreview(const Entry& entry, const ByteArray& png);
     const std::vector<Entry>& entries() const { return m_entries; }
     ByteArray read(const Entry& entry) const;
     std::string remember(const ByteArray& contents, const String& title, std::string_view id = {});

@@ -57,4 +57,31 @@ int main()
     deck.finish({ 340, 410 }, 310, false);
     deck.advance(320);
     assert(deck.bounds(Panel::Mixer).left() == 341);
+
+    deck.setReducedMotion(false);
+    deck.selectSidebar(Panel::Timeline, 400.);
+    bool displaced = false, background = false;
+    for (const auto& frame : deck.frames(480.)) {
+        if (frame.panel == Panel::Timeline) {
+            displaced = frame.offset.y() < 0. && frame.interactive;
+        } else if (frame.panel == Panel::Mixer) {
+            background = !frame.interactive && frame.offset.y() > 0. && frame.opacity < 1.;
+        }
+    }
+    assert(displaced && background && deck.animating(480.));
+    deck.advance(810.);
+    deck.setOpen(Panel::Timeline, false, 820.);
+    assert(deck.sidebar(bottom) == Panel::Mixer);
+    bool closing = false;
+    for (const auto& frame : deck.frames(1100.)) {
+        if (frame.panel == Panel::Timeline) {
+            closing = !frame.interactive && frame.opacity > 0. && frame.opacity < 1.
+                      && frame.scale < 1. && frame.blur > 0.;
+        }
+    }
+    assert(closing);
+    deck.advance(1400.);
+    for (const auto& frame : deck.frames(1400.)) {
+        assert(frame.panel != Panel::Timeline);
+    }
 }

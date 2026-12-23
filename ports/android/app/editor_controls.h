@@ -52,7 +52,9 @@ enum class Action {
     PreferencesStart, PreferencesAccent, PreferencesZoom, PreferencesPrecision, PreferencesDuration,
     PreferencesInterval, PreferencesShortcut, PreferencesShortcutReset, PreferencesPopupClose,
     PreferencesInvert, PreferencesDarkOnly, PreferencesColor, PreferencesWallpaper, PreferencesImage,
-    PreferencesColorEditor, PreferencesFillReset, PreferencesChannel, PreferencesRestoreAppearance
+    PreferencesColorEditor, PreferencesFillReset, PreferencesChannel, PreferencesRestoreAppearance,
+    DesktopDensity, HomeGrid, HomeList, LearnTab, LearnVideo, LearnCourse, InstrumentExpand, InstrumentStaffRow,
+    FilterAll
 };
 
 struct EditorButton {
