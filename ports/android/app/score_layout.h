@@ -20,20 +20,15 @@ struct PageSettings {
 };
 
 enum class StyleField {
-    StaffDistance, SystemDistance, MaxSystemDistance, VerticalSpread, EmptyStaves, KeepFirstSystem, SingleStaffBrackets, MultiMeasureRests, ConcertPitch,
-    MeasureSpacing, MinMeasureWidth, MinNoteDistance, StaffLineWidth, StemWidth, LedgerLineWidth, LedgerLineLength,
-    BeamWidth, BeamMinLength, BarWidth, EndBarWidth, BracketWidth, HairpinLineWidth, SlurEndWidth, SlurMidWidth,
-    CourtesyClef, CourtesyKey, CourtesyTime, SmallStaffScale,
-    PageNumbers, FirstPageNumber, MeasureNumbers, FirstMeasureNumber, MeasureNumberInterval, NumbersAtSystems,
-    Header, HeaderFirstPage, HeaderOddEven, Footer, FooterFirstPage, FooterOddEven,
-    OddHeaderLeft, OddHeaderCenter, OddHeaderRight, EvenHeaderLeft, EvenHeaderCenter, EvenHeaderRight,
-    OddFooterLeft, OddFooterCenter, OddFooterRight, EvenFooterLeft, EvenFooterCenter, EvenFooterRight,
-    MusicFont, TitleSize, SubtitleSize, ComposerSize, LyricSize,
+#define LAYOUT_STYLE(field, ...) field,
+#include "layout_styles.inc"
+#undef LAYOUT_STYLE
     Count
 };
 
 enum class StyleKind { Toggle, Number, Text, MusicFont };
 struct StyleFieldSpec {
+    const char16_t* section;
     const char16_t* label;
     StyleKind kind;
     double step = 0.;

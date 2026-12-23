@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.57
+# Desktop interface comparison · v2026.12.58
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -12,6 +12,31 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
+
+## v2026.12.58
+
+The Layout panel opens six localized dialogs. Style now offers 232 settings across all 40 desktop sections. [Native style settings](LAYOUT_STYLES.md)
+
+The Page settings dialog supports millimeters and inches. Select Apply to all parts and confirm with OK to update the parts. The Measures per system dialog sets an interval, locks the current systems or removes locks. The Measure properties dialog shows a staff table on wide screens. The Staff properties dialog in the full score supports long and short instrument names. Search text styles by English or Russian name.
+
+Compared with MuseScore Studio 4.7.8 for Linux. Some settings are missing, Text styles opens separately and instrument and pitch range settings are incomplete. Narrow windows use tabs and pages. Russian labels use musescore_ru.ts with additions for the port. Untested on a physical device.
+
+<details>
+<summary>Russian interface captured on the Linux build of the port</summary>
+
+![Page settings](docs/layout/page.png)
+
+![Style](docs/layout/style.png)
+
+![Measures per system](docs/layout/systems.png)
+
+![Measure properties](docs/layout/measure.png)
+
+![Staff and part properties](docs/layout/staff.png)
+
+![Text styles](docs/layout/text.png)
+
+</details>
 
 ## v2026.12.57
 

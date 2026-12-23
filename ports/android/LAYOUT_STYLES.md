@@ -1,0 +1,49 @@
+# Style settings · Параметры стиля
+
+MuseScore Studio 4.7.8 · Android
+
+This list covers native bindings. Section names and order match the desktop form.
+Список показывает доступные параметры. Совпадение названий разделов не означает полной функциональности.
+
+| Section | Раздел | Style IDs |
+| --- | --- | --- |
+| Score | Партитура | `musicalSymbolFont`, `staffLineWidth`, `concertPitch`, `firstSystemIndentationValue`, `hideEmptyStaves`, `dontHideStavesInFirstSystem`, `alwaysShowBracketsWhenEmptyStavesAreHidden`, `crossMeasureValues`, `hideInstrumentNameIfOneInstrument`, `minVerticalDistance`, `enableIndentationOnFirstSystem` |
+| Spacing | Расстояния | `staffLowerBorder`, `staffUpperBorder`, `enableVerticalSpread`, `spreadCurlyBracket`, `spreadSystem`, `spreadSquareBracket`, `minStaffSpread`, `maxSystemSpread`, `minSystemSpread`, `maxStaffSpread`, `maxAkkoladeDistance`, `maxPageFillSpread`, `minSystemDistance`, `staffDistance`, `maxSystemDistance`, `akkoladeDistance`, `frameSystemDistance`, `systemFrameDistance`, `noteBarDistance`, `clefTimesigDistance`, `clefKeyDistance`, `keyBarlineDistance`, `barGraceDistance`, `timesigLeftMargin`, `clefKeyRightMargin`, `barAccidentalDistance`, `barNoteDistance`, `timesigBarlineDistance`, `clefBarlineDistance`, `clefLeftMargin`, `keyTimesigDistance`, `keysigLeftMargin`, `minNoteDistance`, `minMeasureWidth`, `systemHeaderTimeSigDistance`, `systemHeaderDistance`, `measureSpacing` |
+| Sizes | Размеры | `scaleRythmicSpacingForSmallNotes`, `smallStaffMag` |
+| Header & footer | Колонтитулы | `showHeader`, `headerFirstPage`, `headerOddEven`, `oddHeaderR`, `evenHeaderL`, `oddHeaderL`, `evenHeaderR`, `oddHeaderC`, `evenHeaderC`, `showFooter`, `footerFirstPage`, `footerOddEven`, `oddFooterL`, `oddFooterC`, `evenFooterL`, `evenFooterC`, `evenFooterR`, `oddFooterR`, `showPageNumber`, `showPageNumberOne` |
+| Measure numbers | Нумерация тактов | `showMeasureNumber`, `showMeasureNumberOne`, `measureNumberInterval`, `measureNumberSystem` |
+| System | Система | `bracketWidth`, `bracketDistance`, `akkoladeBarDistance`, `akkoladeWidth`, `dividerLeftY`, `dividerLeftX`, `dividerRightX`, `dividerRightY` |
+| Clefs, key & time signatures | Ключи, ключевые знаки и тактовые размеры | `genCourtesyClef`, `genCourtesyKeysig`, `genCourtesyTimesig` |
+| Accidentals | Знаки альтерации | `bracketedAccidentalPadding`, `accidentalOrderFollowsNoteDisplacement`, `keepAccidentalSecondsTogether`, `alignAccidentalOctavesAcrossSubChords`, `alignOffsetOctaveAccidentals` |
+| Barlines | Тактовые черты | `doubleBarDistance`, `endBarDistance`, `endBarWidth`, `startBarlineSingle`, `startBarlineMultiple`, `doubleBarWidth`, `scaleBarlines`, `repeatBarlineDotSeparation`, `repeatBarTips`, `barWidth`, `maskBarlinesForText` |
+| Notes | Ноты | `stemWidth`, `accidentalDistance`, `ledgerLineWidth`, `dotDotDistance`, `ledgerLineLength`, `dotNoteDistance`, `accidentalNoteDistance`, `combineVoice` |
+| Rests | Паузы | `createMultiMeasureRests`, `minMMRestWidth`, `singleMeasureMMRestShowNumber`, `mmRestBetweenStaves`, `mmRestNumberPos`, `mmRestNumberMaskHBar`, `mmRestOldStyleSpacing`, `multiMeasureRestMargin`, `mmRestHBarThickness`, `mmRestHBarVStrokeThickness`, `mmRestHBarVStrokeHeight` |
+| Repeats | Знаки повтора | `measureRepeatNumberPos`, `oneMeasureRepeatShow1`, `fourMeasureRepeatShowExtenders`, `mrNumberSeries`, `mrNumberSeriesWithParentheses` |
+| Beams | Рёбра | `beamWidth`, `beamMinLen` |
+| Tuplets | Мультиоли | `tupletVHeadDistance`, `tupletVStemDistance`, `tupletOutOfStaff`, `tupletBracketWidth`, `tupletBracketHookHeight`, `tupletExtendToEndOfDuration`, `tupletNoteLeftDistance`, `tupletStemLeftDistance`, `tupletStemRightDistance`, `tupletNoteRightDistance` |
+| Arpeggios | Арпеджио | `arpeggioHiddenInStdIfTab`, `arpeggioNoteDistance`, `arpeggioLineWidth` |
+| Chord brackets | Скобки аккорда | `chordBracketNoteDistance`, `chordBracketLineWidth`, `chordBracketHookLen` |
+| Slurs & ties | Лиги | `slurEndWidth`, `slurMidWidth` |
+| Dynamics & hairpins | Динамика и вилочки | `dynamicsHairpinsAboveForVocalStaves`, `dynamicsHairpinsAutoCenterOnGrandStaff`, `avoidBarLines`, `hairpinHeight`, `autoplaceHairpinDynamicsDistance`, `hairpinLineWidth`, `hairpinContHeight` |
+| Voltas | Вольты | `voltaHook`, `voltaLineWidth`, `voltaAlignStartBeforeKeySig`, `voltaAlignEndLeftOfBarline` |
+| Ottavas | Знаки переноса октав | `ottavaHookBelow`, `ottavaNumbersOnly`, `ottavaHookAbove`, `ottavaLineWidth` |
+| Pedal lines | Линии педали | `pedalLineWidth` |
+| Trill lines | Линии трелей | `trillAlwaysShowCueNote`, `trillMinDistance` |
+| Vibrato lines | Линии вибрато | `vibratoMinDistance` |
+| Glissandos & note-anchored lines | Линии глиссандо и привязки нот | `glissandoLineWidth`, `glissandoShowText`, `glissandoText` |
+| Bends & dives | Подтяжки струн и дайвы | `guitarBendLineWidth`, `guitarBendLineWidthTab`, `guitarBendArrowWidth`, `guitarBendArrowHeight`, `guitarDiveLineWidth`, `guitarDiveLineWidthTab`, `guitarDivesAboveStaff` |
+| Text lines | Линии с текстом | `textLineLineWidth` |
+| System text lines | Линии с текстом системы | `systemTextLineLineWidth` |
+| Articulations & ornaments | Штрихи и орнаментика | `propertyDistanceHead`, `propertyDistance`, `propertyDistanceStem` |
+| Hammer-ons, pull-offs & tapping | Подтяжки, срывы и тэппинг | `hopoShowOnStandardStaves`, `hopoShowOnTabStaves`, `hopoShowAll`, `hopoAlignLettersStandardStaves`, `hopoAlignLettersTabStaves`, `lhTappingSlurTopAndBottomNoteOnTab` |
+| Fermatas | Ферматы | `fermataMinDistance` |
+| Staff text | Текст нотоносца | `staffTextMinDistance` |
+| Tempo text | Текст темпа | `tempoMinDistance` |
+| Lyrics | Вокальный текст | `lyricsMinTopDistance`, `lyricsMinBottomDistance`, `lyricsLineHeight`, `lyricsAlignVerseNumber`, `lyricsMinDistance`, `lyricsAvoidBarlines`, `lyricsLimitDashCount`, `lyricsDashLineThickness`, `lyricsDashMaxDistance`, `lyricsDashPad`, `lyricsDashMaxLength`, `lyricsDashMinLength`, `lyricsDashForce`, `lyricsLineThickness`, `lyricsMelismaPad`, `lyricsMelismaForce` |
+| Expression text | Текст средств выразительности | `snapToDynamics` |
+| Rehearsal marks | Партитурные ориентиры | `rehearsalMarkMinDistance` |
+| Figured bass | Генерал-бас | `figuredBassFontSize`, `figuredBassYOffset`, `figuredBassLineHeight` |
+| Chord symbols | Символы аккордов | `automaticCapitalization`, `lowerCaseMinorChords`, `lowerCaseBassNotes`, `allCapsNoteNames`, `verticallyStackModifiers`, `verticallyAlignChordSymbols`, `chordAlignmentExcludeModifiers`, `harmonyFretDist`, `harmonyHarmonyDistance` |
+| Fretboard diagrams | Схемы грифа | `fretMinDistance`, `fretNutThickness`, `fretDotSpatiumSize`, `fretShowFingerings`, `fretStringSpacing`, `fretFretSpacing`, `fretUseCustomSuffix`, `fretCustomSuffix` |
+| Tablature | Табулатура | `parenthesizeTiedFretIfArticulation` |
+| Text styles | Стили текста | `tupletUseSymbols`, `titleFontSize`, `subTitleFontSize`, `composerFontSize`, `lyricsOddFontSize` |

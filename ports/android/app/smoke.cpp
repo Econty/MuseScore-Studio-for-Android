@@ -13,6 +13,7 @@
 #include "document_guard.h"
 #include "interface_preferences.h"
 #include "inspector_panel.h"
+#include "layout_dialog.h"
 #include "score_extension.h"
 
 #include "draw/bufferedpaintprovider.h"
@@ -676,8 +677,90 @@ static bool testProjectMetadata()
     return true;
 }
 
+static bool testLayoutDialogs()
+{
+    using namespace android;
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::Piano) || !score.createParts()
+        || !score.selectTimelineRange({ 1, 0 }, { 1, 0 })) {
+        return false;
+    }
+    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    bool valid = uiText(u"Page Settings…") == u"Параметры страницы…"
+                 && uiText(u"System Layout…") == u"Тактов на систему…";
+    size_t sectionCount = 0;
+    std::u16string_view previous;
+    for (size_t i = 0; i < size_t(StyleField::Count); ++i) {
+        const auto& field = styleFieldSpec(StyleField(i));
+        if (previous != field.section) {
+            previous = field.section;
+            ++sectionCount;
+        }
+        valid &= uiText(field.section) != field.section && uiText(field.label) != field.label;
+    }
+    valid &= sectionCount == 40;
+    for (auto kind : { LayoutDialogKind::Page, LayoutDialogKind::Style, LayoutDialogKind::Measure,
+                       LayoutDialogKind::Staff, LayoutDialogKind::Systems, LayoutDialogKind::TextStyles }) {
+        LayoutDialog dialog(kind, score);
+        const size_t pages = kind == LayoutDialogKind::Style ? sectionCount : 1;
+        for (size_t page = 0; page < pages; ++page) {
+            if (page) { dialog.change(Action::LayoutTab, int(page), score); }
+            for (auto size : { dialog.preferredSize(), SizeF(370., 215.) }) {
+                const RectF screen(0., 0., size.width(), size.height());
+                auto provider = std::make_shared<draw::BufferedPaintProvider>();
+                draw::Painter painter(provider, "Layout dialogs");
+                std::vector<EditorButton> buttons;
+                dialog.paint(painter, buttons, screen, screen, score);
+                painter.endDraw();
+                valid &= std::any_of(buttons.begin(), buttons.end(), [](const auto& b) { return b.action == Action::LayoutCancel; });
+                for (const auto& b : buttons) {
+                    valid &= b.bounds.isValid() && screen.contains(b.bounds.center());
+                }
+            }
+        }
+    }
+    setInterfaceLanguage(InterfaceLanguage::English, false);
+    LayoutDialog page(LayoutDialogKind::Page, score);
+    if (!valid || page.setTextValue(0, u"nan", score) || !page.setTextValue(0, u"215,9", score)) {
+        std::cerr << "Layout dimensions, labels or numeric validation failed\n";
+        return false;
+    }
+    page.change(Action::LayoutPick, 3, score);
+    page.change(Action::LayoutPick, -1, score);
+    if (page.textValue(0) != u"8.5" || !page.apply(score) || !score.switchPart(0)
+        || std::abs(score.pageSettings().width - 215.9) > .001 || !score.switchPart(std::nullopt)) {
+        std::cerr << "Layout units or part propagation failed\n";
+        return false;
+    }
+    LayoutDialog style(LayoutDialogKind::Style, score);
+    const auto id = size_t(StyleField::Extra_staffUpperBorder);
+    if (!style.setTextValue(id, u"8.25", score) || !style.apply(score) || score.layoutStyle()[id].number != 8.25) {
+        std::cerr << "Style editing failed\n";
+        return false;
+    }
+    LayoutDialog text(LayoutDialogKind::TextStyles, score);
+    const auto sizeField = size_t(TextStyleField::Size);
+    if (!text.setTextValue(sizeField, u"26", score)) { return false; }
+    text.change(Action::LayoutPick, -2, score);
+    if (!text.setTextValue(sizeField, u"17", score)) { return false; }
+    text.change(Action::LayoutPick, -1, score);
+    if (text.textValue(sizeField) != u"26" || !text.apply(score)
+        || score.textStyleSettings(scoreTextStyles().at(1).id)->fields[sizeField]->number != 17.) {
+        std::cerr << "Text style changes were lost during navigation\n";
+        return false;
+    }
+    LayoutDialog locks(LayoutDialogKind::Systems, score);
+    locks.change(Action::LayoutPick, 1, score);
+    if (!locks.apply(score)) { return false; }
+    locks.change(Action::LayoutPick, 2, score);
+    if (!locks.apply(score)) { return false; }
+    std::cout << "Verified six layout dialogs, Russian labels, inch conversion, linked parts, styles and system locks\n";
+    return true;
+}
+
 static bool testLayoutEditing()
 {
+    if (!testLayoutDialogs()) { return false; }
     using namespace android;
     using namespace mu::engraving;
     ScoreSession score;

@@ -1238,7 +1238,7 @@ public:
             }
         }
         if (m_layoutDialog) {
-            const auto panel = dialogBounds(screen, Action::LayoutCancel, { 552., 394. }, { 370., 215. });
+            const auto panel = dialogBounds(screen, Action::LayoutCancel, m_layoutDialog->preferredSize(), { 370., 215. });
             m_layoutDialog->paint(painter, m_buttons, screen, panel, m_score);
 
         }
@@ -1252,7 +1252,7 @@ public:
                                  : m_textPurpose == TextPurpose::CustomMetadataName ? uiText(u"Field name…")
                                  : m_textPurpose == TextPurpose::CustomMetadataValue ? m_customMetadataKey.value_or(String())
                                  : m_textPurpose == TextPurpose::Inspector ? uiText(itemPropertySpec(m_inspectorField).label)
-                                 : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? m_layoutDialog->textLabel(m_layoutTextField)
+                                 : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? uiMessage(m_layoutDialog->textLabel(m_layoutTextField))
                                  : m_textPurpose == TextPurpose::CatalogSearch ? u"Search instruments or templates"
                                  : m_textPurpose == TextPurpose::SoundLibrarySearch ? u"Search instruments"
                                  : m_textPurpose == TextPurpose::PaletteSearch ? u"Search palette elements"
@@ -3596,12 +3596,12 @@ private:
         }
         case Panel::Layout: {
             const EditPanelRow entries[] {
-                { u"Page Settings…", Action::LayoutDialog, int(LayoutDialogKind::Page) },
-                { u"Style…", Action::LayoutDialog, int(LayoutDialogKind::Style) },
-                { u"System Layout…", Action::LayoutDialog, int(LayoutDialogKind::Systems) },
-                { u"Measure Properties…", Action::LayoutDialog, int(LayoutDialogKind::Measure), false, m_score.measureSettings().has_value() },
-                { u"Staff Properties…", Action::LayoutDialog, int(LayoutDialogKind::Staff), false, m_score.staffSettings().has_value() },
-                { u"Text Styles…", Action::LayoutDialog, int(LayoutDialogKind::TextStyles) },
+                { uiText(u"Page Settings…"), Action::LayoutDialog, int(LayoutDialogKind::Page) },
+                { uiText(u"Style…"), Action::LayoutDialog, int(LayoutDialogKind::Style) },
+                { uiText(u"System Layout…"), Action::LayoutDialog, int(LayoutDialogKind::Systems) },
+                { uiText(u"Measure Properties…"), Action::LayoutDialog, int(LayoutDialogKind::Measure), false, m_score.measureSettings().has_value() },
+                { uiText(u"Staff Properties…"), Action::LayoutDialog, int(LayoutDialogKind::Staff), false, m_score.staffSettings().has_value() },
+                { uiText(u"Text Styles…"), Action::LayoutDialog, int(LayoutDialogKind::TextStyles) },
             };
             paintScrollablePanel(painter, panel, bounds, entries);
             break;
@@ -6622,7 +6622,7 @@ private:
         case Action::LayoutApply:
             if (m_layoutDialog) {
                 stopAudio();
-                if (m_layoutDialog->apply(m_score)) {
+                if (m_layoutDialog->apply(m_score) && argument == 0) {
                     m_layoutDialog.reset();
                 }
             }

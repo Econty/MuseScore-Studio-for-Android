@@ -368,8 +368,8 @@ public:
     bool canStretchMeasure() const;
     void changeMeasureStretch(int steps);
     bool canChangeLayout() const;
-    PageSettings pageSettings() const;
-    bool applyPageSettings(const PageSettings& settings);
+    PageSettings pageSettings(bool defaults = false) const;
+    bool applyPageSettings(const PageSettings& settings, bool includeParts = false);
     StyleSettings layoutStyle(bool defaults = false) const;
     bool applyLayoutStyle(const StyleSettings& settings);
     std::optional<TextStyleSettings> textStyleSettings(int id, bool defaults = false) const;
@@ -379,7 +379,7 @@ public:
     bool selectedSystemsLocked() const;
     bool canRunLayoutCommand(LayoutCommand command) const;
     bool runLayoutCommand(LayoutCommand command);
-    bool setMeasuresPerSystem(int interval);
+    bool setMeasuresPerSystem(int interval, bool lockEachSystem = false);
     std::optional<MeasureSettings> measureSettings(std::optional<int> startTick = std::nullopt) const;
     bool applyMeasureSettings(const MeasureSettings& settings);
     std::optional<MeasureSettings> selectAdjacentMeasure(int startTick, int direction);

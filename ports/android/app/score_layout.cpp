@@ -37,63 +37,9 @@ struct StyleBinding {
 };
 
 constexpr StyleBinding styleBindings[] {
-    { Sid::staffDistance, { u"Staff distance", StyleKind::Number, .5, 0., 50. } },
-    { Sid::minSystemDistance, { u"System distance (min.)", StyleKind::Number, .5, 0., 80. } },
-    { Sid::maxSystemDistance, { u"System distance (max.)", StyleKind::Number, .5, 0., 80. } },
-    { Sid::enableVerticalSpread, { u"Spread systems vertically", StyleKind::Toggle } },
-    { Sid::hideEmptyStaves, { u"Hide empty staves", StyleKind::Toggle } },
-    { Sid::dontHideStavesInFirstSystem, { u"Don’t hide empty staves in first system", StyleKind::Toggle } },
-    { Sid::alwaysShowBracketsWhenEmptyStavesAreHidden, { u"Show brackets when spanning a single staff", StyleKind::Toggle } },
-    { Sid::createMultiMeasureRests, { u"Multi-measure rests", StyleKind::Toggle } },
-    { Sid::concertPitch, { u"Concert pitch", StyleKind::Toggle } },
-    { Sid::measureSpacing, { u"Measure spacing", StyleKind::Number, .1, .1, 5. } },
-    { Sid::minMeasureWidth, { u"Minimum measure width (sp)", StyleKind::Number, .5, 1., 60. } },
-    { Sid::minNoteDistance, { u"Minimum note distance (sp)", StyleKind::Number, .05, 0., 8. } },
-    { Sid::staffLineWidth, { u"Staff line width (sp)", StyleKind::Number, .01, .01, 2. } },
-    { Sid::stemWidth, { u"Stem width (sp)", StyleKind::Number, .01, .01, 2. } },
-    { Sid::ledgerLineWidth, { u"Ledger line width (sp)", StyleKind::Number, .01, .01, 2. } },
-    { Sid::ledgerLineLength, { u"Ledger line extension", StyleKind::Number, .05, 0., 4. } },
-    { Sid::beamWidth, { u"Beam thickness (sp)", StyleKind::Number, .05, .05, 3. } },
-    { Sid::beamMinLen, { u"Minimum beam length (sp)", StyleKind::Number, .1, .1, 8. } },
-    { Sid::barWidth, { u"Barline width (sp)", StyleKind::Number, .01, .01, 3. } },
-    { Sid::endBarWidth, { u"Final barline width (sp)", StyleKind::Number, .05, .05, 4. } },
-    { Sid::bracketWidth, { u"Bracket width (sp)", StyleKind::Number, .05, .05, 4. } },
-    { Sid::hairpinLineWidth, { u"Hairpin line width (sp)", StyleKind::Number, .01, .01, 2. } },
-    { Sid::slurEndWidth, { u"Slur end width (sp)", StyleKind::Number, .01, .01, 2. } },
-    { Sid::slurMidWidth, { u"Slur middle width (sp)", StyleKind::Number, .01, .01, 3. } },
-    { Sid::genCourtesyClef, { u"Courtesy clefs", StyleKind::Toggle } },
-    { Sid::genCourtesyKeysig, { u"Courtesy key signatures", StyleKind::Toggle } },
-    { Sid::genCourtesyTimesig, { u"Courtesy time signatures", StyleKind::Toggle } },
-    { Sid::smallStaffMag, { u"Small staff scale", StyleKind::Number, .05, .25, 1. } },
-    { Sid::showPageNumber, { u"Show page numbers", StyleKind::Toggle } },
-    { Sid::showPageNumberOne, { u"Show first page number", StyleKind::Toggle } },
-    { Sid::showMeasureNumber, { u"Show measure numbers", StyleKind::Toggle } },
-    { Sid::showMeasureNumberOne, { u"Show first measure number", StyleKind::Toggle } },
-    { Sid::measureNumberInterval, { u"Measure number interval", StyleKind::Number, 1., 1., 100. } },
-    { Sid::measureNumberSystem, { u"Number at start of system", StyleKind::Toggle } },
-    { Sid::showHeader, { u"Show header", StyleKind::Toggle } },
-    { Sid::headerFirstPage, { u"Header on first page", StyleKind::Toggle } },
-    { Sid::headerOddEven, { u"Separate odd / even headers", StyleKind::Toggle } },
-    { Sid::showFooter, { u"Show footer", StyleKind::Toggle } },
-    { Sid::footerFirstPage, { u"Footer on first page", StyleKind::Toggle } },
-    { Sid::footerOddEven, { u"Separate odd / even footers", StyleKind::Toggle } },
-    { Sid::oddHeaderL, { u"Odd header · Left", StyleKind::Text } },
-    { Sid::oddHeaderC, { u"Odd header · Center", StyleKind::Text } },
-    { Sid::oddHeaderR, { u"Odd header · Right", StyleKind::Text } },
-    { Sid::evenHeaderL, { u"Even header · Left", StyleKind::Text } },
-    { Sid::evenHeaderC, { u"Even header · Center", StyleKind::Text } },
-    { Sid::evenHeaderR, { u"Even header · Right", StyleKind::Text } },
-    { Sid::oddFooterL, { u"Odd footer · Left", StyleKind::Text } },
-    { Sid::oddFooterC, { u"Odd footer · Center", StyleKind::Text } },
-    { Sid::oddFooterR, { u"Odd footer · Right", StyleKind::Text } },
-    { Sid::evenFooterL, { u"Even footer · Left", StyleKind::Text } },
-    { Sid::evenFooterC, { u"Even footer · Center", StyleKind::Text } },
-    { Sid::evenFooterR, { u"Even footer · Right", StyleKind::Text } },
-    { Sid::musicalSymbolFont, { u"Engraving font", StyleKind::MusicFont } },
-    { Sid::titleFontSize, { u"Title size (pt)", StyleKind::Number, 1., 4., 80. } },
-    { Sid::subTitleFontSize, { u"Subtitle size (pt)", StyleKind::Number, 1., 4., 80. } },
-    { Sid::composerFontSize, { u"Composer size (pt)", StyleKind::Number, 1., 4., 80. } },
-    { Sid::lyricsOddFontSize, { u"Lyrics size (pt)", StyleKind::Number, 1., 4., 80. } },
+#define LAYOUT_STYLE(field, sid, ...) { Sid::sid, { __VA_ARGS__ } },
+#include "layout_styles.inc"
+#undef LAYOUT_STYLE
 };
 static_assert(std::size(styleBindings) == static_cast<size_t>(StyleField::Count));
 
@@ -212,13 +158,16 @@ bool ScoreSession::canChangeLayout() const
     return m_score && !m_score->readOnly();
 }
 
-PageSettings ScoreSession::pageSettings() const
+PageSettings ScoreSession::pageSettings(bool defaults) const
 {
+    if (defaults) {
+        return readPageSettings(DefaultStyle::baseStyle(), 1);
+    }
     return readPageSettings(m_score ? m_score->style() : DefaultStyle::baseStyle(),
                             m_score ? m_score->pageNumberOffset() + 1 : 1);
 }
 
-bool ScoreSession::applyPageSettings(const PageSettings& page)
+bool ScoreSession::applyPageSettings(const PageSettings& page, bool includeParts)
 {
     if (!canChangeLayout() || !validPage(page) || page.firstPage < 1 || page.firstPage > 9999) {
         return false;
@@ -231,21 +180,23 @@ bool ScoreSession::applyPageSettings(const PageSettings& page)
         { Sid::pageEvenTopMargin, page.evenTop / INCH }, { Sid::pageEvenBottomMargin, page.evenBottom / INCH },
         { Sid::pageTwosided, page.twoSided }, { Sid::spatium, page.staffSpace * DPMM },
     };
-    std::unordered_map<Sid, PropertyValue> changes;
-    for (const auto& [sid, value] : values) {
-        if (m_score->style().value(sid) != value) {
-            changes.emplace(sid, value);
-        }
-    }
-    if (changes.empty() && page.firstPage == m_score->pageNumberOffset() + 1) {
-        return true;
-    }
     edit("Page settings", [&] {
-        if (!changes.empty()) {
-            m_score->undoChangeStyleValues(std::move(changes));
-        }
-        if (page.firstPage != m_score->pageNumberOffset() + 1) {
-            m_score->undoChangePageNumberOffset(page.firstPage - 1);
+        for (auto* target : m_score->scoreList()) {
+            if (target != m_score && (!includeParts || target == m_masterScore.get())) {
+                continue;
+            }
+            std::unordered_map<Sid, PropertyValue> changes;
+            for (const auto& [sid, value] : values) {
+                if (target->style().value(sid) != value) {
+                    changes.emplace(sid, value);
+                }
+            }
+            if (!changes.empty()) {
+                target->undoChangeStyleValues(std::move(changes));
+            }
+            if (page.firstPage != target->pageNumberOffset() + 1) {
+                target->undoChangePageNumberOffset(page.firstPage - 1);
+            }
         }
     });
     return true;
@@ -464,16 +415,16 @@ bool ScoreSession::runLayoutCommand(LayoutCommand command)
     return m_score->undoStack()->currentIndex() != before;
 }
 
-bool ScoreSession::setMeasuresPerSystem(int interval)
+bool ScoreSession::setMeasuresPerSystem(int interval, bool lockEachSystem)
 {
     if (!canRunLayoutCommand(LayoutCommand::LockAllSystems) || interval < 0 || interval > 64) {
         return false;
     }
-    const bool selectAllTemporarily = !hasSelection();
+    const bool selectAllTemporarily = !m_score->selection().isRange();
     if (selectAllTemporarily) {
         m_score->cmdSelectAll();
     }
-    edit("Set measures per system", [&] { EditSystemLocks::addRemoveSystemLocks(m_score, interval, false); });
+    edit("Set measures per system", [&] { EditSystemLocks::addRemoveSystemLocks(m_score, interval, lockEachSystem); });
     if (selectAllTemporarily) {
         m_score->deselectAll();
     }

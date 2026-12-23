@@ -56,7 +56,7 @@ target_link_libraries(android_soundfont PUBLIC fluidsynth PRIVATE flac lame opus
 if(ANDROID)
     include(android_app.cmake)
 else()
-    add_executable(android_score_smoke smoke.cpp inspector_panel.cpp editor_controls.cpp)
+    add_executable(android_score_smoke smoke.cpp inspector_panel.cpp editor_controls.cpp layout_dialog.cpp)
     target_link_libraries(android_score_smoke PRIVATE android_score)
     option(MUSE_BUILD_LINUX_UI "Build the Android port's Linux UI runner" OFF)
     if(MUSE_BUILD_LINUX_UI)

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <memory>
+#include <map>
 
 #include "editor_controls.h"
 #include "score_drumset.h"
@@ -15,6 +16,7 @@ class LayoutDialog
 {
 public:
     LayoutDialog(LayoutDialogKind kind, const ScoreSession& score);
+    SizeF preferredSize() const;
     RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                 const RectF& panel, const ScoreSession& score);
     void change(Action action, int argument, ScoreSession& score);
@@ -38,6 +40,7 @@ private:
     PageSettings m_page;
     StyleSettings m_style;
     std::optional<TextStyleSettings> m_textStyle;
+    std::map<int, TextStyleSettings> m_textDrafts;
     MeasureSettings m_measure;
     size_t m_measureStaff = 0;
     StaffSettings m_staff;
@@ -62,6 +65,16 @@ private:
     int m_harmonyVoicing = 0;
     int m_harmonyDuration = 0;
     StringList m_legendOrder;
+    enum class LockMode { Interval, Each, Remove };
+    LockMode m_lockMode = LockMode::Interval;
+    std::optional<size_t> m_partIndex;
+    String m_longName;
+    String m_shortName;
+    bool m_includeParts = false;
+    int m_sectionPage = 0;
+    bool m_inches = false;
+    int m_popup = -1;
+    void setPageField(size_t field, double value);
     int m_measuresPerSystem = 4;
     int m_tab = 0;
     int m_firstPage = 0;
