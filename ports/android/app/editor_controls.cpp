@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
+#include "list_scrollbar.h"
 #include "editor_controls.h"
 #include "interface_preferences.h"
 
@@ -291,6 +292,7 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
             ++row;
         }
         painter.restore();
+        drawListScrollBar(painter, list, total, scroll);
     }
     textButton(painter, buttons, RectF(panel.left() + 8., panel.bottom() - 36., 95., 30.), u"Reset",
                Action::ToolbarDefaults);
@@ -300,7 +302,7 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
 }
 
 void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, const ScoreSession& score,
-                          const RectF& bounds, double scroll, uint64_t visible)
+                          const RectF& bounds, double scroll, uint64_t visible, bool editing)
 {
     painter.fillRect(bounds, Color("#F5F5F6"));
     painter.fillRect(RectF(bounds.left(), bounds.bottom() - 1., bounds.width(), 1.), Color("#CED1D4"));
@@ -324,7 +326,7 @@ void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, 
             const bool needsSelection = item.action == Action::Tie || item.action == Action::Slur
                                         || item.action == Action::Flip || item.action == Action::Triplet;
             iconButton(painter, buttons, button, item.icon, item.action, item.argument,
-                       input && checked(item, *input), input && (!needsSelection || hasSelection || entry), bounds);
+                       input && checked(item, *input), editing && input && (!needsSelection || hasSelection || entry), bounds);
         }
         x += buttonWidth;
     });

@@ -264,28 +264,6 @@ const char16_t* title(LayoutDialogKind kind)
     return u"";
 }
 
-// Instrument names in older scores contain MuseScore's inline formatting.
-// Strip tags before decoding so literal escaped angle brackets survive.
-String instrumentCaption(const String& markup)
-{
-    const auto source = markup.toStdU16String();
-    std::u16string result;
-    for (size_t i = 0; i < source.size(); ++i) {
-        if (source[i] == u'<') {
-            const auto end = source.find(u'>', i + 1);
-            if (end != std::u16string::npos) {
-                i = end;
-                continue;
-            }
-        }
-        result.push_back(source[i]);
-    }
-    String text(result.c_str());
-    text.replace(u"&lt;", u"<").replace(u"&gt;", u">").replace(u"&quot;", u"\"");
-    text.replace(u"&apos;", u"'").replace(u"&amp;", u"&");
-    return text;
-}
-
 void toggleRow(std::vector<Row>& rows, const String& label, bool state, Action action, int argument)
 {
     rows.push_back({ label, onOff(state), action, argument, Control::Toggle });
@@ -310,8 +288,8 @@ LayoutDialog::LayoutDialog(LayoutDialogKind kind, const ScoreSession& score)
             staff += parts[i].staffCount;
             if (staff >= size_t(m_staff.number)) {
                 m_partIndex = i;
-                m_longName = instrumentCaption(score.instrumentName(i, false));
-                m_shortName = instrumentCaption(score.instrumentName(i, true));
+                m_longName = score.instrumentName(i, false);
+                m_shortName = score.instrumentName(i, true);
                 break;
             }
         }
@@ -2198,7 +2176,7 @@ bool LayoutDialog::apply(ScoreSession& score)
     case LayoutDialogKind::Staff: {
         // Preserve the source markup when only staff settings changed.
         const auto rename = [&](bool abbreviated, const String& name) {
-            return !m_partIndex || name == instrumentCaption(score.instrumentName(*m_partIndex, abbreviated))
+            return !m_partIndex || name == score.instrumentName(*m_partIndex, abbreviated)
                    || score.setInstrumentName(*m_partIndex, abbreviated, name);
         };
         if (score.applyStaffSettings(m_staff, m_staffPreset) && rename(false, m_longName) && rename(true, m_shortName)) {

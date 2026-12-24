@@ -77,7 +77,12 @@ struct CatalogEntry {
     std::vector<String> filters;
 };
 
-
+// A staged row refers either to an existing part by its stable ID or to a new template.
+struct InstrumentRow {
+    uint64_t partId = 0;
+    std::optional<size_t> catalogIndex;
+    bool soloist = false;
+};
 
 struct ScoreInstrument {
     String name;
@@ -86,6 +91,7 @@ struct ScoreInstrument {
     uint64_t id;
     bool soloist = false;
 
+    String templateId {};
     bool operator==(const ScoreInstrument&) const = default;
 };
 
@@ -182,6 +188,10 @@ public:
     TimelineData timelineData() const;
     std::optional<TimelineSelection> timelineSelection() const;
     bool selectTimelineRange(TimelineCell first, TimelineCell last);
+    size_t instrumentOrderIndex() const;
+    bool applyInstrumentRows(std::span<const InstrumentRow> rows, std::optional<size_t> orderIndex = {});
+    std::pair<int, bool> emptyStaffOptions(size_t part) const;
+    bool setEmptyStaffOptions(size_t part, int mode, bool together);
     bool addInstruments(std::span<const size_t> instruments, std::span<const size_t> soloists = {});
     bool editInstrument(size_t index, InstrumentEdit action);
     bool canEditInstruments() const;
@@ -431,6 +441,7 @@ private:
     void applyNewScoreSettings(const NewScoreSettings& settings);
     void applyNewScoreMetadata(const ScoreMetadata& info);
     void applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectMetadata* project = nullptr);
+    void removeInstrumentPart(size_t index);
     void replaceScore(std::unique_ptr<mu::engraving::MasterScore> score);
     mu::engraving::EngravingItem* selectedItemOnPage(size_t page) const;
     mu::engraving::EngravingItem* itemNear(size_t page, const PointF& position, double radius,

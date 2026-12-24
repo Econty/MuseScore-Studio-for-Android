@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "list_scrollbar.h"
 #include "window_controls.h"
 #include "window_theme.h"
 
@@ -24,17 +25,6 @@ void rounded(Painter& painter, const RectF& rect, double radius, const Color& co
     PainterPath path;
     path.addRoundedRect(rect, radius, radius);
     painter.fillPath(path, Brush(color));
-}
-
-void scrollIndicator(Painter& painter, const RectF& viewport, double contentHeight, double scroll)
-{
-    const double overflow = contentHeight - viewport.height();
-    if (overflow <= 0.) {
-        return;
-    }
-    const double height = std::min(viewport.height(), std::max(8., viewport.height() * viewport.height() / contentHeight));
-    const double top = viewport.top() + scroll / overflow * (viewport.height() - height);
-    painter.fillRect(RectF(viewport.right() - 2., top, 2., height), Color("#939DB0"));
 }
 
 void openDialog(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
@@ -187,7 +177,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         }
         hit(visible, Action::PreferencesPage, int(i), uiText(entry.title), selected);
     }
-    scrollIndicator(painter, view.sidebar, listHeight, view.sidebarScroll);
+    drawListScrollBar(painter, view.sidebar, listHeight, view.sidebarScroll);
     painter.restore();
 
     const auto button = [&](const RectF& rect, const String& title, Action action, int argument,
@@ -567,7 +557,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     painter.save();
     painter.setClipRect(view.body);
     layout(true);
-    scrollIndicator(painter, view.body, view.maxScroll + height, view.scroll);
+    drawListScrollBar(painter, view.body, view.maxScroll + height, view.scroll);
     painter.restore();
     if (view.languageCursor >= 0 && language.isValid()) {
         buttons.clear();
@@ -638,7 +628,7 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                        part.open ? Action::PartTabClose : Action::WindowPartOpen, static_cast<int>(index),
                        false, true, false, controls.scrollArea);
         }
-        scrollIndicator(painter, controls.scrollArea, parts.size() * rowHeight, scroll);
+        drawListScrollBar(painter, controls.scrollArea, parts.size() * rowHeight, scroll);
         painter.restore();
     }
     controls.panelScrollArea = RectF(panelLeft, y, panelWidth, std::max(0., scrollBottom - y));
@@ -666,7 +656,7 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                 painter.strokePath(tick, Pen(blue, 1.5));
             }
         }
-        scrollIndicator(painter, viewport, contentHeight, panelScroll);
+        drawListScrollBar(painter, viewport, contentHeight, panelScroll);
         painter.restore();
     }
     painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);

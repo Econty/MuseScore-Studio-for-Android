@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "../app/dialog_window.h"
+#include "../app/kinetic_scroll.h"
 #include <cassert>
 
 using namespace muse;
@@ -7,6 +8,37 @@ using namespace muse::android;
 
 int main()
 {
+    auto distance = [](double interval) {
+        KineticScroll scroll;
+        scroll.wheel({ 0., 38. }, 0.);
+        PointF total;
+        for (int i = 1; i <= 300 && scroll.active(); ++i) {
+            total += scroll.advance(i * interval);
+        }
+        assert(!scroll.active() && std::abs(total.y() - 38.) < 1e-6);
+        scroll.begin(0.);
+        scroll.drag({ -32., 0. }, 16.);
+        scroll.release(18., false);
+        assert(scroll.active());
+        for (int i = 1; i <= 300 && scroll.active(); ++i) {
+            total += scroll.advance(18. + i * interval);
+        }
+        assert(!scroll.active() && total.x() < -32.);
+        return total.x();
+    };
+    assert(std::abs(distance(1000. / 60.) - distance(1000. / 120.)) < 1e-6);
+    KineticScroll inertia;
+    inertia.wheel({ 10., 0. }, 0.);
+    inertia.begin(8.);
+    assert(!inertia.active());
+    inertia.drag({ 30., 0. }, 20.);
+    inertia.release(130., false);
+    assert(!inertia.active());
+    inertia.begin(140.);
+    inertia.drag({ 30., 0. }, 155.);
+    inertia.release(160., true);
+    assert(!inertia.active());
+
     constexpr auto left = DockEdge::Left;
     constexpr auto bottom = DockEdge::Bottom;
     static_assert(panelDestination(Panel::History, DockEdge::BottomLeft) == left);

@@ -425,6 +425,48 @@ static bool testScoreSetup()
     score.enterNote(0, false, 0);
     score.endNoteInput();
     const auto notes = score.noteEvents();
+    const std::array<InstrumentRow, 3> plan {{
+        { initialParts[1].id, {}, false }, { 0, clarinet, true }, { initialParts[0].id, {}, false }
+    }};
+    if (!score.applyInstrumentRows(plan) || score.scoreInstruments().size() != 3 || !score.scoreInstruments()[1].soloist
+        || score.scoreInstruments()[2].id != initialParts[0].id || !score.canUndo()) {
+        std::cerr << "Instrument plan or single-step undo failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.scoreInstruments() != initialParts) { return false; }
+    const std::array orchestral { plan.front(), plan.back() };
+    const auto previousOrder = score.instrumentOrderIndex();
+    if (!score.applyInstrumentRows(orchestral, 1) || score.instrumentOrderIndex() != 1
+        || score.scoreInstruments().front().id != initialParts.back().id) {
+        std::cerr << "Desktop orchestral instrument order failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.instrumentOrderIndex() != previousOrder || score.scoreInstruments() != initialParts) {
+        std::cerr << "Undo did not restore the instrument order\n";
+        return false;
+    }
+    const std::array duplicate { plan.front(), plan.front() };
+    const std::array single { plan.back() };
+    if (score.applyInstrumentRows(duplicate) || !score.applyInstrumentRows(single)
+        || score.scoreInstruments().size() != 1 || score.scoreInstruments().front().id != initialParts.front().id) {
+        std::cerr << "Instrument row validation or removal failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.scoreInstruments() != initialParts || score.noteEvents().size() != notes.size()) {
+        std::cerr << "Undo after instrument removal did not restore the score\n";
+        return false;
+    }
+    const auto previousEmpty = score.emptyStaffOptions(1);
+    if (!score.setEmptyStaffOptions(1, 2, true) || score.emptyStaffOptions(1) != std::pair { 2, true }
+        || !score.canUndo()) {
+        std::cerr << "Instrument empty staff policy failed\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.emptyStaffOptions(1) != previousEmpty) { return false; }
     const std::array added { clarinet };
     if (notes.size() != 2 || !score.addInstruments(added) || !score.editInstrument(2, InstrumentEdit::MoveUp)
         || !score.editInstrument(2, InstrumentEdit::ShowHide)) {

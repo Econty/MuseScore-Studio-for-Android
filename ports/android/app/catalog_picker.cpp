@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
 #include "catalog_picker.h"
+#include "list_scrollbar.h"
+#include "engraving/dom/instrtemplate.h"
+#include "engraving/dom/scoreorder.h"
+#include "draw/types/fontstypes.h"
 #include "interface_preferences.h"
 
 #include <algorithm>
@@ -9,9 +13,71 @@
 
 namespace muse::android {
 using namespace draw;
+using mu::engraving::instrumentOrders;
 
 namespace {
 constexpr double rowHeight = 30.;
+
+String translatedInstrument(const String& name)
+{
+    if (!russianInterface()) {
+        return name;
+    }
+    static constexpr std::pair<std::u16string_view, const char16_t*> names[] {
+#include "instrument_names_ru.inc"
+    };
+    const auto key = name.toStdU16String();
+    const auto it = std::lower_bound(std::begin(names), std::end(names), key, [](const auto& item, const auto& value) {
+        return item.first < value;
+    });
+    return it != std::end(names) && it->first == key ? String(it->second) : name;
+}
+
+const mu::engraving::InstrumentTemplate* instrumentAt(size_t index)
+{
+    static const auto templates = [] {
+        std::vector<const mu::engraving::InstrumentTemplate*> result;
+        for (const auto& item : instrumentCatalog()) {
+            result.push_back(mu::engraving::searchTemplate(String::fromStdString(item.identifier)));
+        }
+        return result;
+    }();
+    return templates.at(index);
+}
+
+// Same trait placement as notation::formatInstrumentTitle, using the native UI locale.
+String instrumentTitle(size_t index)
+{
+    using mu::engraving::TraitType;
+    const String name = translatedInstrument(instrumentCatalog()[index].name);
+    const auto* item = instrumentAt(index);
+    if (!item || !item->trait.isValid()) {
+        return name;
+    }
+    const String trait = translatedInstrument(item->trait.name);
+    switch (item->trait.type) {
+    case TraitType::Transposition:
+        if (!russianInterface()) {
+            return name + u" in " + trait;
+        }
+        [[fallthrough]];
+    case TraitType::Course: return name + u" (" + trait + u")";
+    case TraitType::Tuning: return trait + u" " + name;
+    default: return name;
+    }
+}
+
+String folded(String text)
+{
+    for (size_t i = 0; i < text.size(); ++i) {
+        if ((text[i] >= u'А' && text[i] <= u'Я') || (text[i] >= u'A' && text[i] <= u'Z')) {
+            text[i] += 32;
+        } else if (text[i] == u'Ё') {
+            text[i] = u'ё';
+        }
+    }
+    return text;
+}
 }
 
 RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
@@ -117,6 +183,26 @@ void drawCustomMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
 void CatalogPicker::open(Mode mode)
 {
     m_mode = mode;
+    m_plan.clear();
+    m_variant.clear();
+    m_traitMenu.reset();
+    m_existing.clear();
+    m_selected.reset();
+    m_highlight.reset();
+    m_genreMenu = false;
+    m_order = 0;
+    m_chosenOrder.reset();
+    m_orderMenu = false;
+    m_genres = { u"All instruments" };
+    m_genre = 0;
+    if (addingInstruments() || pickingInstrument()) {
+        for (const auto* genre : mu::engraving::instrumentGenres) {
+            m_genres.push_back(genre->name);
+            if (genre->id == u"common") {
+                m_genre = m_genres.size() - 1;
+            }
+        }
+    }
     m_template.reset();
     m_instruments.clear();
     m_solo.clear();
@@ -128,6 +214,72 @@ void CatalogPicker::open(Mode mode)
     m_settings = {};
     m_metadata = {};
     selectTab(false);
+}
+
+void CatalogPicker::replaceInstrument(const String& templateId)
+{
+    open(Mode::PickInstrument);
+    const auto& catalog = instrumentCatalog();
+    const auto id = templateId.toStdString();
+    for (size_t i = 0; i < m_groups.size(); ++i) {
+        const auto& group = m_groups[i];
+        for (size_t j = group.first; j < group.first + group.count; ++j) {
+            const auto& entry = catalog[j];
+            if (entry.identifier == id) {
+                m_group = i;
+                if (m_genre && std::find(entry.filters.begin(), entry.filters.end(), m_genres[m_genre]) == entry.filters.end()) {
+                    m_genre = 0;
+                }
+                return;
+            }
+        }
+    }
+}
+
+void CatalogPicker::editInstruments(std::vector<ScoreInstrument> existing, size_t order)
+{
+    open(Mode::AddInstruments);
+    m_existing = std::move(existing);
+    m_order = order <= instrumentOrders.size() ? order : 0;
+    for (const auto& part : m_existing) {
+        m_plan.push_back({ part.id, {}, part.soloist });
+    }
+}
+
+void CatalogPicker::sortInstruments()
+{
+    m_chosenOrder = m_order;
+    if (!m_order) {
+        return;
+    }
+    const auto& order = instrumentOrders[m_order - 1];
+    auto rank = [&](const InstrumentRow& row) {
+        if (row.catalogIndex) {
+            const auto& entry = instrumentCatalog()[*row.catalogIndex];
+            return order.instrumentSortingIndex(String::fromStdString(entry.identifier), row.soloist);
+        }
+        for (const auto& part : m_existing) {
+            if (part.id == row.partId) {
+                return order.instrumentSortingIndex(part.templateId, row.soloist);
+            }
+        }
+        return 0;
+    };
+    std::stable_sort(m_plan.begin(), m_plan.end(), [&](const auto& a, const auto& b) { return rank(a) < rank(b); });
+    m_selected.reset();
+}
+
+String CatalogPicker::partName(const InstrumentRow& row) const
+{
+    if (row.catalogIndex) {
+        return instrumentTitle(*row.catalogIndex);
+    }
+    for (const auto& part : m_existing) {
+        if (part.id == row.partId) {
+            return part.name;
+        }
+    }
+    return {};
 }
 
 void CatalogPicker::close()
@@ -168,6 +320,8 @@ void CatalogPicker::selectTab(bool templates)
 void CatalogPicker::setQuery(const String& query)
 {
     m_query = query.trimmed();
+    m_highlight.reset();
+    if (pickingInstrument()) { m_instruments.clear(); }
     m_filterByCategory = m_query.empty();
     m_scroll[1] = 0.;
 }
@@ -185,6 +339,7 @@ std::vector<size_t> CatalogPicker::soloists() const
 
 bool CatalogPicker::canFinish() const
 {
+    if (addingInstruments()) { return !m_plan.empty(); }
     return isOpen() && (m_templates ? m_template.has_value() : !m_instruments.empty());
 }
 
@@ -199,6 +354,118 @@ Action CatalogPicker::nextAction() const
 bool CatalogPicker::activate(Action action, int argument)
 {
     const size_t index = static_cast<size_t>(argument);
+    if (addingInstruments() || pickingInstrument()) {
+        if (m_traitMenu) {
+            m_traitMenu.reset();
+            m_scroll[1] = m_savedInstrumentScroll;
+            if (action != Action::CatalogHighlight) {
+                return true;
+            }
+        }
+        if (m_orderMenu && action != Action::CatalogOrder) {
+            m_orderMenu = false;
+            m_scroll[2] = m_savedPlanScroll;
+            return true;
+        }
+        if (m_genreMenu && action != Action::CatalogGenre) {
+            m_genreMenu = false;
+            return true;
+        }
+        switch (action) {
+        case Action::CatalogGenre:
+            if (argument < 0) {
+                m_genreMenu = !m_genreMenu;
+                m_scroll[0] = 0.;
+            } else if (index < m_genres.size()) {
+                m_genre = index;
+                m_genreMenu = false;
+                m_scroll = {};
+                m_highlight.reset();
+                m_instruments.clear();
+                m_group = 0;
+            }
+            return true;
+        case Action::CatalogGroup:
+            m_query.clear();
+            m_highlight.reset();
+            m_instruments.clear();
+            break;
+        case Action::CatalogFilter:
+            if (index < instrumentCatalog().size()) {
+                m_traitMenu = instrumentCatalog()[index].name;
+                m_savedInstrumentScroll = m_scroll[1];
+                m_scroll[1] = 0.;
+            }
+            return true;
+        case Action::CatalogHighlight:
+            if (index < instrumentCatalog().size()) {
+                m_variant[instrumentCatalog()[index].name] = index;
+                m_highlight = index;
+                if (pickingInstrument()) {
+                    m_instruments = { index };
+                }
+            }
+            return true;
+        case Action::CatalogAdd:
+            if (m_highlight && addingInstruments()) {
+                m_plan.push_back({ 0, m_highlight, false });
+                if (m_order) {
+                    sortInstruments();
+                }
+                for (size_t i = m_plan.size(); i-- > 0;) {
+                    if (m_plan[i].catalogIndex == m_highlight && !m_plan[i].soloist) {
+                        m_selected = i;
+                        m_scroll[2] = std::max(0., (i + 1) * rowHeight - m_lists[2].height());
+                        break;
+                    }
+                }
+            }
+            return true;
+        case Action::CatalogSelected:
+            if (index < m_plan.size()) { m_selected = index; }
+            return true;
+        case Action::CatalogSolo:
+            if (index < m_plan.size()) {
+                m_plan[index].soloist = !m_plan[index].soloist;
+                if (m_order) {
+                    sortInstruments();
+                }
+            }
+            return true;
+        case Action::CatalogRemove:
+            if (m_selected && *m_selected < m_plan.size()) {
+                m_plan.erase(m_plan.begin() + *m_selected);
+                m_selected.reset();
+            }
+            return true;
+        case Action::CatalogMove:
+            if (m_selected && size_t(int(*m_selected) + argument) < m_plan.size()) {
+                const size_t next = int(*m_selected) + argument;
+                std::swap(m_plan[*m_selected], m_plan[next]);
+                m_selected = next;
+                m_order = 0;
+                m_chosenOrder = 0;
+                m_scroll[2] = std::max(0., std::clamp(m_scroll[2], (next + 1) * rowHeight - std::max(rowHeight, m_lists[2].height()), next * rowHeight));
+            }
+            return true;
+        case Action::CatalogOrder:
+            if (argument < 0 && !m_orderMenu) {
+                m_orderMenu = true;
+                m_savedPlanScroll = m_scroll[2];
+                m_scroll[2] = 0.;
+            } else {
+                m_orderMenu = false;
+                m_scroll[2] = m_savedPlanScroll;
+                if (index <= instrumentOrders.size()) {
+                    m_order = index;
+                    sortInstruments();
+                    m_scroll[2] = 0.;
+                }
+            }
+            return true;
+        default: break;
+        }
+    }
     switch (action) {
     case Action::CatalogInstruments: selectTab(false); return true;
     case Action::CatalogTemplates: if (!addingInstruments() && !pickingInstrument()) { selectTab(true); } return true;
@@ -293,6 +560,221 @@ bool CatalogPicker::scroll(const PointF& origin, double delta)
     return false;
 }
 
+void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel)
+{
+    using Icon = ui::IconCode::Code;
+    const bool add = addingInstruments();
+    const bool compact = panel.width() < (add ? 720. : 540.);
+    const double pad = compact ? 6. : 12.;
+    const double left = panel.left() + pad, right = panel.right() - pad;
+    const double top = panel.top() + pad, footer = panel.bottom() - 42.;
+    const double gap = compact ? 28. : 48.;
+    const double family = std::min(add ? 200. : 242., panel.width() * (add ? .217 : .39));
+    const double middle = left + family + 2. * pad;
+    const double column = (right - middle - (add ? 2. * gap + 3. * pad : 0.)) / (add ? 2. : 1.);
+    const double chosen = middle + column + gap + 2. * pad;
+    const double fieldY = top + 32., listY = fieldY + 38.;
+    const double height = std::max(1., footer - listY - 19.);
+    const auto ink = windowTheme::title;
+    auto heading = [&](double x, double width, const char16_t* title) {
+        Font font(u"Studio UI", Font::Type::Text);
+        font.setPointSizeF(14. * 72. / draw::DPI);
+        font.setBold(true);
+        painter.setFont(font);
+        painter.setPen(Pen(ink));
+        painter.drawText(RectF(x, top - 5., width, 25.), AlignVCenter, uiText(title));
+    };
+    auto listButton = [&](const RectF& rect, const String& title, Action action, int index, bool selected, const RectF& area) {
+        const auto hit = rect.intersected(area);
+        if (!hit.isValid()) {
+            return;
+        }
+        if (selected) {
+            painter.fillRect(rect, Color("#B5D4F1"));
+        }
+        Font font(u"Studio UI", Font::Type::Text);
+        font.setPointSizeF(12. * 72. / draw::DPI);
+        font.setBold(true);
+        painter.setFont(font);
+        painter.setPen(Pen(ink));
+        painter.drawText(rect.adjusted(compact ? 6. : 12., 0., -4., 0.), AlignVCenter, title);
+        buttons.push_back({ hit, action, index, title, selected });
+    };
+    auto separator = [&](double x) {
+        painter.fillRect(RectF(x, top, 1., listY + height - top), windowTheme::stroke);
+    };
+    heading(left, family, u"Family");
+    separator(middle - pad);
+    heading(middle, column, u"Instruments");
+    m_lists = { RectF(left, listY, family, height), RectF(middle, listY, column, height), RectF() };
+    const RectF genre(left, fieldY, family, 30.);
+    painter.fillRect(genre, Color("#DCE0E6"));
+    textButton(painter, buttons, genre.adjusted(0., 0., -18., 0.),
+               m_genre ? translatedInstrument(m_genres[m_genre]) : uiText(u"All instruments"), Action::CatalogGenre, -1, false, true, true);
+    iconButton(painter, buttons, RectF(genre.right() - 19., fieldY, 19., 30.), Icon::SMALL_ARROW_DOWN, Action::CatalogGenre, -1);
+    const RectF search(middle, fieldY, column, 30.);
+    painter.fillRect(search, windowTheme::stroke);
+    painter.fillRect(search.adjusted(1., 1., -1., -1.), Color::WHITE);
+    drawEditorIcon(painter, RectF(middle, fieldY, 29., 30.), Icon::SEARCH, true);
+    label(painter, search.adjusted(30., 0., -4., 0.), m_query.empty() ? uiText(u"Search") : m_query, 13,
+          m_query.empty() ? Color("#999AA9") : ink);
+    buttons.push_back({ search, Action::CatalogSearch, 0, uiText(u"Search instruments") });
+    const auto& catalog = instrumentCatalog();
+    auto accepts = [&](const auto& item) {
+        return !m_genre || std::find(item.filters.begin(), item.filters.end(), m_genres[m_genre]) != item.filters.end();
+    };
+    std::vector<size_t> families;
+    std::vector<std::vector<size_t>> matches;
+    std::map<String, size_t> combined;
+    const auto query = folded(m_query);
+    for (size_t i = 0; i < m_groups.size(); ++i) {
+        const auto& g = m_groups[i];
+        if (std::any_of(catalog.begin() + g.first, catalog.begin() + g.first + g.count, accepts)) {
+            families.push_back(i);
+        }
+    }
+    if (!families.empty() && std::find(families.begin(), families.end(), m_group) == families.end()) {
+        m_group = families.front();
+    }
+    for (size_t i = 0; i < catalog.size(); ++i) {
+        const auto& item = catalog[i];
+        const auto* templ = instrumentAt(i);
+        if (!templ || templ->trackName.empty()) {
+            continue;
+        }
+        if (query.empty()) {
+            if (m_group >= m_groups.size() || item.group != m_groups[m_group].name || !accepts(item)) { continue; }
+        } else if (!folded(item.name).contains(query) && !folded(translatedInstrument(item.name)).contains(query)) {
+            continue;
+        }
+        if (m_traitMenu && item.name != *m_traitMenu) {
+            continue;
+        }
+        if (m_traitMenu || !templ->trait.isValid()) {
+            matches.push_back({ i });
+        } else {
+            const auto [it, inserted] = combined.emplace(item.name, matches.size());
+            if (inserted) {
+                matches.emplace_back();
+            }
+            auto& variants = matches[it->second];
+            if (templ->trait.isDefault) {
+                variants.insert(variants.begin(), i);
+            } else {
+                variants.push_back(i);
+            }
+        }
+    }
+    auto list = [&](size_t n, size_t count, const auto& paint) {
+        const auto& area = m_lists[n];
+        m_scrollMax[n] = std::max(0., rowHeight * count - area.height());
+        m_scroll[n] = std::clamp(m_scroll[n], 0., m_scrollMax[n]);
+        painter.save();
+        painter.setClipRect(area);
+        for (size_t i = size_t(m_scroll[n] / rowHeight); i < count; ++i) {
+            const double y = area.top() + i * rowHeight - m_scroll[n];
+            if (y >= area.bottom()) { break; }
+            paint(i, RectF(area.left(), y, area.width(), rowHeight), area);
+        }
+        painter.restore();
+        drawListScrollBar(painter, area, count * rowHeight, m_scroll[n]);
+    };
+    if (!m_genreMenu) {
+        list(0, families.size(), [&](size_t i, const RectF& row, const RectF& area) {
+            const auto index = families[i];
+            listButton(row, translatedInstrument(m_groups[index].name), Action::CatalogGroup,
+                       int(index), query.empty() && index == m_group, area);
+        });
+    }
+    if (m_traitMenu) {
+        painter.fillRect(m_lists[1], Color::WHITE);
+    }
+    list(1, matches.size(), [&](size_t i, const RectF& row, const RectF& area) {
+        const auto& variants = matches[i];
+        auto index = variants.front();
+        if (variants.size() == 1) {
+            listButton(row, instrumentTitle(index), Action::CatalogHighlight, int(index), m_highlight == index, area);
+            return;
+        }
+        const auto& name = catalog[index].name;
+        const auto choice = m_variant.find(name);
+        if (choice != m_variant.end() && std::find(variants.begin(), variants.end(), choice->second) != variants.end()) {
+            index = choice->second;
+        }
+        const double w = std::min(86., row.width() * .39);
+        listButton(row.adjusted(0., 0., -w, 0.), translatedInstrument(name), Action::CatalogHighlight, int(index),
+                   m_highlight == index, area);
+        const RectF drop(row.right() - w, row.top() + 3., w, row.height() - 6.);
+        painter.fillRect(drop, Color("#DCE0E6"));
+        textButton(painter, buttons, drop.adjusted(0., 0., -16., 0.), translatedInstrument(instrumentAt(index)->trait.name),
+                   Action::CatalogFilter, int(index), false, true, false, area);
+        iconButton(painter, buttons, RectF(drop.right() - 16., drop.top(), 16., drop.height()), Icon::SMALL_ARROW_DOWN,
+                   Action::CatalogFilter, int(index), false, true, area, uiText(u"Instruments"));
+    });
+    if (matches.empty()) {
+        label(painter, m_lists[1], u"No matches", 13, ink, AlignCenter);
+    }
+    if (add) {
+        separator(middle + column + pad);
+        separator(chosen - pad);
+        separator(chosen + column + pad);
+        heading(chosen, column, u"Your score");
+        const RectF order(chosen, fieldY, column - 32., 30.);
+        painter.fillRect(order, Color("#DCE0E6"));
+        const auto orderTitle = [](size_t index) {
+            return index ? translatedInstrument(instrumentOrders[index - 1].name.translated()) : uiText(u"Custom");
+        };
+        textButton(painter, buttons, order.adjusted(0., 0., -18., 0.),
+                   m_order ? uiText(u"Order: %1").arg(orderTitle(m_order)) : uiText(u"Order: Custom"),
+                   Action::CatalogOrder, -1, false, true, true);
+        iconButton(painter, buttons, RectF(order.right() - 19., fieldY, 19., 30.), Icon::SMALL_ARROW_DOWN, Action::CatalogOrder, -1);
+        const double size = std::min(30., gap);
+        const double center = (top + listY + height) / 2.;
+        auto tool = [&](double x, double y, Icon icon, Action action, int arg, bool enabled, const char16_t* title) {
+            const RectF rect(x, y, size, 30.);
+            painter.fillRect(rect, enabled ? Color("#DCE0E6") : Color("#EDEEF0"));
+            iconButton(painter, buttons, rect, icon, action, arg, false, enabled, {}, uiText(title));
+        };
+        tool(middle + column + pad + (gap - size) / 2., center - 15., Icon::ARROW_RIGHT, Action::CatalogAdd, 0,
+             bool(m_highlight), u"Add to score");
+        tool(order.right() + 2., fieldY, Icon::DELETE_TANK, Action::CatalogRemove, 0, bool(m_selected), u"Remove instrument");
+        tool(right - size, center - 37., Icon::ARROW_UP, Action::CatalogMove, -1, m_selected && *m_selected > 0, u"Move up");
+        tool(right - size, center + 7., Icon::ARROW_DOWN, Action::CatalogMove, 1,
+             m_selected && *m_selected + 1 < m_plan.size(), u"Move down");
+        m_lists[2] = RectF(chosen, listY, column, height);
+        if (m_orderMenu) {
+            painter.fillRect(m_lists[2], Color::WHITE);
+            list(2, instrumentOrders.size() + 1, [&](size_t i, const RectF& row, const RectF& area) {
+                textButton(painter, buttons, row, orderTitle(i), Action::CatalogOrder, int(i), m_order == i, true, true, area);
+            });
+        } else {
+            list(2, m_plan.size(), [&](size_t i, const RectF& row, const RectF& area) {
+                const auto& part = m_plan[i];
+                const bool show = m_selected == i || part.soloist;
+                listButton(row.adjusted(0., 0., show ? -28. : 0., 0.), partName(part), Action::CatalogSelected,
+                           int(i), m_selected == i, area);
+                if (show) {
+                    textButton(painter, buttons, RectF(row.right() - 28., row.top(), 28., row.height()), u"S", Action::CatalogSolo,
+                               int(i), part.soloist, true, false, area);
+                }
+            });
+        }
+    }
+    if (m_genreMenu) {
+        painter.fillRect(m_lists[0], Color::WHITE);
+        list(0, m_genres.size(), [&](size_t i, const RectF& row, const RectF& area) {
+            textButton(painter, buttons, row, i ? translatedInstrument(m_genres[i]) : uiText(u"All instruments"),
+                       Action::CatalogGenre, int(i), m_genre == i, true, true, area);
+        });
+    }
+    const double w = std::min(132., (right - left - 12.) / 2.);
+    const RectF cancel(right - 2. * w - 12., footer, w, 30.), ok(right - w, footer, w, 30.);
+    painter.fillRect(cancel, Color("#DCE0E6"));
+    painter.fillRect(ok, canFinish() ? Color("#93C3EF") : Color("#E3E6EB"));
+    textButton(painter, buttons, cancel, u"Cancel", Action::CatalogCancel);
+    textButton(painter, buttons, ok, u"OK", Action::CatalogDone, 0, false, canFinish());
+}
+
 RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel)
 {
     if (!isOpen()) {
@@ -302,11 +784,17 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         m_lists = {};
         return drawScoreMetadata(painter, buttons, screen, m_metadata, true, panel);
     }
-    painter.fillRect(screen, Color(17, 17, 50, 85));
+    if (!addingInstruments() && !pickingInstrument()) {
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+    }
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
     const RectF& dialog = panel;
     windowTheme::frame(painter, dialog);
+    if (addingInstruments() || pickingInstrument()) {
+        paintInstruments(painter, buttons, dialog);
+        return dialog;
+    }
     const double left = dialog.left() + 10.;
     const double right = dialog.right() - 10.;
     const double top = dialog.top();
@@ -409,10 +897,11 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
             paintRow(i, RectF(list.left(), y, list.width(), rowHeight), list);
         }
         painter.restore();
+        drawListScrollBar(painter, list, count * rowHeight, m_scroll[column]);
     };
 
     paintList(0, m_groups.size(), [&](size_t i, const RectF& row, const RectF& list) {
-        textButton(painter, buttons, row, m_groups[i].name, Action::CatalogGroup, int(i), i == m_group, true, true, list);
+        textButton(painter, buttons, row, translatedInstrument(m_groups[i].name), Action::CatalogGroup, int(i), i == m_group, true, true, list);
     });
     if (!m_groups.empty()) {
         const auto& group = m_groups[m_group];
@@ -429,7 +918,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         }
         paintList(1, matches.size(), [&](size_t i, const RectF& row, const RectF& list) {
             const size_t index = matches[i];
-            textButton(painter, buttons, row, items[index].name, Action::CatalogEntry, int(index),
+            textButton(painter, buttons, row, translatedInstrument(items[index].name), Action::CatalogEntry, int(index),
                        (m_templates && m_template == index) || (pickingInstrument() && !m_instruments.empty() && m_instruments.front() == index),
                        true, true, list);
         });
@@ -443,7 +932,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
             const RectF name(row.left() + 7., row.top(), row.width() - controls - 8., row.height());
             painter.save();
             painter.setClipRect(name.intersected(list));
-            label(painter, name, instrumentCatalog()[m_instruments[i]].name, 13, Color("#111132"));
+            label(painter, name, translatedInstrument(instrumentCatalog()[m_instruments[i]].name), 13, Color("#111132"));
             painter.restore();
             if (!pickingInstrument()) {
                 textButton(painter, buttons, RectF(row.right() - 96., row.top(), 26., row.height()),

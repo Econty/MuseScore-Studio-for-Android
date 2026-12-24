@@ -152,7 +152,7 @@ std::vector<ScoreInstrument> ScoreSession::masterInstruments() const
     std::vector<ScoreInstrument> result;
     if (m_masterScore) {
         for (const auto* part : m_masterScore->parts()) {
-            result.push_back({ part->partName(), part->show(), part->nstaves(), part->id().toUint64(), part->soloist() });
+            result.push_back({ part->partName(), part->show(), part->nstaves(), part->id().toUint64(), part->soloist(), part->instrumentId() });
         }
     }
     return result;

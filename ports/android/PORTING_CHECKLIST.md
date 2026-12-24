@@ -8,7 +8,7 @@
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android build is **v2026.12.59**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.59) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android build is **v2026.12.60**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.60) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -35,7 +35,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 
 - ✅ Add title, subtitle, composer, lyricist, and copyright fields to the new score wizard for instrument-based and template-based scores. Put the title, subtitle, composer, and lyricist in a frame on the first page.
 - ✅ Port search by name, category, and genre, category filtering, manual ordering, and soloists. Configure tempo, beat unit, and dotted beats. Apply the selected time signature, key signature, measure count, pickup, and tempo when creating a score from a template.
-- ✅ Support instrument replacement and instrument changes within a score. Allow editing long and short instrument names. Expand staves in the instrument tree, toggle visibility and open staff properties.
+- ✅ Support instrument replacement and instrument changes within a score. Allow editing long and short instrument names. Expand staves in the instrument tree, toggle visibility and open staff properties. Edit empty-staff policies in instrument settings. Apply roster changes as one undo step and choose from 11 instrument orders.
 - ✅ Add creating, removing, and linking staves, staff types, string tunings, drumsets, brackets, and joined barlines.
 - ✅ Add empty and composite parts, copying instrumentation, style, and visibility, renaming parts, and resetting their formatting.
 - ✅ Configure part instrumentation and staff and voice visibility. Open selected parts or all parts at once.
@@ -43,10 +43,10 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 
 ## 3. Selection, clipboard, and editing
 
-- ✅ Add measure and staff range selection in the score and Timeline, multiple selection, Select All, and Select Section.
+- ✅ Add measure and staff range selection in the score and Timeline, multiple selection, Select All, and Select Section. Use single, additive and two-tap range selection without a keyboard. Turn off selection and editing to navigate the score.
 - ✅ Add Go to Measure and search by rehearsal mark name, select similar elements across the score or within a staff, and the selection filter. Separate voice toggles, chord note filters and notation element checkboxes.
 - ✅ Integrate the Android system clipboard for cutting, copying, and exchanging passages between scores. Support normal paste and pasting at half or double duration.
-- ✅ Add Copy Lyrics, context menus on long press or right click, and dragging selected elements and handles.
+- ✅ Add Copy Lyrics, context menus on long press or right click, and dragging selected elements and handles. Animate top-level, nested and score context menus on open and close.
 - ✅ Show an animated touch magnifier over notation and inline text. Update dragged items and handles during the gesture and make the result undoable.
 - ✅ Add undo history with the ability to jump to a specific edit, mouse and keyboard navigation, and remappable editing shortcuts.
 - ❌ Test the system clipboard, touch, dragging, an external keyboard, and a mouse on physical Android devices.
@@ -185,7 +185,7 @@ This section lists implemented features and remaining Android tests.
 
 - ✅ Add visibility controls for every editor panel in the **View** menu and **Windows & Tabs** overview.
 - ✅ Close the top dialog with the system Back button and close tabs with an upward swipe. Horizontal swipes scroll the tab strip. Closing a part tab keeps the part in the document and available from the window overview. Closing a changed score prompts to save.
-- ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs. Share the closing effect across dialogs and panels. Animate layer changes when switching docked tabs.
+- ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs. Share the closing effect across dialogs and panels. Animate layer changes when switching docked tabs. Check window registration with window_inventory.py and share kinetic scrolling and scrollbar drawing across lists.
 - ✅ Use the MuseScore Studio light theme's border and title bar colors. Use square corners and remove the corner resize indicator.
 - ✅ Render the original desktop splash screen, site address, and version in OpenGL ES. Show it for five seconds by default after the Android system splash. Store a duration of 1 to 15 seconds or disable it in **Preferences → General**.
 - ✅ Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.

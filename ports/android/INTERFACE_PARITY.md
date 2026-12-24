@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.59
+# Desktop interface comparison · v2026.12.60
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -12,6 +12,22 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
+
+## v2026.12.60
+
+The Linux comparison used MuseScore Studio 4.7.8. The screenshots below show the C++ and OpenGL ES port at 1280 × 800.
+
+| Area | What to check |
+| --- | --- |
+| [Instrument settings](docs/motion/settings.png) | Open the gear for names, three empty-staff options and instrument replacement. Multi-staff instruments also have a group option. The ellipsis opens additional port controls. |
+| [Add](docs/motion/instruments.png) and [replace](docs/motion/replace.png) | Check genres, families, search, instrument variants and the existing roster. Tap the arrow or double-tap a row to add. S toggles soloist status. Cancel discards the plan. OK commits the roster, order and soloists in a single undo step. |
+| [Selection](docs/motion/range.png) | Use 1 for a single item, + to toggle items and 1–2 to tap the boundaries of a passage across measures and staves. Pan between taps if needed. |
+| [Preferences](docs/motion/preferences-close.png) and [Style](docs/motion/style-close.png) | The screenshots show the windows shrinking and fading during dismissal. Dialogs and panels use PanelDeck::closeFrame. |
+| [Menus](docs/motion/menu.png) | Top-level and context menus reveal vertically. Submenus slide horizontally. Withdrawing layers ignore clicks. |
+
+Run `python3 tests/window_inventory.py` to check registration of 15 panels and 25 dialog dismissal actions. Several layout dialogs share a single action. The inline editor and two menu levels have separate checks. This checks source paths. Visual verification covered the examples above. The gesture test in `tests/window_gestures.cpp` checks 60 and 120 Hz inertial travel, touch interruption and reduced motion.
+
+Text metrics, narrow layouts and part-specific controls still differ from desktop. Search uses the port's text editor. The instrument dialog hides inline formatting tags from older scores. Installation and frame pacing on physical Android devices remain unverified. Android controls system windows.
 
 ## v2026.12.59
 

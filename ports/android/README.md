@@ -1,10 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.59
+# MuseScore Studio for Android and Linux · v2026.12.60
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
 
-**v2026.12.59** · Home displays score tiles with automatic previews. Choose 1:1 pixel sizing or reduce the interface scale to 20%. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.59)
+**v2026.12.60** · The note input toolbar now has Select and Edit score switches. In 1–2 mode tap the first and last measures to select a passage. This build also updates instrument dialogs, menu transitions and scrolling. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.60)
 
 ## Features
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <algorithm>
 #include "panel_deck.h"
 
 namespace muse::android {
@@ -9,18 +10,28 @@ class DialogWindow
 public:
     explicit DialogWindow(SizeF minimum) : m_deck(minimum, true) {}
 
-    RectF layout(const RectF& area, const SizeF& preferred, double now, bool reducedMotion, bool alignTop = false)
+    RectF layout(const RectF& area, const SizeF& preferred, double now, bool reducedMotion, bool alignTop = false,
+                 std::optional<PointF> anchor = {})
     {
         m_deck.setReducedMotion(reducedMotion);
         m_deck.setStage(area);
-        if (!m_deck.isOpen(slot) || (!m_positioned && preferred != m_preferred && !m_deck.mode())) {
+        if (!m_deck.isOpen(slot) || (!m_positioned && (preferred != m_preferred || anchor != m_anchor) && !m_deck.mode())) {
             auto positions = m_deck.layout();
             auto& window = positions[panelIndex(slot)];
             window.open = true;
             if (!m_positioned) {
                 window.width = preferred.width();
                 window.height = preferred.height();
+                window.x = .5;
                 window.y = alignTop ? 0. : .5;
+                if (anchor) {
+                    const double x = anchor->x() - window.width / 2.;
+                    const double y = anchor->y() + 26. + window.height <= area.bottom()
+                                     ? anchor->y() + 26. : anchor->y() - 26. - window.height;
+                    window.x = std::clamp((x - area.left()) / std::max(1., area.width() - window.width), 0., 1.);
+                    window.y = std::clamp((y - area.top()) / std::max(1., area.height() - window.height), 0., 1.);
+                }
+                m_anchor = anchor;
             }
             m_deck.restore(positions);
             m_preferred = preferred;
@@ -64,6 +75,7 @@ private:
     static constexpr Panel slot = static_cast<Panel>(0);
     PanelDeck m_deck;
     SizeF m_preferred;
+    std::optional<PointF> m_anchor;
     bool m_positioned = false;
 };
 }

@@ -154,6 +154,7 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
     fonts->addFallbackFont(draw::Font::Type::Text, draw::FontDataKey(u"FreeSans"));
     engine.engraving.onInit(IApplication::RunMode::GuiApp);
     loadInstrumentTemplates(":/engraving/instruments/instruments.xml");
+    loadInstrumentTemplates(":/engraving/instruments/orders.xml");
     return make_ok();
 }
 

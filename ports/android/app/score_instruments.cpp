@@ -13,6 +13,7 @@
 #include "engraving/dom/measure.h"
 #include "engraving/dom/part.h"
 #include "engraving/dom/segment.h"
+#include "engraving/dom/scoreorder.h"
 #include "engraving/dom/sig.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/stafftype.h"
@@ -31,6 +32,28 @@
 namespace muse::android {
 namespace {
 using namespace mu::engraving;
+
+// Instrument names in older scores contain MuseScore's inline formatting.
+// Strip tags before decoding so literal escaped angle brackets survive.
+String instrumentCaption(const String& markup)
+{
+    const auto source = markup.toStdU16String();
+    std::u16string result;
+    for (size_t i = 0; i < source.size(); ++i) {
+        if (source[i] == u'<') {
+            const auto end = source.find(u'>', i + 1);
+            if (end != std::u16string::npos) {
+                i = end;
+                continue;
+            }
+        }
+        result.push_back(source[i]);
+    }
+    String text(result.c_str());
+    text.replace(u"&lt;", u"<").replace(u"&gt;", u">").replace(u"&quot;", u"\"");
+    text.replace(u"&apos;", u"'").replace(u"&amp;", u"&");
+    return text;
+}
 
 std::vector<const InstrumentTemplate*> resolveInstruments(std::span<const size_t> indices)
 {
@@ -82,7 +105,18 @@ const std::vector<CatalogEntry>& instrumentCatalog()
                     for (const auto* genre : instrument->genres) {
                         filters.push_back(genre->name);
                     }
-                    entries.push_back({ group->name, instrument->trackName, instrument->id.toStdString(), std::move(filters) });
+                    // Some generic templates (e.g. recorder) have only an id in instruments.xml.
+                    auto name = instrument->trackName;
+                    if (name.empty()) {
+                        name = instrument->id;
+                        name.replace(u"-", u" ");
+                        for (size_t i = 0; i < name.size(); ++i) {
+                            if ((!i || name[i - 1] == u' ') && name[i] >= u'a' && name[i] <= u'z') {
+                                name[i] -= 32;
+                            }
+                        }
+                    }
+                    entries.push_back({ group->name, name, instrument->id.toStdString(), std::move(filters) });
                 }
             }
         }
@@ -191,7 +225,7 @@ std::vector<ScoreInstrument> ScoreSession::scoreInstruments() const
     std::vector<ScoreInstrument> result;
     if (m_score) {
         for (const auto* part : m_score->parts()) {
-            result.push_back({ part->partName(), part->show(), part->nstaves(), part->id().toUint64(), part->soloist() });
+            result.push_back({ part->partName(), part->show(), part->nstaves(), part->id().toUint64(), part->soloist(), part->instrumentId() });
         }
     }
     return result;
@@ -215,6 +249,143 @@ bool ScoreSession::addInstruments(std::span<const size_t> indices, std::span<con
         m_score->setLayoutAll();
     });
     return true;
+}
+
+void ScoreSession::removeInstrumentPart(size_t index)
+{
+    auto* part = m_score->parts()[index];
+    const auto id = part->id();
+    const auto excerpts = m_masterScore->excerpts();
+    EditPart::removeParts(m_score, { part });
+    for (auto* excerpt : excerpts) {
+        auto* excerptScore = excerpt->excerptScore();
+        if (!excerptScore) {
+            continue;
+        }
+        const auto& excerptParts = excerptScore->parts();
+        const auto matchingPart = std::find_if(excerptParts.begin(), excerptParts.end(), [&](const Part* candidate) {
+            return candidate->id() == id;
+        });
+        if (excerpt->initialPartId() == id || (matchingPart != excerptParts.end() && excerptParts.size() == 1)) {
+            m_masterScore->deleteExcerpt(excerpt);
+        } else if (matchingPart != excerptParts.end()) {
+            EditPart::removeParts(excerptScore, { *matchingPart });
+            excerptScore->setLayoutAll();
+        }
+    }
+}
+
+std::pair<int, bool> ScoreSession::emptyStaffOptions(size_t index) const
+{
+    if (!m_score || index >= m_score->parts().size()) {
+        return {};
+    }
+    const auto* part = m_score->parts()[index];
+    return { int(part->hideWhenEmpty()), !part->hideStavesWhenIndividuallyEmpty() };
+}
+
+bool ScoreSession::setEmptyStaffOptions(size_t index, int mode, bool together)
+{
+    if (!canEditInstruments() || index >= m_score->parts().size() || mode < 0 || mode > 2) {
+        return false;
+    }
+    auto* part = m_score->parts()[index];
+    return edit("Hide empty staves", [&] {
+        part->undoChangeProperty(Pid::HIDE_WHEN_EMPTY, PropertyValue(static_cast<AutoOnOff>(mode)));
+        part->undoChangeProperty(Pid::HIDE_STAVES_WHEN_INDIVIDUALLY_EMPTY, PropertyValue(!together));
+        m_score->setLayoutAll();
+    });
+}
+
+size_t ScoreSession::instrumentOrderIndex() const
+{
+    if (m_score) {
+        const auto order = m_score->scoreOrder();
+        for (size_t i = 0; i < instrumentOrders.size(); ++i) {
+            if (instrumentOrders[i].id == order.id && !order.customized) {
+                return i + 1;
+            }
+        }
+    }
+    return 0;
+}
+
+bool ScoreSession::applyInstrumentRows(std::span<const InstrumentRow> rows, std::optional<size_t> orderIndex)
+{
+    if (!canEditInstruments() || rows.empty() || (orderIndex && *orderIndex > instrumentOrders.size())) {
+        return false;
+    }
+    const auto original = m_score->parts();
+    std::vector<Part*> order;
+    std::vector<size_t> additions, soloists;
+    for (const auto& row : rows) {
+        if (row.catalogIndex) {
+            if (row.soloist) {
+                soloists.push_back(additions.size());
+            }
+            additions.push_back(*row.catalogIndex);
+            order.push_back(nullptr);
+            continue;
+        }
+        const auto part = std::find_if(original.begin(), original.end(), [&](const Part* p) {
+            return p->id().toUint64() == row.partId;
+        });
+        if (part == original.end() || std::find(order.begin(), order.end(), *part) != order.end()) {
+            return false;
+        }
+        order.push_back(*part);
+    }
+    const auto templates = resolveInstruments(additions);
+    if (templates.size() != additions.size()) {
+        return false;
+    }
+    bool changed = order.size() != original.size() || (orderIndex && *orderIndex != instrumentOrderIndex());
+    for (size_t i = 0; !changed && i < order.size(); ++i) {
+        changed = order[i] != original[i] || order[i]->soloist() != rows[i].soloist;
+    }
+    if (!changed) {
+        return true;
+    }
+    endNoteInput();
+    return edit("Instruments", [&] {
+        m_score->deselectAll();
+        EditSystemLocks::removeSystemLocksContainingMMRests(m_score);
+        if (!templates.empty()) {
+            appendParts(*m_score, templates, soloists);
+            size_t next = original.size();
+            for (auto& part : order) {
+                if (!part) {
+                    part = m_score->parts()[next++];
+                }
+            }
+        }
+        for (size_t i = original.size(); i-- > 0;) {
+            if (std::find(order.begin(), order.end(), original[i]) == order.end()) {
+                removeInstrumentPart(i);
+            }
+        }
+        for (size_t i = 0; i < order.size(); ++i) {
+            if (m_score->parts()[i] != order[i]) {
+                EditPart::moveParts(m_score, { order[i] }, m_score->parts()[i], false);
+            }
+            if (order[i]->soloist() != rows[i].soloist) {
+                m_score->undo(new SetSoloist(order[i], rows[i].soloist));
+            }
+        }
+        if (orderIndex) {
+            ScoreOrder preset;
+            if (*orderIndex) {
+                preset = instrumentOrders[*orderIndex - 1];
+            } else {
+                preset.id = u"custom";
+                preset.name = TranslatableString("engraving/scoreorder", "Custom");
+            }
+            EditPart::setScoreOrder(m_score, preset);
+        } else {
+            m_score->setBracketsAndBarlines();
+        }
+        m_score->setLayoutAll();
+    });
 }
 
 bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
@@ -260,25 +431,7 @@ bool ScoreSession::editInstrument(size_t index, InstrumentEdit action)
         endNoteInput();
         edit("Remove instrument", [&] {
             m_score->deselectAll();
-            const auto id = part->id();
-            const auto excerpts = m_masterScore->excerpts();
-            EditPart::removeParts(m_score, { part });
-            for (auto* excerpt : excerpts) {
-                auto* excerptScore = excerpt->excerptScore();
-                if (!excerptScore) {
-                    continue;
-                }
-                const auto& excerptParts = excerptScore->parts();
-                const auto matchingPart = std::find_if(excerptParts.begin(), excerptParts.end(), [&](const Part* candidate) {
-                    return candidate->id() == id;
-                });
-                if (excerpt->initialPartId() == id || (matchingPart != excerptParts.end() && excerptParts.size() == 1)) {
-                    m_masterScore->deleteExcerpt(excerpt);
-                } else if (matchingPart != excerptParts.end()) {
-                    EditPart::removeParts(excerptScore, { *matchingPart });
-                    excerptScore->setLayoutAll();
-                }
-            }
+            removeInstrumentPart(index);
             m_score->setLayoutAll();
         });
         return true;
@@ -353,7 +506,7 @@ String ScoreSession::instrumentName(size_t index, bool shortName) const
         return {};
     }
     const auto* part = m_score->parts()[index];
-    return shortName ? part->shortName() : part->longName();
+    return instrumentCaption(shortName ? part->shortName() : part->longName());
 }
 
 bool ScoreSession::setInstrumentName(size_t index, bool shortName, const String& name)

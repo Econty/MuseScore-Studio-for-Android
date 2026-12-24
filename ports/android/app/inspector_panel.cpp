@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from src/inspector/qml/MuseScore/Inspector (MuseScore Limited and contributors).
+#include "list_scrollbar.h"
 #include "inspector_panel.h"
 
 #include <algorithm>
@@ -577,9 +578,9 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             drawCell(painter, buttons, popup, cell, m_popupScroll - top - 8.);
         }
         painter.restore();
-    } else if (height > panel.height()) {
-        const double scale = panel.height() / height;
-        painter.fillRect(RectF(panel.right() - 4., panel.top() + scroll * scale, 3., panel.height() * scale), windowTheme::stroke);
+        drawListScrollBar(painter, popup, content, m_popupScroll);
+    } else {
+        drawListScrollBar(painter, panel, height, scroll);
     }
 }
 

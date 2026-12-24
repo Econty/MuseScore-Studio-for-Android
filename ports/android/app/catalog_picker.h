@@ -2,6 +2,7 @@
 #pragma once
 
 #include <array>
+#include <map>
 #include <optional>
 #include <vector>
 
@@ -20,6 +21,10 @@ public:
     enum class Mode { Closed, NewScore, AddInstruments, PickInstrument };
 
     void open(Mode mode);
+    void replaceInstrument(const String& templateId);
+    void editInstruments(std::vector<ScoreInstrument> existing, size_t order);
+    std::optional<size_t> chosenOrder() const { return m_chosenOrder; }
+    const auto& plan() const { return m_plan; }
     void close();
     bool isOpen() const { return m_mode != Mode::Closed; }
     bool addingInstruments() const { return m_mode == Mode::AddInstruments; }
@@ -42,6 +47,22 @@ public:
 
 private:
     void selectTab(bool templates);
+    void paintInstruments(draw::Painter&, std::vector<EditorButton>&, const RectF&);
+    String partName(const InstrumentRow& row) const;
+    std::vector<InstrumentRow> m_plan;
+    std::vector<ScoreInstrument> m_existing;
+    std::optional<size_t> m_highlight, m_selected;
+    std::optional<String> m_traitMenu;
+    std::map<String, size_t> m_variant;
+    double m_savedInstrumentScroll = 0.;
+    std::vector<String> m_genres;
+    size_t m_genre = 0;
+    bool m_genreMenu = false;
+    bool m_orderMenu = false;
+    double m_savedPlanScroll = 0.;
+    size_t m_order = 0;
+    std::optional<size_t> m_chosenOrder;
+    void sortInstruments();
     const std::vector<CatalogEntry>& entries() const;
 
     struct Group {

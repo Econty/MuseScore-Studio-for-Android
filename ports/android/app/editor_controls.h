@@ -54,7 +54,8 @@ enum class Action {
     PreferencesInvert, PreferencesDarkOnly, PreferencesColor, PreferencesWallpaper, PreferencesImage,
     PreferencesColorEditor, PreferencesFillReset, PreferencesChannel, PreferencesRestoreAppearance,
     DesktopDensity, HomeGrid, HomeList, LearnTab, LearnVideo, LearnCourse, InstrumentExpand, InstrumentStaffRow,
-    FilterAll
+    FilterAll, ToggleSelection, ToggleEditing, CatalogHighlight, CatalogAdd, CatalogSelected, CatalogGenre, CatalogOrder,
+    InstrumentHideEmpty, InstrumentHideTogether, InstrumentAdvanced
 };
 
 struct EditorButton {
@@ -87,5 +88,5 @@ int adjacentNoteToolbarItem(int index, int direction);
 RectF drawNoteToolbarOptions(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel,
                              uint64_t visible, double& scroll, int focused, bool revealFocus);
 void drawNoteInputToolbar(draw::Painter& painter, std::vector<EditorButton>& buttons,
-                          const ScoreSession& score, const RectF& bounds, double scroll, uint64_t visible = defaultNoteToolbar);
+                          const ScoreSession& score, const RectF& bounds, double scroll, uint64_t visible = defaultNoteToolbar, bool editing = true);
 }

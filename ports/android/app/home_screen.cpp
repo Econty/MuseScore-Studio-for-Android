@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "list_scrollbar.h"
 #include "home_screen.h"
 #include "draw/types/fontstypes.h"
 #include "interface_preferences.h"
@@ -404,11 +405,6 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         }
     }
     painter.restore();
-    if (m_maxOffset > 0.) {
-        const double thumbHeight = std::min(m_viewport.height(), std::max(20., m_viewport.height() * m_viewport.height() / contentHeight));
-        const double thumbY = m_viewport.top() + (m_viewport.height() - thumbHeight) * m_offset / m_maxOffset;
-        painter.fillRect(RectF(m_viewport.right() - 5., m_viewport.top(), 4., m_viewport.height()), track);
-        painter.fillRect(RectF(m_viewport.right() - 5., thumbY, 4., thumbHeight), Color("#9CA6BB"));
-    }
+    drawListScrollBar(painter, m_viewport, contentHeight, m_offset);
 }
 }
