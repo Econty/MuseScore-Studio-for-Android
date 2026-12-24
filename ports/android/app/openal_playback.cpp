@@ -68,7 +68,7 @@ struct StreamResult {
 using Mix = std::shared_ptr<const std::vector<MixerTrackSettings>>;
 
 StreamResult stream(AudioDevice& device, SoundFontSynth& synth, const ScorePlayback& playback, const SoundPlan& sounds,
-                    double start, const std::optional<PlaybackLoop>& loop, bool countIn, const std::atomic<bool>& metronome,
+                    double start, const std::optional<PlaybackLoop>& loop, bool countIn, const std::atomic<bool>& metronome, MixerMeters& meters,
                     const std::function<Mix()>& currentMix,
                     const std::function<bool()>& current,
                     const std::function<bool()>& paused, const std::function<void(bool)>& waitForBuffers,
@@ -78,6 +78,10 @@ StreamResult stream(AudioDevice& device, SoundFontSynth& synth, const ScorePlayb
         return { false, 0 };
     }
     std::array<int16_t, blockSize * 2> pcm;
+    std::array<int16_t, blockSize * 2> clickData;
+    for (auto& strip : meters.peak) {
+        strip[0] = strip[1] = 0.f;
+    }
     std::array<ALuint, bufferCount> buffers {};
     ALuint source = 0;
     alGenSources(1, &source);
@@ -112,11 +116,14 @@ StreamResult stream(AudioDevice& device, SoundFontSynth& synth, const ScorePlayb
             }
             const auto frames = loop ? std::min<uint64_t>(blockSize - filled, loopEnd - renderFrame) : blockSize - filled;
             auto stereo = std::span(pcm).subspan(filled * 2, frames * 2);
-            if (!synth.render(playback, sounds, stereo)) {
-                return;
-            }
+            std::span<int16_t> pulse;
             if (metronome.load()) {
-                clicks.mix(stereo, renderFrame);
+                pulse = std::span(clickData).first(stereo.size());
+                std::fill(pulse.begin(), pulse.end(), 0);
+                clicks.mix(pulse, renderFrame);
+            }
+            if (!synth.render(playback, sounds, stereo, pulse, &meters)) {
+                return;
             }
             filled += frames;
             renderFrame += frames;
@@ -343,7 +350,7 @@ void OpenAlPlayback::run()
             if (!device) {
                 device.emplace();
             }
-            result = stream(*device, synth, *request.playback, request.sounds, request.startSeconds, request.loop, request.countIn, m_metronome,
+            result = stream(*device, synth, *request.playback, request.sounds, request.startSeconds, request.loop, request.countIn, m_metronome, m_meters,
                             currentMix, current, [this] { return m_paused.load(); },
                             [&](bool wasPaused) {
                 std::unique_lock waitLock(m_mutex);

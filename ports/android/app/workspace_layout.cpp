@@ -79,6 +79,11 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
             }
             panel.edge = static_cast<DockEdge>(edge);
         }
+        auto& mixer = panels[panelIndex(Panel::Mixer)];
+        if (mixer.height == 183. && mixer.edge == DockEdge::Bottom && layout.bottomHeights[MixerPanel] == 183.) {
+            mixer.height = 411.;
+            layout.bottomHeights[MixerPanel] = 411.;
+        }
         layout.panels = panels;
     }
     if (version >= 6 && !(input >> layout.statusBar)) {
@@ -128,7 +133,7 @@ PanelPlacements migratePanelPlacements(const WorkspaceLayout& layout)
     set(Panel::Layout, false, left, .70, .28, 0., 0.);
     set(Panel::SelectionFilter, false, left, .75, .38, 0., 0.);
     set(Panel::History, false, right, .80, .55, 0., 0.);
-    set(Panel::Mixer, layout.mixer, DockEdge::Bottom, .65, 1., 0., layout.bottomHeights[MixerPanel]);
+    set(Panel::Mixer, layout.mixer, DockEdge::Bottom, .65, 1., 0., layout.bottomHeights[MixerPanel] == 183. ? 411. : layout.bottomHeights[MixerPanel]);
     set(Panel::Timeline, layout.timeline, DockEdge::Bottom, .35, 1., 0., layout.bottomHeights[TimelinePanel]);
     set(Panel::Piano, false, DockEdge::Bottom, .50, 1., 0., 0.);
     set(Panel::Drumset, false, DockEdge::Bottom, .45, .35, 0., 0.);

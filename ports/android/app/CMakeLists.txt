@@ -11,6 +11,7 @@ add_library(android_score STATIC
     "${MU_ROOT}/src/palette/internal/palettecreator.cpp"
     "${MU_ROOT}/src/notationscene/utilities/engravingitempreviewpainter.cpp"
     score_selection.cpp
+    "${MU_ROOT}/src/notation/utilities/scorerangeutilities.cpp"
     score_navigation.cpp
     score_instruments.cpp
     score_metadata.cpp
@@ -48,14 +49,26 @@ target_compile_definitions(fluidsynth PRIVATE WITH_FLOAT)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(fluidsynth PRIVATE $<$<CONFIG:MinSizeRel>:-O3>)
 endif()
+# Use the built-in desktop DSP directly, independent of its Qt mixer frontend.
+set(reverb_dir "${audio_dir}/engine/internal/fx/reverb")
+add_library(android_mixer_fx STATIC mixer_engine.cpp "${reverb_dir}/reverbprocessor.cpp" "${reverb_dir}/ivndecorrelation.cpp")
+target_include_directories(android_mixer_fx PRIVATE "${MU_ROOT}/src/framework" "${MU_ROOT}/src/framework/global" "${PROJECT_BINARY_DIR}")
+target_link_libraries(android_mixer_fx PUBLIC muse::global)
+
 add_library(android_soundfont STATIC soundfont_synth.cpp sound_packs.cpp audio_export.cpp
     "${audio_dir}/engine/internal/codecs/vorbisdecoder.cpp")
 target_include_directories(android_soundfont PRIVATE "${audio_dir}")
-target_link_libraries(android_soundfont PUBLIC fluidsynth PRIVATE flac lame opusenc)
+target_link_libraries(android_soundfont PUBLIC fluidsynth PRIVATE android_mixer_fx flac lame opusenc)
 
 if(ANDROID)
     include(android_app.cmake)
 else()
+    add_executable(android_mixer_test ../tests/mixer.cpp)
+    target_link_libraries(android_mixer_test PRIVATE android_mixer_fx)
+    target_compile_options(android_mixer_test PRIVATE -UNDEBUG)
+    add_executable(android_mixer_routing_test ../tests/mixer_routing.cpp)
+    target_link_libraries(android_mixer_routing_test PRIVATE android_soundfont android_mixer_fx)
+    target_compile_options(android_mixer_routing_test PRIVATE -UNDEBUG)
     add_executable(android_score_smoke smoke.cpp inspector_panel.cpp editor_controls.cpp layout_dialog.cpp)
     target_link_libraries(android_score_smoke PRIVATE android_score)
     option(MUSE_BUILD_LINUX_UI "Build the Android port's Linux UI runner" OFF)

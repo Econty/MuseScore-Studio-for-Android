@@ -39,7 +39,7 @@ struct WorkspaceLayout {
     FloatingDock propertiesFloat;
     bool playback = false;
     double noteToolbarHeight = 56.;
-    BottomPanelHeights bottomHeights { 0., 183., 51. };
+    BottomPanelHeights bottomHeights { 0., 411., 51. };
     std::optional<PanelPlacements> panels;
     bool statusBar = true;
 };

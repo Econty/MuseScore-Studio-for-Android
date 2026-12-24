@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.60
+# Desktop interface comparison · v2026.12.61
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -12,6 +12,25 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
+
+## v2026.12.61
+
+Compared with MuseScore Studio 4.7.8 on Linux. Screenshots show the Linux build of the port using the same C++ and OpenGL ES interface as the APK.
+
+- **View → Mixer** or **F10** opens part, metronome and master strips. Drag the fader up or down. Drag a pan or send knob up or right to increase its value. Use **…** for both auxiliary returns and the second send.
+- Tap **MS Basic** to select a preset. Tap an empty **Audio FX** slot and choose **Muse → Muse Reverb**. Tap its power icon for bypass or choose **No effect** to remove it. Playback and audio export share the mixer. Save as MSCZ to keep mixer settings.
+- Enable **Edit score**. Use **Note** for individual notes or **Chord** to add pitches above or below a note at the same horizontal position. Switch voices with **1–4**. Tap the active mode to finish entry. Narrow toolbars use **N** and **N+**.
+- In **1–2** mode tap the first and last measures, optionally on different staves. A blue outline marks the selected passage. Select a note, text or a range and tap the trash icon. Undo restores deleted content. Deleting a passage leaves its measures in place.
+
+![Mixer](docs/mixer/mixer.png)
+
+![Choosing Muse Reverb](docs/mixer/fx.png)
+
+![Range spanning two staves](docs/mixer/range.png)
+
+![Chord entry and voice switches](docs/mixer/chord.png)
+
+Font metrics and touch targets differ. MS Basic uses a scrolling preset list. The metronome has a fixed sound. Narrow screens use scrolling strips and compact entry buttons. Section visibility applies to the current session. The port reads its own saved mix separately from desktop plugin settings.
 
 ## v2026.12.60
 

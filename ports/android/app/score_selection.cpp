@@ -5,6 +5,8 @@
 #include <array>
 #include <limits>
 
+#include "draw/painter.h"
+#include "notation/utilities/scorerangeutilities.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/navigate.h"
@@ -143,6 +145,69 @@ bool ScoreSession::selectItem(size_t page, const PointF& position, double radius
     }
     ++m_paintRevision;
     return nearest || mode == SelectionMode::Range;
+}
+
+std::vector<RectF> ScoreSession::selectionRangeRects(size_t page) const
+{
+    if (page >= pageCount() || !m_score->selection().isRange()) {
+        return {};
+    }
+    const auto& selection = m_score->selection();
+    auto* first = selection.startSegment();
+    if (first && !first->enabled()) {
+        first = first->next1MMenabled();
+    }
+    if (first && !first->measure()->system()) {
+        const auto* covering = first->measure()->coveringMMRestOrThis();
+        first = covering && covering->system() ? covering->first(SegmentType::ChordRest) : nullptr;
+    }
+    auto* end = selection.endSegment();
+    if (end && !end->enabled()) {
+        end = end->next1MMenabled();
+    }
+    auto rects = mu::notation::ScoreRangeUtilities::boundingArea(
+        m_score, first, end ? end : m_score->lastSegmentMM(), selection.staffStart(), selection.staffEnd());
+    const auto* sheet = m_score->pages()[page];
+    for (auto& rect : rects) {
+        rect = rect.translated(-sheet->pos());
+    }
+    std::erase_if(rects, [&](const RectF& rect) { return !RectF(PointF(), pageSize(page)).intersects(rect); });
+    return rects;
+}
+
+void ScoreSession::drawSelectionRange(draw::Painter& painter, size_t page, double scale) const
+{
+    const auto areas = selectionRangeRects(page);
+    if (areas.empty()) {
+        return;
+    }
+    // Match NotationInteraction::drawSelectionRange, with a constant screen-space minimum.
+    using namespace draw;
+    Color color("#0065BF");
+    painter.save();
+    painter.setBrush(BrushStyle::NoBrush);
+    painter.setPen(Pen(color, std::max(3. / scale, .20 * m_score->style().spatium())));
+    color.setAlpha(10);
+    for (const auto& rect : areas) {
+        PainterPath path;
+        path.addRoundedRect(rect, 4., 4.);
+        painter.fillPath(path, color);
+        painter.drawPath(path);
+    }
+    painter.restore();
+}
+
+std::optional<PointF> ScoreSession::chordAnchor(size_t page) const
+{
+    if (page >= pageCount() || !m_score->noteEntryMode()) {
+        return {};
+    }
+    const auto* last = m_score->selection().element();
+    if (!last || !last->isNote() || !last->findMeasure() || !last->findMeasure()->system()
+        || last->findMeasure()->system()->page() != m_score->pages()[page]) {
+        return {};
+    }
+    return last->pageBoundingRect().center();
 }
 
 bool ScoreSession::selectContextMeasure(size_t page, const PointF& position)

@@ -17,7 +17,8 @@
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
-    FileRecent, FileSwitch, FileRecovery, FileBackups, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic, EditMore
+    FileRecent, FileSwitch, FileRecovery, FileBackups, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic, EditMore,
+    MixerOptions, MixerFxMenu, MixerMuse, MixerSound, MixerBank
 };
 
 struct EditorMenuTab {
@@ -137,6 +138,8 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
 
     switch (menu) {
     case EditorMenu::None:
+    case EditorMenu::MixerOptions: case EditorMenu::MixerFxMenu: case EditorMenu::MixerMuse:
+    case EditorMenu::MixerSound: case EditorMenu::MixerBank:
     case EditorMenu::FileRecent: case EditorMenu::FileSwitch: case EditorMenu::FileRecovery: case EditorMenu::FileBackups: return {};
     case EditorMenu::FileSaveOther:
         return {

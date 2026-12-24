@@ -2,15 +2,15 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**77.0% complete** · 177 of 230 tasks
+**77.4% complete** · 178 of 230 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android build is **v2026.12.60**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.60) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android build is **v2026.12.61**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.61) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
-The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, volume, mute, and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
+The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
 ## 1. Files and projects
 
@@ -43,7 +43,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 
 ## 3. Selection, clipboard, and editing
 
-- ✅ Add measure and staff range selection in the score and Timeline, multiple selection, Select All, and Select Section. Use single, additive and two-tap range selection without a keyboard. Turn off selection and editing to navigate the score.
+- ✅ Add measure and staff range selection in the score and Timeline, multiple selection, Select All, and Select Section. Use single, additive and two-tap range selection without a keyboard. Turn off selection and editing to navigate the score. Draw a range outline with the desktop selection geometry.
 - ✅ Add Go to Measure and search by rehearsal mark name, select similar elements across the score or within a staff, and the selection filter. Separate voice toggles, chord note filters and notation element checkboxes.
 - ✅ Integrate the Android system clipboard for cutting, copying, and exchanging passages between scores. Support normal paste and pasting at half or double duration.
 - ✅ Add Copy Lyrics, context menus on long press or right click, and dragging selected elements and handles. Animate top-level, nested and score context menus on open and close.
@@ -54,7 +54,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 ## 4. Note input, rhythm, and score structure
 
 - ✅ Add **Repitch**, **Rhythm**, **Real-time (automatic/manual)**, and **Timewise**. Automatic input advances the cursor according to duration and tempo. Manual input advances it on command or Enter.
-- ✅ Add an on-screen piano with octave switching, percussion selection, and note input from percussion pads.
+- ✅ Add an on-screen piano with octave switching, percussion selection, and note input from percussion pads. Expose single notes, chords, voices 1–4 and deletion on the touch toolbar.
 - ✅ Add OpenAL auditioning for notes and percussion with installed sound packs. Port pad row, column, and position settings to the drumset editor.
 - ✅ Add USB MIDI and Bluetooth LE MIDI input. Add MIDI Remote learning by note or CC for 16 commands.
 - ✅ Add durations from longa to 1/1024, up to four augmentation dots, tuplets from duplets to nonuplets, and a custom ratio dialog.
@@ -230,7 +230,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Add **View → Play Chord Symbols** to play the score with or without sound for chord symbols.
 - ✅ Add A–B looping over the selected range with playback panel markers, pause, and seeking within the loop.
 - ✅ Add a metronome and count-in.
-- ❌ Port sound selection, panning, level meters, master channel, effects, and sends.
+- ✅ Port MS Basic preset selection, pan, stereo meters, master, Audio FX with Muse Reverb and two sends. Verify bypass and decay with an impulse test.
 - ✅ Save and restore mixer settings in the project.
 - ❌ Port SoundFont installation and selection, sound profiles, expressive playback, sound flags, and online sounds.
 - ❌ Port Muse Sounds once an Android-compatible MuseSampler library and distribution terms are available.

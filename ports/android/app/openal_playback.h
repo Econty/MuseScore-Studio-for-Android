@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "sound_packs.h"
+#include "mixer_engine.h"
 
 namespace muse::android {
 class OpenAlPlayback
@@ -29,6 +30,10 @@ public:
     bool playing() const { return active() && !m_paused.load(); }
     bool paused() const { return active() && m_paused.load(); }
     std::optional<double> positionSeconds() const;
+    float peak(size_t track, size_t side) const
+    {
+        return playing() && track < m_meters.peak.size() && side < 2 ? m_meters.peak[track][side].load() : 0.f;
+    }
     bool failed() const { return m_failed.load(); }
     unsigned underruns() const { return m_underruns.load(); }
 
@@ -57,6 +62,7 @@ private:
     std::atomic<double> m_positionSeconds = -1.;
     std::atomic<bool> m_metronome = false;
     std::atomic<bool> m_failed = false;
+    MixerMeters m_meters;
     std::atomic<unsigned> m_underruns = 0;
 };
 }

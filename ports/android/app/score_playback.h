@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cmath>
 #include <cstdint>
@@ -59,9 +60,31 @@ struct PlaybackLoop {
     bool isValid() const { return startSeconds >= 0. && std::isfinite(endSeconds) && endSeconds - startSeconds >= .05; }
 };
 
+// Mixer strips follow the part tracks. Keep reserved channels out of the score's part map.
+enum class MixerBus : size_t { Metronome, Reverb, Aux, Master, Count };
+inline constexpr size_t mixerBusCount = size_t(MixerBus::Count);
+inline constexpr size_t mixerSlots = 4;
+inline constexpr uint64_t mixerBusId(size_t bus) { return UINT64_MAX - bus; }
+
+enum class MixerFx : uint8_t { Empty, Reverb, Bypassed };
 struct MixerTrackSettings {
     float volume = 1.f;
     bool muted = false;
     bool solo = false;
+    float balance = 0.f;
+    std::array<float, 2> sends { .3f, 0.f };
+    std::array<bool, 2> sendActive { true, false };
+    std::array<MixerFx, mixerSlots> fx {};
+    bool operator==(const MixerTrackSettings&) const = default;
 };
+
+inline MixerTrackSettings mixerBusDefaults(size_t bus)
+{
+    MixerTrackSettings result;
+    result.sendActive = {};
+    if (bus == size_t(MixerBus::Reverb)) {
+        result.fx[0] = MixerFx::Reverb;
+    }
+    return result;
+}
 }

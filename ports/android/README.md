@@ -1,10 +1,10 @@
-# MuseScore Studio for Android and Linux · v2026.12.60
+# MuseScore Studio for Android and Linux · v2026.12.61
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
 
-**v2026.12.60** · The note input toolbar now has Select and Edit score switches. In 1–2 mode tap the first and last measures to select a passage. This build also updates instrument dialogs, menu transitions and scrolling. [Desktop comparison](INTERFACE_PARITY.md) · [Tests and limitations](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.60)
+**v2026.12.61** · Mixer with Muse Reverb, MS Basic presets, sends, pan and master. The toolbar supports single notes, chords and four voices. A blue outline shows the selected range. [Usage and screenshots](INTERFACE_PARITY.md)
 
 ## Features
 
@@ -26,7 +26,7 @@ This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf
 - `File → Export…` asks for a format, then a file name and location. Android asks for a folder when exporting multiple PNG or SVG files. MIDI export lets you configure repeat expansion and RPN. LRC exports the first available lyrics with timestamps and follows repeats. **Enhanced LRC** adds word and syllable timestamps.
 - Audio export writes stereo WAV and FLAC at 48 kHz and 16 bits. MP3 uses 192 kbps and OGG Opus uses 128 kbps. The export follows repeats and mixer settings, asks to download missing sounds, and shows progress with a cancel option.
 - PDF saves the current page or all pages in one file with the physical paper dimensions. Notes and text use vector outlines. Pages with raster illustrations render as raster images in PDF. PNG and SVG save each page as a separate file. PNG supports 150 or 300 dpi, and both formats support white or transparent backgrounds. Export from continuous view uses the print layout.
-- Playback uses the MuseScore engine's MIDI events, the MS Basic sound bank from MuseScore Studio, and FluidSynth. OpenAL Soft outputs stereo PCM. The blue cursor follows audio playback, accounts for repeats, and scrolls the score. `View → Mixer` or `F10` gives access to per-part volume, Mute, and Solo during playback. MSCZ stores the port’s volume, Mute and Solo settings by part ID in `Android/audiosettings.json`. Use MSCZ to retain mixer edits to an MSCX. The playback panel and **Tools → Editor controls** offer a metronome and one measure of count-in. Neither is mixed into exports.
+- Playback uses the MuseScore engine's MIDI events, the MS Basic sound bank from MuseScore Studio, and FluidSynth. OpenAL Soft outputs stereo PCM. The blue cursor follows audio playback, accounts for repeats, and scrolls the score. `View → Mixer` or `F10` gives access to per-part gain, pan, effects, sends, Mute and Solo during playback. MSCZ stores the port’s mix by part ID in `Android/audiosettings.json`. Use MSCZ to retain mixer edits to an MSCX. The playback panel and **Tools → Editor controls** offer a metronome and one measure of count-in. Neither is mixed into exports.
 
 Work continues on the desktop interface and feature set. The remaining work includes the full Properties and palette features, workspaces, Muse Sounds, plugins, score SVG support, and additional formats. The Android target builds without Qt. The repository also contains the MuseScore Studio desktop sources. [Porting checklist](PORTING_CHECKLIST.md)
 

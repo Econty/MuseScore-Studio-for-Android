@@ -11,6 +11,7 @@
 #include <fluidsynth.h>
 
 #include "sound_packs.h"
+#include "mixer_engine.h"
 
 namespace muse::android {
 class SoundFontSynth
@@ -23,11 +24,15 @@ public:
     bool start(const ScorePlayback& playback, const SoundPlan& plan, const std::filesystem::path& cache, double startSeconds = 0.);
     void seek(const ScorePlayback& playback, const SoundPlan& plan, uint64_t frame);
     void mix(const ScorePlayback& playback, std::span<const MixerTrackSettings> tracks);
-    bool render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo);
+    bool render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo,
+                std::span<const int16_t> clicks = {}, MixerMeters* meters = nullptr);
 
 private:
     static constexpr int midiChannels = playbackMidiChannels;
-    bool initialize();
+    bool initialize(size_t groups);
+    bool startBank(const ScorePlayback&, const SoundPlan&, const std::filesystem::path&, double startSeconds);
+    bool renderBank(const ScorePlayback&, const SoundPlan&, MixerEngine&, size_t frames);
+    bool owns(size_t channel) const { return channel >= m_first && channel < m_first + m_groups; }
     void resetChannels(const ScorePlayback& playback);
     void processEvent(const ScorePlayback& playback, const SoundPlan& plan, bool soundNotes);
     void positionAt(const ScorePlayback& playback, const SoundPlan& plan, uint64_t frame);
@@ -37,8 +42,13 @@ private:
     std::set<const SoundPreset*> m_pinnedPresets;
     std::array<int, soundPackCount> m_soundFonts {};
     size_t m_nextSoundChange = 0;
-    std::array<int, midiChannels> m_midiVolume {};
-    std::array<float, midiChannels> m_mixerGain {};
+    // FluidSynth maps MIDI channels modulo its audio groups (128 maximum per instance).
+    static constexpr size_t bankSize = 128;
+    size_t m_first = 0;
+    size_t m_groups = 0;
+    std::vector<std::array<float, MixerEngine::block>> m_channels;
+    std::unique_ptr<SoundFontSynth> m_upperBank;
+    MixerEngine m_mixer;
     float m_preparedTuning = 0.f;
     size_t m_next = 0;
     uint64_t m_frame = 0;

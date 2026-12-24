@@ -182,6 +182,7 @@ enum class AudioResourceType {
     AudioUnit,
 };
 
+#ifndef NO_QT_SUPPORT
 static const std::map<AudioResourceType, QString> RESOURCE_TYPE_MAP = {
     { AudioResourceType::Undefined, "undefined" },
     { AudioResourceType::MuseSamplerSoundPack, "muse_sampler_sound_pack" },
@@ -189,6 +190,7 @@ static const std::map<AudioResourceType, QString> RESOURCE_TYPE_MAP = {
     { AudioResourceType::VstPlugin, "vst_plugin" },
     { AudioResourceType::MusePlugin, "muse_plugin" },
 };
+#endif
 
 struct AudioResourceMeta {
     AudioResourceId id;

@@ -55,7 +55,8 @@ enum class Action {
     PreferencesColorEditor, PreferencesFillReset, PreferencesChannel, PreferencesRestoreAppearance,
     DesktopDensity, HomeGrid, HomeList, LearnTab, LearnVideo, LearnCourse, InstrumentExpand, InstrumentStaffRow,
     FilterAll, ToggleSelection, ToggleEditing, CatalogHighlight, CatalogAdd, CatalogSelected, CatalogGenre, CatalogOrder,
-    InstrumentHideEmpty, InstrumentHideTogether, InstrumentAdvanced
+    InstrumentHideEmpty, InstrumentHideTogether, InstrumentAdvanced,
+    TouchChord, MixerOptions, MixerSend, MixerSlot, MixerEffect, MixerSection, MixerSound
 };
 
 struct EditorButton {

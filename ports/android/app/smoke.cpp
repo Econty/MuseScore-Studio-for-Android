@@ -154,6 +154,26 @@ static bool testNoteEntry()
         std::cerr << "Pitch entry by touching the staff failed\n";
         return false;
     }
+    const auto anchor = touchScore.chordAnchor(cursor->page);
+    if (!anchor || !touchScore.putNote(cursor->page, *anchor + PointF(0., -cursor->rect.height() * .25), true)
+        || touchScore.noteEvents().size() != 4 || touchScore.noteEvents()[0].seconds != touchScore.noteEvents()[1].seconds) {
+        std::cerr << "Touch chord did not keep the original onset\n";
+        return false;
+    }
+    touchScore.undoRedo(true);
+    if (touchScore.noteEvents().size() != 2) {
+        return false;
+    }
+    for (size_t voice = 1; voice < 4; ++voice) {
+        touchScore.changeVoice(voice);
+        if (!touchScore.putNote(cursor->page, *anchor + PointF(0., -cursor->rect.height() * .25))
+            || touchScore.noteEvents().size() != 4 || touchScore.inputState()->voice() != voice) {
+            std::cerr << "Touch entry failed for voice " << (voice + 1) << "\n";
+            return false;
+        }
+        touchScore.undoRedo(true);
+    }
+    touchScore.changeVoice(0);
     if (!touchScore.startNoteInput(NoteEntryMethod::BY_DURATION, 0)) {
         return false;
     }
@@ -166,14 +186,21 @@ static bool testNoteEntry()
     touchScore.endNoteInput();
     ScoreSession saved;
     const uint64_t trackId = 9007199254740993ULL;
-    const auto mix = writeProjectMixer({ { trackId, { .375f, true, false } }, { 42, { .75f, false, true } } });
+    ProjectMixer setup;
+    setup.strips[trackId] = { .375f, true, false };
+    setup.strips[42] = { 1.5f, false, true };
+    setup.strips[42].balance = -.5f;
+    setup.strips[42].fx[1] = MixerFx::Reverb;
+    setup.strips[42].sendActive[1] = true;
+    setup.strips[42].sends[1] = .25f;
+    setup.presets[trackId] = 32;
+    setup.strips[mixerBusId(3)].volume = .5f;
+    const auto mix = writeProjectMixer(setup);
     if (!saved.openScore("mix.mscz", touchScore.saveScore(false, mix))) {
         return false;
     }
     const auto tracks = readProjectMixer(saved.savedMixer());
-    if (tracks.size() != 2 || !tracks.contains(trackId) || !tracks.contains(42)
-        || tracks.at(trackId).volume != .375f || !tracks.at(trackId).muted || tracks.at(trackId).solo
-        || tracks.at(42).muted || !tracks.at(42).solo) {
+    if (tracks.strips != setup.strips || tracks.presets != setup.presets) {
         std::cerr << "Project mixer did not round-trip by part ID\n";
         return false;
     }
@@ -339,6 +366,8 @@ static bool testSelectionAndEditHistory()
     const auto secondBar = score.measureLocation(1);
     if (!expect(secondBar && score.selectItem(first->page, firstNote.center(), 4., false, SelectionMode::Range)
                 && score.selectItem(secondBar->page, secondBar->center, 4., false, SelectionMode::Range)
+                && !score.selectionRangeRects(first->page).empty()
+                && score.selectionRangeRects(first->page).front().contains(firstNote.center())
                 && score.timelineSelection() && score.timelineSelection()->lastTick > 1920, "extend score range")) {
         return false;
     }

@@ -267,6 +267,9 @@ public:
     void resetSelectionFilters();
     std::vector<RehearsalLocation> rehearsalLocations() const;
     std::optional<MeasureLocation> moveSelection(int direction, bool extend);
+    std::vector<RectF> selectionRangeRects(size_t page) const;
+    void drawSelectionRange(draw::Painter& painter, size_t page, double scale) const;
+    std::optional<PointF> chordAnchor(size_t page) const;
     std::vector<PointF> selectionGrips(size_t page) const;
     RectF draggableSelection(size_t page) const;
     bool selectDraggableItem(size_t page, const PointF& position, double radius);

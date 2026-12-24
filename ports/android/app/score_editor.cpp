@@ -632,6 +632,16 @@ Ret ScoreSession::putNote(size_t page, const PointF& position, bool addToChord)
     }
     const auto previous = m_score->inputState();
     const PointF canvas = position + m_score->pages().at(page)->pos();
+    // A chord inherits the existing rhythmic value even if the last pad was different.
+    if (addToChord && !previous.rest()) {
+        Position hit;
+        if (m_score->getPosition(&hit, canvas, previous.voice()) && hit.segment) {
+            auto* element = hit.segment->element(hit.staffIdx * VOICES + previous.voice());
+            if (element && element->isChord()) {
+                m_score->inputState().setDuration(toChord(element)->durationType());
+            }
+        }
+    }
     m_score->startCmd(TranslatableString::untranslatable("Enter note"));
     const Ret result = m_score->putNote(canvas, !addToChord, false);
     m_score->endCmd(!result);
@@ -814,6 +824,7 @@ std::shared_ptr<const ScorePlayback> ScoreSession::auditionNotes(std::optional<i
     }
     auto playback = std::make_shared<ScorePlayback>();
     playback->trackNames.push_back("Preview");
+    playback->trackIds.push_back((staff ? staff : m_score->staff(0))->part()->id().toUint64());
     playback->channels.push_back({ channel->bank(), channel->program(), 100, 64, 0, 0, 0 });
     for (int value : pitches) {
         if (value >= 0 && value <= 127) {

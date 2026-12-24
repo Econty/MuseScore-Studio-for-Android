@@ -71,11 +71,15 @@ SoundFontSynth::~SoundFontSynth()
     m_synth.reset();
 }
 
-bool SoundFontSynth::initialize()
+bool SoundFontSynth::initialize(size_t groups)
 {
-    if (m_synth) {
+    if (m_synth && m_groups == groups) {
         return true;
     }
+    m_synth.reset();
+    m_pinnedPresets.clear();
+    m_groups = groups;
+    m_channels.resize(2 * groups);
     m_settings.reset(new_fluid_settings());
     if (!m_settings) {
         return false;
@@ -83,6 +87,11 @@ bool SoundFontSynth::initialize()
     fluid_settings_setnum(m_settings.get(), "synth.sample-rate", sampleRate);
     fluid_settings_setint(m_settings.get(), "synth.midi-channels", midiChannels);
     fluid_settings_setint(m_settings.get(), "synth.polyphony", synthPolyphony);
+    fluid_settings_setint(m_settings.get(), "synth.audio-channels", int(groups));
+    fluid_settings_setint(m_settings.get(), "synth.audio-groups", int(groups));
+    // Keep MIDI chorus on the originating channel. Reverb uses the Muse FX returns.
+    fluid_settings_setint(m_settings.get(), "synth.effects-groups", int(groups));
+    fluid_settings_setint(m_settings.get(), "synth.reverb.active", 0);
     fluid_settings_setint(m_settings.get(), "synth.dynamic-sample-loading", 1);
     fluid_settings_setstr(m_settings.get(), "synth.midi-bank-select", "mma");
     m_synth.reset(new_fluid_synth(m_settings.get()));
@@ -100,16 +109,14 @@ void SoundFontSynth::resetChannels(const ScorePlayback& playback)
 {
     auto* synth = m_synth.get();
     fluid_synth_system_reset(synth);
-    m_midiVolume.fill(100);
-    m_mixerGain.fill(1.f);
+    m_preparedTuning = 0.f;
     const size_t channels = std::min(playback.channels.size(), static_cast<size_t>(midiChannels));
-    for (size_t i = 0; i < channels; ++i) {
+    for (size_t i = m_first; i < std::min(channels, m_first + m_groups); ++i) {
         const auto& patch = playback.channels[i];
         const int channel = static_cast<int>(i);
         fluid_synth_set_channel_type(synth, channel, patch.bank == 128 ? CHANNEL_TYPE_DRUM : CHANNEL_TYPE_MELODIC);
         fluid_synth_unset_program(synth, channel);
-        m_midiVolume[i] = std::clamp(patch.volume, 0, 127);
-        fluid_synth_cc(synth, channel, 7, m_midiVolume[i]);
+        fluid_synth_cc(synth, channel, 7, std::clamp(patch.volume, 0, 127));
         fluid_synth_cc(synth, channel, 10, patch.pan);
         fluid_synth_cc(synth, channel, 91, patch.reverb);
         fluid_synth_cc(synth, channel, 93, patch.chorus);
@@ -118,8 +125,30 @@ void SoundFontSynth::resetChannels(const ScorePlayback& playback)
 
 bool SoundFontSynth::start(const ScorePlayback& playback, const SoundPlan& plan, const std::filesystem::path& cache, double startSeconds)
 {
+    if (!startBank(playback, plan, cache, startSeconds)) {
+        return false;
+    }
+    if (playback.channels.size() > bankSize) {
+        if (!m_upperBank) {
+            m_upperBank = std::make_unique<SoundFontSynth>();
+            m_upperBank->m_first = bankSize;
+        }
+        if (!m_upperBank->startBank(playback, plan, cache, startSeconds)) {
+            return false;
+        }
+    } else {
+        m_upperBank.reset();
+    }
+    m_mixer.reset();
+    mix(playback, {});
+    return true;
+}
+
+bool SoundFontSynth::startBank(const ScorePlayback& playback, const SoundPlan& plan,
+                               const std::filesystem::path& cache, double startSeconds)
+{
     std::lock_guard lock(soundFontCache);
-    if (!initialize()) {
+    if (!initialize(std::clamp(playback.channels.size() - m_first, size_t(1), bankSize))) {
         return false;
     }
     auto* synth = m_synth.get();
@@ -171,18 +200,18 @@ void SoundFontSynth::seek(const ScorePlayback& playback, const SoundPlan& plan, 
 {
     resetChannels(playback);
     positionAt(playback, plan, frame);
+    if (m_upperBank) {
+        m_upperBank->seek(playback, plan, frame);
+    }
 }
 
 void SoundFontSynth::mix(const ScorePlayback& playback, std::span<const MixerTrackSettings> tracks)
 {
-    const bool solo = std::any_of(tracks.begin(), tracks.end(), [](const MixerTrackSettings& track) { return track.solo; });
-    const size_t channels = std::min(playback.channels.size(), static_cast<size_t>(midiChannels));
-    for (size_t i = 0; i < channels; ++i) {
-        const auto index = playback.channels[i].track;
-        const auto track = index < tracks.size() ? tracks[index] : MixerTrackSettings {};
-        m_mixerGain[i] = track.muted || (solo && !track.solo) ? 0.f : std::clamp(track.volume, 0.f, 1.f);
-        fluid_synth_cc(m_synth.get(), static_cast<int>(i), 7, std::lround(m_midiVolume[i] * m_mixerGain[i]));
+    size_t count = playback.trackNames.size();
+    for (const auto& channel : playback.channels) {
+        count = std::max(count, channel.track + 1);
     }
+    m_mixer.configure(count, tracks);
 }
 
 void SoundFontSynth::processEvent(const ScorePlayback& playback, const SoundPlan& plan, bool soundNotes)
@@ -191,6 +220,10 @@ void SoundFontSynth::processEvent(const ScorePlayback& playback, const SoundPlan
     auto* synth = m_synth.get();
     if (m_nextSoundChange < plan.changes.size() && plan.changes[m_nextSoundChange].event == m_next) {
         const auto* preset = plan.changes[m_nextSoundChange++].preset;
+        if (!owns(event.channel)) {
+            ++m_next;
+            return;
+        }
         const int channel = static_cast<int>(event.channel);
         if (preset) {
             fluid_synth_program_select(synth, channel, m_soundFonts[preset->pack], preset->bank, preset->program);
@@ -198,14 +231,8 @@ void SoundFontSynth::processEvent(const ScorePlayback& playback, const SoundPlan
             fluid_synth_unset_program(synth, channel);
         }
     }
-    if (event.channel < std::min<size_t>(midiChannels, playback.channels.size())) {
-        if (event.type == PlaybackEvent::Type::Control && event.dataA == 7) {
-            m_midiVolume[event.channel] = event.dataB;
-            fluid_synth_cc(synth, static_cast<int>(event.channel), 7,
-                           std::lround(event.dataB * m_mixerGain[event.channel]));
-        } else if (soundNotes || event.type != PlaybackEvent::Type::Note) {
-            applyEvent(synth, event, m_preparedTuning);
-        }
+    if (owns(event.channel) && event.channel < playback.channels.size() && (soundNotes || event.type != PlaybackEvent::Type::Note)) {
+        applyEvent(synth, event, m_preparedTuning);
     }
     ++m_next;
 }
@@ -239,23 +266,47 @@ void SoundFontSynth::positionAt(const ScorePlayback& playback, const SoundPlan& 
     for (size_t channel = 0; channel < held.size(); ++channel) {
         for (size_t pitch = 0; pitch < held[channel].size(); ++pitch) {
             const auto& note = held[channel][pitch];
-            if (note.velocity) {
+            if (note.velocity && owns(channel)) {
                 playNote(m_synth.get(), static_cast<int>(channel), static_cast<int>(pitch), note.velocity, note.tuningCents, m_preparedTuning);
             }
         }
     }
 }
 
-bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo)
+bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo,
+                            std::span<const int16_t> clicks, MixerMeters* meters)
 {
-    auto* synth = m_synth.get();
-    if (m_releasing && (m_tailFrames >= maxTailFrames || (m_tailFrames >= minTailFrames && !fluid_synth_get_active_voice_count(synth)))) {
+    const size_t tail = m_mixer.hasTail() ? maxTailFrames : minTailFrames;
+    if (m_releasing && (m_tailFrames >= maxTailFrames || (m_tailFrames >= tail
+        && !fluid_synth_get_active_voice_count(m_synth.get())
+        && (!m_upperBank || !fluid_synth_get_active_voice_count(m_upperBank->m_synth.get()))))) {
         return false;
     }
+    while (!stereo.empty()) {
+        const auto size = std::min(stereo.size(), MixerEngine::block * 2);
+        m_mixer.begin();
+        if (!renderBank(playback, plan, m_mixer, size / 2)
+            || (m_upperBank && !m_upperBank->renderBank(playback, plan, m_mixer, size / 2))) {
+            return false;
+        }
+        const size_t clickSize = std::min(size, clicks.size());
+        m_mixer.finish(stereo.first(size), clicks.first(clickSize), meters);
+        stereo = stereo.subspan(size);
+        clicks = clicks.subspan(clickSize);
+    }
+    return true;
+}
 
+bool SoundFontSynth::renderBank(const ScorePlayback& playback, const SoundPlan& plan, MixerEngine& mixer, size_t frames)
+{
+    auto* synth = m_synth.get();
+    std::array<float*, bankSize * 2> outputs {};
+    std::array<float*, bankSize * 4> returns {};
+    for (auto& samples : m_channels) {
+        samples.fill(0.f);
+    }
     const auto& events = playback.events;
     size_t offset = 0;
-    const size_t frames = stereo.size() / 2;
     const double endFrame = std::ceil(playback.durationSeconds * sampleRate);
     while (offset < frames) {
         size_t span = frames - offset;
@@ -281,10 +332,23 @@ bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan
             m_tailFrames += span;
         }
 
-        auto* samples = stereo.data() + offset * 2;
-        fluid_synth_write_s16(synth, static_cast<int>(span), samples, 0, 2, samples, 1, 2);
+        for (size_t i = 0; i < m_channels.size(); ++i) {
+            outputs[i] = m_channels[i].data() + offset;
+        }
+        // FluidSynth adds into planar buffers. Each group has L/R reverb (disabled) then L/R chorus.
+        for (size_t i = 0; i < m_groups; ++i) {
+            returns[4 * i] = returns[4 * i + 2] = outputs[2 * i];
+            returns[4 * i + 1] = returns[4 * i + 3] = outputs[2 * i + 1];
+        }
+        if (fluid_synth_process(synth, int(span), int(4 * m_groups), returns.data(),
+                                int(m_channels.size()), outputs.data()) != FLUID_OK) {
+            return false;
+        }
         offset += span;
         m_frame += span;
+    }
+    for (size_t i = 0; i < m_groups && m_first + i < playback.channels.size(); ++i) {
+        mixer.add(playback.channels[m_first + i].track, m_channels[i * 2].data(), m_channels[i * 2 + 1].data(), frames);
     }
     return true;
 }

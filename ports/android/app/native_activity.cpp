@@ -30,7 +30,7 @@
 #include <fcntl.h>
 
 #include "android_documents.h"
-#include "project_mixer.h"
+#include "mixer_panel.h"
 #include "engraving/infrastructure/mscreader.h"
 #include "global/io/buffer.h"
 #include "global/serialization/xmlstreamreader.h"
@@ -1135,7 +1135,10 @@ public:
             m_scoreCanvas = m_canvas.adjusted(leftWidth, m_headerHeight - toolbarBottom + (top ? m_deck.bounds(*top).height() : 0.),
                                               -rightWidth, bottom ? -m_deck.bounds(*bottom).height() : 0.);
         }
-        const auto playback = !m_home && panelOpen(Panel::Playback) ? m_score.playbackEvents() : nullptr;
+        const auto playback = !m_home && (panelOpen(Panel::Playback) || panelOpen(Panel::Mixer)) ? m_score.playbackEvents() : nullptr;
+        if (playback && panelOpen(Panel::Mixer) && !m_audio.active()) {
+            updateMixerScore(playback);
+        }
         auto position = m_seekPreview ? m_seekPreview : m_audio.positionSeconds();
         if (!position && playback && playback == m_cuedPlayback) {
             position = m_cuedPosition;
@@ -1411,7 +1414,6 @@ private:
         bool checked = false;
         bool enabled = true;
     };
-    struct MixerFader { RectF bounds; size_t track; };
     struct DialogFrame {
         Action key = Action::Cancel;
         RectF pixels;
@@ -2243,6 +2245,9 @@ private:
 
     std::vector<EditorMenuChoice> currentMenuChoices(Menu menu) const
     {
+        if (menu >= Menu::MixerOptions && m_mixerScore) {
+            return m_mixerView.choices(menu, *m_mixerScore, m_mixerSettings, m_mixerTracks);
+        }
         if (menu == Menu::FileSwitch) {
             std::vector<EditorMenuChoice> choices;
             for (size_t i = 0; i < m_otherScores.size(); ++i) {
@@ -2436,7 +2441,7 @@ private:
         popup.scroll = std::clamp(popup.scroll, 0., editorMenuMaxScroll(choices.size(), popup.bounds.height()));
         m_buttons.push_back({ popup.bounds, Action::BlockInput });
         auto& layer = m_openMenus[index];
-        layer.above = layer.menu == Menu::ScoreContext && m_contextMenuOrigin.y() > popup.bounds.center().y();
+        layer.above = (layer.menu == Menu::ScoreContext || layer.menu >= Menu::MixerOptions) && m_contextMenuOrigin.y() > popup.bounds.center().y();
         layer.left = layer.child && popup.bounds.center().x() < m_mainMenuPopup.bounds.center().x();
         layer.popup = popup;
         layer.choices = choices;
@@ -2458,7 +2463,7 @@ private:
             return;
         }
         const auto choices = currentMenuChoices(m_menu);
-        const bool context = m_menu == Menu::ScoreContext;
+        const bool context = m_menu == Menu::ScoreContext || m_menu >= Menu::MixerOptions;
         const double shieldTop = context ? 0. : menuHeight;
         m_buttons.push_back({ RectF(0., shieldTop, width, height - shieldTop), Action::Cancel });
         const double menuWidth = std::min(editorMenuWidth(choices), width - 2.);
@@ -2585,7 +2590,7 @@ private:
                     }
                 }
             }
-            if (m_menu == Menu::ScoreContext) {
+            if (m_menu == Menu::ScoreContext || m_menu >= Menu::MixerOptions) {
                 break;
             }
             const int count = static_cast<int>(editorMenuTabs.size());
@@ -3090,7 +3095,7 @@ private:
         }
         PendingSounds pending;
         pending.playback = std::move(playback);
-        pending.plan = planSounds(*pending.playback);
+        pending.plan = mixerSounds(*pending.playback);
         pending.startSeconds = start;
         pending.startPaused = paused;
         if (!exportFormat) {
@@ -3492,94 +3497,79 @@ private:
 
     void renderMixer(Painter& painter, const RectF& panel)
     {
-        painter.fillRect(panel, Color("#F5F5F6"));
-        painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), Color("#CED1D4"));
-        const bool compact = panel.height() < 79.;
-        const double stripWidth = compact ? 155. : 103.;
-        const double arrowsWidth = 63.;
-        const double tracksWidth = panel.width() - (compact ? arrowsWidth : 0.);
-        const size_t visible = std::max<size_t>(1, static_cast<size_t>(std::max(0., tracksWidth) / stripWidth));
-        const size_t count = m_mixerTracks.size();
-        const size_t last = count > visible ? count - visible : 0;
-        m_mixerFirst = std::min(m_mixerFirst, last);
-        const double arrowHeight = std::min(23., panel.height());
-        const double arrowTop = compact ? panel.center().y() - arrowHeight / 2. : panel.top() + 1.;
-        if (!compact) {
-            label(painter, RectF(panel.left() + 10., panel.top(), 75., 25.), u"Mixer", 14, Color("#111132"));
-        }
-        iconButton(painter, m_buttons, RectF(panel.right() - 62., arrowTop, 28., arrowHeight), Icon::CHEVRON_LEFT,
-                   Action::MixerScroll, -1, false, m_mixerFirst != 0, panel);
-        iconButton(painter, m_buttons, RectF(panel.right() - 33., arrowTop, 28., arrowHeight), Icon::CHEVRON_RIGHT,
-                   Action::MixerScroll, 1, false, m_mixerFirst < last, panel);
-        for (size_t i = m_mixerFirst; i < std::min(count, m_mixerFirst + visible); ++i) {
-            const double x = panel.left() + (i - m_mixerFirst) * stripWidth;
-            const RectF strip = compact ? RectF(x + 4., panel.top(), std::min(stripWidth - 4., tracksWidth - 4.), panel.height())
-                                        : RectF(x + 4., panel.top() + 26., stripWidth - 4., panel.height() - 29.);
-            if (!strip.isValid()) {
-                continue;
-            }
-            const auto& track = m_mixerTracks[i];
-            painter.fillRect(strip, Color("#E6E9ED"));
-            if (compact) {
-                const double top = strip.center().y() - arrowHeight / 2.;
-                label(painter, strip.adjusted(4., 0., -54., 0.), String::fromStdString(m_mixerScore->trackNames[i]), 12, Color("#111132"));
-                textButton(painter, m_buttons, RectF(strip.right() - 52., top, 25., arrowHeight), u"M", Action::MixerMute,
-                           int(i), track.muted, true, false, strip);
-                textButton(painter, m_buttons, RectF(strip.right() - 25., top, 25., arrowHeight), u"S", Action::MixerSolo,
-                           int(i), track.solo, true, false, strip);
-                continue;
-            }
-            painter.save();
-            painter.setClipRect(strip);
-            label(painter, RectF(strip.left() + 4., strip.top(), strip.width() - 8., 20.),
-                  String::fromStdString(m_mixerScore->trackNames[i]), 12, Color("#111132"), AlignCenter);
-            const RectF fader(strip.center().x() - 21., strip.top() + 23., 42., strip.height() - 49.);
-            if (fader.isValid()) {
-                m_mixerFaders.push_back({ fader, i });
-                const double y = fader.bottom() - track.volume * fader.height();
-                painter.fillRect(RectF(fader.center().x() - 1., fader.top(), 2., fader.height()), Color("#868796"));
-                painter.fillRect(RectF(fader.center().x() - 13., y - 3., 26., 6.), Color("#111132"));
-            }
-            button(painter, RectF(strip.left() + 4., strip.bottom() - 23., 43., 22.), u"Mute", Action::MixerMute, track.muted, int(i));
-            button(painter, RectF(strip.right() - 47., strip.bottom() - 23., 43., 22.), u"Solo", Action::MixerSolo, track.solo, int(i));
-            painter.restore();
-        }
+        m_mixerView.render(painter, m_buttons, panel, *m_mixerScore, m_mixerSettings, m_mixerTracks, m_audio, m_mixerFaders, m_activeFader);
+    }
+
+    uint64_t mixerId(size_t i) const
+    {
+        const auto count = m_mixerScore->trackNames.size();
+        return i < count ? m_mixerScore->trackIds.at(i) : mixerBusId(i - count);
     }
 
     void updateMixerScore(const std::shared_ptr<const ScorePlayback>& playback)
     {
-        if (m_mixerScore != playback) {
-            m_activeFader.reset();
-            std::vector<MixerTrackSettings> tracks(playback ? playback->trackNames.size() : 0);
-            if (m_mixerScore) {
-                const auto& previousIds = m_mixerScore->trackIds;
-                for (size_t i = 0; i < std::min(previousIds.size(), m_mixerTracks.size()); ++i) {
-                    m_mixerSettings[previousIds[i]] = m_mixerTracks[i];
-                }
-            }
-            if (playback) {
-                for (size_t i = 0; i < playback->trackIds.size(); ++i) {
-                    if (const auto stored = m_mixerSettings.find(playback->trackIds[i]); stored != m_mixerSettings.end()) {
-                        tracks[i] = stored->second;
-                    }
-                }
-            }
-            m_mixerScore = playback;
-            m_mixerTracks = std::move(tracks);
-            m_audio.setMix(m_mixerTracks);
+        if (m_mixerScore == playback) {
+            return;
         }
+        m_activeFader.reset();
+        m_mixerScore = playback;
+        m_mixerTracks.clear();
+        if (playback) {
+            const auto n = playback->trackNames.size();
+            for (size_t i = 0; i < n + mixerBusCount; ++i) {
+                const auto stored = m_mixerSettings.strips.find(mixerId(i));
+                auto value = i < n ? MixerTrackSettings {} : mixerBusDefaults(i - n);
+                if (stored != m_mixerSettings.strips.end()) {
+                    value = stored->second;
+                    if (i == n) {
+                        m_audio.setMetronome(!value.muted);
+                    }
+                } else if (i == n) {
+                    value.muted = !m_audio.metronome();
+                }
+                m_mixerTracks.push_back(value);
+            }
+        }
+        m_audio.setMix(m_mixerTracks);
     }
 
-    void setMixerVolume(const MixerFader& fader, double y)
+    void commitMixer()
     {
-        auto& track = m_mixerTracks[fader.track];
-        const float volume = static_cast<float>(std::clamp((fader.bounds.bottom() - y) / fader.bounds.height(), 0., 1.));
-        if (track.volume != volume) {
-            track.volume = volume;
-            m_mixerDirty = true;
-            m_checkpointRevision.reset();
-            m_audio.setMix(m_mixerTracks);
-            requestFrame();
+        if (!m_mixerScore) {
+            return;
+        }
+        for (size_t i = 0; i < m_mixerTracks.size(); ++i) {
+            m_mixerSettings.strips[mixerId(i)] = m_mixerTracks[i];
+        }
+        m_mixerDirty = true;
+        m_checkpointRevision.reset();
+        m_audio.setMix(m_mixerTracks);
+        requestFrame();
+    }
+
+    void setMixerControl(const MixerFader& control, const PointF& point)
+    {
+        if (control.track >= m_mixerTracks.size()) {
+            return;
+        }
+        auto& track = m_mixerTracks[control.track];
+        auto& target = control.kind == 0 ? track.volume : control.kind == 1 ? track.balance : track.sends[control.kind - 2];
+        const auto displacement = point - m_pressed;
+        const float delta = float(displacement.x() - displacement.y()) / 105.f;
+        float value = control.initial;
+        if (control.kind == 0) {
+            value = MixerView::gain((control.travel.bottom() - point.y()) / control.travel.height());
+        } else if (control.kind == 1) {
+            value = std::clamp(control.initial + delta, -1.f, 1.f);
+            if (std::abs(value) < .03f) {
+                value = 0.f;
+            }
+        } else {
+            value = std::clamp(control.initial + delta, 0.f, 1.f);
+        }
+        if (value != target) {
+            target = value;
+            commitMixer();
         }
     }
 
@@ -4042,6 +4032,10 @@ private:
     {
         switch (panel) {
         case Panel::Navigator: m_pageNavigator.scroll(delta.y()); break;
+        case Panel::Mixer:
+            m_mixerView.scrollX += delta.x();
+            m_mixerView.scrollY += delta.y();
+            break;
         case Panel::Timeline: m_timeline.scroll(delta.x(), delta.y()); break;
         case Panel::Palettes: m_paletteScroll += delta.y(); break;
         case Panel::Instruments: m_instrumentScroll += delta.y(); break;
@@ -4060,6 +4054,7 @@ private:
         switch (panel) {
         case Panel::Palettes: return m_paletteViewport.contains(point);
         case Panel::Instruments: return m_instrumentViewport.contains(point);
+        case Panel::Mixer: return m_panelBodies[panelIndex(panel)].contains(point);
         case Panel::Timeline: return m_timelineViewport.contains(point);
         case Panel::Navigator: return m_pageNavigator.contains(point);
         case Panel::NoteInput: return m_noteToolbar.contains(point);
@@ -4150,7 +4145,7 @@ private:
     void renderNoteToolbar(Painter& painter, const RectF& bounds)
     {
         // Keep the mode switches reachable while scrolling note values horizontally.
-        const bool compact = bounds.width() < 520.;
+        const bool compact = bounds.width() < 680.;
         const double control = compact ? 30. : 36.;
         const double left = bounds.left() + 2.;
         const double y = bounds.top() + 3.;
@@ -4168,7 +4163,9 @@ private:
         };
         toggle(Action::ToggleSelection, u"Select", Icon::FIT_SELECTION, m_selectEnabled);
         toggle(Action::ToggleEditing, u"Edit score", Icon::POSITION_ARROWS, m_editEnabled);
-        if (m_selectEnabled) {
+        const auto* input = m_score.inputState();
+        const bool entering = input && input->noteEntryMode();
+        if (m_selectEnabled && !entering) {
             auto mode = [&](const char16_t* symbol, const char16_t* name, SelectionMode value) {
                 const RectF rect(x, y, control, height);
                 const auto first = m_buttons.size();
@@ -4182,6 +4179,33 @@ private:
             mode(u"1", u"Single selection", SelectionMode::Single);
             mode(u"+", u"Add or remove items", SelectionMode::Add);
             mode(m_rangeAnchored ? u"→2" : u"1–2", u"Range of measures and staves", SelectionMode::Range);
+        }
+        if (m_editEnabled) {
+            for (int chord : { 0, 1 }) {
+                const double w = compact ? control : chord ? 74. : 54.;
+                const auto* title = chord ? u"Chord" : u"Note";
+                const auto before = m_buttons.size();
+                textButton(painter, m_buttons, RectF(x, y, w, height), compact ? (chord ? u"N+" : u"N") : title,
+                           Action::TouchChord, chord, entering && m_chordInput == bool(chord), true, false, bounds);
+                if (m_buttons.size() > before) {
+                    m_buttons.back().title = uiText(title);
+                }
+                x += w;
+            }
+            if (entering) {
+                constexpr Color colors[] { Color(0, 101, 191), Color(0, 127, 0), Color(197, 63, 0), Color(195, 25, 137) };
+                const double w = bounds.width() < 360. ? 23. : control;
+                for (int v = 0; v < 4; ++v) {
+                    const RectF key(x, y, w, height);
+                    textButton(painter, m_buttons, key, String::number(v + 1), Action::Voice, v,
+                               input->voice() == size_t(v), true, false, bounds);
+                    painter.fillRect(RectF(x + 5., key.bottom() - 3., w - 10., 2.), colors[v]);
+                    x += w;
+                }
+            }
+            iconButton(painter, m_buttons, RectF(x, y, control, height), Icon::DELETE_TANK, Action::Delete, 0, false,
+                       m_score.hasSelection(), bounds, uiText(u"Delete"));
+            x += control;
         }
         painter.fillRect(RectF(x + 3., y + 4., 1., height - 8.), windowTheme::stroke);
         const RectF strip = bounds.adjusted(x + 7. - bounds.left(), 0., 0., 0.);
@@ -4874,6 +4898,7 @@ private:
             } else {
                 m_score.paintPage(painter, page.index, page.clip, paper);
             }
+            m_score.drawSelectionRange(painter, page.index, scale);
             if (m_playbackCursor && m_playbackCursor->page == page.index) {
                 const RectF& line = m_playbackCursor->rect;
                 painter.fillRect(RectF(line.x(), line.y(), std::max(line.width(), 1.5 / scale), line.height()), Color(59, 132, 227, 178));
@@ -5029,14 +5054,7 @@ private:
         if (!m_mixerDirty) {
             return m_score.saveScore(thumbnail);
         }
-        auto settings = m_mixerSettings;
-        if (m_mixerScore) {
-            const auto& ids = m_mixerScore->trackIds;
-            for (size_t i = 0; i < std::min(ids.size(), m_mixerTracks.size()); ++i) {
-                settings[ids[i]] = m_mixerTracks[i];
-            }
-        }
-        return m_score.saveScore(thumbnail, writeProjectMixer(settings));
+        return m_score.saveScore(thumbnail, writeProjectMixer(m_mixerSettings));
     }
 
     void markProjectSaved(const ByteArray& archive)
@@ -5450,12 +5468,12 @@ private:
             m_page = 0;
             m_pan = {};
             m_zoom = m_preferences.defaultZoom / 100.;
-            m_mixerSettings.clear();
+            m_mixerSettings = {};
             m_mixerDirty = false;
         }
         m_followInput = false;
         m_notice.clear();
-        m_mixerFirst = 0;
+        m_mixerView.scrollX = m_mixerView.scrollY = 0.;
         m_mixerTracks.clear();
         m_mixerScore.reset();
         updateMixerScore(panelOpen(Panel::Mixer) ? m_score.playbackEvents() : nullptr);
@@ -5487,12 +5505,6 @@ private:
         cancelScoreGesture();
         m_score.finishScoreText(true);
         checkpoint();
-        if (m_mixerScore) {
-            const auto& ids = m_mixerScore->trackIds;
-            for (size_t i = 0; i < std::min(ids.size(), m_mixerTracks.size()); ++i) {
-                m_mixerSettings[ids[i]] = m_mixerTracks[i];
-            }
-        }
         m_score.swapDocument(other.session);
         using std::swap;
         swap(other.uri, m_originalUri);
@@ -6319,14 +6331,46 @@ private:
         }
     }
 
+    SoundPlan mixerSounds(const ScorePlayback& score) const
+    {
+        auto plan = planSounds(score);
+        if (!m_mixerSettings.presets.empty()) {
+            plan.packs = {};
+            for (auto& change : plan.changes) {
+                const auto part = score.channels[score.events[change.event].channel].track;
+                if (part < score.trackIds.size()) {
+                    const auto preset = m_mixerSettings.presets.find(score.trackIds[part]);
+                    if (preset != m_mixerSettings.presets.end()) {
+                        change.preset = soundPreset(preset->second / 128, preset->second % 128);
+                    }
+                }
+                if (change.preset) {
+                    plan.packs[change.preset->pack] = true;
+                }
+            }
+        }
+        return plan;
+    }
+
     void audition(std::optional<int> pitch = {}, int velocity = 90)
     {
         if (!m_preferences.auditionNotes || m_audio.active() || m_audioExport || m_paused) {
             return;
         }
         if (auto playback = m_score.auditionNotes(pitch, velocity, m_preferences.previewMs)) {
-            auto plan = planSounds(*playback);
+            auto plan = mixerSounds(*playback);
             if (missingSoundPacks(m_soundCache, plan).empty()) {
+                std::vector<MixerTrackSettings> mix(1 + mixerBusCount);
+                for (size_t i = 0; i < mix.size(); ++i) {
+                    const auto id = i ? mixerBusId(i - 1) : playback->trackIds.front();
+                    const auto it = m_mixerSettings.strips.find(id);
+                    if (it != m_mixerSettings.strips.end()) {
+                        mix[i] = it->second;
+                    } else if (i) {
+                        mix[i] = mixerBusDefaults(i - 1);
+                    }
+                }
+                m_audition.setMix(mix);
                 m_audition.play(std::move(playback), std::move(plan));
             }
         }
@@ -7033,7 +7077,7 @@ private:
         m_revealPartTab = true;
         m_instrumentIndex = 0;
         m_instrumentScroll = 0.;
-        m_mixerFirst = 0;
+        m_mixerView.scrollX = m_mixerView.scrollY = 0.;
         if (panelOpen(Panel::Mixer)) {
             updateMixerScore(m_score.playbackEvents());
         }
@@ -7085,7 +7129,7 @@ private:
         case Action::InspectorAdjust: case Action::InspectorChoice: case Action::InspectorBeamMode:
         case Action::InspectorParentheses: case Action::InspectorReset: case Action::InspectorSaveStyle:
         case Action::InspectorColor: case Action::InspectorHead: case Action::InspectorText:
-        case Action::BrailleCommit: case Action::NoteInput: return true;
+        case Action::BrailleCommit: case Action::TouchChord: case Action::NoteInput: return true;
         default: return false;
         }
     }
@@ -8011,13 +8055,65 @@ private:
             auto& track = m_mixerTracks[static_cast<size_t>(argument)];
             bool& checked = action == Action::MixerMute ? track.muted : track.solo;
             checked = !checked;
-            m_mixerDirty = true;
-            m_checkpointRevision.reset();
-            m_audio.setMix(m_mixerTracks);
+            if (m_mixerScore && size_t(argument) == m_mixerScore->trackNames.size()) {
+                m_audio.setMetronome(!checked);
+            }
+            commitMixer();
             break;
         }
-        case Action::MixerScroll:
-            m_mixerFirst = static_cast<size_t>(std::max(0, static_cast<int>(m_mixerFirst) + argument));
+        case Action::MixerScroll: m_mixerView.scrollX += 109. * argument; break;
+        case Action::MixerSection:
+            if (size_t(argument) < m_mixerView.visible.size()) {
+                m_mixerView.visible[argument] = !m_mixerView.visible[argument];
+            }
+            break;
+        case Action::MixerOptions:
+            m_contextMenuOrigin = m_pressed;
+            activate(Action::Menu, int(Menu::MixerOptions));
+            break;
+        case Action::MixerSlot:
+            if (argument < 0) {
+                const size_t index = size_t(-1 - argument);
+                if (index / mixerSlots < m_mixerTracks.size()) {
+                    auto& fx = m_mixerTracks[index / mixerSlots].fx[index % mixerSlots];
+                    fx = fx == MixerFx::Bypassed ? MixerFx::Reverb : MixerFx::Bypassed;
+                    commitMixer();
+                }
+                break;
+            }
+            m_mixerView.track = size_t(argument) / mixerSlots;
+            m_mixerView.slot = size_t(argument) % mixerSlots;
+            m_contextMenuOrigin = m_pressed;
+            activate(Action::Menu, int(Menu::MixerFxMenu));
+            break;
+        case Action::MixerEffect:
+            if (m_mixerView.track < m_mixerTracks.size()) {
+                m_mixerTracks[m_mixerView.track].fx[m_mixerView.slot] = MixerFx(argument);
+                commitMixer();
+            }
+            break;
+        case Action::MixerSound:
+            if (argument <= -2) {
+                m_mixerView.track = size_t(-2 - argument);
+                m_contextMenuOrigin = m_pressed;
+                activate(Action::Menu, int(Menu::MixerSound));
+            } else if (m_mixerScore && m_mixerView.track < m_mixerScore->trackIds.size()) {
+                stopAudio();
+                const auto id = mixerId(m_mixerView.track);
+                if (argument < 0) {
+                    m_mixerSettings.presets.erase(id);
+                } else {
+                    m_mixerSettings.presets[id] = argument;
+                }
+                commitMixer();
+            }
+            break;
+        case Action::MixerSend:
+            if (m_mixerScore && size_t(argument) / 2 < m_mixerScore->trackNames.size()) {
+                auto& active = m_mixerTracks[argument / 2].sendActive[argument % 2];
+                active = !active;
+                commitMixer();
+            }
             break;
         case Action::PaletteGroup: {
             const auto selected = static_cast<size_t>(argument);
@@ -8195,7 +8291,13 @@ private:
             stopAudio();
             m_score.setPlaybackChordSymbols(!m_score.playbackChordSymbols());
             break;
-        case Action::Metronome: m_audio.setMetronome(!m_audio.metronome()); break;
+        case Action::Metronome:
+            m_audio.setMetronome(!m_audio.metronome());
+            if (m_mixerScore) {
+                m_mixerTracks[m_mixerScore->trackNames.size()].muted = !m_audio.metronome();
+                commitMixer();
+            }
+            break;
         case Action::CountIn: m_countIn = !m_countIn; break;
         case Action::PlaybackLoop: togglePlaybackLoop(); break;
         case Action::PlayFromSelection:
@@ -8419,7 +8521,24 @@ private:
                 m_audioExport->cancelled = true;
             }
             break;
+        case Action::TouchChord: {
+            const auto* input = m_score.inputState();
+            const bool entering = input && input->noteEntryMode();
+            stopAudio();
+            m_rangeAnchored = false;
+            m_realtimeDue.reset();
+            if (entering && m_chordInput == bool(argument)) {
+                m_score.endNoteInput();
+                m_chordInput = false;
+            } else if (m_score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, m_page)) {
+                m_chordInput = bool(argument);
+                m_notice = m_chordInput ? uiText(u"Tap above or below a note to add a pitch") : uiText(u"Note");
+                followInput();
+            }
+            break;
+        }
         case Action::NoteInput: {
+            m_chordInput = false;
             if (!m_editEnabled) {
                 m_notice = u"Enable editing on the note input toolbar";
                 break;
@@ -8550,7 +8669,13 @@ private:
             break;
         }
         case Action::Flip: m_score.flipSelection(); break;
-        case Action::Delete: stopAudio(); m_score.deleteSelection(); followInput(); break;
+        case Action::Delete:
+            stopAudio();
+            m_score.endNoteInput();
+            m_chordInput = m_rangeAnchored = false;
+            m_score.deleteSelection();
+            followInput();
+            break;
         case Action::AppendMeasure: stopAudio(); m_score.appendMeasure(); break;
         case Action::Visibility: m_score.toggleVisibility(); break;
         case Action::MeasureStretch: m_score.changeMeasureStretch(argument); break;
@@ -9249,7 +9374,7 @@ private:
                     auto delta = m_last - point;
                     if (*m_scrollPanel == Panel::NoteInput) {
                         delta.setY(0.);
-                    } else if (*m_scrollPanel != Panel::Timeline) {
+                    } else if (*m_scrollPanel != Panel::Timeline && *m_scrollPanel != Panel::Mixer) {
                         delta.setX(0.);
                     }
                     m_scroll.drag(delta, now);
@@ -9424,7 +9549,7 @@ private:
                 }
                 m_list = target;
                 const bool across = target.area == ListArea::Tabs || target.panel == Panel::NoteInput;
-                const bool shift = target.panel == Panel::Timeline && (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON);
+                const bool shift = (target.panel == Panel::Timeline || target.panel == Panel::Mixer) && (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON);
                 const PointF delta(across ? -38. * (horizontal ? horizontal : wheel) : -38. * (horizontal + (shift ? wheel : 0.)),
                                    across || shift ? 0. : -38. * wheel);
                 if (m_deck.reducedMotion()) {
@@ -9512,7 +9637,7 @@ private:
                             });
                             if (fader != m_mixerFaders.end()) {
                                 m_activeFader = *fader;
-                                setMixerVolume(*fader, point.y());
+                                setMixerControl(*fader, point);
                             }
                         }
                     }
@@ -9593,7 +9718,7 @@ private:
         }
         if (m_activeFader) {
             if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
-                setMixerVolume(*m_activeFader, point.y());
+                setMixerControl(*m_activeFader, point);
             }
             if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
                 m_activeFader.reset();
@@ -9720,8 +9845,14 @@ private:
                         }
                     } else if (const auto* input = m_score.inputState(); m_editEnabled && input && input->noteEntryMode()) {
                         stopAudio();
-                        const bool addToChord = (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0;
-                        if (m_score.putNote(*page, local, addToChord)) {
+                        const bool addToChord = m_chordInput || (modifiers & AMETA_SHIFT_ON);
+                        auto target = local;
+                        if (m_chordInput) {
+                            if (const auto anchor = m_score.chordAnchor(*page); anchor && std::abs(anchor->x() - local.x()) * scale < 12.) {
+                                target.setX(anchor->x());
+                            }
+                        }
+                        if (m_score.putNote(*page, target, addToChord)) {
                             audition();
                             scheduleRealtime();
                             followInput();
@@ -9841,6 +9972,7 @@ private:
     bool m_selectEnabled = true;
     bool m_editEnabled = true;
     bool m_rangeAnchored = false;
+    bool m_chordInput = false;
     SelectionMode m_selectionMode = SelectionMode::Single;
     std::optional<ScoreDrag> m_scoreDrag;
     std::optional<ScoreLens> m_scoreLens;
@@ -9994,7 +10126,7 @@ private:
     bool m_mixerDirty = false;
     std::vector<MixerFader> m_mixerFaders;
     std::optional<MixerFader> m_activeFader;
-    size_t m_mixerFirst = 0;
+    MixerView m_mixerView;
     Ret m_initError;
     String m_error;
     String m_notice;
