@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -25,11 +26,15 @@
 #include "engraving/dom/box.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/fret.h"
+#include "engraving/dom/factory.h"
+#include "engraving/dom/fingering.h"
+#include "engraving/dom/timesig.h"
 #include "engraving/dom/imageStore.h"
 #include "engraving/dom/layoutbreak.h"
 #include "engraving/dom/page.h"
 #include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/masterscore.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/parenthesis.h"
 #include "engraving/dom/score.h"
@@ -48,6 +53,7 @@
 #include "midi_import.h"
 #include "playback_clicks.h"
 #include "score_palettes.h"
+#include "palette_drag.h"
 #include "score_drumset.h"
 #include "score_timeline.h"
 
@@ -3399,16 +3405,159 @@ static bool testPalettes()
         return false;
     }
     const auto symbols = palettes.search(u"gClef", true);
-    auto provider = std::make_shared<draw::BufferedPaintProvider>();
-    draw::Painter painter(provider, "Android palette previews");
-    for (const auto& group : master) {
-        for (const auto& cell : group->cells) {
-            ScorePalettes::paint(painter, *cell, RectF(0, 0, 100, 38));
+    const auto render = [](const ScorePalettes::Cell& cell, const RectF& bounds) {
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Android palette preview");
+        bool painted = ScorePalettes::paint(painter, cell, bounds);
+        painter.endDraw();
+        return painted ? provider->drawData() : draw::DrawDataPtr();
+    };
+    const auto countDraws = [](auto&& visit, const draw::DrawData::Item& item) -> size_t {
+        size_t count = 0;
+        for (const auto& part : item.datas) {
+            count += part.paths.size() + part.polygons.size() + part.texts.size() + part.pixmaps.size();
+        }
+        for (const auto& child : item.chilren) {
+            count += visit(visit, child);
+        }
+        return count;
+    };
+    const auto fonts = modularity::globalIoc()->resolve<draw::IFontsEngine>("android");
+    size_t cellsChecked = 0, iconsChecked = 0;
+    for (bool masterPalette : { false, true }) {
+        for (const auto& group : palettes.groups(masterPalette)) {
+            for (const auto& cell : group->cells) {
+                const auto data = render(*cell, RectF(PointF(), group->grid));
+                if (!data || !countDraws(countDraws, data->item)) {
+                    std::cerr << "Empty palette symbol: " << group->name.toStdString() << " / " << cell->name.toStdString() << '\n';
+                    return false;
+                }
+                if (!expect(cell->paletteMag == group->mag && cell->previewGrid == group->grid, "original group preview context")) {
+                    return false;
+                }
+                if (cell->element->isFingering()) {
+                    const String text = toFingering(cell->element.get())->plainText();
+                    if (!expect(text.size() == 1 && text[0] != 0, "fingering digits and letters are actual text, not an empty character buffer")) {
+                        return false;
+                    }
+                }
+                if (cell->element->isActionIcon()) {
+                    const auto* icon = toActionIcon(cell->element.get());
+                    const auto glyphs = fonts->renderBitmaps(icon->iconFont(), std::u32string(1, icon->icon()));
+                    if (!expect(icon->icon() && glyphs.size() == 1 && !glyphs.front().alpha.empty()
+                                && std::any_of(glyphs.front().alpha.constData(), glyphs.front().alpha.constData() + glyphs.front().alpha.size(),
+                                               [](auto pixel) { return pixel != 0; }), "original action icon glyph")) {
+                        return false;
+                    }
+                    ++iconsChecked;
+                }
+                ++cellsChecked;
+            }
         }
     }
-    painter.endDraw();
-    if (!expect(provider->drawData() && !symbols.empty(), "preview drawing and SMuFL search")) {
+    if (!expect(!symbols.empty() && render(*symbols.front(), RectF(PointF(), symbols.front()->previewGrid)),
+                "preview drawing and SMuFL search")) {
         return false;
+    }
+
+    // Empty C-major key signature is visible as a staff in the palette.
+    // Dragging it must fall back to the staff rather than an invisible ghost.
+    {
+        const auto& key = find(Group::Type::KeySig)->cells[14];
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "C-major key signature drag ghost");
+        const auto bounds = RectF(PointF(), key->previewGrid);
+        const bool bare = ScorePalettes::paint(painter, *key, bounds, false);
+        const bool withStaff = ScorePalettes::paint(painter, *key, bounds);
+        painter.endDraw();
+        if (!expect(!bare && withStaff && provider->drawData() && countDraws(countDraws, provider->drawData()->item),
+                    "C-major drag ghost falls back to a visible staff")) { return false; }
+    }
+
+    // Wide and narrow meter glyphs must use the SAME transform regardless
+    // of their individual bounding boxes. Include 16/32, which is possible
+    // in a personal palette even though the built-in meter list lacks it.
+    const auto meterGroup = find(Group::Type::TimeSig);
+    auto tallDigits = std::make_shared<ScorePalettes::Cell>(*meterGroup->cells.front());
+    auto wideMeter = Factory::makeTimeSig(gpaletteScore->dummy()->segment());
+    wideMeter->setSig(Fraction(16, 32), TimeSigType::NORMAL);
+    tallDigits->element = wideMeter;
+    tallDigits->laidOut = false;
+    const auto nominal = RectF(PointF(), meterGroup->grid);
+    const auto narrow = RectF(0., 0., meterGroup->grid.width() / 2., meterGroup->grid.height());
+    const auto glyphScales = [&](const ScorePalettes::Cell& cell, const RectF& bounds) {
+        std::vector<double> scales;
+        const auto data = render(cell, bounds);
+        if (data) {
+            const auto visit = [&](auto&& self, const draw::DrawData::Item& item) -> void {
+                for (const auto& part : item.datas) {
+                    if (!part.texts.empty()) { scales.push_back(data->states.at(part.state).transform.m11()); }
+                }
+                for (const auto& child : item.chilren) { self(self, child); }
+            };
+            visit(visit, data->item);
+        }
+        return scales;
+    };
+    const auto defaultScales = glyphScales(*meterGroup->cells.front(), nominal);
+    const auto wideScales = glyphScales(*tallDigits, nominal);
+    const auto narrowScales = glyphScales(*tallDigits, narrow);
+    const auto sameScale = [](const auto& values, double expected) {
+        return !values.empty() && std::all_of(values.begin(), values.end(), [&](double scale) {
+            return std::abs(scale - expected) < 1e-6;
+        });
+    };
+    if (!expect(!defaultScales.empty() && sameScale(wideScales, defaultScales.front())
+                && sameScale(narrowScales, .5 * defaultScales.front())
+                && std::abs(ScorePalettes::previewSpatium(*tallDigits, nominal) - ScorePalettes::paletteSpatium * .8) < 1e-6,
+                "2/4 and 16/32 use identical glyph scale; narrow viewport scales uniformly")) {
+        return false;
+    }
+    std::cout << "Verified all " << cellsChecked << " default/master palette previews with " << iconsChecked
+              << " original action glyphs and equal 2/4 versus 16/32 magnification\n";
+
+    // Optional visual diagnostic: render every original-sized cell through
+    // the same production ScorePalettes::paint() into vector contact sheets.
+    if (const char* output = std::getenv("MUSE_PALETTE_CONTACT_SHEETS")) {
+        std::filesystem::path dir(output);
+        std::filesystem::create_directories(dir);
+        std::ofstream index(dir / "index.tsv");
+        const auto meterPair = renderSvgDrawing(SizeF(nominal.width() * 2., nominal.height()), false, [&](draw::Painter& painter) {
+            ScorePalettes::paint(painter, *meterGroup->cells.front(), nominal);
+            ScorePalettes::paint(painter, *tallDigits, nominal.translated(PointF(nominal.width(), 0.)));
+            painter.fillRect(RectF(nominal.width() - .5, 0., 1., nominal.height()), draw::Color("#DEE0E4"));
+        });
+        {
+            std::ofstream meterFile(dir / "2-4-vs-16-32.svg", std::ios::binary);
+            meterFile.write(meterPair.constChar(), meterPair.size());
+            if (!expect(meterFile.good() && !meterPair.empty(), "meter pair visual diagnostic")) { return false; }
+        }
+        for (bool masterPalette : { false, true }) {
+            size_t i = 0;
+            for (const auto& group : palettes.groups(masterPalette)) {
+                if (group->cells.empty()) { ++i; continue; }
+                const auto gridSize = ScorePalettes::previewGrid(group->cells, group->grid);
+                const size_t columns = std::max<size_t>(1, size_t(900. / gridSize.width()));
+                const size_t rows = (group->cells.size() + columns - 1) / columns;
+                const SizeF size(columns * gridSize.width(), rows * gridSize.height());
+                const auto svg = renderSvgDrawing(size, false, [&](draw::Painter& painter) {
+                    for (size_t c = 0; c < group->cells.size(); ++c) {
+                        const RectF rect(c % columns * gridSize.width(), c / columns * gridSize.height(),
+                                         gridSize.width(), gridSize.height());
+                        ScorePalettes::paint(painter, *group->cells[c], rect);
+                        const draw::Color line("#DEE0E4");
+                        painter.fillRect(RectF(rect.left(), rect.bottom() - 1., rect.width(), 1.), line);
+                        painter.fillRect(RectF(rect.right() - 1., rect.top(), 1., rect.height()), line);
+                    }
+                });
+                const auto file = std::string(masterPalette ? "master-" : "default-") + std::to_string(i++) + ".svg";
+                std::ofstream stream(dir / file, std::ios::binary);
+                stream.write(svg.constChar(), svg.size());
+                if (!expect(stream.good() && !svg.empty(), "visual palette contact sheet")) { return false; }
+                index << file << '\t' << group->name.toStdString() << '\t' << group->cells.size()
+                      << '\t' << size.width() << '\t' << size.height() << '\n';
+            }
+        }
     }
 
     ScoreSession score;
@@ -3427,6 +3576,33 @@ static bool testPalettes()
     const auto note = [&] {
         return score.selectItem(0, PointF(0, 0), score.pageSize(0).height(), true);
     };
+    if (!expect(!startsPaletteDrag(PointF(2., 1.), false, false)
+                && !startsPaletteDrag(PointF(5., 50.), false, false)
+                && startsPaletteDrag(PointF(50., 5.), false, false)
+                && startsPaletteDrag(PointF(-50., 5.), false, false)
+                && startsPaletteDrag(PointF(5., 50.), false, true)
+                && startsPaletteDrag(PointF(0., 10.), true, false),
+                "touch swipe scrolls, deliberate touch/mouse movement begins placement")) {
+        return false;
+    }
+    // Palette drag loupe previews the exact single-selection hit without selecting or editing.
+    // Probe a real note, empty space and invalid page; then drop at the unchanged sample point.
+    if (!expect(note() && core->selection().element(), "select note for palette drop preview")) {
+        return false;
+    }
+    const auto sample = core->selection().element()->pageBoundingRect().center();
+    const auto* selectedBeforePreview = core->selection().element();
+    const auto revisionBeforePreview = score.paintRevision();
+    const auto preview = score.itemBoundsAt(0, sample, 14.);
+    if (!expect(preview && preview->isValid() && !score.itemBoundsAt(0, PointF(-1000., -1000.), 14.)
+                && !score.itemBoundsAt(score.pageCount(), sample, 14.)
+                && core->selection().element() == selectedBeforePreview && score.paintRevision() == revisionBeforePreview,
+                "palette target preview is read-only and rejects missing targets")
+        || !expect(score.selectItem(0, sample, 14.) && core->selection().element()
+                   && core->selection().element()->pageBoundingRect() == *preview,
+                   "palette drop uses the same target as the loupe")) {
+        return false;
+    }
     const auto meter = find(Group::Type::TimeSig)->cells[3];
     const auto breath = find(Group::Type::Breath)->cells.front();
     const auto grace = find(Group::Type::GraceNote)->cells.front();
@@ -3445,7 +3621,10 @@ static bool testPalettes()
     }
     ScorePalettes reloaded;
     if (!expect(reloaded.read(palettes.write()) && reloaded.personal().cells.size() == 4
-                && reloaded.personal().cells[2]->element->isActionIcon(), "desktop-format MPAL round-trip")) {
+                && reloaded.personal().cells[2]->element->isActionIcon()
+                && reloaded.personal().cells[0]->drawStaff == meter->drawStaff
+                && std::abs(reloaded.personal().cells[0]->mag * reloaded.personal().cells[0]->paletteMag - meter->mag * meter->paletteMag) < 1e-6
+                && toActionIcon(reloaded.personal().cells[2]->element.get())->icon() != 0, "desktop-format MPAL round-trip including preview metrics")) {
         return false;
     }
     return expect(reloaded.remove(1) && reloaded.personal().cells.size() == 3, "remove a custom palette entry");

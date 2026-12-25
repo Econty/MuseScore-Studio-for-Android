@@ -261,6 +261,8 @@ public:
     int playbackBpm(int tick) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false,
                     SelectionMode mode = SelectionMode::Single);
+    // Preview the same item a single selection would hit, without changing score/selection state.
+    std::optional<RectF> itemBoundsAt(size_t page, const PointF& position, double radius) const;
     bool selectContextMeasure(size_t page, const PointF& position);
     bool selectSimilar(bool sameStaff);
     std::vector<SelectionFilterOption> selectionFilters() const;

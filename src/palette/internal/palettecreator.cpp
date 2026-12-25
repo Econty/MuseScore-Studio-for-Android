@@ -598,7 +598,7 @@ PalettePtr PaletteCreator::newFingeringPalette(bool defaultPalette)
     const char* finger = "012345";
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
-        f->setXmlText(String::fromUtf8(finger[i]));
+        f->setXmlText(String::fromUtf8(std::string_view(finger + i, 1)));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "Fingering %1"));
     }
 
@@ -606,7 +606,7 @@ PalettePtr PaletteCreator::newFingeringPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::RH_GUITAR_FINGERING);
-        f->setXmlText(String::fromUtf8(finger[i]));
+        f->setXmlText(String::fromUtf8(std::string_view(finger + i, 1)));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "RH guitar fingering %1"));
     }
 
@@ -614,14 +614,14 @@ PalettePtr PaletteCreator::newFingeringPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::LH_GUITAR_FINGERING);
-        f->setXmlText(String::fromUtf8(finger[i]));
+        f->setXmlText(String::fromUtf8(std::string_view(finger + i, 1)));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "LH guitar fingering %1"));
     }
     finger = defaultPalette ? "123456" : "0123456789";
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->initTextStyleType(TextStyleType::STRING_NUMBER);
-        f->setXmlText(String::fromUtf8(finger[i]));
+        f->setXmlText(String::fromUtf8(std::string_view(finger + i, 1)));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "String number %1"));
     }
 
@@ -958,7 +958,15 @@ PalettePtr PaletteCreator::newBracketsPalette()
         const auto& type = types[i];
         bi1->setBracketType(type.first);
         b1->setBracketItem(bi1);
-        sp->appendElement(b1, type.second); // Bracket, Brace, Square, Line
+        auto cell = sp->appendElement(b1, type.second); // Bracket, Brace, Square, Line
+#ifdef NO_QT_SUPPORT
+        // The desktop Palette::cellHandlerByPaletteType supplies these
+        // overrides to braces.
+        if (type.first == BracketType::BRACE) {
+            b1->setStaffSpan(0, 1);
+            cell->mag = 1.2;
+        }
+#endif
     }
     return sp;
 }
@@ -1799,7 +1807,7 @@ PalettePtr PaletteCreator::newGuitarPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::RH_GUITAR_FINGERING);
-        f->setXmlText(String::fromUtf8(finger[i]));
+        f->setXmlText(String::fromUtf8(std::string_view(finger + i, 1)));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "RH guitar fingering %1"));
     }
 
@@ -1807,14 +1815,14 @@ PalettePtr PaletteCreator::newGuitarPalette(bool defaultPalette)
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->setTextStyleType(TextStyleType::LH_GUITAR_FINGERING);
-        f->setXmlText(String::fromUtf8(finger[i]));
+        f->setXmlText(String::fromUtf8(std::string_view(finger + i, 1)));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "LH guitar fingering %1"));
     }
     finger = defaultPalette ? "123456" : "0123456789";
     for (unsigned i = 0; i < strlen(finger); ++i) {
         auto f = makeElement<Fingering>(gpaletteScore);
         f->initTextStyleType(TextStyleType::STRING_NUMBER);
-        f->setXmlText(String::fromUtf8(finger[i]));
+        f->setXmlText(String::fromUtf8(std::string_view(finger + i, 1)));
         sp->appendElement(f, QT_TRANSLATE_NOOP("palette", "String number %1"));
     }
 

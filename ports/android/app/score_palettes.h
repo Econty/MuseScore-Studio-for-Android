@@ -23,7 +23,11 @@ public:
     const auto& groups(bool master) const { return (master ? m_master : m_default)->groups; }
     const Group& personal() const { return m_personal; }
     std::vector<CellPtr> search(const String& query, bool symbols) const;
-    static bool paint(draw::Painter& painter, const Cell& cell, const RectF& bounds);
+    // Nominal desktop units: one staff space at 100% palette scale, 96 DPI.
+    static constexpr double paletteSpatium = 1.764 * 96. / 25.4;
+    static SizeF previewGrid(const std::vector<CellPtr>& cells, SizeF minimum = SizeF(0., 0.));
+    static double previewSpatium(const Cell& cell, const RectF& bounds);
+    static bool paint(draw::Painter& painter, const Cell& cell, const RectF& bounds, bool drawStaff = true);
 
     bool add(const CellPtr& cell);
     bool remove(size_t index);

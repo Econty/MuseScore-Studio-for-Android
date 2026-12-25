@@ -155,6 +155,17 @@ bool ScoreSession::selectItem(size_t page, const PointF& position, double radius
     return nearest || mode == SelectionMode::Range;
 }
 
+std::optional<RectF> ScoreSession::itemBoundsAt(size_t page, const PointF& position, double radius) const
+{
+    if (page >= pageCount() || m_score->selection().isLocked()) {
+        return std::nullopt;
+    }
+    if (const auto* item = itemNear(page, position, radius, false, false)) {
+        return item->pageBoundingRect();
+    }
+    return std::nullopt;
+}
+
 std::vector<RectF> ScoreSession::selectionRangeRects(size_t page) const
 {
     if (page >= pageCount() || !m_score->selection().isRange()) {

@@ -4,7 +4,9 @@
 #include "score_session.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <optional>
 #include <unordered_set>
 
 #include "draw/painter.h"
@@ -36,12 +38,70 @@
 #include "global/serialization/zipwriter.h"
 #include "palette/internal/palettecreator.h"
 #include "notationscene/utilities/engravingitempreviewpainter.h"
+#include "ui/view/iconcodes.h"
 
 namespace muse::android {
 namespace {
 using namespace mu::engraving;
 constexpr size_t maxPaletteCells = 512;
 constexpr size_t maxPaletteBytes = 2 * 1024 * 1024;
+
+// PaletteCreator in the Qt build gets these glyphs from NotationUiActions.
+// The native build has no Qt action registry, but uses the same shipped font.
+char16_t actionGlyph(ActionIconType type)
+{
+    using Icon = ui::IconCode::Code;
+    Icon icon = Icon::NONE;
+    switch (type) {
+    case ActionIconType::ACCIACCATURA: icon = Icon::ACCIACCATURA; break;
+    case ActionIconType::APPOGGIATURA: icon = Icon::APPOGGIATURA; break;
+    case ActionIconType::GRACE4: icon = Icon::GRACE4; break;
+    case ActionIconType::GRACE16: icon = Icon::GRACE16; break;
+    case ActionIconType::GRACE32: icon = Icon::GRACE32; break;
+    case ActionIconType::GRACE8_AFTER: icon = Icon::GRACE8_AFTER; break;
+    case ActionIconType::GRACE16_AFTER: icon = Icon::GRACE16_AFTER; break;
+    case ActionIconType::GRACE32_AFTER: icon = Icon::GRACE32_AFTER; break;
+    case ActionIconType::BEAM_AUTO: icon = Icon::AUTO_TEXT; break;
+    case ActionIconType::BEAM_NONE: icon = Icon::BEAM_NONE; break;
+    case ActionIconType::BEAM_BREAK_LEFT: icon = Icon::BEAM_BREAK_LEFT; break;
+    case ActionIconType::BEAM_BREAK_INNER_8TH: icon = Icon::BEAM_BREAK_INNER_8TH; break;
+    case ActionIconType::BEAM_BREAK_INNER_16TH: icon = Icon::BEAM_BREAK_INNER_16TH; break;
+    case ActionIconType::BEAM_JOIN: icon = Icon::BEAM_JOIN; break;
+    case ActionIconType::BEAM_FEATHERED_DECELERATE: icon = Icon::BEAM_FEATHERED_DECELERATE; break;
+    case ActionIconType::BEAM_FEATHERED_ACCELERATE: icon = Icon::BEAM_FEATHERED_ACCELERATE; break;
+    case ActionIconType::VFRAME: icon = Icon::VERTICAL_FRAME; break;
+    case ActionIconType::HFRAME: icon = Icon::HORIZONTAL_FRAME; break;
+    case ActionIconType::TFRAME: icon = Icon::TEXT_FRAME; break;
+    case ActionIconType::FFRAME: icon = Icon::FRET_FRAME; break;
+    case ActionIconType::STAFF_TYPE_CHANGE: icon = Icon::STAFF_TYPE_CHANGE; break;
+    case ActionIconType::MEASURE: icon = Icon::INSERT_ONE_MEASURE; break;
+    case ActionIconType::PARENTHESES: icon = Icon::BRACKET_PARENTHESES; break;
+    case ActionIconType::BRACKETS: icon = Icon::BRACKET_PARENTHESES_SQUARE; break;
+    case ActionIconType::STANDARD_BEND: icon = Icon::GUITAR_BEND_REGULAR; break;
+    case ActionIconType::PRE_BEND: icon = Icon::GUITAR_PRE_BEND; break;
+    case ActionIconType::GRACE_NOTE_BEND: icon = Icon::GUITAR_GRACE_NOTE_BEND; break;
+    case ActionIconType::SLIGHT_BEND: icon = Icon::GUITAR_SLIGHT_BEND; break;
+    case ActionIconType::DIVE: icon = Icon::GUITAR_DIVE_REGULAR; break;
+    case ActionIconType::PRE_DIVE: icon = Icon::GUITAR_PRE_DIVE; break;
+    case ActionIconType::DIP: icon = Icon::GUITAR_DIP_DOWN; break;
+    case ActionIconType::SCOOP: icon = Icon::GUITAR_SCOOP; break;
+    case ActionIconType::NOTE_ANCHORED_LINE: icon = Icon::NOTE_ANCHORED_LINE; break;
+    case ActionIconType::SYSTEM_LOCK: icon = Icon::SYSTEM_LOCK; break;
+    case ActionIconType::UNDEFINED: break;
+    }
+    return icon == Icon::NONE ? 0 : static_cast<char16_t>(icon);
+}
+
+void prepareCell(ScorePalettes::Cell& cell, const ScorePalettes::Group& group)
+{
+    cell.paletteMag = group.mag;
+    cell.previewGrid = group.grid;
+    if (cell.element && cell.element->isActionIcon()) {
+        auto* icon = toActionIcon(cell.element.get());
+        icon->setAction(icon->actionCode(), actionGlyph(icon->actionType()));
+    }
+}
+
 }
 
 ScorePalettes::ScorePalettes(std::filesystem::path localFile) : m_localFile(std::move(localFile))
@@ -49,6 +109,13 @@ ScorePalettes::ScorePalettes(std::filesystem::path localFile) : m_localFile(std:
     mu::palette::PaletteCreator creator(modularity::globalCtx());
     m_default = creator.newDefaultPaletteTree();
     m_master = creator.newMasterPaletteTree();
+    for (const auto& tree : { m_default, m_master }) {
+        for (const auto& group : tree->groups) {
+            for (const auto& cell : group->cells) {
+                prepareCell(*cell, *group);
+            }
+        }
+    }
     m_personal.name = u"My palette";
     if (!m_localFile.empty()) {
         std::error_code error;
@@ -105,10 +172,47 @@ std::vector<ScorePalettes::CellPtr> ScorePalettes::search(const String& query, b
     return matches;
 }
 
-bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF& bounds)
+SizeF ScorePalettes::previewGrid(const std::vector<CellPtr>& cells, SizeF minimum)
+{
+    for (const auto& cell : cells) {
+        minimum.setWidth(std::max(minimum.width(), cell->previewGrid.width()));
+        minimum.setHeight(std::max(minimum.height(), cell->previewGrid.height()));
+        // The desktop cells usually stretch to a slightly wider panel
+        // (e.g. 90 px Tempo -> 95 px). With a narrow or exactly multiple
+        // viewport, long text can touch the border or clip. Widen a whole
+        // group's grid for the longest text; never shrink that one label.
+        if (cell->element && cell->element->isTextBase()) {
+            if (!cell->laidOut) {
+                modularity::globalIoc()->resolve<rendering::ISingleRenderer>("android")->layoutItem(cell->element.get());
+                cell->laidOut = true;
+            }
+            const auto shape = cell->element->ldata()->bbox();
+            const double spatium = paletteSpatium * cell->paletteMag * cell->mag;
+            const double ratio = spatium / gpaletteScore->style().spatium();
+            const double needed = shape.width() * ratio + 2. * std::abs(cell->xoffset * spatium) + 4.;
+            if (std::isfinite(needed)) {
+                minimum.setWidth(std::max(minimum.width(), std::ceil(needed)));
+            }
+        }
+    }
+    return minimum;
+}
+
+double ScorePalettes::previewSpatium(const Cell& cell, const RectF& bounds)
+{
+    // Never fit to an individual item's bbox: that shrinks wide time/key
+    // signatures while enlarging narrow ones. Only adapt uniformly to a
+    // viewport narrower/shorter than the *designed cell*, e.g. on phones.
+    const double gridScale = std::min({ 1., bounds.width() / cell.previewGrid.width(),
+                                       bounds.height() / cell.previewGrid.height() });
+    return paletteSpatium * cell.paletteMag * cell.mag * gridScale;
+}
+
+bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF& bounds, bool drawStaff)
 {
     auto* item = cell.element.get();
-    if (!item || item->isActionIcon() || item->isMeasure() || item->isBox()) {
+    if (!bounds.isValid() || !item || item->isMeasure() || item->isBox()
+        || (item->isActionIcon() && !toActionIcon(item)->icon())) {
         return false;
     }
     const auto renderer = modularity::globalIoc()->resolve<rendering::ISingleRenderer>("android");
@@ -116,21 +220,37 @@ bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF&
         renderer->layoutItem(item);
         cell.laidOut = true;
     }
-    const RectF shape = item->ldata()->bbox();
-    if (!shape.isValid() || shape.width() < .01 || shape.height() < .01) {
+    const bool showStaff = cell.drawStaff && drawStaff;
+    if (item->isKeySig() && !showStaff) {
+        const auto shape = item->ldata()->bbox();
+        if (!shape.isValid() || shape.width() < .01 || shape.height() < .01) {
+            // C major has no printed glyph: ask a ghost caller to retry
+            // with the staff, rather than report a successful empty image.
+            return false;
+        }
+    }
+    // Some valid desktop previews, notably Glissando, only have a bbox
+    // on the first segment. C-major key signatures have no glyph at all.
+    // Don't infer graphical availability from the parent bbox.
+    if (item->isSpanner() && toSpanner(item)->segmentsEmpty()) {
         return false;
     }
-    const auto scale = std::min({ bounds.width() / shape.width(), bounds.height() / shape.height(), .8 * cell.mag });
+
     painter.save();
     painter.setClipRect(bounds);
-    painter.translate(bounds.center() - (shape.center() + item->pos()) * scale);
-    painter.scale(scale, scale);
     mu::notation::EngravingItemPreviewPainter::PaintParams params;
     params.painter = &painter;
-    params.useElementColors = true;
-    mu::notation::EngravingItemPreviewPainter::paintItem(renderer, item, params);
+    params.color = Color("#111132");
+    params.mag = cell.paletteMag * cell.mag;
+    params.xoffset = cell.xoffset;
+    params.yoffset = cell.yoffset;
+    params.rect = bounds;
+    params.spatium = previewSpatium(cell, bounds);
+    params.numStaffLines = showStaff ? 5 : 0;
+    params.layoutItem = false;
+    mu::notation::EngravingItemPreviewPainter::paintPreview(renderer, item, params);
     painter.restore();
-    return !item->isSpanner() || !toSpanner(item)->segmentsEmpty();
+    return true;
 }
 
 bool ScorePalettes::add(const CellPtr& cell)
@@ -180,6 +300,9 @@ bool ScorePalettes::read(const ByteArray& archive)
     }
     Group draft({}, Group::Type::Custom);
     draft.name = xml.attribute("name");
+    const auto finiteNumber = [](double value, double fallback, double min, double max) {
+        return std::isfinite(value) ? std::clamp(value, min, max) : fallback;
+    };
     std::unordered_set<ElementType> supported { ElementType::SYMBOL };
     for (const auto& group : m_master->groups) {
         for (const auto& cell : group->cells) {
@@ -187,6 +310,18 @@ bool ScorePalettes::read(const ByteArray& archive)
         }
     }
     while (xml.readNextStartElement()) {
+        if (xml.name() == "gridWidth") {
+            draft.grid.setWidth(finiteNumber(xml.readDouble(), 64., 20., 200.));
+            continue;
+        }
+        if (xml.name() == "gridHeight") {
+            draft.grid.setHeight(finiteNumber(xml.readDouble(), 64., 20., 200.));
+            continue;
+        }
+        if (xml.name() == "mag") {
+            draft.mag = finiteNumber(xml.readDouble(), 1., .1, 8.);
+            continue;
+        }
         if (xml.name() != "Cell") {
             xml.skipCurrentElement();
             continue;
@@ -196,7 +331,28 @@ bool ScorePalettes::read(const ByteArray& archive)
         }
         auto cell = std::make_shared<Cell>();
         cell->name = xml.attribute("name");
+        std::optional<bool> drawStaff;
         while (xml.readNextStartElement()) {
+            if (xml.name() == "staff") {
+                drawStaff = xml.readBool();
+                continue;
+            }
+            if (xml.name() == "mag") {
+                cell->mag = finiteNumber(xml.readDouble(), 1., .1, 8.);
+                continue;
+            }
+            if (xml.name() == "xoffset") {
+                cell->xoffset = finiteNumber(xml.readDouble(), 0., -20., 20.);
+                continue;
+            }
+            if (xml.name() == "yoffset") {
+                cell->yoffset = finiteNumber(xml.readDouble(), 0., -20., 20.);
+                continue;
+            }
+            if (xml.name() == "tag") {
+                cell->tag = xml.readText();
+                continue;
+            }
             const auto type = TConv::fromXml(AsciiStringView(xml.name()), ElementType::INVALID);
             if (!supported.contains(type) || cell->element) {
                 xml.skipCurrentElement();
@@ -211,8 +367,12 @@ bool ScorePalettes::read(const ByteArray& archive)
             }
         }
         if (cell->element) {
+            cell->drawStaff = drawStaff.value_or(cell->needsStaff(cell->element.get()));
             draft.cells.push_back(std::move(cell));
         }
+    }
+    for (const auto& cell : draft.cells) {
+        prepareCell(*cell, draft);
     }
     if (xml.isError() || draft.cells.empty()) {
         return false;
@@ -234,10 +394,19 @@ ByteArray ScorePalettes::write() const
     xml.startElement("museScore", { { "version", Constants::MSC_VERSION_STR } });
     xml.startElement("Palette", { { "name", m_personal.name } });
     xml.tag("type", "Custom");
-    xml.tag("gridWidth", 44);
-    xml.tag("gridHeight", 42);
+    // Preserve the actual preview scale on round trip. A personal palette
+    // can hold cells coming from groups with different magnifications, so
+    // flatten the product into the desktop per-cell mag field.
+    const auto grid = previewGrid(m_personal.cells, m_personal.grid);
+    xml.tag("gridWidth", int(std::ceil(grid.width())));
+    xml.tag("gridHeight", int(std::ceil(grid.height())));
     for (const auto& cell : m_personal.cells) {
         xml.startElement("Cell", { { "name", cell->name }, { "custom", "1" } });
+        xml.tag("staff", int(cell->drawStaff));
+        if (cell->xoffset) { xml.tag("xoffset", cell->xoffset); }
+        if (cell->yoffset) { xml.tag("yoffset", cell->yoffset); }
+        if (!cell->tag.empty()) { xml.tag("tag", cell->tag); }
+        xml.tag("mag", cell->mag * cell->paletteMag);
         rw::RWRegister::writer(cell->element->iocContext())->writeItem(cell->element.get(), xml);
         xml.endElement();
     }

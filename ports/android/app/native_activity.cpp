@@ -73,6 +73,7 @@
 #include "score_session.h"
 #include "native_extensions.h"
 #include "score_palettes.h"
+#include "palette_drag.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
 #include "audio_export.h"
@@ -1413,12 +1414,9 @@ public:
         if (const auto inlineText = m_score.scoreTextState()) {
             renderInlineToolbar(painter, screen, *inlineText);
         }
+        // The palette drag overlay is intentionally not a button: it must not steal the drop hit test.
+        renderPaletteDrag(painter, screen);
         renderScoreLens(painter, screen, now);
-        if (m_paletteDrop && m_palettePress) {
-            const RectF preview(m_paletteDrop->x() + 9., m_paletteDrop->y() - 29., 108., 26.);
-            painter.fillRect(preview, Color("#E5EFFD"));
-            label(painter, preview.adjusted(4., 0., -4., 0.), uiMessage(m_palettePress->name), 12, Color("#111132"), AlignCenter);
-        }
         renderSemanticFocus(painter);
         animateDialogClose(painter, size, now);
 #ifdef MUSE_LINUX_UI
@@ -4937,7 +4935,6 @@ private:
     {
         painter.fillRect(panel, Color("#F5F5F6"));
         const Color ink("#111132");
-        const int columns = std::clamp(static_cast<int>(panel.width() / (m_paletteEditing ? 70. : 40.)), 2, 20);
         const auto controls = [&](double y, const auto& items) {
             const double width = (panel.width() - 8.) / items.size();
             for (size_t i = 0; i < items.size(); ++i) {
@@ -4981,53 +4978,111 @@ private:
         auto& library = palettes();
         const auto& groups = library.groups(m_masterPalette);
         constexpr double groupHeight = 30.;
-        const double cellHeight = m_paletteEditing ? 52. : 41.;
         const bool personalVisible = m_paletteEditing || !library.personal().cells.empty();
         const bool filtered = m_paletteSymbols || !m_paletteQuery.empty();
-        const auto cellRows = [&](size_t count) { return (count + columns - 1) / columns; };
+        // Use each desktop palette's designed grid. In particular, long
+        // dynamics/text/lines need wide cells, while clefs need tall ones.
+        // All symbols within that grid share the same reference scale.
+        struct CellGrid {
+            int columns;
+            double width;
+            double availableWidth;
+            double height;
+            double labelHeight;
+            int moreColumns = 0;
+            size_t rows(size_t count) const { return (count + moreColumns + columns - 1) / columns; }
+            RectF rect(size_t index, double y) const {
+                const double x = (index % columns) * width;
+                const double cellWidth = index % columns == size_t(columns - 1) ? availableWidth - x : width;
+                const double rowHeight = height + labelHeight;
+                return RectF(5. + x, y + (index / columns) * rowHeight, cellWidth, rowHeight);
+            }
+        };
         const auto expanded = m_palette.value_or(groups.size() + 1);
-        const auto expandedCount = expanded == 0 ? library.personal().cells.size()
-                                   : expanded <= groups.size() ? groups[expanded - 1]->cells.size() : 0;
-        const bool offerMore = !filtered && !m_masterPalette && expanded > 0 && expanded <= groups.size()
-                               && library.groups(true)[expanded - 1]->cells.size() > expandedCount;
-        const double total = filtered ? cellRows(m_paletteMatches.size()) * cellHeight
-                             : (groups.size() + personalVisible + offerMore) * groupHeight + cellRows(expandedCount) * cellHeight;
+        const auto* expandedGroup = expanded == 0 ? &library.personal()
+                                    : expanded <= groups.size() ? groups[expanded - 1].get() : nullptr;
+        const auto expandedCount = expandedGroup ? expandedGroup->cells.size() : 0;
+        const bool offerMore = !filtered && !m_masterPalette && expanded > 0 && expanded <= groups.size();
+        const auto gridFor = [&](const auto& cells, SizeF size = SizeF(0., 0.)) {
+            size = ScorePalettes::previewGrid(cells, size);
+            const double width = std::max(1., panel.width() - 10.);
+            const double nominalWidth = std::max(size.width(), m_paletteEditing ? 70. : 1.);
+            const int columns = std::clamp(static_cast<int>(width / nominalWidth), 1, 20);
+            // PaletteGridView.qml: a one-row palette with More does not
+            // stretch the symbols; a multi-row palette spreads full columns.
+            constexpr double moreButtonWidth = 64.;
+            const bool oneRow = offerMore && cells.size() * nominalWidth + moreButtonWidth < width;
+            const double cellWidth = std::max(1., std::floor(oneRow ? nominalWidth : width / columns));
+            const int moreColumns = offerMore ? std::clamp(int(std::ceil(moreButtonWidth / cellWidth)), 1, columns) : 0;
+            return CellGrid { columns, cellWidth, width, std::max(1., size.height()), m_paletteEditing ? 16. : 0., moreColumns };
+        };
+        const auto grid = filtered ? gridFor(m_paletteMatches)
+                          : expandedGroup ? gridFor(expandedGroup->cells, expandedGroup->grid)
+                            : gridFor(m_paletteMatches, SizeF(40., 41.));
+        const double rowHeight = grid.height + grid.labelHeight;
+        const double total = filtered ? grid.rows(m_paletteMatches.size()) * rowHeight
+                             : (groups.size() + personalVisible) * groupHeight + grid.rows(expandedCount) * rowHeight;
         m_paletteScroll = std::clamp(m_paletteScroll, 0., std::max(0., total - m_paletteViewport.height()));
         double y = m_paletteViewport.top() - m_paletteScroll;
         painter.save();
         painter.setClipRect(m_paletteViewport);
-        const auto renderCells = [&](const auto& cells, bool personal) {
-            const double width = (panel.width() - 10.) / columns;
-            const auto rows = cellRows(cells.size());
-            const auto firstRow = std::max(0, static_cast<int>((m_paletteViewport.top() - y) / cellHeight));
-            for (size_t index = size_t(firstRow) * columns; index < cells.size(); ++index) {
-                const RectF rect(5. + (index % columns) * width, y + (index / columns) * cellHeight, width - 2., cellHeight - 2.);
+        const auto renderCells = [&](const auto& cells, bool personal, bool drawGrid) {
+            const auto rows = grid.rows(cells.size());
+            const auto firstRow = std::max(0, static_cast<int>((m_paletteViewport.top() - y) / rowHeight));
+            const size_t moreIndex = rows * grid.columns - grid.moreColumns;
+            const auto paintCellBorder = [&](const RectF& rect) {
+                if (drawGrid) {
+                    const Color line("#DEE0E4");
+                    painter.fillRect(RectF(rect.left(), rect.bottom() - 1., rect.width(), 1.), line);
+                    painter.fillRect(RectF(rect.right() - 1., rect.top(), 1., rect.height()), line);
+                }
+            };
+            // The More tile occupies the final whole grid columns. Fill
+            // leftover cells before it instead of leaving a ragged gray row.
+            for (size_t index = size_t(firstRow) * grid.columns; index < moreIndex; ++index) {
+                const RectF rect = grid.rect(index, y);
                 if (rect.top() >= m_paletteViewport.bottom()) {
                     break;
+                }
+                painter.fillRect(rect, Color::WHITE);
+                if (index >= cells.size()) {
+                    paintCellBorder(rect);
+                    continue;
                 }
                 const int argument = static_cast<int>(m_paletteHits.size());
                 m_paletteHits.push_back({ cells[index], personal ? std::optional<size_t>(index) : std::nullopt });
                 const auto name = uiMessage(cells[index]->name);
-                painter.fillRect(rect, Color::WHITE);
                 m_buttons.push_back({ rect.intersected(m_paletteViewport), Action::PaletteApply, argument, name });
                 const auto title = m_paletteEditing ? (personal ? String(u"− ") : String(u"+ ")) + name : name;
-                const bool painted = ScorePalettes::paint(painter, *cells[index], rect.adjusted(4., 3., -4., m_paletteEditing ? -15. : -3.));
+                const RectF iconRect(rect.x(), rect.y(), rect.width(), grid.height);
+                const bool painted = ScorePalettes::paint(painter, *cells[index], iconRect);
+                paintCellBorder(rect);
                 if (painted && !m_paletteEditing) {
                     continue;
                 }
                 painter.save();
                 painter.setClipRect(rect.intersected(m_paletteViewport));
-                label(painter, painted ? rect.adjusted(3., cellHeight - 19., -3., 0.) : rect.adjusted(3., 0., -3., 0.),
-                      title, painted ? 10 : 12, ink, AlignCenter);
+                label(painter, painted ? RectF(rect.x() + 2., iconRect.bottom(), rect.width() - 4., grid.labelHeight)
+                      : rect.adjusted(3., 0., -3., 0.), title, painted ? 10 : 12, ink, AlignCenter);
                 painter.restore();
             }
-            y += rows * cellHeight;
+            if (grid.moreColumns && rows) {
+                const auto first = grid.rect(moreIndex, y);
+                const RectF more(first.x(), first.y(), 5. + grid.availableWidth - first.x(), first.height());
+                if (more.intersects(m_paletteViewport)) {
+                    painter.fillRect(more, Color::WHITE);
+                    paintCellBorder(more);
+                    label(painter, more, uiText(u"More"), 12, ink, AlignCenter);
+                    m_buttons.push_back({ more.intersected(m_paletteViewport), Action::PaletteMore, 0, uiText(u"More") });
+                }
+            }
+            y += rows * rowHeight;
         };
         if (filtered) {
             if (m_paletteMatches.empty()) {
                 label(painter, RectF(5., y, panel.width() - 10., groupHeight), u"No matching elements", 13, ink);
             } else {
-                renderCells(m_paletteMatches, false);
+                renderCells(m_paletteMatches, false, true);
             }
         } else {
             for (size_t index = personalVisible ? 0 : 1; index <= groups.size() && y < m_paletteViewport.bottom(); ++index) {
@@ -5046,12 +5101,7 @@ private:
                 }
                 y += groupHeight;
                 if (expanded == index) {
-                    renderCells(group.cells, index == 0);
-                    if (offerMore) {
-                        button(painter, RectF(5., y, panel.width() - 10., groupHeight - 2.), u"More elements…",
-                               Action::PaletteMore, false, 0, true, true, m_paletteViewport);
-                        y += groupHeight;
-                    }
+                    renderCells(group.cells, index == 0, index == 0 || group.drawGrid);
                 }
             }
         }
@@ -5408,6 +5458,12 @@ private:
         m_scoreDrag.reset();
         m_scoreLens.reset();
         m_inlineDrag = false;
+        if (m_palettePress || m_paletteDrop) {
+            m_palettePress.reset();
+            m_paletteDrop.reset();
+            m_scrollPanel.reset();
+            m_deck.cancel();
+        }
     }
 
     void beginScoreDrag(const PointF& point, bool touch)
@@ -5450,12 +5506,109 @@ private:
         }
     }
 
+    // The hit radius and coordinate conversion are shared by the preview and the actual drop.
+    static constexpr double paletteDropRadius = 14.;
+
+    struct PaletteDropTarget {
+        size_t page;
+        PointF local;
+        std::optional<RectF> item;
+    };
+
+    std::optional<PaletteDropTarget> paletteTargetAt(const PointF& point) const
+    {
+        const auto page = pageAt(point);
+        if (!page || visiblePanelAt(point)) {
+            return std::nullopt;
+        }
+        const double scale = pageScale();
+        const PointF local = (point - pageOffset(*page, scale)) * (1. / scale);
+        return PaletteDropTarget { *page, local, m_score.itemBoundsAt(*page, local, paletteDropRadius / scale) };
+    }
+
+    static void paintPaletteTarget(Painter& painter, const PaletteDropTarget& target, double scale, bool crosshair)
+    {
+        painter.save();
+        const Color color(target.item ? "#0065BF" : "#737B87");
+        painter.setPen(Pen(color, 1.5 / scale));
+        painter.setBrush(BrushStyle::NoBrush);
+        if (target.item) {
+            painter.drawRoundedRect(target.item->padded(2. / scale), 2. / scale, 2. / scale);
+        }
+        if (crosshair) {
+            // Four short strokes leave the exact point visible in the magnified staff.
+            const auto& p = target.local;
+            const double gap = 2. / scale;
+            const double length = 9. / scale;
+            painter.drawLine(p.x() - length, p.y(), p.x() - gap, p.y());
+            painter.drawLine(p.x() + gap, p.y(), p.x() + length, p.y());
+            painter.drawLine(p.x(), p.y() - length, p.x(), p.y() - gap);
+            painter.drawLine(p.x(), p.y() + gap, p.x(), p.y() + length);
+        }
+        painter.restore();
+    }
+
+    void renderPaletteDrag(Painter& painter, const RectF& screen)
+    {
+        if (!m_paletteDrop || !m_palettePress || m_home) {
+            return;
+        }
+        const auto& point = *m_paletteDrop;
+        if (const auto target = paletteTargetAt(point)) {
+            const double scale = pageScale();
+            painter.save();
+            painter.setClipRect(m_scoreCanvas);
+            painter.translate(pageOffset(target->page, scale));
+            painter.scale(scale, scale);
+            paintPaletteTarget(painter, *target, scale, false);
+            painter.restore();
+        }
+
+        // Paint the actual palette element, not the palette index or its translated title.
+        // Keep it beside the finger/cursor; the drop uses the unmodified pointer position.
+        const double width = std::min(std::clamp(m_palettePress->previewGrid.width() + 8., 48., 144.), screen.width() - 12.);
+        const double height = std::min(std::clamp(m_palettePress->previewGrid.height() + 6., 42., 100.), screen.height() - 12.);
+        if (width <= 0. || height <= 0.) {
+            return;
+        }
+        const double x = point.x() + 17. + width <= screen.right() - 6. ? point.x() + 17. : point.x() - 17. - width;
+        const RectF preview(std::clamp(x, 6., screen.right() - width - 6.),
+                            std::clamp(point.y() - std::min(10., height / 4.), 6., screen.bottom() - height - 6.), width, height);
+        painter.save();
+        painter.setPen(PenStyle::NoPen);
+        painter.setBrush(Color(16, 25, 40, 48));
+        painter.drawRoundedRect(preview.padded(1.).translated(0., 2.), 7., 7.);
+        painter.setPen(Pen(windowTheme::stroke, 1.));
+        painter.setBrush(Color::WHITE);
+        painter.drawRoundedRect(preview, 6., 6.);
+        m_provider->setInterfaceTheme(InterfaceTheme::Light);
+        const auto icon = preview.adjusted(4., 3., -4., -3.);
+        // Desktop drag pixmaps omit the example staff; retain it only for a glyphless item
+        // such as a C-major key signature, so even that drag has a recognizable preview.
+        if (!ScorePalettes::paint(painter, *m_palettePress, icon, false)) {
+            ScorePalettes::paint(painter, *m_palettePress, icon);
+        }
+        m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
+        painter.restore();
+    }
+
     void renderScoreLens(Painter& painter, const RectF& screen, double now)
     {
         if (!m_scoreLens || m_home || m_scoreLens->page >= m_score.pageCount() || m_menu != Menu::None) {
             return;
         }
         auto& lens = *m_scoreLens;
+        const bool paletteDrag = m_paletteDrop && m_palettePress;
+        // Palette placement needs a precise live sample; don't interpolate the source away from the finger.
+        const auto paletteTarget = paletteDrag ? paletteTargetAt(*m_paletteDrop) : std::nullopt;
+        if (paletteDrag) {
+            if (!paletteTarget) {
+                return;
+            }
+            lens.page = paletteTarget->page;
+            lens.target = lens.position = *m_paletteDrop;
+            lens.expansion = 1.;
+        }
         if (now < lens.showAfter) {
             requestFrame();
             return;
@@ -5470,7 +5623,11 @@ private:
         }
 
         const double expansion = .8 + .2 * lens.expansion;
-        const SizeF size(std::min(154., screen.width() - 12.) * expansion, std::min(86., screen.height() / 3.) * expansion);
+        const SizeF size(std::min(paletteDrag ? 174. : 154., screen.width() - 12.) * expansion,
+                         std::min(paletteDrag ? 104. : 86., screen.height() / 3.) * expansion);
+        if (size.width() <= 0. || size.height() <= 0.) {
+            return;
+        }
         const double x = std::clamp(lens.position.x() - size.width() / 2., 6., screen.right() - size.width() - 6.);
         const double above = lens.position.y() - size.height() - 29.;
         const double y = std::clamp(above >= 6. ? above : lens.position.y() + 29., 6., screen.bottom() - size.height() - 6.);
@@ -5498,6 +5655,9 @@ private:
         painter.scale(zoom, zoom);
         const auto visible = RectF(sample - PointF(window.width(), window.height()) * (.5 / zoom), window.size() * (1. / zoom));
         m_score.paintPage(painter, lens.page, visible, paper);
+        if (paletteTarget) {
+            paintPaletteTarget(painter, *paletteTarget, zoom, true);
+        }
         if (const auto text = m_score.scoreTextPosition(); text && text->page == lens.page) {
             const auto& caret = text->caret;
             painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / zoom, caret.height()), Color("#0065BF"));
@@ -9125,7 +9285,12 @@ private:
             refreshPaletteSearch();
             break;
         case Action::PaletteMore:
-            m_masterPalette = true;
+            if (m_palette && *m_palette > 0 && *m_palette <= palettes().groups(false).size()
+                && palettes().groups(true)[*m_palette - 1]->cells.size() == palettes().groups(false)[*m_palette - 1]->cells.size()) {
+                m_notice = u"No more elements";
+            } else {
+                m_masterPalette = true;
+            }
             break;
         case Action::PaletteSymbols:
             m_paletteSymbols = !m_paletteSymbols;
@@ -9811,7 +9976,7 @@ private:
         if (action != AKEY_EVENT_ACTION_DOWN) {
             return key == AKEYCODE_BACK && action == AKEY_EVENT_ACTION_UP && std::exchange(m_consumedBack, false);
         }
-        if (m_scoreLens || m_scoreDrag) {
+        if (m_scoreLens || m_scoreDrag || m_paletteDrop) {
             cancelScoreGesture();
             m_scrolling = false;
             m_dragging = true;
@@ -10320,7 +10485,7 @@ private:
 
     bool handleDeckMotion(AInputEvent* event, int action, const PointF& point, size_t count, double density)
     {
-        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && !m_activeFader && !m_draggingSeek) {
+        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && !m_activeFader && !m_draggingSeek && !m_paletteDrop) {
             m_deck.checkEdgeHold(point, windowClock());
             if (m_deck.mode() == PanelDeck::Mode::Resize) {
                 m_palettePress.reset();
@@ -10336,24 +10501,38 @@ private:
             return PointF(AMotionEvent_getX(event, 1) / density, AMotionEvent_getY(event, 1) / density);
         };
         if (m_palettePress) {
+            const auto travel = point - m_pressed;
+            const bool mouse = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_MOUSE;
+            // A vertical finger swipe inside the palette scrolls it. A deliberate horizontal
+            // drag, a mouse drag, or leaving the palette for the score begins symbol placement.
+            const bool beginDrag = startsPaletteDrag(travel, mouse, m_scoreCanvas.contains(point) && !visiblePanelAt(point));
             if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && *mode == PanelDeck::Mode::Body
-                && (m_paletteDrop || (m_scoreCanvas.contains(point) && visiblePanelAt(point) != Panel::Palettes))) {
+                && (m_paletteDrop || beginDrag)) {
                 m_scrollPanel.reset();
                 m_scroll.stop();
                 m_paletteDrop = point;
+                m_dragging = true;
+                if (const auto target = paletteTargetAt(point)) {
+                    if (!m_scoreLens || m_scoreLens->page != target->page) {
+                        m_scoreLens = ScoreLens { target->page, point, point, now, now, 1. };
+                    } else {
+                        m_scoreLens->target = m_scoreLens->position = point;
+                    }
+                } else {
+                    m_scoreLens.reset();
+                }
                 requestFrame();
                 return true;
             }
             if (action == AMOTION_EVENT_ACTION_UP && m_paletteDrop) {
                 const auto cell = std::exchange(m_palettePress, {});
                 m_paletteDrop.reset();
+                m_scoreLens.reset();
                 m_deck.finish(point, now, true);
                 m_scrollPanel.reset();
-                if (const auto page = pageAt(point); page && !visiblePanelAt(point)) {
-                    const double scale = pageScale();
-                    const PointF local = (point - pageOffset(*page, scale)) * (1. / scale);
-                    if (m_score.selectItem(*page, local, 14. / scale, false)) {
-                        setCurrentPage(*page);
+                if (const auto target = paletteTargetAt(point); target && target->item) {
+                    if (m_score.selectItem(target->page, target->local, paletteDropRadius / pageScale(), false)) {
+                        setCurrentPage(target->page);
                         applyPaletteCell(cell);
                     }
                 }
@@ -10361,8 +10540,16 @@ private:
                 return true;
             }
             if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                const bool wasDragging = m_paletteDrop.has_value();
                 m_palettePress.reset();
                 m_paletteDrop.reset();
+                m_scoreLens.reset();
+                if (wasDragging && action == AMOTION_EVENT_ACTION_CANCEL) {
+                    m_deck.finish(point, now, true);
+                    m_scrollPanel.reset();
+                    requestFrame();
+                    return true;
+                }
             }
         }
         if (action == AMOTION_EVENT_ACTION_POINTER_DOWN && count == 2 && m_deckTouch) {
@@ -10628,7 +10815,7 @@ private:
                     const auto mode = m_deck.begin(*panel, point, !mouse, now);
                     m_scrolling = false;
                     if (mode == PanelDeck::Mode::Body) {
-                        if (*panel == Panel::Palettes && !m_paletteEditing && m_editEnabled) {
+                        if (*panel == Panel::Palettes && !m_paletteEditing && m_editEnabled && !m_middlePointer) {
                             const auto hit = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const EditorButton& entry) {
                                 return entry.bounds.contains(point);
                             });

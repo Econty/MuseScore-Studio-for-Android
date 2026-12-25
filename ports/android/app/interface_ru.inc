@@ -1718,6 +1718,7 @@
     { u"No matching MIDI notes", u"Подходящих нот MIDI нет" },
     { u"No matching elements", u"Нет подходящих элементов" },
     { u"No matching noteheads", u"Подходящих головок нет" },
+    { u"No more elements", u"Нет дополнительных элементов" },
     { u"No notes to color", u"Нет нот для окрашивания" },
     { u"No pages to export", u"Нет страниц для экспорта" },
     { u"No playback events to export", u"Нет звуковых событий для экспорта" },

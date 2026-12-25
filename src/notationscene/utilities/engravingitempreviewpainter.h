@@ -47,6 +47,7 @@ public:
         bool useElementColors = false;
         bool colorsInversionEnabled = false;
         int numStaffLines = 0;
+        bool layoutItem = true; // Native palette previews reuse immutable, already-laid-out prototypes.
     };
 
     static void paintPreview(std::shared_ptr<engraving::rendering::ISingleRenderer> render, mu::engraving::EngravingItem* element,

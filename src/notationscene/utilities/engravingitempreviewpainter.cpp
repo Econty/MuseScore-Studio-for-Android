@@ -59,7 +59,9 @@ void EngravingItemPreviewPainter::paintPreview(std::shared_ptr<engraving::render
     painter->scale(sizeRatio, sizeRatio); // scale coordinates so element is drawn at correct size
 
     // calculate bbox
-    render->layoutItem(element);
+    if (params.layoutItem) {
+        render->layoutItem(element);
+    }
 
     PointF elementOrigin = element->ldata()->bbox().center();
 

@@ -14,6 +14,10 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
 
+## Development branch: palette rendering and drag magnifier
+
+Reused desktop palette magnification and per-category grids; real graphical drag preview and a live 2× placement magnifier. All 1,716 default/master cells passed rendering checks; Linux drag tested. [Comparison and test report (Russian)](PALETTE_PARITY.ru.md).
+
 ## Development branch: desktop header and Publish preview
 
 Compared the native Linux runner and the official MuseScore Studio 4.7.8 AppImage offline on the same 1280 × 800 virtual display (the desktop window occupied 1150 × 800). Used the repository's Adeste Fideles sample. The app now follows the desktop Home / Score / Publish strip, Parts/Mixer controls, right-aligned transport, position, measure and quarter-note BPM. The real score tabs include close controls and dirty markers. Visible dock tabs have active bold labels and management options, and the status bar has the desktop-style icons and separators.
