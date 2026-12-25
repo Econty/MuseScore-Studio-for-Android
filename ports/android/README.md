@@ -35,6 +35,9 @@ Work continues on the desktop interface and feature set. The remaining work incl
 
 ## Interface and navigation
 
+- The development branch follows the desktop **Home / Score / Publish** navigation. The wide score toolbar contains Parts, Mixer, restart/play/loop/metronome, playback position, measure/beat, quarter-note BPM and Undo/Redo; narrow layouts retain complete icon targets. The note toolbar and touch-specific mode switches remain available in Score.
+- Score and part tabs have visible close controls and measured labels. **Publish** provides a separate read-only white-paper preview without editing panels, with PDF preparation, audio export, regular export and the MuseScore.com website entry point. It does not upload automatically or implement system printing. The existing export pipeline writes the PDF to the chosen local destination. Returning to Score restores the editor's view and mode switches.
+
 - **View** includes **Toolbars**, **Workspaces**, and **Show** submenus. Hover or click to open a submenu. The right arrow enters a submenu, and the left arrow returns to its parent. **View → Toolbars → Status bar** saves visibility in the active workspace.
 
 - In the Editing workspace, the note input toolbar is docked above the score, and `Palettes` (`F9`), `Layout` (`F7`), and `Properties` (`F8`) are tabs in the left sidebar. Drag the inner edge to resize the sidebar. Use the header to detach the active tab.

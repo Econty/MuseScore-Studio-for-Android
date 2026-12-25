@@ -59,7 +59,7 @@ enum class Action {
     TouchChord, MixerOptions, MixerSend, MixerSlot, MixerEffect, MixerSection, MixerSound,
     AudioQuality, AudioRoute, UseBank, InstallBank, ExportParts, MidiAllTracks, MidiTracksPage,
     MidiGrid, MidiTracks, MidiLyrics, MidiImport, MidiCancel, TransportJump, PrefOption, SystemFolder,
-    HomeCloud, CloudAccountWebsite, PreferencesBrowseWallpaper, PluginCourtesyAccidentals
+    HomeCloud, CloudAccountWebsite, PreferencesBrowseWallpaper, PluginCourtesyAccidentals, PublishPreview, PublishPdf, PublishAudio
 };
 
 struct EditorButton {

@@ -13,6 +13,7 @@ struct ScorePaper {
     draw::Color color = draw::Color::WHITE;
     const draw::Pixmap* wallpaper = nullptr;
     bool invert = false;
+    bool printPreview = false;
     bool operator==(const ScorePaper&) const = default;
 };
 }

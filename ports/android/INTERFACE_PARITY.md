@@ -14,6 +14,20 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
 
+## Development branch: desktop header and Publish preview
+
+Compared the native Linux runner and the official MuseScore Studio 4.7.8 AppImage offline on the same 1280 × 800 virtual display (the desktop window occupied 1150 × 800). Used the repository's Adeste Fideles sample. The app now follows the desktop Home / Score / Publish strip, Parts/Mixer controls, right-aligned transport, position, measure and quarter-note BPM. The real score tabs include close controls and dirty markers. Visible dock tabs have active bold labels and management options, and the status bar has the desktop-style icons and separators.
+
+| Score editing | Publish preview |
+| --- | --- |
+| ![Updated score editor](docs/parity-next/header/score.png) | ![Updated Publish page](docs/parity-next/header/publish.png) |
+
+[Reference desktop Publish page](docs/parity-next/header/desktop-publish.png) · [400 × 760 compact Linux window](docs/parity-next/header/compact.png)
+
+Publish uses the printing renderer on white paper and hides editing panels. The test clicked a note and pressed Delete in Publish: the score-region captures matched pixel for pixel before and after. Returning to Score restored the previous view with no changed pixels in the tested score region. The Print (PDF) control generated a valid one-page A4 PDF through a disposable local file-picker callback. The native runner was resized to 800 × 600 and 400 × 760 and closed the score with its tab's X. The header layout regression checks translated navigation widths and non-overlapping complete icon slots. The full native score smoke suite passed, including actual BPM changes across playback speeds.
+
+Native system printing, direct MuseScore.com and Audio.com uploads, full desktop layout parity, and physical Android touch/printing checks remain open. The Publish website button opens the official site only when selected.
+
 ## Development branch: desktop comparison (2026-12-25)
 
 Built `musescore_linux` and `android_score_smoke` from source on Debian Linux, GCC 14, software OpenGL ES. Ran the official MuseScore Studio 4.7.8 AppImage and the native port offline on an Xvfb 1280 × 800 display, opening the repository's `adeste.mscx` in both. The desktop app applied its legacy engraving migration; the port preserved its own legacy layout, so page spacing still differs.

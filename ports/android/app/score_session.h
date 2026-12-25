@@ -258,6 +258,7 @@ public:
     std::optional<double> selectionPlaybackSeconds() const;
     std::optional<PlaybackLoop> selectionPlaybackLoop() const;
     String playbackBeat(int tick) const;
+    int playbackBpm(int tick) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false,
                     SelectionMode mode = SelectionMode::Single);
     bool selectContextMeasure(size_t page, const PointF& position);

@@ -50,6 +50,7 @@
 #include "engraving/dom/score.h"
 
 #include "editor_controls.h"
+#include "desktop_header_layout.h"
 #include "editor_text_entry.h"
 #include "editor_navigation.h"
 #include "timeline_pane.h"
@@ -1188,9 +1189,11 @@ public:
             m_score.updateSelectionDrag(m_scoreDrag->delta);
         }
         m_canvas = m_home ? RectF() : RectF(0., toolbarBottom, width,
-                                           std::max(0., height - toolbarBottom - statusBarHeight() - (m_brailleOpen ? brailleHeight : 0.)));
+                                           std::max(0., height - toolbarBottom - statusBarHeight() - (m_brailleOpen && !m_publish ? brailleHeight : 0.)));
         m_scoreCanvas = {};
-        if (!m_home) {
+        if (m_publish) {
+            m_scoreCanvas = RectF(0., m_headerHeight, width, std::max(0., height - m_headerHeight - statusBarHeight()));
+        } else if (!m_home) {
             m_deck.setStage(m_canvas);
             m_deck.advance(now);
 
@@ -1254,16 +1257,16 @@ public:
             }
             renderScore(painter, scorePages, paper);
             m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
-            renderPanelDeck(painter, frames, playback, position.value_or(0.));
+            if (!m_publish) renderPanelDeck(painter, frames, playback, position.value_or(0.));
             if (m_statusBar) {
                 renderFooter(painter, width, height);
             }
-            if (m_brailleOpen) {
+            if (m_brailleOpen && !m_publish) {
                 renderBraille(painter, RectF(0., height - statusBarHeight() - brailleHeight, width, brailleHeight));
             }
         }
         const RectF screen(0., 0., width, height);
-        renderHeader(painter, width);
+        renderHeader(painter, width, position.value_or(0.));
         renderMenu(painter, width, height);
         renderViewModeMenu(painter, width, height);
         renderPartsDialog(painter, RectF(0., 0., width, height));
@@ -1682,6 +1685,7 @@ private:
 
     static constexpr double menuHeight = 30.;
     static constexpr double toolbarBottom = 66.;
+    static constexpr double publishToolbarHeight = 34.;
     static constexpr double partTabHeight = PanelDeck::tabHeight;
     static constexpr double footerHeight = 33.;
     static constexpr double brailleHeight = 49.;
@@ -1836,7 +1840,7 @@ private:
         return true;
     }
 
-    double partTabTop() const { return toolbarBottom + (m_deck.dockedToolbar() ? PanelDeck::toolbarHeight : 0.); }
+    double partTabTop() const { return toolbarBottom + (m_publish ? publishToolbarHeight : m_deck.dockedToolbar() ? PanelDeck::toolbarHeight : 0.); }
 
     void setColorChannel(int channel, int delta, std::optional<double> x = {})
     {
@@ -2184,7 +2188,7 @@ private:
         iconButton(painter, m_buttons, rect, icon, action, 0, active, enabled);
     }
 
-    void renderHeader(Painter& painter, double width)
+    void renderHeader(Painter& painter, double width, double position)
     {
         painter.fillRect(RectF(0, 0, width, toolbarBottom), windowTheme::background);
         const FontMetrics metrics(editorMenuFont(13));
@@ -2223,54 +2227,155 @@ private:
             const auto title = uiText(name);
             auto font = editorMenuFont(14);
             font.setBold(selected);
-            const double w = std::ceil(FontMetrics(font).width(title)) + 24.;
+            const double w = std::min(std::ceil(FontMetrics(font).width(title)) + 24., width / (m_score.pageCount() ? 3. : 2.));
             const RectF tab(left, menuHeight, w, toolbarBottom - menuHeight);
             if (selected) {
                 painter.fillRect(tab, windowTheme::secondary);
                 painter.fillRect(RectF(left, toolbarBottom - 2., w, 2.), windowTheme::accent);
             }
+            painter.save();
+            painter.setClipRect(tab);
             painter.setFont(font);
             painter.setPen(Pen(windowTheme::title));
             painter.drawText(tab, AlignCenter, title);
+            painter.restore();
             if (enabled) {
                 m_buttons.push_back({ tab, action, 0, title, selected });
             }
             left += w;
         };
         tabButton(u"Home", Action::Home, m_home, true);
-        tabButton(u"Score", Action::Score, !m_home, m_score.pageCount());
+        tabButton(u"Score", Action::Score, !m_home && !m_publish, m_score.pageCount());
+        if (m_score.pageCount()) tabButton(u"Publish", Action::PublishPreview, m_publish, true);
         left += 8.;
         if (m_home) {
-            if (m_score.pageCount()) {
+            if (m_score.pageCount() && width > left + 96.) {
                 button(painter, RectF(left, menuHeight + 4., 92., 29.), u"Windows", Action::WindowOverview, m_windowOverview);
             }
             return;
         }
-        const double room = width - 8. - left;
-        if (room >= 175.) {
-            tool(painter, RectF(left, menuHeight + 4, 31, 29), Icon::NEW_FILE, Action::NewScore, false, bool(m_initError));
-            tool(painter, RectF(left + 34, menuHeight + 4, 31, 29), Icon::SAVE, Action::Save, false, m_score.pageCount());
+
+        const bool hasScore = m_score.pageCount() != 0;
+        const auto groupWidth = [](const String& title) {
+            return std::ceil(FontMetrics(editorMenuFont(13)).width(title)) + 40.;
+        };
+        const auto partsTitle = uiText(u"Parts");
+        const auto mixerTitle = uiText(u"Mixer");
+        const double partsWidth = groupWidth(partsTitle);
+        const double mixerWidth = groupWidth(mixerTitle);
+        const auto layout = desktopHeaderLayout(width, left, partsWidth + mixerWidth);
+        m_headerWide = layout.full;
+        const Color disabled("#A1A4B0");
+        const auto namedIcon = [&](const RectF& rect, Icon icon, const String& name, Action action, bool selected, bool enabled) {
+            if (selected && enabled) painter.fillRect(rect.adjusted(1., 1., -1., -1.), windowTheme::secondary);
+            drawEditorIcon(painter, RectF(rect.left() + 3., rect.top(), 30., rect.height()), icon, enabled);
+            label(painter, rect.adjusted(34., 0., -4., 0.), name, 13, enabled ? windowTheme::title : disabled, AlignVCenter);
+            if (enabled) m_buttons.push_back({ rect, action, 0, name, selected });
+        };
+        const double y = menuHeight + 3.;
+        constexpr double h = 30.;
+        if (layout.full) {
+            namedIcon(RectF(layout.groupLeft, y, partsWidth, h), Icon::SCORE, partsTitle, Action::Parts, m_partsOpen, hasScore && !m_publish);
+            namedIcon(RectF(layout.groupLeft + partsWidth, y, mixerWidth, h), Icon::MIXER, mixerTitle, Action::Mixer, panelOpen(Panel::Mixer), hasScore && !m_publish);
+            double x = layout.playbackLeft;
+            drawEditorIcon(painter, RectF(x, y + 2., 12., 26.), Icon::TOOLBAR_GRIP, true);
+            x += 14.;
+            auto playbackButton = [&](Icon icon, Action action, const char16_t* title, bool active, bool enabled) {
+                iconButton(painter, m_buttons, RectF(x, y, 30., h), icon, action, 0, active, enabled, {}, uiText(title));
+                x += 34.;
+            };
+            const bool transport = hasScore;
+            const auto loop = m_playbackLoop && activePlaybackLoop(m_score.playbackEvents()).has_value();
+            playbackButton(Icon::REWIND_START_FILL, Action::TransportJump, u"Return to start", false, transport);
+            playbackButton(m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play, m_audio.playing() ? u"Pause" : u"Play", m_audio.playing(), transport);
+            playbackButton(Icon::LOOP, Action::PlaybackLoop, u"Loop Selection (A–B)", loop, transport && (loop || m_score.hasRangeSelection()));
+            playbackButton(Icon::METRONOME, Action::Metronome, u"Metronome", m_audio.metronome(), transport);
+            playbackButton(Icon::SETTINGS_COG, Action::PlaybackControls, u"Playback settings", panelOpen(Panel::Playback), transport && !m_publish);
+            auto divider = [&] {
+                painter.fillRect(RectF(x + 2., y + 2., 1., h - 4.), windowTheme::stroke);
+                x += 9.;
+            };
+            divider();
+            const auto tick = m_playbackCursor ? m_playbackCursor->tick : 0;
+            const auto whole = static_cast<int>(std::clamp(position * 10., 0., 863999.));
+            char time[24];
+            std::snprintf(time, sizeof(time), "%d:%02d:%02d:%d", whole / 36000, whole / 600 % 60, whole / 10 % 60, whole % 10);
+            button(painter, RectF(x, y, 78., h), String::fromAscii(time), Action::PlaybackControls, false, 0, transport && !m_publish);
+            x += 78.;
+            auto beat = m_score.playbackBeat(tick);
+            if (beat.empty()) beat = u"1:1";
+            button(painter, RectF(x, y, 43., h), beat, Action::GoToMeasure, false, 0, transport);
+            x += 43.;
+            const auto bpm = m_score.playbackBpm(tick);
+            const RectF tempo(x, y, 60., h);
+            drawEditorIcon(painter, RectF(x, y, 21., h), Icon::NOTE_QUARTER, transport);
+            label(painter, tempo.adjusted(20., 0., 0., 0.), u"= " + String::number(bpm), 12,
+                  transport ? windowTheme::title : disabled, AlignCenter);
+            if (transport) m_buttons.push_back({ tempo, Action::PlaybackTempo, 0, uiText(u"Playback Tempo…"), false });
+            x += 60.;
+            divider();
+            // Right-aligned so the compact group and desktop controls share the same anchor.
+            const double right = width - 6.;
+            tool(painter, RectF(right - 62., y, 29., h), Icon::UNDO, Action::Undo, false, m_score.canUndo() && !m_publish);
+            tool(painter, RectF(right - 30., y, 29., h), Icon::REDO, Action::Redo, false, m_score.canRedo() && !m_publish);
+        } else {
+            // Retain touch access at small logical widths; never draw partial or overlapping buttons.
+            struct Compact { Icon icon; Action action; bool selected; bool enabled; };
+            const std::array<Compact, 7> priority {{
+                { m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play, m_audio.playing(), hasScore },
+                { Icon::UNDO, Action::Undo, false, m_score.canUndo() && !m_publish },
+                { Icon::REDO, Action::Redo, false, m_score.canRedo() && !m_publish },
+                { Icon::MIXER, Action::Mixer, panelOpen(Panel::Mixer), hasScore && !m_publish },
+                { Icon::SCORE, Action::Parts, m_partsOpen, hasScore && !m_publish },
+                { Icon::SAVE, Action::Save, false, hasScore },
+                { Icon::LIST, Action::WindowOverview, m_windowOverview, hasScore }
+            }};
+            double x = layout.groupLeft;
+            for (int i : { 6, 5, 4, 3, 0, 1, 2 }) {
+                if (i >= layout.compactCount) continue;
+                const auto& item = priority[i];
+                tool(painter, RectF(x, y, desktopHeaderButtonWidth - 2., h), item.icon, item.action, item.selected, item.enabled);
+                x += desktopHeaderButtonWidth;
+            }
         }
-        if (room >= 380.) {
-            button(painter, RectF(left + 72, menuHeight + 4, 80, 29), u"Palettes", Action::Palettes, panelOpen(Panel::Palettes));
-            button(painter, RectF(left + 156, menuHeight + 4, 88, 29), u"Properties", Action::Properties, panelOpen(Panel::Properties));
-        }
-        const double right = width - 8.;
-        if (room >= 422. || (room >= 245. && room < 380.)) {
-            tool(painter, RectF(right - 170., menuHeight + 4., 31., 29.), Icon::LIST, Action::WindowOverview,
-                 m_windowOverview, m_score.pageCount());
-        }
-        if (room >= 383. || (room >= 210. && room < 380.)) {
-            tool(painter, RectF(right - 136, menuHeight + 4, 31, 29), Icon::MIXER, Action::Mixer, panelOpen(Panel::Mixer), m_score.pageCount());
-        }
-        tool(painter, RectF(right - 102, menuHeight + 4, 31, 29), m_audio.playing() ? Icon::PAUSE : Icon::PLAY,
-             Action::Play, m_audio.playing(), m_score.pageCount());
-        tool(painter, RectF(right - 68, menuHeight + 4, 31, 29), Icon::UNDO, Action::Undo, false, m_score.canUndo());
-        tool(painter, RectF(right - 34, menuHeight + 4, 31, 29), Icon::REDO, Action::Redo, false, m_score.canRedo());
         painter.fillRect(RectF(0, toolbarBottom - 1., width, 1.), Color("#CED1D4"));
 
+        if (m_publish) renderPublishToolbar(painter, width);
         renderPartTabs(painter);
         painter.fillRect(RectF(m_scoreCanvas.left(), m_headerHeight - 1., m_scoreCanvas.width(), 1.), windowTheme::stroke);
+    }
+
+    void renderPublishToolbar(Painter& painter, double width)
+    {
+        const RectF strip(0., toolbarBottom, width, publishToolbarHeight);
+        painter.fillRect(strip, windowTheme::background);
+        painter.fillRect(RectF(0., strip.bottom() - 1., width, 1.), windowTheme::stroke);
+        struct PublishItem { Icon icon; const char16_t* title; Action action; };
+        const PublishItem items[] {
+            { Icon::PRINT, u"Print (PDF)…", Action::PublishPdf },
+            { Icon::CLOUD_FILE, u"Publish to MuseScore.com…", Action::CloudAccountWebsite },
+            { Icon::SHARE_AUDIO, u"Export audio…", Action::PublishAudio },
+            { Icon::SHARE_FILE, u"Export…", Action::Export }
+        };
+        double total = 0.;
+        for (const auto& item : items)
+            total += std::ceil(FontMetrics(editorMenuFont(13)).width(uiText(item.title))) + 44.;
+        const bool compact = total > width;
+        double left = 3.;
+        for (const auto& item : items) {
+            const auto title = uiText(item.title);
+            const double natural = std::ceil(FontMetrics(editorMenuFont(13)).width(title)) + 41.;
+            const double w = compact ? std::max(0., (width - 6.) / 4.) : natural;
+            const RectF rect(left, strip.top() + 2., w, strip.height() - 4.);
+            if (compact) {
+                iconButton(painter, m_buttons, rect, item.icon, item.action, 0, false, true, strip, title);
+            } else {
+                drawEditorIcon(painter, RectF(left, rect.top(), 30., rect.height()), item.icon, true);
+                label(painter, rect.adjusted(34., 0., -2., 0.), title, 13, windowTheme::title, AlignVCenter);
+                m_buttons.push_back({ rect, item.action, 0, title, false });
+            }
+            left += w;
+        }
     }
 
     void renderPartTabs(Painter& painter)
@@ -2289,42 +2394,46 @@ private:
                 visibleParts.push_back(index);
             }
         }
-        const double scoreWidth = std::min(168., tabsWidth * .55);
-        constexpr double partWidth = 124.;
-        m_partTabs = RectF(left, top, std::max(0., tabsWidth - 62.), height);
+        String title = uiMessage(m_score.title());
+        if (!m_originalUri.empty() && !title.endsWith(u".mscx") && !title.endsWith(u".mscz")) title += m_originalXml ? u".mscx" : u".mscz";
+        if (documentDirty()) title = String(u"*") + title;
+        const auto tabWidth = [&](const String& text) {
+            return std::clamp(std::ceil(FontMetrics(editorMenuFont(12)).width(text)) + 38., 74., 220.);
+        };
+        std::vector<double> widths { tabWidth(title) };
+        for (size_t i : visibleParts) widths.push_back(tabWidth(names[i]));
+        std::vector<double> starts(widths.size() + 1, 0.);
+        for (size_t i = 0; i < widths.size(); ++i) starts[i + 1] = starts[i] + widths[i];
+        const bool partShortcut = !m_headerWide && !m_publish && tabsWidth >= 95.;
+        m_partTabs = RectF(left, top, std::max(0., tabsWidth - (partShortcut ? 62. : 0.)), height);
         if (std::exchange(m_revealPartTab, false)) {
             const auto current = active ? std::find(visibleParts.begin(), visibleParts.end(), *active) : visibleParts.end();
-            const double begin = current != visibleParts.end() ? scoreWidth + (current - visibleParts.begin()) * partWidth : 0.;
-            const double end = begin + (current != visibleParts.end() ? partWidth : scoreWidth);
-            const double firstVisible = std::clamp(end - m_partTabs.width(), 0., begin);
-            m_partTabScroll = std::clamp(m_partTabScroll, firstVisible, begin);
+            const size_t slot = current != visibleParts.end() ? size_t(current - visibleParts.begin()) + 1 : 0;
+            const double firstVisible = std::clamp(starts[slot + 1] - m_partTabs.width(), 0., starts[slot]);
+            m_partTabScroll = std::clamp(m_partTabScroll, firstVisible, starts[slot]);
         }
-        m_partTabScroll = std::clamp(m_partTabScroll, 0., std::max(0., scoreWidth + visibleParts.size() * partWidth - m_partTabs.width()));
+        m_partTabScroll = std::clamp(m_partTabScroll, 0., std::max(0., starts.back() - m_partTabs.width()));
         painter.save();
         painter.setClipRect(m_partTabs);
-        auto tab = [&](double x, double w, const String& labelText, int index, bool selected) {
+        auto tab = [&](size_t slot, const String& labelText, int index, bool selected) {
             const double offset = m_partTabDrag && m_partTabDrag->index == index ? m_partTabDrag->offset : 0.;
-            const RectF rect(left + x - m_partTabScroll, top + offset, w, height);
+            const RectF rect(left + starts[slot] - m_partTabScroll, top + offset, widths[slot], height);
             const auto clip = rect.intersected(m_partTabs);
-            if (!clip.isValid()) {
-                return;
-            }
-            painter.save();
-            painter.setClipRect(clip);
-            if (selected) {
-                painter.fillRect(rect, Color("#F5F5F6"));
-            }
-            button(painter, rect, labelText, Action::PartOpen, false, index, true, true, clip);
-            painter.restore();
+            if (!clip.isValid()) return;
+            if (selected) painter.fillRect(rect, windowTheme::background);
+            painter.fillRect(RectF(rect.right() - 1., rect.top(), 1., rect.height()), windowTheme::stroke);
+            const RectF body = rect.adjusted(0., 0., -25., 0.);
+            button(painter, body, labelText, Action::PartOpen, false, index, true, true, clip);
+            iconButton(painter, m_buttons, RectF(rect.right() - 24., rect.top() + 2., 22., height - 4.),
+                       Icon::APP_CLOSE, Action::PartTabClose, index, false, true, clip, uiText(u"Close"));
         };
-        const String title = uiMessage(m_score.title()) + (documentDirty() ? u" *" : u"");
-        tab(0., scoreWidth, title, -1, !active);
+        tab(0, title, -1, !active);
         for (size_t slot = 0; slot < visibleParts.size(); ++slot) {
             const size_t index = visibleParts[slot];
-            tab(scoreWidth + slot * partWidth, partWidth, names[index], static_cast<int>(index), active == index);
+            tab(slot + 1, names[index], static_cast<int>(index), active == index);
         }
         painter.restore();
-        button(painter, RectF(right - 61., top, 60., height), u"Parts…", Action::Parts, m_partsOpen, 0, m_score.pageCount());
+        if (partShortcut) button(painter, RectF(right - 61., top, 60., height), u"Parts…", Action::Parts, m_partsOpen, 0, m_score.pageCount());
     }
 
     std::vector<EditorMenuChoice> currentMenuChoices(Menu menu) const
@@ -2376,31 +2485,31 @@ private:
             .hasBackups = !m_backups.entries().empty(),
             .scoreVisible = !m_home && m_score.pageCount() != 0,
             .partOpen = m_score.activePart().has_value(),
-            .canUndo = m_score.canUndo(),
-            .canRedo = m_score.canRedo(),
+            .canUndo = !m_publish && m_score.canUndo(),
+            .canRedo = !m_publish && m_score.canRedo(),
             .hasSelection = m_score.hasSelection(),
             .hasRangeSelection = m_score.hasRangeSelection(),
             .hasClipboard = (menu == Menu::Edit || menu == Menu::ScoreContext) && canPasteClipboard(),
             .canSelectSection = m_score.canSelectSection(),
-            .canExchangeVoices = !m_home && m_score.canExchangeVoices(),
+            .canExchangeVoices = !m_home && !m_publish && m_score.canExchangeVoices(),
             .hasSelectedNote = m_score.hasSelectedNote(),
             .canAddInstruments = m_score.canEditInstruments(),
-            .canInsertInstrumentChange = !m_home && m_score.canInsertInstrumentChange(),
+            .canInsertInstrumentChange = !m_home && !m_publish && m_score.canInsertInstrumentChange(),
             .canStretchMeasure = m_score.canStretchMeasure(),
             .canResetMeasureStretch = m_score.canResetMeasureStretch(),
-            .canChangeLayout = !m_home && m_score.canChangeLayout(),
+            .canChangeLayout = !m_home && !m_publish && m_score.canChangeLayout(),
             .hasMeasure = !m_home && m_score.measureSettings().has_value(),
             .hasStaff = !m_home && m_score.staffSettings().has_value(),
             .hasHarpPedal = !m_home && m_score.harpPedals().has_value(),
             .hasStringTuning = !m_home && m_score.stringTuningSettings().has_value(),
             .hasDrumset = !m_home && menu == Menu::Format && m_score.drumset(),
             .hasCapo = !m_home && menu == Menu::Format && m_score.capoSettings().has_value(),
-            .canLockSystems = !m_home && m_score.canRunLayoutCommand(LayoutCommand::LockAllSystems),
-            .canDeleteMeasures = !m_home && m_score.canEditMeasures(MeasureEdit::Delete),
-            .canDeleteTime = !m_home && m_score.canEditMeasures(MeasureEdit::DeleteTime),
-            .canSplitMeasure = !m_home && m_score.canEditMeasures(MeasureEdit::Split),
-            .canJoinMeasures = !m_home && m_score.canEditMeasures(MeasureEdit::Join),
-            .canAddTuplet = !m_home && m_score.canAddTuplet(),
+            .canLockSystems = !m_home && !m_publish && m_score.canRunLayoutCommand(LayoutCommand::LockAllSystems),
+            .canDeleteMeasures = !m_home && !m_publish && m_score.canEditMeasures(MeasureEdit::Delete),
+            .canDeleteTime = !m_home && !m_publish && m_score.canEditMeasures(MeasureEdit::DeleteTime),
+            .canSplitMeasure = !m_home && !m_publish && m_score.canEditMeasures(MeasureEdit::Split),
+            .canJoinMeasures = !m_home && !m_publish && m_score.canEditMeasures(MeasureEdit::Join),
+            .canAddTuplet = !m_home && !m_publish && m_score.canAddTuplet(),
             .canAdvanceRealtime = !m_home && m_score.realtimeIntervalMs().has_value(),
             .parts = m_partsOpen,
             .panels = m_deck.layout(),
@@ -3858,11 +3967,24 @@ private:
             if (fullStatus) {
                 const String workspace = uiText(u"Workspace:") + u" "
                                          + String::fromUtf8(m_workspaces.entries()[m_workspaces.active()].name);
-                button(painter, RectF(width - 569., top + 4., 124., 25.), workspace, Action::WorkspaceList);
-                button(painter, RectF(width - 442., top + 4., 123., 25.), u"Concert pitch", Action::ScoreUtility,
-                       m_score.concertPitch(), int(ScoreUtility::ToggleConcertPitch), m_score.canChangeLayout());
-                button(painter, RectF(width - 316., top + 4., 191., 25.), mode.name, Action::ViewModeMenu,
-                       m_viewModeMenu, 0, m_score.pageCount() > 0);
+                const auto footerControl = [&](const RectF& rect, Icon icon, const String& title, Action action,
+                                               bool enabled, int argument = 0, bool selected = false, bool dropdown = false) {
+                    painter.fillRect(RectF(rect.left(), top, 1., footerHeight), windowTheme::stroke);
+                    if (selected && enabled) painter.fillRect(rect.adjusted(2., 0., -1., 0.), windowTheme::secondary);
+                    drawEditorIcon(painter, RectF(rect.left() + 5., rect.top(), 22., rect.height()), icon, enabled);
+                    painter.save();
+                    painter.setClipRect(rect);
+                    label(painter, rect.adjusted(31., 0., dropdown ? -23. : -3., 0.), title, 12,
+                          enabled ? windowTheme::title : Color("#A1A4B0"), AlignVCenter);
+                    painter.restore();
+                    if (dropdown) drawEditorIcon(painter, RectF(rect.right() - 22., rect.top(), 18., rect.height()), Icon::SMALL_ARROW_DOWN, enabled);
+                    if (enabled) m_buttons.push_back({ rect, action, argument, title, selected });
+                };
+                footerControl(RectF(width - 569., top + 4., 154., 25.), Icon::WORKSPACE, workspace, Action::WorkspaceList, true);
+                footerControl(RectF(width - 412., top + 4., 137., 25.), Icon::TUNING_FORK, uiText(u"Concert pitch"), Action::ScoreUtility,
+                              m_score.canChangeLayout() && !m_publish, int(ScoreUtility::ToggleConcertPitch), m_score.concertPitch());
+                footerControl(RectF(width - 272., top + 4., 147., 25.), mode.icon, uiText(mode.name), Action::ViewModeMenu,
+                              m_score.pageCount() > 0, 0, m_viewModeMenu, true);
             } else {
                 tool(painter, RectF(width - 160., top + 4., 35., 25.), mode.icon, Action::ViewModeMenu,
                      m_viewModeMenu, m_score.pageCount() > 0);
@@ -4121,29 +4243,49 @@ private:
                 if (sidebar) {
                     const auto edge = m_deck.layout()[index].edge;
                     double x = titleBar.right() + 1.;
-                    const auto count = std::count_if(dockTabs.begin(), dockTabs.end(), [&](Panel tab) {
-                        return m_deck.isOpen(tab) && m_deck.dockedSidebar(tab) && m_deck.layout()[panelIndex(tab)].edge == edge;
-                    });
+                    struct DockCaption { Panel panel; String title; double width; };
+                    std::vector<DockCaption> captions;
+                    double desired = 0.;
                     for (const auto tab : dockTabs) {
-                        if (!m_deck.isOpen(tab) || !m_deck.dockedSidebar(tab) || m_deck.layout()[panelIndex(tab)].edge != edge) {
-                            continue;
-                        }
-                        const double cell = std::min((panel.width() - 17.) / std::max<int>(1, count), 126.);
+                        if (!m_deck.isOpen(tab) || !m_deck.dockedSidebar(tab) || m_deck.layout()[panelIndex(tab)].edge != edge) continue;
+                        auto title = uiText(panelTitles[panelIndex(tab)]);
+                        auto font = editorMenuFont(12);
+                        font.setBold(tab == frame.panel);
+                        const auto cell = std::min(160., std::ceil(FontMetrics(font).width(title)) + (tab == frame.panel ? 33. : 18.));
+                        desired += cell;
+                        captions.push_back({ tab, std::move(title), cell });
+                    }
+                    const double compression = desired > 0. ? std::min(1., std::max(0., panel.right() - x - 1.) / desired) : 1.;
+                    for (const auto& caption : captions) {
+                        const bool active = caption.panel == frame.panel;
+                        const double cell = caption.width * compression;
                         const RectF bounds(x, panel.top(), cell, partTabHeight);
-                        if (tab != frame.panel) {
-                            painter.fillRect(bounds.adjusted(0., 0., -1., -1.), windowTheme::secondary);
-                        }
+                        if (!active) painter.fillRect(bounds.adjusted(0., 0., -1., -1.), windowTheme::secondary);
+                        painter.fillRect(RectF(bounds.right() - 1., bounds.top(), 1., bounds.height()), windowTheme::stroke);
+                        const bool options = active && cell >= 62.;
+                        const RectF textArea = bounds.adjusted(4., 0., options ? -22. : -4., 0.);
                         painter.save();
-                        painter.setClipRect(bounds);
-                        const auto title = uiText(panelTitles[panelIndex(tab)]);
-                        auto caption = title.toStdU16String();
-                        const size_t limit = size_t(std::max(2., (cell - 5.) / 6.8));
-                        if (caption.size() > limit) {
-                            caption = caption.substr(0, limit - 1) + u"…";
+                        painter.setClipRect(textArea);
+                        auto font = editorMenuFont(12);
+                        font.setBold(active);
+                        painter.setFont(font);
+                        painter.setPen(Pen(windowTheme::title));
+                        String display = caption.title;
+                        auto letters = display.toStdU16String();
+                        const FontMetrics metrics(font);
+                        if (metrics.width(display) > textArea.width()) {
+                            while (!letters.empty() && metrics.width(String(letters.c_str()) + u"…") > textArea.width()) letters.pop_back();
+                            display = letters.empty() ? String(u"…") : String(letters.c_str()) + u"…";
                         }
-                        label(painter, bounds, String(caption.c_str()), 12, windowTheme::title, AlignCenter);
-                        m_buttons.push_back({ bounds, Action::DockTab, int(tab), title, tab == frame.panel });
+                        painter.drawText(textArea, AlignCenter, display);
                         painter.restore();
+                        m_buttons.push_back({ options ? bounds.adjusted(0., 0., -21., 0.) : bounds,
+                                              Action::DockTab, int(caption.panel), caption.title, active });
+                        if (options) {
+                            button(painter, RectF(bounds.right() - 21., bounds.top(), 20., bounds.height()), u"···",
+                                   Action::WindowOverview, false, 0, true, false, bounds);
+                            m_buttons.back().title = uiText(u"Windows & Panels");
+                        }
                         x += cell;
                     }
                     painter.fillRect(RectF(x, panel.top(), std::max(0., panel.right() - x - 1.), partTabHeight), windowTheme::secondary);
@@ -4483,7 +4625,7 @@ private:
         if (m_home) {
             return at(ListArea::Home);
         }
-        if (const auto panel = m_deck.hit(point)) {
+        if (const auto panel = visiblePanelAt(point)) {
             if (panelCanScroll(*panel, point)) {
                 return { ListArea::Panel, *panel, point };
             }
@@ -4795,7 +4937,11 @@ private:
             const double y = panel.top() + 9.;
             const RectF add(6., y, std::max(1., panel.width() - 76.), 29.);
             painter.fillRect(add, windowTheme::secondary);
-            button(painter, add, u"Add palettes", Action::PaletteMaster, m_masterPalette);
+            if (add.width() < FontMetrics(editorMenuFont(12)).width(uiText(u"Add palettes")) + 8.) {
+                iconButton(painter, m_buttons, add, Icon::PLUS, Action::PaletteMaster, 0, m_masterPalette, true, add, uiText(u"Add palettes"));
+            } else {
+                button(painter, add, u"Add palettes", Action::PaletteMaster, m_masterPalette);
+            }
             tool(painter, RectF(add.right() + 3., y, 29., 29.), Icon::SEARCH, Action::PaletteSearch, !m_paletteQuery.empty());
             button(painter, RectF(add.right() + 35., y, 29., 29.), u"…", Action::PaletteOptions, m_paletteOptions);
             if (m_paletteOptions) {
@@ -4905,7 +5051,7 @@ private:
         return linux_ui::displayDpi() / (mu::engraving::DPI * m_density);
 #else
         const double width = m_score.paperSize().width();
-        return width > 0. ? std::min(1., std::max(1., m_scoreCanvas.width() - 2. * pageMargin) / width) : 1.;
+        return width > 0. ? std::min(1., std::max(1., m_scoreCanvas.width() - 2. * scoreMarginX()) / width) : 1.;
 #endif
     }
 
@@ -4932,10 +5078,12 @@ private:
         return pageDocumentBounds(m_page);
     }
 
+    double scoreMarginX() const { return m_scoreCanvas.width() >= 850. ? 42. : pageMargin; }
+
     PointF scoreOrigin(double scale) const
     {
-        const double insetX = pagedView() ? pageMargin
-                              : std::max(pageMargin, (m_scoreCanvas.width() - m_score.pageSize(m_page).width() * scale) / 2.);
+        const double insetX = pagedView() ? scoreMarginX()
+                              : std::max(scoreMarginX(), (m_scoreCanvas.width() - m_score.pageSize(m_page).width() * scale) / 2.);
         return PointF(m_scoreCanvas.left() + insetX, m_scoreCanvas.top() + pageMargin);
     }
 
@@ -4956,7 +5104,7 @@ private:
         }
         const auto document = scoreDocumentBounds();
         const double scale = pageScale();
-        const double minimumX = std::min(0., m_scoreCanvas.width() - document.width() * scale - 2. * pageMargin);
+        const double minimumX = std::min(0., m_scoreCanvas.width() - document.width() * scale - 2. * scoreMarginX());
         const double visibleHeight = m_imeActive && m_score.scoreTextActive() ? m_scoreCanvas.height() * 0.44 : m_scoreCanvas.height();
         const double minimumY = std::min(0., visibleHeight - document.height() * scale - 2. * pageMargin);
         m_pan.setX(std::clamp(m_pan.x(), minimumX, 0.));
@@ -5102,6 +5250,7 @@ private:
 
     ScorePaper scorePaper()
     {
+        if (m_publish) return { Color::WHITE, nullptr, false, true };
         if (m_preferences.shouldInvertScore()) {
             return { Color::BLACK, nullptr, true };
         }
@@ -5355,7 +5504,7 @@ private:
             } else {
                 m_score.paintPage(painter, page.index, page.clip, paper);
             }
-            m_score.drawSelectionRange(painter, page.index, scale);
+            if (!m_publish) m_score.drawSelectionRange(painter, page.index, scale);
             if (m_playbackCursor && m_playbackCursor->page == page.index) {
                 const RectF& line = m_playbackCursor->rect;
                 painter.fillRect(RectF(line.x(), line.y(), std::max(line.width(), 1.5 / scale), line.height()), Color(59, 132, 227, 178));
@@ -5435,7 +5584,7 @@ private:
         } else if (pagedView() && direction > 0 && m_pan.y() >= 0. && m_pan.x() < 0.) {
             panScore(PointF(dx, bottom - m_pan.y()));
         } else if (pagedView() && direction < 0 && m_pan.y() <= bottom
-                   && m_pan.x() > m_scoreCanvas.width() - scoreDocumentBounds().width() * pageScale() - 2. * pageMargin) {
+                   && m_pan.x() > m_scoreCanvas.width() - scoreDocumentBounds().width() * pageScale() - 2. * scoreMarginX()) {
             panScore(PointF(dx, -m_pan.y()));
         } else {
             panScore(PointF(0., dy));
@@ -5971,8 +6120,46 @@ private:
         }
     }
 
+    void leavePublish()
+    {
+        if (!m_publish) return;
+        m_publish = false;
+        m_editEnabled = m_publishEdit;
+        m_selectEnabled = m_publishSelect;
+        m_zoom = m_publishEditorZoom;
+        m_pan = m_publishEditorPan;
+        m_page = m_publishEditorPage;
+        m_notice = std::exchange(m_publishEditorNotice, String());
+    }
+
+    void enterPublish()
+    {
+        if (!m_score.pageCount() || m_publish) return;
+        m_score.finishScoreText(true);
+        m_score.endNoteInput();
+        m_score.clearSelection();
+        m_publishEdit = m_editEnabled;
+        m_publishSelect = m_selectEnabled;
+        m_publishEditorPan = m_pan;
+        m_publishEditorZoom = m_zoom;
+        m_publishEditorPage = m_page;
+        m_publishEditorNotice = m_notice;
+        m_editEnabled = m_selectEnabled = false;
+        m_home = false;
+        m_publish = true;
+        m_pan = {};
+        m_page = 0;
+        m_notice = uiText(u"Publish preview: export a file, then publish from the website.");
+    }
+
+    std::optional<Panel> visiblePanelAt(const PointF& point) const
+    {
+        return m_publish || m_home ? std::nullopt : m_deck.hit(point);
+    }
+
     void resetDocumentView(bool home, bool restore = false)
     {
+        leavePublish();
         m_playbackLoop.reset();
         m_catalog.close();
         m_projectMetadata.reset();
@@ -6022,6 +6209,7 @@ private:
 
     void exchangeScore(InactiveScore& other)
     {
+        leavePublish();
         stopAudio();
         cancelScoreGesture();
         m_score.finishScoreText(true);
@@ -6106,6 +6294,7 @@ private:
                        || (action == Action::RecoverScore && document.entry.id == recovery);
             };
             if (alreadyOpen(m_originalUri, m_recentId, m_libraryId, m_recoveryId)) {
+                leavePublish();
                 m_home = false;
                 return;
             }
@@ -6199,7 +6388,7 @@ private:
         if (preset == -2 && pagedView() && m_score.pageCount() >= 2) {
             const size_t first = std::min(m_page, m_score.pageCount() - 2);
             const auto pair = pageDocumentBounds(first).united(pageDocumentBounds(first + 1));
-            const double scale = std::min((m_scoreCanvas.width() - 2. * pageMargin) / pair.width(),
+            const double scale = std::min((m_scoreCanvas.width() - 2. * scoreMarginX()) / pair.width(),
                                           (m_scoreCanvas.height() - 2. * pageMargin) / pair.height());
             setZoom(scale / basePageScale(), m_scoreCanvas.center());
             navigateTo(first);
@@ -6212,7 +6401,7 @@ private:
             if (scale <= 0. || paper.width() <= 0. || paper.height() <= 0.) {
                 return;
             }
-            zoom = (m_scoreCanvas.width() - 2. * pageMargin) / (paper.width() * scale);
+            zoom = (m_scoreCanvas.width() - 2. * scoreMarginX()) / (paper.width() * scale);
             if (preset < 0) {
                 zoom = std::min(zoom, (m_scoreCanvas.height() - 2. * pageMargin) / (paper.height() * scale));
             }
@@ -7695,6 +7884,17 @@ private:
     void activate(Action action, int argument = 0)
     {
         m_scroll.stop();
+        if (m_publish && (action == Action::ToggleEditing || action == Action::ToggleSelection
+                          || action == Action::ProjectProperties || action == Action::LayoutDialog
+                          || action == Action::StyleImport || action == Action::DrumsetImport
+                          || action == Action::Parts || action == Action::AddInstruments || action == Action::Instruments
+                          || action == Action::PaletteMaster || action == Action::Mixer || action == Action::Properties
+                          || action == Action::PaletteApply || action == Action::EditPanel || editsScore(action))) {
+            m_menu = m_submenu = Menu::None;
+            m_notice = uiText(u"Back to Score to edit");
+            requestFrame();
+            return;
+        }
         if (!m_selectEnabled && !m_editEnabled && (action == Action::SelectAll || action == Action::SelectSection
                                                    || action == Action::SelectSimilar)) {
             return;
@@ -7759,6 +7959,7 @@ private:
         switch (action) {
         case Action::Menu: case Action::MenuSubmenu: break;
         case Action::Home: case Action::HomeRecent: case Action::HomeHelp: case Action::HomeLibrary: case Action::HomeCloud:
+            leavePublish();
             stopAudio();
             m_home = true;
             m_homeScreen.show(action == Action::HomeHelp ? HomeScreen::Tab::Help
@@ -8170,7 +8371,10 @@ private:
                 m_catalog.open(CatalogPicker::Mode::NewScore);
             }
             break;
-        case Action::Score: if (m_score.pageCount()) { m_home = false; } break;
+        case Action::Score: if (m_score.pageCount()) { leavePublish(); m_home = false; } break;
+        case Action::PublishPreview: enterPublish(); break;
+        case Action::PublishPdf: m_exportFormat = ExportFormat::Pdf; m_exportPageError.clear(); m_exportOpen = m_score.pageCount() > 0; break;
+        case Action::PublishAudio: m_exportFormat = ExportFormat::Mp3; m_exportPageError.clear(); m_exportOpen = m_score.pageCount() > 0; break;
         case Action::Preferences:
             if (!m_preferencesOpen) {
                 m_preferencesOpen = true;
@@ -10034,7 +10238,7 @@ private:
         };
         if (m_palettePress) {
             if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && *mode == PanelDeck::Mode::Body
-                && (m_paletteDrop || (m_scoreCanvas.contains(point) && m_deck.hit(point) != Panel::Palettes))) {
+                && (m_paletteDrop || (m_scoreCanvas.contains(point) && visiblePanelAt(point) != Panel::Palettes))) {
                 m_scrollPanel.reset();
                 m_scroll.stop();
                 m_paletteDrop = point;
@@ -10046,7 +10250,7 @@ private:
                 m_paletteDrop.reset();
                 m_deck.finish(point, now, true);
                 m_scrollPanel.reset();
-                if (const auto page = pageAt(point); page && !m_deck.hit(point)) {
+                if (const auto page = pageAt(point); page && !visiblePanelAt(point)) {
                     const double scale = pageScale();
                     const PointF local = (point - pageOffset(*page, scale)) * (1. / scale);
                     if (m_score.selectItem(*page, local, 14. / scale, false)) {
@@ -10152,7 +10356,7 @@ private:
                 return window->resizeEdges(point);
             }
         } else if (!m_home) {
-            if (const auto panel = m_deck.hit(point)) {
+            if (const auto panel = visiblePanelAt(point)) {
                 return m_deck.resizeEdges(*panel, point);
             }
         }
@@ -10266,7 +10470,7 @@ private:
                 } else {
                     m_scroll.wheel(delta, windowClock());
                 }
-            } else if (!dismissAction() && !m_home && !m_deck.hit(point) && m_score.pageCount() && m_scoreCanvas.contains(point)) {
+            } else if (!dismissAction() && !m_home && !visiblePanelAt(point) && m_score.pageCount() && m_scoreCanvas.contains(point)) {
                 scrollScore(point, horizontal, wheel, AMotionEvent_getMetaState(event));
             }
             requestFrame();
@@ -10314,7 +10518,7 @@ private:
             const bool clear = !dismiss;
             m_scrollPanel.reset();
             if (clear && !m_home) {
-                if (const auto panel = m_deck.hit(point)) {
+                if (const auto panel = visiblePanelAt(point)) {
                     if (m_secondaryPointer) {
                         m_dragging = true;
                         return true;
@@ -10905,6 +11109,14 @@ private:
     bool m_statusBar = true;
     std::optional<Action> m_pendingDocument;
     bool m_home = true;
+    bool m_publish = false;
+    bool m_publishEdit = true;
+    bool m_publishSelect = true;
+    bool m_headerWide = false;
+    PointF m_publishEditorPan;
+    double m_publishEditorZoom = 1.;
+    size_t m_publishEditorPage = 0;
+    String m_publishEditorNotice;
     bool m_followInput = false;
     bool m_scrollingPartTabs = false;
     bool m_scrolling = false;

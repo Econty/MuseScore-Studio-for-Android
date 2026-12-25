@@ -212,7 +212,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Build the implemented changes in section 8 and run editing, clipboard, Color Notes, and navigation tests on Linux.
 - ✅ On Linux, verify hit targets on Home, menus, and navigation dialogs at several window sizes.
 - ✅ Build and run the port's interface on Linux and test all eight top-level menus, dialogs, tabs, and palette scrolling with an open score.
-- ❌ Match the desktop interface and behavior. Compare the remaining context menus, playback panel layout, inspector contents, and first-run wizard.
+- ❌ Match the desktop interface and behavior. Compare the remaining context menus, playback panel layout, inspector contents, and first-run wizard. The development branch now matches the main navigation, wide transport grouping, dock/status tab styling and a read-only Publish preview with local export. Full desktop publishing and Android device testing remain open.
 
 On Linux, testing covered note and measure context menus, element, measure, and staff properties, and moving and resizing windows with a mouse. The system picker opened an MSCZ and saved a two-page PDF. These results apply to the Linux build.
 

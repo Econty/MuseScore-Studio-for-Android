@@ -708,6 +708,12 @@ std::optional<PlaybackLoop> ScoreSession::selectionPlaybackLoop() const
     return std::nullopt;
 }
 
+int ScoreSession::playbackBpm(int tick) const
+{
+    if (!m_score) return 0;
+    return int(std::lround(m_score->tempo(Fraction::fromTicks(std::max(0, tick))).val * 60. * m_playbackTempo / 100.));
+}
+
 String ScoreSession::playbackBeat(int tick) const
 {
     const auto* measure = m_score ? m_score->tick2measure(Fraction::fromTicks(tick)) : nullptr;

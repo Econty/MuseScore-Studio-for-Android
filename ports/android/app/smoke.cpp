@@ -1832,7 +1832,7 @@ static bool testPlaybackCursorAndExchange()
     if (!score.selectTimelineRange({ 1, 0 }, { 1, 0 })
         || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 2.) > 1e-6
         || std::abs(score.playbackEvents()->durationSeconds - 8.) > 1e-6
-        || score.playbackBeat(second->tick) != u"2:1") {
+        || score.playbackBeat(second->tick) != u"2:1" || score.playbackBpm(second->tick) != 120) {
         std::cerr << "Transport did not report the expected start, duration or beat across a repeat\n";
         return false;
     }
@@ -1934,7 +1934,7 @@ static bool testPlaybackCursorAndExchange()
         return original.pitch == slow.pitch && original.velocity == slow.velocity && original.channel == slow.channel
                && std::abs(original.seconds * 2. - slow.seconds) <= 1e-6;
     };
-    if (score.setPlaybackTempo(24) || score.playbackTempo() != 50
+    if (score.setPlaybackTempo(24) || score.playbackTempo() != 50 || score.playbackBpm(second->tick) != 60
         || PlaybackClicks(*score.playbackEvents(), 48000, 0., true).leadFrames() != 192000
         || !std::equal(originalNotes.begin(), originalNotes.end(), slowNotes.begin(), slowNotes.end(), scaledPitchAndTime)
         || !slowCursor || slowCursor->tick != second->tick
@@ -1943,7 +1943,8 @@ static bool testPlaybackCursorAndExchange()
         || std::abs(score.playbackEvents()->durationSeconds - 16.) > 1e-6
         || std::abs(score.playbackEventsForAudioExport()->durationSeconds - 8.) > 1e-6
         || score.exportLyrics() != lyrics || midiLyrics(score.exportMidi(true)) != 2 || score.hasUnsavedChanges()
-        || !score.setPlaybackTempo(200) || std::abs(score.playbackEvents()->durationSeconds - 4.) > 1e-6) {
+        || !score.setPlaybackTempo(200) || score.playbackBpm(second->tick) != 240
+        || std::abs(score.playbackEvents()->durationSeconds - 4.) > 1e-6) {
         std::cerr << "Listening tempo did not preserve note pitch, align cursor and selection, or retain export timing\n";
         return false;
     }
