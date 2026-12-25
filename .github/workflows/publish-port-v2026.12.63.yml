@@ -1,0 +1,75 @@
+name: Publish verified MuseScore port v2026.12.63
+
+on:
+  push:
+    branches:
+      - release-publish/v2026.12.63
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-musescore-port-v2026.12.63
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Econty/MuseScore-Studio-for-Android' && github.ref == 'refs/heads/release-publish/v2026.12.63'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download and check exact signed release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=MuseScore-Android-v2026.12.63-arm64-v8a.apk
+          linux=MuseScore-Linux-v2026.12.63-x86_64.tar.gz
+          curl --fail --location --retry 2 --max-time 180 'https://drive.usercontent.google.com/download?id=1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII&export=download&confirm=t' --output "$apk"
+          curl --fail --location --retry 2 --max-time 180 'https://drive.usercontent.google.com/download?id=1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-&export=download&confirm=t' --output "$linux"
+          printf '%s  %s\n' '7cd0764f5192010ff11e071b94e767a817ec74a8eb24817087eeb1691e8e9d8d' "$apk" '12f2615a977c4da5702939559e833ec3de6b9665a3ff2e2a893a5308b3caedf4' "$linux" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          test "$(stat -c %s "$apk")" -eq 27796910
+          test "$(stat -c %s "$linux")" -eq 16208415
+          gzip -t "$linux"
+      - name: Publish a new release for the verified source commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          if gh release view v2026.12.63 >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          cat > release-notes.md <<'NOTES'
+          ## MuseScore Studio v2026.12.63 — Android and Linux
+
+          The independent, Qt-free native port moves closer to the MuseScore Studio desktop interface.
+
+          ### What's new
+          - All 175 requested inspector/style IDs accounted for, with 126 style controls regression-tested.
+          - 1,716 palette cells (29 categories) rendered with desktop-style scaling and actual notation glyphs.
+          - Drag-and-drop previews the notation glyph with a live 2× placement magnifier.
+          - Multiline text and instrument names; compact staff/instrument popups and desktop-inspired Staff/Part Properties.
+          - Floating panels stay inside the workspace, with larger touch targets and a short swipe to undock.
+          - Updated English gallery and bilingual release documentation.
+
+          ### Downloads
+          - **Android 11+, arm64-v8a:** signed with the same release certificate and v61→v62 lineage as v2026.12.62. Back up your scores before upgrading.
+          - **Linux x86-64:** tested on Debian 13; requires glibc 2.38+ and SDL2/EGL/GLES/OpenAL runtime dependencies. Extract and run `./start.sh`.
+
+          Both binaries were built and verified; the full Linux score smoke suite passed, including simulated touch. The Android APK was verified for v3 signature, manifest, CRC and 16 KiB alignment. Physical Android installation is not yet tested. Live MuseScore cloud sync and full desktop plugin compatibility remain in progress.
+
+          [English release notes](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.63/ports/android/releases/v2026.12.63.md) · [Русское описание](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.63/ports/android/releases/v2026.12.63.ru.md) · [29 English screenshots](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.63/ports/android/INTERFACE_PARITY.md)
+
+          [Google Drive release folder](https://drive.google.com/drive/folders/1n2x_lJJuFFFWJglkTD6qWrnXa-Tc7Ypc)
+          NOTES
+          gh release create v2026.12.63 \
+            --target e993b4345db3698eaa37e0ed7123edb876bd63ff \
+            --title "MuseScore Studio v2026.12.63 for Android and Linux" \
+            --notes-file release-notes.md --latest \
+            MuseScore-Android-v2026.12.63-arm64-v8a.apk \
+            MuseScore-Linux-v2026.12.63-x86_64.tar.gz \
+            SHA256SUMS
+          gh release view v2026.12.63 --json tagName,url,isDraft,assets
