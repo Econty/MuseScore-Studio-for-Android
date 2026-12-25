@@ -1503,7 +1503,7 @@ static bool testElementInspector()
             ++visibilityActions;
         }
     }
-    if (visibilityActions != 5 || !click(Action::InspectorPopup, u"Hide empty staves settings")
+    if (visibilityActions != 6 || !click(Action::InspectorPopup, u"Hide empty staves settings")
         || !click(Action::InspectorPopup, u"Close")) return false;
     if (scroll != 0. || std::none_of(display.begin(), display.end(), [](const auto& b) { return b.action == Action::ShowInvisible; })
         || !selectFirstNote(score)) {
@@ -2317,6 +2317,84 @@ static bool testRhythmAndStructure()
         return false;
     }
     std::cout << "Verified structural measure editing, Repitch, Rhythm, Timewise, custom tuplet, grace and unrolled score\n";
+    return true;
+}
+
+static bool testIrregularMeasureMarks()
+{
+    using namespace android;
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::TrebleClef)) return false;
+    // The normal 4/4 measures now include a short 3/4 and a long 5/4 measure.
+    for (const auto& [index, numerator] : std::array { std::pair { 0U, 3 }, std::pair { 1U, 5 } }) {
+        if (!score.selectTimelineRange({ index, 0 }, { index, 0 })) return false;
+        auto settings = score.measureSettings();
+        if (!settings) return false;
+        settings->actualNumerator = numerator;
+        settings->actualDenominator = 4;
+        if (!score.applyMeasureSettings(*settings)) return false;
+    }
+    score.clearSelection();
+    const auto capture = [](ScoreSession& session, bool printing) {
+        std::array<int, 2> marks {};
+        for (size_t page = 0; page < session.pageCount(); ++page) {
+            auto provider = std::make_shared<draw::BufferedPaintProvider>();
+            draw::Painter painter(provider, "Irregular measure marks");
+            if (printing) session.paintPrintedPage(painter, page);
+            else session.paintPage(painter, page, RectF(PointF(), session.pageSize(page)));
+            painter.endDraw();
+            const auto data = provider->drawData();
+            if (!data) continue;
+            const auto visit = [&](auto&& self, const draw::DrawData::Item& item) -> void {
+                for (const auto& part : item.datas) {
+                    if (data->states.at(part.state).pen.color() != draw::Color("#808080")) continue;
+                    for (const auto& text : part.texts) {
+                        if (text.text == u"-") ++marks[0];
+                        if (text.text == u"+") ++marks[1];
+                    }
+                }
+                for (const auto& child : item.chilren) self(self, child);
+            };
+            visit(visit, data->item);
+        }
+        return marks;
+    };
+    InspectorPanel inspector;
+    const auto control = [&](double width, const String& title, bool expected, bool click) {
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Irregular measures eye");
+        std::vector<EditorButton> buttons;
+        double scroll = 0.;
+        inspector.paint(painter, buttons, RectF(15., 32., width, 760.), scroll, score);
+        painter.endDraw();
+        const auto it = std::find_if(buttons.begin(), buttons.end(), [](const EditorButton& button) {
+            return button.action == Action::ShowScoreMarks && button.argument == int(ScoreDisplayMark::IrregularMeasures);
+        });
+        if (it == buttons.end() || it->title != title || it->active != expected || it->bounds.width() < width - 30.) return false;
+        if (click) score.toggleShowMark(static_cast<ScoreDisplayMark>(it->argument));
+        return true;
+    };
+    if (!score.showsMark(ScoreDisplayMark::IrregularMeasures)) score.toggleShowMark(ScoreDisplayMark::IrregularMeasures);
+    const auto shown = capture(score, false);
+    const bool formatting = score.showsUnprintable();
+    if (shown != std::array<int, 2> { 1, 1 } || capture(score, true) != std::array<int, 2> {}) {
+        std::cerr << "Irregular measure marks missing or leaked into print\n";
+        return false;
+    }
+    if (!control(300., u"Irregular measures", true, true)
+        || score.showsMark(ScoreDisplayMark::IrregularMeasures) || score.showsUnprintable() != formatting
+        || capture(score, false) != std::array<int, 2> {}
+        || !control(202., u"Irregular measures", false, false)) return false;
+    ScoreSession reopened;
+    if (!reopened.openScore("irregular-marks.mscz", score.saveScore())
+        || reopened.showsMark(ScoreDisplayMark::IrregularMeasures)
+        || capture(reopened, false) != std::array<int, 2> {}) return false;
+    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    const bool russian = control(202., u"Такты нестандартной длительности", false, true);
+    setInterfaceLanguage(InterfaceLanguage::English, false);
+    if (!russian || !control(300., u"Irregular measures", true, false)
+        || capture(score, false) != shown || capture(score, true) != std::array<int, 2> {}) return false;
+    std::cout << "Verified irregular-measure eye, short/long marks, Russian narrow panel, saved display flag and print exclusion\n";
     return true;
 }
 
@@ -3287,7 +3365,7 @@ int main(int argc, char** argv)
     }
     if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testCourtesyAccidentals() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
-        || !testPlaybackCursorAndExchange() || !testFormattingIndicators() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
+        || !testPlaybackCursorAndExchange() || !testFormattingIndicators() || !testIrregularMeasureMarks() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector() || !testInlineScoreText() || !testPalettes()
         || !testAndroidPreferencesAndExtensions() || !testMusicBraille() || !testEmbeddedSvg() || !testPageExportRange()) {
         return 1;

@@ -265,7 +265,8 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             };
             mark(line[0], u"Frames", ScoreDisplayMark::Frames);
             mark(line[1], u"Page margins", ScoreDisplayMark::PageMargins);
-            mark(row(30., 0.), u"Sound flags", ScoreDisplayMark::SoundFlags);
+            mark(row(30., 12.), u"Sound flags", ScoreDisplayMark::SoundFlags);
+            mark(row(30., 0.), u"Irregular measures", ScoreDisplayMark::IrregularMeasures);
         }
         if (section(ScoreAppearance, u"Score appearance")) {
             const auto style = score.layoutStyle();

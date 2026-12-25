@@ -1243,6 +1243,7 @@
     { u"Inverted turn up", u"Обратный верхний мордент" },
     { u"Invisible", u"Невидимое" },
     { u"Invisible staff", u"Невидимый нотоносец" },
+    { u"Irregular measures", u"Такты нестандартной длительности" },
     { u"It appears in Recent scores.", u"Она появится в списке недавних партитур." },
     { u"Italic", u"Курсив" },
     { u"Jazz", u"Джаз" },

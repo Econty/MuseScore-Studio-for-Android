@@ -208,3 +208,9 @@ The Linux smoke suite checks the five Show toggles, all 26 notehead shape button
 The Notehead parentheses buttons previously set only the note property, leaving the actual engraving objects absent. They now call Studio's undoable add/remove parentheses commands, including range selection. The regression failed on the old implementation and passes on the fix: two real curves are drawn around the selected note in both screen and print rendering; remove, reset, range edits, undo/redo and MSCZ reopening are checked. The Linux editor was also clicked directly.
 
 [Parentheses enabled](docs/parity-next/inspector/parentheses-enabled.jpg) · [Parentheses disabled](docs/parity-next/inspector/parentheses-disabled.jpg)
+
+### Irregular measures visibility
+
+Properties → Show has a sixth eye button, **Irregular measures**, linked to the existing View → Mark irregular measures command. Short measures show a minus above the ending barline and long measures a plus. The button toggles those indicators independently of Formatting, does not change the meter or measure duration, and does not affect printing. Checked actual Linux mouse input, both marks in buffered drawing, Russian narrow layout, and persistence in MSCZ.
+
+[Marks enabled](docs/parity-next/inspector/irregular-measures-on.jpg) · [Marks disabled](docs/parity-next/inspector/irregular-measures-off.jpg)
