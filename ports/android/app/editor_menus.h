@@ -439,6 +439,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Manage Extensions…", Action::PluginManager },
             { u"Color Notes", Action::PluginColorNotes, state.scoreVisible && state.colorNotesEnabled },
+            { u"Courtesy Accidentals · Add", Action::PluginCourtesyAccidentals, state.canChangeLayout },
         };
     case EditorMenu::Help:
         return {

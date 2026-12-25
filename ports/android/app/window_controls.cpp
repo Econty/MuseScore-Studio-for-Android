@@ -429,9 +429,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     rounded(painter, browse, 3., active ? field : base);
                     prefIcon(painter, browse, Icon::OPEN_FILE, active ? text : edge);
                     if (active) {
-                        const auto name = String::fromAscii(wallpaperFiles[fill.wallpaper]);
+                        const auto name = fill.customWallpaper.empty() ? String::fromAscii(wallpaperFiles[fill.wallpaper]) : uiText(u"Custom image");
                         prefText(painter, filename.adjusted(6., 0., -2., 0.), name, text);
-                        hit(path.intersected(view.body), Action::PreferencesWallpaper, target, name, view.imageEditor == target);
+                        hit(filename.intersected(view.body), Action::PreferencesWallpaper, target, name, view.imageEditor == target);
+                        hit(browse.intersected(view.body), Action::PreferencesBrowseWallpaper, target, uiText(u"Choose image file"));
                     }
                 }
                 y += 42.;
@@ -442,13 +443,13 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                         for (int i = 0; i < int(wallpaperFiles.size()); ++i) {
                             const RectF tile(left + cell * (i % columns), y + (i / columns) * 74., cell - 6., 66.);
                             const auto name = String::fromAscii(wallpaperFiles[i]);
-                            rounded(painter, tile, 3., fill.wallpaper == i ? accent : field);
+                            rounded(painter, tile, 3., fill.customWallpaper.empty() && fill.wallpaper == i ? accent : field);
                             if (const auto* image = view.previews[i]) {
                                 painter.drawTiledPixmap(tile.adjusted(2., 2., -2., -24.), *image);
                             }
                             prefText(painter, RectF(tile.left(), tile.bottom() - 24., tile.width(), 24.), name,
-                                     fill.wallpaper == i ? Color::BLACK : text, false, AlignCenter);
-                            hit(tile.intersected(view.body), Action::PreferencesImage, i, name, fill.wallpaper == i);
+                                     fill.customWallpaper.empty() && fill.wallpaper == i ? Color::BLACK : text, false, AlignCenter);
+                            hit(tile.intersected(view.body), Action::PreferencesImage, i, name, fill.customWallpaper.empty() && fill.wallpaper == i);
                         }
                     }
                     y += 74. * ((wallpaperFiles.size() + columns - 1) / columns);

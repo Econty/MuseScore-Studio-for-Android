@@ -204,7 +204,7 @@ bool HomeScreen::scroll(const PointF& start, double delta)
 
 void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                        const std::vector<RecentScores::Entry>& recent, const std::vector<RecentScores::Entry>& library,
-                       bool scoreOperationsAvailable, const String& notice)
+                       bool scoreOperationsAvailable, bool scoreAvailable, const String& notice)
 {
     if (!screen.isValid()) {
         m_viewport = {};
@@ -215,6 +215,8 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const Color text("#111132"), secondary("#55556E"), track("#D5DAE3"), accent("#70B6F7");
     const bool learn = m_tab == Tab::Help;
     const bool recentTab = m_tab == Tab::Recent;
+    const bool cloud = m_tab == Tab::Cloud;
+    const auto cloudTitle = russianInterface() ? u"Облачные партитуры" : u"Cloud scores";
     const bool compact = screen.width() < 660. || screen.height() < 520.;
     const double rail = compact ? 43. : 76.;
     const double left = screen.left() + rail + (compact ? 10. : 47.);
@@ -234,30 +236,115 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     };
     navigation(0, Icon::MUSIC_NOTES, Action::HomeRecent, u"Scores", !learn);
     navigation(1, Icon::LEARN, Action::HomeHelp, u"Learn", learn);
-    const double searchWidth = std::clamp(width * .42, 35., 220.);
+    const double searchWidth = cloud ? 0. : std::clamp(width * .42, 35., 220.);
     const RectF search(right - searchWidth, top + 5., searchWidth, 31.);
     heading(painter, RectF(left, top, width - searchWidth - 4., 40.), uiText(learn ? u"Learn" : u"Scores"),
             width < 300. ? 17 : compact ? 22 : 30);
-    painter.fillRect(search, track);
-    painter.fillRect(search.adjusted(1., 1., -1., -1.), Color::WHITE);
-    drawEditorIcon(painter, RectF(search.left(), search.top(), 30., 30.), Icon::SEARCH, true);
-    label(painter, search.adjusted(30., 0., -4., 0.), m_libraryQuery.empty() ? uiText(u"Search") : m_libraryQuery, 13, secondary);
-    buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
+    if (!cloud) {
+        painter.fillRect(search, track);
+        painter.fillRect(search.adjusted(1., 1., -1., -1.), Color::WHITE);
+        drawEditorIcon(painter, RectF(search.left(), search.top(), 30., 30.), Icon::SEARCH, true);
+        label(painter, search.adjusted(30., 0., -4., 0.), m_libraryQuery.empty() ? uiText(u"Search") : m_libraryQuery, 13, secondary);
+        buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
+    }
 
-    const bool stacked = !learn && width < 344.;
+    const bool stacked = !learn && !cloud && width < 530.;
     const double tabs = top + (compact ? 42. : 88.);
-    const double tabWidth = std::min(learn ? 120. : 166., (width - (learn || stacked ? 0. : 98.)) / 2.);
-    for (int i = 0; i < 2; ++i) {
-        const auto title = uiText(learn ? (i ? u"Classes" : u"Get started") : (i ? u"Library" : u"New & recent"));
-        const bool selected = (learn ? m_advanced : !recentTab) == bool(i);
+    const int tabCount = learn ? 2 : 3;
+    const double tabWidth = std::min(learn ? 120. : 166., (width - (learn || cloud || stacked ? 0. : 98.)) / tabCount);
+    for (int i = 0; i < tabCount; ++i) {
+        const bool shortTab = tabWidth < 120.;
+        const String title = learn ? uiText(i ? u"Classes" : u"Get started")
+                             : i == 0 ? (shortTab ? String(russianInterface() ? u"Недавние" : u"Recent") : uiText(u"New & recent"))
+                             : i == 1 ? String(shortTab ? (russianInterface() ? u"Облако" : u"Cloud") : cloudTitle)
+                             : uiText(u"Library");
+        const bool selected = learn ? m_advanced == bool(i)
+                              : i == 0 ? recentTab : i == 1 ? cloud : m_tab == Tab::Library;
         const RectF tab(left + i * tabWidth, tabs, tabWidth - 3., 32.);
+        painter.save();
+        painter.setClipRect(tab);
         if (selected) {
             heading(painter, tab, title, tabWidth < 135. ? 12 : 14);
             painter.fillRect(RectF(tab.left(), tab.bottom() - 2., std::min(tab.width(), title.size() * 8.), 2.), accent);
         } else {
             label(painter, tab, title, tabWidth < 135. ? 12 : 14, secondary);
         }
-        buttons.push_back({ tab, learn ? Action::LearnTab : i ? Action::HomeLibrary : Action::HomeRecent, i, title, selected });
+        painter.restore();
+        const auto action = learn ? Action::LearnTab : i == 0 ? Action::HomeRecent : i == 1 ? Action::HomeCloud : Action::HomeLibrary;
+        buttons.push_back({ tab, action, i, title, selected });
+    }
+    if (cloud) {
+        const bool ru = russianInterface();
+        const double start = tabs + 42.;
+        m_viewport = RectF(left, start, width, screen.bottom() - 7. - start);
+        if (!m_viewport.isValid()) {
+            return;
+        }
+        const auto lines = [&](const char16_t* en, const char16_t* translated) {
+            return wrap(ru ? translated : en, size_t(std::max(12., (width - 28.) / 7.6)));
+        };
+        const auto account = lines(
+            u"Sign in or manage your MuseScore.com account in your browser. The port never reads your password, account cookies or tokens.",
+            u"Войдите в свою учётную запись MuseScore.com и управляйте ею в браузере. Порт не читает пароли, cookies и токены аккаунта.");
+        const auto transfers = lines(
+            u"Download your own MSCZ or MSCX from My scores, then open it below. Changes are local; upload the revised file through MuseScore.com to update the online score.",
+            u"Скачайте свою партитуру MSCZ или MSCX в разделе «Мои партитуры», затем откройте её здесь. Правки локальны; обновите партитуру на сайте MuseScore.com вручную.");
+#ifdef MUSE_LINUX_UI
+        const auto providers = lines(
+            u"Use your file manager to open or save a copy in a synced folder, if configured. The sync client manages upload and conflicts.",
+            u"Откройте или сохраните копию в настроенной папке синхронизации через файловый менеджер. Загрузкой и конфликтами управляет внешний клиент.");
+#else
+        const auto providers = lines(
+            u"Choose a cloud storage provider in the Android file picker, if installed. Its document provider manages uploads and synchronization.",
+            u"Выберите установленное облачное хранилище в системном окне Android. Загрузкой и синхронизацией управляет его поставщик документов.");
+#endif
+        const auto limitation = lines(
+            u"Native MuseScore.com sign-in and automatic score synchronization are not available in this community port.",
+            u"Прямой вход в MuseScore.com и автоматическая синхронизация партитур в этом неофициальном порте пока недоступны.");
+        const auto status = notice.empty() ? std::vector<String>{} : wrap(notice.toStdU16String(), size_t(std::max(12., (width - 28.) / 7.6)));
+        const double contentHeight = 256. + 20. * (account.size() + transfers.size() + providers.size() + limitation.size() + status.size());
+        m_maxOffset = std::max(0., contentHeight - m_viewport.height());
+        m_offset = std::clamp(m_offset, 0., m_maxOffset);
+        const double x = left + 12.;
+        const double available = std::max(1., width - 24.);
+        double y = start - m_offset + 12.;
+        painter.save();
+        painter.setClipRect(m_viewport);
+        painter.fillRect(RectF(left, start - m_offset, width, contentHeight), Color("#F5F5F6"));
+        const auto section = [&](const char16_t* title) {
+            heading(painter, RectF(x, y, available, 26.), title, 16);
+            y += 30.;
+        };
+        const auto paragraph = [&](const std::vector<String>& values) {
+            for (const auto& line : values) {
+                label(painter, RectF(x, y, available, 20.), line, 13, secondary);
+                y += 20.;
+            }
+            y += 8.;
+        };
+        const auto button = [&](const char16_t* title, Action action, bool enabled) {
+            const RectF bounds(x, y, std::min(available, 300.), 36.);
+            if (bounds.intersects(m_viewport)) {
+                painter.fillRect(bounds, enabled ? Color("#A9B8CF") : track);
+                painter.fillRect(bounds.adjusted(1., 1., -1., -1.), action == Action::CloudAccountWebsite
+                                 ? Color("#B9DDF9") : Color::WHITE);
+            }
+            textButton(painter, buttons, bounds, String(title), action, 0, false, enabled, false, m_viewport);
+            y += 44.;
+        };
+        section(ru ? u"Учётная запись MuseScore.com" : u"MuseScore.com account");
+        paragraph(account);
+        button(ru ? u"Войти / Мои партитуры" : u"Sign in / My scores", Action::CloudAccountWebsite, true);
+        paragraph(transfers);
+        button(ru ? u"Открыть файл…" : u"Open a score file…", Action::OpenScore, scoreOperationsAvailable);
+        section(ru ? u"Облачные хранилища" : u"Cloud storage providers");
+        paragraph(providers);
+        button(ru ? u"Сохранить копию…" : u"Save a copy…", Action::SaveCopy, scoreOperationsAvailable && scoreAvailable);
+        paragraph(limitation);
+        paragraph(status);
+        painter.restore();
+        drawListScrollBar(painter, m_viewport, contentHeight, m_offset);
+        return;
     }
     const double toolbar = tabs + (stacked ? 32. : 0.);
     if (!learn) {

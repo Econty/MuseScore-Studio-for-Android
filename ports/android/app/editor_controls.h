@@ -22,7 +22,7 @@ enum class Action {
     ScoreUtility, ExchangeVoices,
     ScoreText, InlineDone, InlineCancel, InlineFormat, InlineAdvance, InlineKeyboard,
     FretAdd, FretOpen, FretClose, FretDot, FretMarker, FretBarre, FretAdjust, FretClear, FretLabel, FretShape, FretDotType,
-    PluginManager, PluginToggleColorNotes, PluginColorNotes, PluginImport, PluginRemove, PluginRun,
+    PluginManager, PluginToggleColorNotes, PluginColorNotes, PluginImport, PluginRemove, PluginRun, PluginBrowse, PluginToggle,
     OpenDownloads, DownloadScore, DownloadListClose,
     EditPanel, EditPanelClose, EditPanelPage, SelectMode, SelectSimilar, SelectionFilterToggle, SelectionFilterReset,
     RehearsalFind, RehearsalJump, HistoryJump, ShortcutPick, ShortcutReset, CopyLyrics,
@@ -58,7 +58,8 @@ enum class Action {
     InstrumentHideEmpty, InstrumentHideTogether, InstrumentAdvanced,
     TouchChord, MixerOptions, MixerSend, MixerSlot, MixerEffect, MixerSection, MixerSound,
     AudioQuality, AudioRoute, UseBank, InstallBank, ExportParts, MidiAllTracks, MidiTracksPage,
-    MidiGrid, MidiTracks, MidiLyrics, MidiImport, MidiCancel, TransportJump, PrefOption, SystemFolder
+    MidiGrid, MidiTracks, MidiLyrics, MidiImport, MidiCancel, TransportJump, PrefOption, SystemFolder,
+    HomeCloud, CloudAccountWebsite, PreferencesBrowseWallpaper, PluginCourtesyAccidentals
 };
 
 struct EditorButton {

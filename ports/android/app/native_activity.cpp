@@ -69,7 +69,7 @@
 #include "openal_playback.h"
 #include "page_export.h"
 #include "score_session.h"
-#include "score_extension.h"
+#include "native_extensions.h"
 #include "score_palettes.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
@@ -539,12 +539,13 @@ public:
         m_shortcutPath(std::filesystem::path(activity->internalDataPath) / "editor-shortcuts.cfg"),
         m_midiRemotePath(std::filesystem::path(activity->internalDataPath) / "midi-remote.cfg"),
         m_colorNotesDisabledPath(std::filesystem::path(activity->internalDataPath) / "color-notes.disabled"),
-        m_extensionPath(std::filesystem::path(activity->internalDataPath) / "imported.msplugin")
+        m_extensions(std::filesystem::path(activity->internalDataPath) / "extensions.cfg")
     {
         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
         m_preferences = loadInterfacePreferences(m_interfacePreferencesPath);
+        pruneCustomWallpapers(false);
         m_zoom = m_preferences.defaultZoom / 100.;
 #ifdef MUSE_LINUX_UI
         if (!std::filesystem::exists(m_interfacePreferencesPath)) {
@@ -598,10 +599,8 @@ public:
         applyWorkspace(m_workspaces.current());
         std::error_code pluginStatus;
         m_colorNotesEnabled = !std::filesystem::exists(m_colorNotesDisabledPath, pluginStatus);
-        if (std::filesystem::file_size(m_extensionPath, pluginStatus) <= maxExtensionBytes && !pluginStatus) {
-            std::ifstream input(m_extensionPath, std::ios::binary);
-            std::string contents { std::istreambuf_iterator<char>(input), {} };
-            m_scoreExtension = readScoreExtension(contents);
+        if (!m_extensions.load(std::filesystem::path(activity->internalDataPath) / "imported.msplugin")) {
+            m_notice = u"Could not load extension settings";
         }
         if (!m_recovery.entries().empty()) {
             m_notice = u"Unsaved scores available in File";
@@ -782,13 +781,25 @@ public:
             requestFrame();
             return;
         }
+        if (request == FileRequest::ImportWallpaper) {
+            std::string origin;
+            const auto bytes = readPickedFile(uri, origin, maxWallpaperBytes);
+            if (m_preferencesOpen && importWallpaper(bytes, m_wallpaperTarget)) {
+                m_notice = uiText(u"Wallpaper imported");
+                m_preferencesView.imageEditor = -1;
+            } else {
+                m_notice = uiText(u"Could not read the selected wallpaper");
+            }
+            requestFrame();
+            return;
+        }
         if (request == FileRequest::ImportStyle || request == FileRequest::ImportDrumset
             || request == FileRequest::ImportPalette || request == FileRequest::ImportExtension) {
             size_t limit = 2 * 1024 * 1024;
             if (request == FileRequest::ImportDrumset) {
                 limit = maxDrumsetFileSize;
             } else if (request == FileRequest::ImportExtension) {
-                limit = maxExtensionBytes;
+                limit = maxNativeExtensionBytes;
             }
             std::string origin;
             const auto contents = readPickedFile(uri, origin, limit);
@@ -854,6 +865,7 @@ public:
             m_notice = saveDocument(m_activity, destination, palettes().write(), "application/octet-stream")
                        ? u"Palette exported" : u"Could not export the palette";
             break;
+        case FileRequest::ImportWallpaper:
         case FileRequest::ImportExtension:
         case FileRequest::ImportPalette:
         case FileRequest::ImportStyle:
@@ -1234,7 +1246,8 @@ public:
         painter.scale(m_density, m_density);
         if (m_home) {
             m_homeScreen.paint(painter, m_buttons, RectF(0., m_headerHeight, width, height - m_headerHeight),
-                               m_recentScores.entries(), m_scoreLibrary.entries(), bool(m_initError), uiMessage(m_notice.empty() ? m_error : m_notice));
+                               m_recentScores.entries(), m_scoreLibrary.entries(), bool(m_initError), m_score.pageCount() != 0,
+                               uiMessage(m_notice.empty() ? m_error : m_notice));
         } else {
             if (const auto* image = wallpaper(m_preferences.fill(true))) {
                 painter.drawTiledPixmap(m_scoreCanvas, *image);
@@ -1611,7 +1624,7 @@ private:
     };
     enum class FileRequest {
         Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle,
-        ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette, ImportExtension, SaveSelection, ImportBank, PartsFolder, PartsArchive, PartsPdf
+        ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette, ImportExtension, SaveSelection, ImportBank, PartsFolder, PartsArchive, PartsPdf, ImportWallpaper
     };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct SelectedPlaybackLoop {
@@ -1927,6 +1940,7 @@ private:
         m_followPlayback = m_preferences.followPlayback;
         m_brailleShortValues = m_preferences.shortBraille;
         m_preferencesOpen = false;
+        pruneCustomWallpapers(false);
         return true;
     }
 
@@ -2429,6 +2443,15 @@ private:
             .fullscreen = linux_ui::fullScreen(),
 #endif
         });
+        if (menu == Menu::Plugins) {
+            const auto& entries = m_extensions.entries();
+            for (size_t i = 0; i < entries.size(); ++i) {
+                if (entries[i].enabled) {
+                    choices.push_back({ u"", Action::PluginRun, !m_home && m_score.canChangeLayout(), {},
+                                        false, int(i), false, String::fromUtf8(entries[i].name) });
+                }
+            }
+        }
         for (auto& choice : choices) {
             if (!m_editEnabled && editsScore(choice.action)) {
                 choice.enabled = false;
@@ -4259,10 +4282,20 @@ private:
             paintPercussionPanel(painter, bounds);
             break;
         case Panel::Extensions: {
-            const EditPanelRow rows[] {
-                { u"Color Notes", Action::PluginColorNotes, 0, false, m_colorNotesEnabled },
+            std::vector<EditPanelRow> rows {
+                { u"Color Notes", Action::PluginColorNotes, 0, false, m_colorNotesEnabled && !m_home
+                  && m_editEnabled && m_score.canChangeLayout() },
+                { u"Courtesy Accidentals · Add", Action::PluginCourtesyAccidentals, 0, false,
+                  !m_home && m_editEnabled && m_score.canChangeLayout() },
                 { u"Manage Extensions…", Action::PluginManager },
             };
+            const auto& entries = m_extensions.entries();
+            for (size_t i = 0; i < entries.size(); ++i) {
+                if (entries[i].enabled) {
+                    rows.push_back({ String::fromUtf8(entries[i].name), Action::PluginRun, int(i), false,
+                                     !m_home && m_editEnabled && m_score.canChangeLayout() });
+                }
+            }
             paintScrollablePanel(painter, panel, bounds, rows);
             break;
         }
@@ -4500,8 +4533,10 @@ private:
 
     void renderNoteToolbar(Painter& painter, const RectF& bounds)
     {
-        // Keep the mode switches reachable while scrolling note values horizontally.
-        const bool compact = bounds.width() < 680.;
+        // Icon-sized touch controls on typical tablets leave room for the four
+        // standard voice buttons and durations in the desktop-style strip.
+        // Use full labels only on wide layouts; their accessibility titles remain.
+        const bool compact = bounds.width() < 1450.;
         const double control = compact ? 30. : 36.;
         const double left = bounds.left() + 2.;
         const double y = bounds.top() + 3.;
@@ -4986,10 +5021,76 @@ private:
         return {};
     }
 
+    static constexpr size_t maxWallpaperBytes = 16 * 1024 * 1024;
+    std::filesystem::path wallpaperDirectory() const
+    {
+        return std::filesystem::path(m_activity->internalDataPath) / "custom-wallpapers";
+    }
+
+    void pruneCustomWallpapers(bool includeOriginal)
+    {
+        std::set<std::string> keep;
+        auto remember = [&](const InterfacePreferences& prefs) {
+            if (validWallpaperName(prefs.paper.customWallpaper)) keep.insert(prefs.paper.customWallpaper);
+            for (const auto& fill : prefs.backgrounds)
+                if (validWallpaperName(fill.customWallpaper)) keep.insert(fill.customWallpaper);
+        };
+        remember(m_preferences);
+        if (includeOriginal) remember(m_originalPreferences);
+        std::error_code ec;
+        for (std::filesystem::directory_iterator it(wallpaperDirectory(), ec), end; !ec && it != end; it.increment(ec)) {
+            const auto name = it->path().filename().string();
+            if (validWallpaperName(name) && !keep.count(name)) {
+                std::error_code ignored;
+                std::filesystem::remove(it->path(), ignored);
+                m_customWallpapers.erase(name);
+            }
+        }
+    }
+
+    bool importWallpaper(const ByteArray& bytes, int target)
+    {
+        if (target < 0 || target > 1 || bytes.empty() || bytes.size() > maxWallpaperBytes) return false;
+        const auto decoded = decodeRasterImage(bytes, 4096);
+        if (decoded.rgba.empty()) return false;
+        std::error_code ec;
+        std::filesystem::create_directories(wallpaperDirectory(), ec);
+        if (ec) return false;
+        auto name = (wallpaperDirectory() / "wallpaper-XXXXXX").string();
+        const int fd = mkstemp(name.data());
+        if (fd < 0) return false;
+        FILE* output = fdopen(fd, "wb");
+        if (!output) { close(fd); unlink(name.c_str()); return false; }
+        const bool written = std::fwrite(bytes.constData(), 1, bytes.size(), output) == bytes.size();
+        const bool closed = std::fclose(output) == 0;
+        if (!written || !closed) { unlink(name.c_str()); return false; }
+        auto& fill = m_preferences.fill(target != 0);
+        fill.customWallpaper = std::filesystem::path(name).filename().string();
+        fill.useImage = true;
+        pruneCustomWallpapers(true);
+        return true;
+    }
+
     const Pixmap* wallpaper(const CanvasFill& fill)
     {
-        if (!fill.useImage || size_t(fill.wallpaper) >= wallpaperFiles.size()) {
-            return nullptr;
+        if (!fill.useImage || size_t(fill.wallpaper) >= wallpaperFiles.size()) return nullptr;
+        if (validWallpaperName(fill.customWallpaper)) {
+            auto [it, inserted] = m_customWallpapers.try_emplace(fill.customWallpaper);
+            if (inserted) {
+                const auto path = wallpaperDirectory() / fill.customWallpaper;
+                std::error_code ec;
+                const auto count = std::filesystem::file_size(path, ec);
+                if (!ec && count > 0 && count <= maxWallpaperBytes) {
+                    ByteArray bytes(static_cast<size_t>(count));
+                    std::ifstream stream(path, std::ios::binary);
+                    if (stream.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) {
+                        const auto size = rasterImageSize(bytes);
+                        if (size.width() > 0 && size.height() > 0 && size.width() <= 4096 && size.height() <= 4096)
+                            it->second.emplace(bytes, size);
+                    }
+                }
+            }
+            if (it->second && !it->second->isNull()) return &*it->second;
         }
         auto& cached = m_wallpapers[fill.wallpaper];
         if (!cached) {
@@ -6245,25 +6346,47 @@ private:
         painter.fillRect(screen, Color(17, 17, 50, 85));
         m_buttons.clear();
         m_buttons.push_back({ screen, Action::BlockInput });
-        const auto panel = dialogBounds(screen, Action::PluginManager, { 408., 204. }, { 268., 204. });
+        const auto panel = dialogBounds(screen, Action::PluginManager, { 480., 304. }, { 268., 254. });
         windowTheme::frame(painter, panel);
-        label(painter, RectF(panel.left() + 11., panel.top() + 4., panel.width() - 22., 30.), u"Extensions", 17, Color("#111132"));
-        button(painter, RectF(panel.left() + 8., panel.top() + 39., panel.width() - 16., 30.), u"Color Notes",
+        const auto left = panel.left() + 8.;
+        const auto width = panel.width() - 16.;
+        const auto top = panel.top();
+        const Color ink("#111132");
+        label(painter, RectF(left + 3., top + 4., width - 6., 30.), u"Extensions", 17, ink);
+        button(painter, RectF(left, top + 39., width, 30.), u"Color Notes",
                Action::PluginToggleColorNotes, m_colorNotesEnabled, 0, true, true);
-        label(painter, RectF(panel.left() + 11., panel.top() + 76., panel.width() - 22., 25.),
-              m_scoreExtension ? m_scoreExtension->name : uiText(u"No imported extension"), 13, Color("#111132"));
-        const double actionWidth = (panel.width() - 24.) / 3.;
-        const double y = panel.top() + 110.;
-        button(painter, RectF(panel.left() + 8., y, actionWidth, 30.), m_scoreExtension ? u"Replace…" : u"Import…", Action::PluginImport);
-        button(painter, RectF(panel.left() + 12. + actionWidth, y, actionWidth, 30.), u"Run", Action::PluginRun,
-               false, 0, m_scoreExtension.has_value() && !m_home && m_score.canChangeLayout());
-        button(painter, RectF(panel.left() + 16. + 2. * actionWidth, y, actionWidth, 30.), u"Remove", Action::PluginRemove,
-               false, 0, m_scoreExtension.has_value());
-        if (!m_notice.empty()) {
-            label(painter, RectF(panel.left() + 11., y + 33., panel.width() - 104., 44.),
-                  uiMessage(m_notice), 12, Color("#505361"));
+
+        const auto& entries = m_extensions.entries();
+        const bool valid = m_extensionIndex < entries.size();
+        const double navigation = std::min(68., width / 4.);
+        button(painter, RectF(left, top + 76., navigation, 28.), u"Previous", Action::PluginBrowse,
+               false, -1, valid && m_extensionIndex > 0);
+        button(painter, RectF(panel.right() - 8. - navigation, top + 76., navigation, 28.), u"Next", Action::PluginBrowse,
+               false, 1, valid && m_extensionIndex + 1 < entries.size());
+        const String page = valid ? String::number(m_extensionIndex + 1) + u" / " + String::number(entries.size()) : u"0 / 0";
+        label(painter, RectF(left + navigation, top + 76., width - navigation * 2., 28.), page, 13, ink, AlignCenter);
+        label(painter, RectF(left + 3., top + 105., width - 6., 24.),
+              valid ? String::fromUtf8(entries[m_extensionIndex].name) : uiText(u"No imported extension"), 13, ink);
+        const auto row = top + 131.;
+        const double column = (width - 8.) / 3.;
+        const bool enabled = valid && entries[m_extensionIndex].enabled;
+        button(painter, RectF(left, row, column, 30.), enabled ? u"Disable" : u"Enable", Action::PluginToggle,
+               enabled, int(m_extensionIndex), valid);
+        button(painter, RectF(left + column + 4., row, column, 30.), u"Run", Action::PluginRun,
+               false, int(m_extensionIndex), enabled && !m_home && m_editEnabled && m_score.canChangeLayout());
+        button(painter, RectF(left + (column + 4.) * 2., row, column, 30.), u"Remove", Action::PluginRemove,
+               false, int(m_extensionIndex), valid);
+        if (valid) {
+            label(painter, RectF(left + 3., row + 31., width - 6., 22.),
+                  uiText(u"Native macro") + u" · " + String::number(entries[m_extensionIndex].commands.size())
+                  + u" " + uiText(u"commands"), 12, ink);
         }
-        button(painter, RectF(panel.right() - 86., panel.bottom() - 36., 78., 29.), u"Done", Action::PluginManager, true);
+        const double footer = panel.bottom() - 36.;
+        button(painter, RectF(left, footer, 105., 29.), u"Import…", Action::PluginImport, false, 0, m_extensions.loaded());
+        button(painter, RectF(panel.right() - 86., footer, 78., 29.), u"Done", Action::PluginManager, true);
+        if (!m_notice.empty() && footer > row + 55.) {
+            label(painter, RectF(left + 3., row + 53., width - 6., footer - row - 55.), uiMessage(m_notice), 12, ink);
+        }
     }
 
     void installScoreExtension(const ByteArray& bytes)
@@ -6273,22 +6396,30 @@ private:
             return;
         }
         const std::string_view contents(reinterpret_cast<const char*>(bytes.constData()), bytes.size());
-        auto extension = readScoreExtension(contents);
-        if (!extension) {
-            m_notice = u"Invalid extension file";
-            return;
+        const auto entry = parseNativeExtension(contents);
+        switch (m_extensions.install(contents)) {
+        case NativeExtensionLibrary::InstallResult::Invalid: m_notice = u"Invalid extension file"; return;
+        case NativeExtensionLibrary::InstallResult::Full: m_notice = u"Extension library is full"; return;
+        case NativeExtensionLibrary::InstallResult::StorageError: m_notice = u"Could not save extension settings"; return;
+        case NativeExtensionLibrary::InstallResult::Installed: m_notice = u"Extension imported"; break;
+        case NativeExtensionLibrary::InstallResult::Replaced: m_notice = u"Extension replaced"; break;
         }
-        const auto temporary = m_extensionPath.string() + ".tmp";
-        std::ofstream output(temporary, std::ios::binary);
-        output << contents;
-        output.close();
-        if (!output || std::rename(temporary.c_str(), m_extensionPath.c_str()) != 0) {
-            unlink(temporary.c_str());
-            m_notice = u"Could not save extension settings";
-            return;
+        const auto& entries = m_extensions.entries();
+        const auto found = std::find_if(entries.begin(), entries.end(), [&](const auto& item) { return item.name == entry->name; });
+        m_extensionIndex = size_t(found - entries.begin());
+    }
+
+    void runNativeExtension(const NativeExtension& extension)
+    {
+        for (const auto command : extension.commands) {
+            switch (command) {
+            case NativeExtensionCommand::ResetBeams: m_score.runUtility(ScoreUtility::ResetBeams); break;
+            case NativeExtensionCommand::RegroupRhythms: m_score.runUtility(ScoreUtility::RegroupRhythms); break;
+            case NativeExtensionCommand::ResequenceRehearsalMarks: m_score.runUtility(ScoreUtility::ResequenceRehearsalMarks); break;
+            case NativeExtensionCommand::SpellPitches: m_score.runUtility(ScoreUtility::SpellPitches); break;
+            case NativeExtensionCommand::ColorNotesByPitch: m_score.colorNotesByPitch(); break;
+            }
         }
-        m_scoreExtension = std::move(extension);
-        m_notice = u"Extension imported";
     }
 
     void toggleColorNotes()
@@ -7549,6 +7680,7 @@ private:
         case Action::Clef: case Action::KeySignature: case Action::TimeSignature: case Action::Dynamic:
         case Action::MeasureEdit: case Action::AppendMeasure: case Action::MeasureStretch:
         case Action::ScoreUtility: case Action::ExchangeVoices: case Action::ScoreText:
+        case Action::PluginRun: case Action::PluginColorNotes: case Action::PluginCourtesyAccidentals:
         case Action::Undo: case Action::Redo: case Action::HistoryJump: case Action::FretAdd:
         case Action::RepeatBarline: case Action::RepeatEnding: case Action::RepeatMarker:
         case Action::RepeatJump: case Action::RepeatEdit: case Action::RehearsalMark:
@@ -7626,13 +7758,21 @@ private:
         }
         switch (action) {
         case Action::Menu: case Action::MenuSubmenu: break;
-        case Action::Home: case Action::HomeRecent: case Action::HomeHelp: case Action::HomeLibrary:
+        case Action::Home: case Action::HomeRecent: case Action::HomeHelp: case Action::HomeLibrary: case Action::HomeCloud:
             stopAudio();
             m_home = true;
             m_homeScreen.show(action == Action::HomeHelp ? HomeScreen::Tab::Help
-                              : action == Action::HomeLibrary ? HomeScreen::Tab::Library : HomeScreen::Tab::Recent);
+                              : action == Action::HomeLibrary ? HomeScreen::Tab::Library
+                              : action == Action::HomeCloud ? HomeScreen::Tab::Cloud : HomeScreen::Tab::Recent);
             m_recentScores.refresh();
             m_scoreLibrary.refresh();
+            break;
+        case Action::CloudAccountWebsite:
+            // The ordinary browser handles sign-in, cookies, downloads and uploads.
+            // Do not collect passwords, reuse browser tokens or impersonate the desktop API.
+            if (!openWebPage(m_activity, "https://musescore.com/my-scores")) {
+                m_notice = russianInterface() ? u"Не удалось открыть MuseScore.com" : u"Could not open MuseScore.com";
+            }
             break;
         case Action::DesktopDensity: setInterfaceScale(0); break;
         case Action::HomeGrid: case Action::HomeList: m_homeScreen.setGrid(action == Action::HomeGrid); break;
@@ -7799,31 +7939,47 @@ private:
             }
             break;
         case Action::PluginManager:
-            m_notice.clear();
+            m_notice = m_extensions.loaded() ? String() : uiText(u"Could not load extension settings");
             m_pluginManagerOpen = !m_pluginManagerOpen;
             break;
         case Action::PluginToggleColorNotes: toggleColorNotes(); break;
         case Action::PluginImport: requestFile(FileRequest::ImportExtension, DocumentPicker::Open); break;
+        case Action::PluginBrowse:
+            if (argument < 0 && m_extensionIndex > 0) {
+                --m_extensionIndex;
+            } else if (argument > 0 && m_extensionIndex + 1 < m_extensions.entries().size()) {
+                ++m_extensionIndex;
+            }
+            break;
+        case Action::PluginToggle:
+            if (argument >= 0 && !m_extensions.toggle(size_t(argument))) {
+                m_notice = u"Could not save extension settings";
+            }
+            break;
         case Action::PluginRemove:
-            if (unlink(m_extensionPath.c_str()) == 0 || errno == ENOENT) {
-                m_scoreExtension.reset();
+            if (argument >= 0 && m_extensions.remove(size_t(argument))) {
+                m_extensionIndex = std::min(m_extensionIndex, m_extensions.entries().empty() ? 0 : m_extensions.entries().size() - 1);
+                m_notice = u"Extension removed";
             } else {
                 m_notice = u"Could not save extension settings";
             }
             break;
         case Action::PluginRun:
-            if (m_scoreExtension && !m_home && m_score.canChangeLayout()) {
+            if (argument >= 0 && size_t(argument) < m_extensions.entries().size()
+                && m_extensions.entries()[size_t(argument)].enabled && !m_home && m_score.canChangeLayout()) {
                 stopAudio();
-                if (m_scoreExtension->utility) {
-                    m_score.runUtility(*m_scoreExtension->utility);
-                } else if (!m_score.colorNotesByPitch()) {
-                    m_notice = u"No notes to color";
-                }
+                runNativeExtension(m_extensions.entries()[size_t(argument)]);
                 m_pluginManagerOpen = false;
             }
             break;
+        case Action::PluginCourtesyAccidentals:
+            if (!m_home && m_score.canChangeLayout()) {
+                stopAudio();
+                m_notice = m_score.addCourtesyAccidentals() ? String() : uiText(u"No courtesy accidentals needed");
+            }
+            break;
         case Action::PluginColorNotes:
-            if (m_colorNotesEnabled) {
+            if (m_colorNotesEnabled && !m_home && m_score.canChangeLayout()) {
                 stopAudio();
                 m_notice = m_score.colorNotesByPitch() ? String() : uiText(u"No notes to color");
             }
@@ -8123,9 +8279,17 @@ private:
             m_preferencesView.imageEditor = m_preferencesView.imageEditor == argument ? -1 : argument;
             m_preferencesView.colorEditor = -1;
             break;
+        case Action::PreferencesBrowseWallpaper:
+            if (argument >= 0 && argument <= 1) {
+                m_wallpaperTarget = argument;
+                requestFile(FileRequest::ImportWallpaper, DocumentPicker::Open, "image/*");
+            }
+            break;
         case Action::PreferencesImage:
             if (m_preferencesView.imageEditor >= 0 && size_t(argument) < wallpaperFiles.size()) {
-                m_preferences.fill(m_preferencesView.imageEditor).wallpaper = argument;
+                auto& fill = m_preferences.fill(m_preferencesView.imageEditor);
+                fill.wallpaper = argument;
+                fill.customWallpaper.clear();
                 m_preferencesView.imageEditor = -1;
             }
             break;
@@ -9556,6 +9720,8 @@ private:
                 activate(Action::PluginManager);
             } else if (key == AKEYCODE_SPACE) {
                 activate(Action::PluginToggleColorNotes);
+            } else if (key == AKEYCODE_DPAD_LEFT || key == AKEYCODE_DPAD_RIGHT) {
+                activate(Action::PluginBrowse, key == AKEYCODE_DPAD_LEFT ? -1 : 1);
             }
             return true;
         }
@@ -10487,6 +10653,8 @@ private:
     std::optional<double> m_introStarted;
     Pixmap m_splash;
     std::array<std::optional<Pixmap>, wallpaperFiles.size()> m_wallpapers;
+    std::unordered_map<std::string, std::optional<Pixmap>> m_customWallpapers;
+    int m_wallpaperTarget = 0;
     FrameRequest* m_pendingFrame = nullptr;
     FrameRequest* m_realtimeFrame = nullptr;
     const std::filesystem::path m_soundCache;
@@ -10526,8 +10694,8 @@ private:
     double m_editOffset = 0.;
     RectF m_editList;
     const std::filesystem::path m_colorNotesDisabledPath;
-    const std::filesystem::path m_extensionPath;
-    std::optional<ScoreExtension> m_scoreExtension;
+    NativeExtensionLibrary m_extensions;
+    size_t m_extensionIndex = 0;
     bool m_brailleOpen = false;
     bool m_brailleInput = false;
     bool m_brailleShortValues = false;

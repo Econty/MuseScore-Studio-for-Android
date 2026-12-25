@@ -13,6 +13,24 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI, sound downloads, SF2/SF3 installation and Android output selection | More engraving and input options and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
+
+## Development branch: desktop comparison (2026-12-25)
+
+Built `musescore_linux` and `android_score_smoke` from source on Debian Linux, GCC 14, software OpenGL ES. Ran the official MuseScore Studio 4.7.8 AppImage and the native port offline on an Xvfb 1280 × 800 display, opening the repository's `adeste.mscx` in both. The desktop app applied its legacy engraving migration; the port preserved its own legacy layout, so page spacing still differs.
+
+| Original MuseScore Studio 4.7.8 | Updated native port |
+| --- | --- |
+| ![Original desktop editor](docs/parity-next/original-score.png) | ![Native port with all four voice buttons](docs/parity-next/port-score.png) |
+
+The updated toolbar uses icon-sized touch controls at typical landscape tablet widths, leaving all four voice buttons visible at 1280 × 800. The original desktop's Publish tab, migration options, some menus, typography and detailed panel layout remain different.
+
+- [Extension manager](docs/parity-next/extension-manager.png): imported a local test macro via the Linux picker callback, enabled it, and verified saved state.
+- [Cloud scores page](docs/parity-next/cloud-scores.png): verified the new account/file entry points; no real account credentials or upload were used. [Cloud workflow and limitations](CLOUD_ACCOUNT.md).
+- [Custom paper after restart](docs/parity-next/custom-paper.png): imported an image via the Linux picker callback, saved preferences, reopened the editor and confirmed the retained image bytes and displayed texture.
+
+The picker callbacks above used disposable local files in a test harness, not the Android document provider. Core smoke and native extension regression tests passed, including linked parts, MusicXML and courtesy accidentals with pitch preservation and undo. Android installation, system picker, touch and audio still require a physical device. These captures are from Linux, not an Android device. Full desktop plugin ABI and automatic MuseScore.com sync remain open.
+
+
 ## v2026.12.62
 
 These captures show the Russian interface of the Linux build at 1280 × 800. Physical audio output selection is available on Android.

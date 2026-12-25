@@ -330,6 +330,7 @@ public:
     bool pasteSelection(int durationPower = 0);
     bool swapWithClipboard();
     bool colorNotesByPitch();
+    bool addCourtesyAccidentals();
     void runUtility(ScoreUtility command);
     bool canExchangeVoices() const;
     void exchangeVoices(int first, int second);

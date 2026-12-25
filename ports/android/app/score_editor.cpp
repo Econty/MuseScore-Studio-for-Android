@@ -4,9 +4,13 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <map>
+#include <unordered_set>
 #include <utility>
 
+#include "engraving/dom/accidental.h"
 #include "engraving/dom/articulation.h"
+#include "engraving/dom/chord.h"
 #include "engraving/dom/barline.h"
 #include "engraving/dom/clef.h"
 #include "engraving/dom/drumset.h"
@@ -315,6 +319,96 @@ bool ScoreSession::colorNotesByPitch()
         clearSelection();
     }
     return !notes.empty();
+}
+
+// Native implementation of the Add action from the bundled Courtesy Accidentals
+// extension (share/extensions/courtesy_accidentals/add.js, Jörn Eichler, GPL-3.0-or-later).
+bool ScoreSession::addCourtesyAccidentals()
+{
+    if (!canChangeLayout() || m_score->selection().isLocked()) {
+        return false;
+    }
+    const bool wholeScore = !hasSelection();
+    const auto notes = m_score->selection().uniqueNotes(muse::nidx, false);
+    const std::unordered_set<Note*> selected(notes.begin(), notes.end());
+    if (!wholeScore && selected.empty()) {
+        return false;
+    }
+    using NoteClass = std::pair<int, int>; // diatonic step and sounding octave
+    struct PartState {
+        std::map<NoteClass, int> previous;
+        std::map<NoteClass, int> current;
+    };
+    std::map<const Part*, PartState> states;
+    return edit("Add courtesy accidentals", [&] {
+        for (auto* measure = m_score->firstMeasure(); measure; measure = measure->nextMeasure()) {
+            for (auto& [part, state] : states) {
+                state.previous = std::move(state.current);
+                state.current.clear();
+            }
+            for (auto* segment = measure->first(); segment; segment = segment->next()) {
+                for (track_idx_t track = 0; track < m_score->nstaves() * VOICES; ++track) {
+                    auto* item = segment->element(track);
+                    if (!item || !item->part()) {
+                        continue;
+                    }
+                    auto& state = states[item->part()];
+                    if (item->isKeySig() && !item->generated()) {
+                        state.previous.clear();
+                    }
+                    if (!item->isChord() || !item->staff()->isPitchedStaff(segment->tick())) {
+                        continue;
+                    }
+                    const auto process = [&](Note* note) {
+                        const int tpc = note->tpc();
+                        if (!tpcIsValid(tpc) || !tpcIsValid(note->tpc1())) {
+                            return;
+                        }
+                        const NoteClass key { tpc2step(tpc), playingOctave(note->pitch(), note->tpc1()) };
+                        state.current[key] = tpc;
+                        const auto previous = state.previous.find(key);
+                        if (previous == state.previous.end()) {
+                            return;
+                        }
+                        const bool needs = previous->second != tpc;
+                        state.previous.erase(previous);
+                        if (!needs || note->accidental() || note->tieBack()
+                            || (!wholeScore && !selected.contains(note))) {
+                            return;
+                        }
+                        const auto alter = tpc2alter(tpc);
+                        const auto type = alter == AccidentalVal::NATURAL ? AccidentalType::NATURAL : Accidental::value2subtype(alter);
+                        if (type == AccidentalType::NONE) {
+                            return;
+                        }
+                        // Add a display-only accidental; do not call changeAccidental(), which
+                        // can change pitch. Replicate the user accidental on linked same-pitch notes.
+                        for (auto* linked : note->linkList()) {
+                            auto* n = toNote(linked);
+                            if (n->accidental() || n->tieBack() || n->tpc() != tpc
+                                || n->concertPitch() != note->concertPitch()) {
+                                continue;
+                            }
+                            auto* accidental = Factory::createAccidental(n);
+                            accidental->setParent(n);
+                            accidental->setAccidentalType(type);
+                            accidental->setRole(AccidentalRole::USER);
+                            n->score()->undoAddElement(accidental);
+                        }
+                    };
+                    auto* chord = toChord(item);
+                    for (auto* grace : chord->graceNotes()) {
+                        for (auto* note : grace->notes()) {
+                            process(note);
+                        }
+                    }
+                    for (auto* note : chord->notes()) {
+                        process(note);
+                    }
+                }
+            }
+        }
+    });
 }
 
 void ScoreSession::runUtility(ScoreUtility command)

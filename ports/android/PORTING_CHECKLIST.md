@@ -2,7 +2,7 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**78.3% complete** · 180 of 230 tasks
+**78.7% complete** · 181 of 230 tasks on the development branch
 
 ✅ Complete · ❌ Open
 
@@ -150,7 +150,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.
 - ❌ Port the remaining desktop commands and submenus, panel settings, and shortcuts. Verify copying notation between apps on Android and the Linux system clipboard. Added note, voice, measure and staff submenus.
 - ✅ Add the Plugins menu, controls for enabling built-in extensions, and a native Color Notes port with undo.
-- ❌ Port third-party extension installation and a compatible JavaScript extension and QML form runtime without Qt.
+- ❌ Port third-party extension installation and a compatible JavaScript extension and QML form runtime without Qt. The development branch adds a 32-entry native macro library and Courtesy Accidentals Add with passing tests.
 
 ### View modes
 
@@ -281,7 +281,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Edit shortcuts in Preferences, reject duplicate assignments and discard unconfirmed changes with Escape.
 - ✅ Port desktop score inversion including dark theme only. Use the same page settings in the magnifier and navigator.
 - ✅ Add RGB page and background colors, eight bundled textures, a background per theme and a separate appearance reset.
-- ❌ Pick custom page and background images from the system file browser and retain access across restarts.
+- ✅ Pick custom page and background images using the system file browser and retain local copies across restarts. Verified on Linux; the Android provider still needs device verification.
 - ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings. All 15 sections now open. New pages expose a subset of desktop options.
 - ✅ Allow switching between the Android system language, English, and Russian. Translate the main menus, Preferences, and primary controls.
 - ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations. Added 399 translation entries.
@@ -292,7 +292,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Import, replace, run, and remove one local extension with an approved score command. Keep the built-in Color Notes toggle.
 - ❌ Port the full extension manager and score API. Support desktop QML extensions.
 - ❌ Add a compatible VST host and test plugins built for Android.
-- ❌ Port MuseScore accounts, opening and saving from the cloud, publishing scores and audio to Audio.com, upload progress, and cloud file management.
+- ❌ Port MuseScore accounts, opening and saving from the cloud, publishing scores and audio to Audio.com, upload progress, and cloud file management. The development branch provides browser account access, system file providers and a mock-tested desktop API protocol core; live authorization and sync await approved configuration and transport. [Details](CLOUD_ACCOUNT.md).
 - ✅ Link to the MuseScore Studio handbook, provide a local report for the version, OpenGL, sounds, and storage, and add a manual GitHub update check for the Android port.
 
 ## 12. Build and release engineering

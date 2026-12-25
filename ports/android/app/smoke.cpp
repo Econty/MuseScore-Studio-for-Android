@@ -285,6 +285,46 @@ static bool testClipboardAndColorNotes()
     return score.pageCount() == 0 && score.hasClipboard();
 }
 
+static bool testCourtesyAccidentals()
+{
+    using namespace android;
+    ScoreSession score;
+    const char xml[] = R"xml(<?xml version="1.0"?>
+<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key>
+<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+<note><pitch><step>C</step><alter>1</alter><octave>4</octave></pitch><duration>4</duration><type>whole</type><accidental>sharp</accidental></note></measure>
+<measure number="2"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>
+</part></score-partwise>)xml";
+    if (!score.openScore("courtesy-test.musicxml", ByteArray(xml))) {
+        return false;
+    }
+    score.clearSelection();
+    score.markSaved();
+    const auto before = score.noteEvents();
+    const auto containsNatural = [&] {
+        const auto bytes = score.exportMusicXml();
+        const std::string_view xmlText(reinterpret_cast<const char*>(bytes.constData()), bytes.size());
+        return xmlText.find(">natural</accidental>") != std::string_view::npos;
+    };
+    if (containsNatural() || !score.addCourtesyAccidentals() || !containsNatural() || !score.hasUnsavedChanges() || score.addCourtesyAccidentals()) {
+        std::cerr << "Courtesy Accidentals did not add exactly one required accidental\n";
+        return false;
+    }
+    const auto after = score.noteEvents();
+    if (before.size() != after.size() || !std::equal(before.begin(), before.end(), after.begin(),
+            [](const auto& a, const auto& b) { return a.pitch == b.pitch; })) {
+        std::cerr << "Courtesy Accidentals changed pitches\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (score.hasUnsavedChanges() || containsNatural()) {
+        return false;
+    }
+    std::cout << "Verified courtesy accidentals, unchanged playback pitches and undo\n";
+    return true;
+}
+
 static bool testSelectionAndEditHistory()
 {
     using namespace android;
@@ -2540,7 +2580,7 @@ static bool testAndroidPreferencesAndExtensions()
     changed.theme = InterfaceTheme::Dark;
     changed.invertScore = true;
     changed.onlyInvertInDarkTheme = true;
-    changed.paper = { 0xF4F2EA, 4, true };
+    changed.paper = { 0xF4F2EA, 4, true, "wallpaper-Ab1Cd2" };
     changed.fill(true) = { 0x123456, 6, true };
     auto light = changed;
     light.theme = InterfaceTheme::Light;
@@ -2550,6 +2590,12 @@ static bool testAndroidPreferencesAndExtensions()
     changed.followPlayback = false;
     static_assert(interfaceDensity(3., 0) == 1. && interfaceDensity(2.5, 20) == .5);
     const bool saved = saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed;
+    auto invalidCustom = changed;
+    invalidCustom.paper.customWallpaper = "../outside";
+    const bool safeWallpaper = saveInterfacePreferences(path, invalidCustom)
+                               && loadInterfacePreferences(path).paper.customWallpaper.empty()
+                               && validWallpaperName(changed.paper.customWallpaper)
+                               && !validWallpaperName("wallpaper-../abc");
     for (const int percent : { 0, 20, 75, 120 }) {
         changed.scale = percent;
         if (!expectAndroidFeature(saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed,
@@ -2577,7 +2623,7 @@ static bool testAndroidPreferencesAndExtensions()
                                    && !second.shouldInvertScore(), "follow desktop score inversion rules")
            && expectAndroidFeature(changed.fill(true).color() == draw::Color("#123456")
                                    && light.fill(true).color() == draw::Color("#BCC1CC"), "keep separate theme backgrounds")
-           && expectAndroidFeature(saved, "persist and restore current preferences")
+           && expectAndroidFeature(saved && safeWallpaper, "persist preferences and reject unsafe wallpaper paths")
            && expectAndroidFeature(translated, "switch locale and fall back")
            && expectAndroidFeature(uiText(u"Preferences") == u"Preferences", "explicit language overrides device language")
            && expectAndroidFeature(interfaceColor(draw::Color("#FAFAFA"), InterfaceTheme::Dark).red() < 60, "dark canvas color")
@@ -2896,7 +2942,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << reopenedNotes.size() << '\n';
         return 1;
     }
-    if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
+    if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testCourtesyAccidentals() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector() || !testInlineScoreText() || !testPalettes()
