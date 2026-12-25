@@ -10,6 +10,7 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 ## Download MuseScore Studio for Android
 
 - **[v2026.12.63 – Android APK and Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63)** — Android 11 or later, arm64-v8a; Linux runs the same native editor.
+- **[Download Android APK v2026.12.63 (Google Drive)](https://drive.google.com/file/d/1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII/view?usp=drivesdk)** · **[Download Linux x86-64 archive (Google Drive)](https://drive.google.com/file/d/1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-/view?usp=drivesdk)**
 - [English release notes](ports/android/releases/v2026.12.63.md) · [Русское описание выпуска](ports/android/releases/v2026.12.63.ru.md)
 - [Screenshots and interface comparison](ports/android/INTERFACE_PARITY.md)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)

@@ -6,7 +6,9 @@ This port is based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231
 
 **v2026.12.63** · [Android 11+ APK (arm64-v8a) and Linux x86-64 packages](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Release notes](releases/v2026.12.63.md) · [Release checklist in Russian](RELEASE_CHECKLIST.ru.md) · [Screenshots](INTERFACE_PARITY.md)
 
-Both Linux and Android release artifacts have been built and verified locally. The Android APK signature matches v62; the exact SHA-256 checksums and verification results are in the [release notes](releases/v2026.12.63.md). Public links and physical-device installation/upgrading still require confirmation.
+**Verified download mirrors (Google Drive):** [Android APK](https://drive.google.com/file/d/1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII/view?usp=drivesdk) · [Linux x86-64 archive](https://drive.google.com/file/d/1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-/view?usp=drivesdk). Both publicly downloadable files were re-downloaded and their SHA-256 checksums matched the release artifacts.
+
+Both Linux and Android release artifacts have been built and verified locally. The Android APK signature matches v62; the exact SHA-256 checksums and verification results are in the [release notes](releases/v2026.12.63.md). Public Google Drive mirrors have been independently downloaded and verified; GitHub release publication and physical-device installation/upgrading still require confirmation.
 
 ## New in v2026.12.63
 

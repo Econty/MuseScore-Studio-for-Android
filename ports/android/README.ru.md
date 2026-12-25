@@ -6,6 +6,8 @@
 
 **v2026.12.63** · [APK Android 11+ (arm64-v8a) и архив Linux x86-64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Описание выпуска](releases/v2026.12.63.ru.md) · [Проверки выпуска](RELEASE_CHECKLIST.ru.md) · [Снимки экрана](INTERFACE_PARITY.ru.md)
 
+**Проверенные зеркала (Google Диск):** [APK для Android](https://drive.google.com/file/d/1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII/view?usp=drivesdk) · [архив Linux x86-64](https://drive.google.com/file/d/1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-/view?usp=drivesdk). Оба публично доступных файла повторно скачаны, SHA-256 совпадает с проверенными сборками.
+
 Оба артефакта Linux и Android собраны и проверены локально. APK подписан тем же сертификатом, что и v62; точные контрольные суммы и результаты проверок указаны в [описании выпуска](releases/v2026.12.63.ru.md). Публичные ссылки, установка и обновление на физическом устройстве требуют подтверждения.
 
 ## Новое в v2026.12.63
