@@ -15,6 +15,10 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 
 Download the APK from the release page and install it on a supported Android device. This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before trying new versions; Android hardware testing and desktop feature parity are still in progress.
 
+![MuseScore Studio Android port interface — four-part score, note input and palettes](ports/android/docs/mixer/chord.png)
+
+*Editor interface preview captured using the Linux build of the port, which shares the APK's native C++/OpenGL ES UI.*
+
 ## What you can do on Android
 
 - Create and edit scores with touch note entry, multiple voices, articulations and dynamics.
