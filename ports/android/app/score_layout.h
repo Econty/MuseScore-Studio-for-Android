@@ -189,7 +189,7 @@ enum class ItemProperty {
     NativePaddingToNotationBelow, NativeArpUserLen1, NativeArpUserLen2, NativeMinLength,
     NativeBeginFilledArrowHeight, NativeBeginFilledArrowWidth, NativeBeginLineArrowHeight, NativeBeginLineArrowWidth,
     NativeEndFilledArrowHeight, NativeEndFilledArrowWidth, NativeEndLineArrowHeight, NativeEndLineArrowWidth,
-    PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, Reset
+    PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, MeasureWidth, AppearanceOffsetX, AppearanceOffsetY, Reset
 };
 enum class ItemPropertySection { General, Notation, Text, Playback, Count };
 enum class ItemPropertyControl { Toggle, Number, Choice, Color, Text };

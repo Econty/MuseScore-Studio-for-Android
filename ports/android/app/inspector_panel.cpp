@@ -21,7 +21,7 @@ using Control = ItemPropertyControl;
 // InspectorForm.qml uses 12 px margins and section spacing. Lay out once before
 // painting so closing a section at the bottom also clamps its hit rectangles.
 struct Cell {
-    enum Kind { TabLabel, Glyph, Paint, Header, Check, Eye, Button, Caption, Value, Swatch, Symbol };
+    enum Kind { TabLabel, Glyph, Paint, Header, Expandable, Check, Eye, Button, Caption, Value, Swatch, Symbol, GridBox, Spinner, BigIcon, RadioGlyph };
     RectF bounds;
     String text;
     Action action;
@@ -32,9 +32,17 @@ struct Cell {
     bool mixed;
     Icon icon;
     String glyph {};
+    RectF clip {};
 };
 
-void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, const Cell& cell, double scroll)
+void rounded(Painter& painter, const RectF& rect, double radius, const Color& color)
+{
+    PainterPath path;
+    path.addRoundedRect(rect, radius, radius);
+    painter.fillPath(path, Brush(color));
+}
+
+void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, const Cell& cell, double scroll)
 {
     using namespace windowTheme;
     const RectF rect = cell.bounds.translated(0., -scroll);
@@ -42,7 +50,7 @@ void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF&
     if (!hit.isValid()) {
         return;
     }
-    if (cell.enabled && cell.kind != Cell::Caption) {
+    if (cell.enabled && cell.kind != Cell::Caption && cell.kind != Cell::GridBox) {
         buttons.push_back({ hit, cell.action, cell.argument, cell.text, cell.active });
     }
     auto area = rect;
@@ -55,10 +63,22 @@ void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF&
             painter.fillRect(rect.adjusted(0., rect.height() - 3., 0., 0.), accent);
         }
         return;
+    case Cell::GridBox:
+        rounded(painter, rect, 3., Color::WHITE);
+        return;
+    case Cell::Spinner:
+        rounded(painter, rect, 1., Color::WHITE);
+        drawEditorIcon(painter, rect, icon, cell.enabled);
+        return;
+    case Cell::BigIcon:
+        rounded(painter, rect, 3., cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
+        drawEditorIcon(painter, RectF(rect.left(), rect.top() + 3., rect.width(), 39.), icon, cell.enabled);
+        label(painter, rect.adjusted(0., 41., 0., 0.), cell.text, 12, cell.enabled ? title : stroke, AlignCenter);
+        return;
     case Cell::Glyph: {
-        painter.fillRect(rect, cell.active ? Color("#B5D9F7") : Color("#FFFFFF"));
+        if (cell.active) rounded(painter, rect, 2., Color("#B5D9F7"));
         Font music(u"Bravura", Font::Type::MusicSymbol);
-        music.setPointSizeF(32. * 72. / draw::DPI);
+        music.setPointSizeF(30. * 72. / draw::DPI);
         painter.setFont(music);
         painter.setPen(Pen(title));
         painter.drawText(rect, AlignCenter, cell.glyph);
@@ -71,14 +91,14 @@ void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF&
         centered = true;
         break;
     case Cell::Header:
-        if (rect.top() > panel.top() + 16.) {
-            painter.fillRect(RectF(panel.left(), rect.top() - 6., panel.width(), 1.), stroke);
-        }
+        if (cell.mixed) painter.fillRect(RectF(panel.left(), rect.top() - 8., panel.width(), 1.), stroke);
+        [[fallthrough]];
+    case Cell::Expandable:
         icon = cell.active ? Icon::SMALL_ARROW_DOWN : Icon::SMALL_ARROW_RIGHT;
         break;
     case Cell::Check: {
         const RectF box(rect.left(), rect.center().y() - 10., 20., 20.);
-        painter.fillRect(box, Color("#DBE0E6"));
+        rounded(painter, box, 2., Color("#DBE0E6"));
         if (cell.mixed || cell.active) {
             drawEditorIcon(painter, box, cell.mixed ? Icon::MINUS : Icon::TICK, cell.enabled);
         }
@@ -88,15 +108,19 @@ void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF&
     case Cell::Eye:
         icon = cell.active ? Icon::EYE_OPEN : Icon::EYE_CLOSED;
         break;
+    case Cell::RadioGlyph:
+        if (cell.active) rounded(painter, rect, 2., Color("#B5D9F7"));
+        drawEditorIcon(painter, rect, icon, cell.enabled);
+        return;
     case Cell::Symbol:
     case Cell::Button:
     case Cell::Value:
     case Cell::Swatch:
         if (cell.kind == Cell::Value || cell.kind == Cell::Swatch) {
-            painter.fillRect(rect, stroke);
-            painter.fillRect(rect.adjusted(1., 1., -1., -1.), Color("#FFFFFF"));
+            rounded(painter, rect, 3., stroke);
+            rounded(painter, rect.adjusted(1., 1., -1., -1.), 2., Color::WHITE);
         } else if (cell.action != Action::InspectorReset && cell.action != Action::InspectorSaveStyle) {
-            painter.fillRect(rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
+            rounded(painter, rect, 3., cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
         }
         if (cell.action == Action::InspectorPopup && (icon == Icon::AUDIO || icon == Icon::POSITION_ARROWS)) {
             drawEditorIcon(painter, RectF(rect.left(), rect.top(), rect.width(), 25.), icon, cell.enabled);
@@ -110,23 +134,25 @@ void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF&
         }
         centered = true;
         if (cell.kind == Cell::Swatch && !cell.mixed) {
-            painter.fillRect(RectF(area.left(), rect.top() + 5., 24., rect.height() - 10.), Color::fromString(cell.text));
-            area = area.adjusted(26., 0., 0., 0.);
+            rounded(painter, rect.adjusted(1., 1., -1., -1.), 2., Color::fromString(cell.text));
+            return;
         }
         break;
     case Cell::Caption: break;
     }
     if (icon != Icon::NONE) {
-        const RectF glyph(area.left(), area.top(), 22., area.height());
+        const bool heading = cell.kind == Cell::Header || cell.kind == Cell::Expandable;
+        const double glyphWidth = heading ? 13. : cell.kind == Cell::Eye ? 30. : 22.;
+        const RectF glyph(area.left(), area.top(), glyphWidth, area.height());
         drawEditorIcon(painter, glyph, icon, cell.enabled);
-        area = area.adjusted(24., 0., 0., 0.);
+        area = area.adjusted(glyphWidth + 1., 0., 0., 0.);
     }
     const auto color = cell.enabled ? title : Color("#868995");
     const auto alignment = centered ? AlignCenter : AlignVCenter;
     int size = 12;
     Font font(u"Studio UI", Font::Type::Text);
     font.setPointSizeF(size * 72. / draw::DPI);
-    if (cell.kind == Cell::Header || (cell.kind == Cell::TabLabel && cell.active)) {
+    if (cell.kind == Cell::Header || cell.kind == Cell::Expandable || cell.kind == Cell::TabLabel) {
         font.setBold(true);
         if (FontMetrics(font).width(cell.text) <= area.width()) {
             painter.setFont(font);
@@ -153,6 +179,20 @@ void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF&
     }
     label(painter, area, cell.text, size, color, alignment);
 }
+
+void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, const Cell& cell, double scroll)
+{
+    if (!cell.clip.isValid()) {
+        drawCellContent(painter, buttons, panel, cell, scroll);
+        return;
+    }
+    const auto clip = panel.intersected(cell.clip.translated(0., -scroll));
+    if (!clip.isValid()) return;
+    painter.save();
+    painter.setClipRect(clip);
+    drawCellContent(painter, buttons, clip, cell, scroll);
+    painter.restore();
+}
 }
 
 void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel,
@@ -169,29 +209,34 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         m_popup = None;
         m_choice.reset();
         m_tab = Head;
+        m_headScroll = 0.;
+        m_revealHead = true;
         scroll = 0.;
     }
     std::vector<Cell> cells;
     std::vector<Cell> popupCells;
     double popupAnchor = 0.;
-    const double x = panel.left() + 12., width = panel.width() - 24.;
-    double y = panel.top() + 16.;
+    const double x = panel.left() + 7., width = std::max(1., panel.width() - 14.);
+    double y = panel.top() + 25.;
+    RectF headGrid;
+    double headContent = 0.;
+    m_headViewport = {};
     const bool editable = score.canChangeLayout();
-    auto row = [&](double h = 30.) {
+    auto row = [&](double h = 30., double gap = 6.) {
         const RectF rect(x, y, width, h);
-        y += h + 6.;
+        y += h + gap;
         return rect;
     };
     auto part = [](const RectF& rect, int i, int count) {
         const double step = (rect.width() + 4.) / count;
         return RectF(rect.left() + i * step, rect.top(), step - 4., rect.height());
     };
-    auto pairRows = [&](double h = 30.) {
+    auto pairRows = [&](double h = 30., double gap = 6.) {
         // Keep touch targets readable in narrow docks and longer translations.
         if (width < (russianInterface() ? 270. : 202.)) {
-            return std::array { row(h), row(h) };
+            return std::array { row(h, gap), row(h, gap) };
         }
-        const auto line = row(h);
+        const auto line = row(h, gap);
         return std::array { part(line, 0, 2), part(line, 1, 2) };
     };
     auto add = [&](RectF rect, const String& text, Action action, int id = 0, Cell::Kind kind = Cell::Button,
@@ -200,10 +245,9 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         cells.push_back({ rect, rawText ? text : uiMessage(text), action, id, kind, active, enabled, mixed, icon });
     };
     auto section = [&](Section id, const String& title) {
-        if (!cells.empty()) {
-            y += 10.;
-        }
-        add(row(30.), title, Action::InspectorSection, id, Cell::Header, !m_collapsed[id]);
+        const bool subsequent = !cells.empty();
+        if (subsequent) y += 12.;
+        add(row(30.), title, Action::InspectorSection, id, Cell::Header, !m_collapsed[id], true, subsequent);
         return !m_collapsed[id];
     };
     auto caption = [&](const String& text) {
@@ -212,32 +256,39 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
     if (!context) {
         // ScoreDisplayInspectorView.qml and ScoreAppearanceInspectorView.qml
         if (section(Show, u"Show")) {
-            auto line = pairRows();
+            auto line = pairRows(30., 12.);
             add(line[0], u"Invisible", Action::ShowInvisible, 0, Cell::Eye, score.showsInvisible());
             add(line[1], u"Formatting", Action::ShowUnprintable, 0, Cell::Eye, score.showsUnprintable());
-            line = pairRows();
+            line = pairRows(30., 12.);
             auto mark = [&](RectF rect, const char16_t* text, ScoreDisplayMark id) {
                 add(rect, text, Action::ShowScoreMarks, int(id), Cell::Eye, score.showsMark(id));
             };
             mark(line[0], u"Frames", ScoreDisplayMark::Frames);
             mark(line[1], u"Page margins", ScoreDisplayMark::PageMargins);
-            mark(row(), u"Sound flags", ScoreDisplayMark::SoundFlags);
+            mark(row(30., 0.), u"Sound flags", ScoreDisplayMark::SoundFlags);
         }
         if (section(ScoreAppearance, u"Score appearance")) {
             const auto style = score.layoutStyle();
             auto toggle = [&](RectF rect, const char16_t* text, StyleField id) {
                 add(rect, text, Action::InspectorStyle, int(id), Cell::Check, style[size_t(id)].number != 0., editable);
             };
-            auto line = row();
+            auto line = row(30., 8.);
             toggle(line.adjusted(0., 0., -34., 0.), u"Automatically hide all empty staves", StyleField::EmptyStaves);
-            add(RectF(line.right() - 30., line.top(), 30., 30.), {}, Action::InspectorPopup, EmptyStaves, Cell::Symbol, m_popup == EmptyStaves, true, false, Icon::SETTINGS_COG);
+            add(RectF(line.right() - 30., line.top(), 30., 30.), u"Hide empty staves settings", Action::InspectorPopup,
+                EmptyStaves, Cell::Symbol, m_popup == EmptyStaves, editable, false, Icon::SETTINGS_COG);
             if (m_popup == EmptyStaves) {
-                for (auto field : { StyleField::KeepFirstSystem, StyleField::SingleStaffBrackets }) {
-                    toggle(row(), styleFieldSpec(field).label, field);
-                }
+                const size_t first = cells.size();
+                const double previousY = y;
+                toggle(row(32.), u"Don't hide empty staves in first system", StyleField::KeepFirstSystem);
+                toggle(row(42.), u"Show brackets when spanning a single staff", StyleField::SingleStaffBrackets);
+                popupAnchor = line.bottom();
+                popupCells.assign(cells.begin() + first, cells.end());
+                cells.resize(first);
+                for (auto& item : popupCells) item.bounds.translate(0., -previousY);
+                y = previousY;
             }
-            add(row(), u"Page settings", Action::LayoutDialog, int(LayoutDialogKind::Page), Cell::Button, false, editable);
-            add(row(), u"Style settings", Action::LayoutDialog, int(LayoutDialogKind::Style), Cell::Button, false, editable);
+            add(row(30., 8.), u"Page settings", Action::LayoutDialog, int(LayoutDialogKind::Page), Cell::Button, false, editable);
+            add(row(30., 8.), u"Style settings", Action::LayoutDialog, int(LayoutDialogKind::Style), Cell::Button, false, editable);
         }
     } else {
         if (!m_revision || *m_revision != score.paintRevision()) {
@@ -254,50 +305,89 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             add(rect, text, Action::InspectorPick, int(field), Cell::Check,
                 value.supported && !value.mixed && value.number != 0., value.supported && editable, value.mixed);
         };
+        auto numberControl = [&](RectF line, Field field, const String& suffix = String()) {
+            const auto& value = values[size_t(field)];
+            const auto& spec = itemPropertySpec(field);
+            const int step = int(field) + 1;
+            const double arrow = 22.;
+            add(line.adjusted(0., 0., -arrow, 0.), value.mixed ? uiText(u"Mixed") : String::number(value.number, 2) + suffix,
+                Action::InspectorText, int(field), Cell::Value, false, value.supported && editable);
+            add(RectF(line.right() - arrow, line.top(), arrow, line.height() / 2.), u"Increase", Action::InspectorAdjust, step,
+                Cell::Spinner, false, value.supported && editable && (value.mixed || value.number < spec.maximum), false, Icon::SMALL_ARROW_UP);
+            add(RectF(line.right() - arrow, line.center().y(), arrow, line.height() / 2.), u"Decrease", Action::InspectorAdjust, -step,
+                Cell::Spinner, false, value.supported && editable && (value.mixed || value.number > spec.minimum), false, Icon::SMALL_ARROW_DOWN);
+        };
+        auto propertyHeader = [&](RectF header, Field field, const String& title, bool saveStyle = false) {
+            const auto& value = values[size_t(field)];
+            add(header.adjusted(0., 0., value.styled && saveStyle ? -58. : -30., 0.), title, Action::BlockInput, 0, Cell::Caption);
+            if (value.styled && saveStyle) {
+                add(RectF(header.right() - 56., header.top(), 28., header.height()), u"Save as default style for this score",
+                    Action::InspectorSaveStyle, int(field), Cell::Symbol, false, editable && !value.mixed && value.modified, false, Icon::SAVE);
+            }
+            add(RectF(header.right() - 28., header.top(), 28., header.height()), u"Reset to default", Action::InspectorReset, int(field),
+                Cell::Symbol, false, value.supported && editable && (value.modified || value.mixed || field == Field::BeamLeft || field == Field::BeamRight),
+                false, Icon::UNDO);
+        };
+        auto scalar = [&](Field field, const String& title, const String& suffix = String()) {
+            propertyHeader(row(24., 4.), field, title);
+            numberControl(row(30., 10.), field, suffix);
+        };
+        auto paired = [&](Field first, const String& firstTitle, const String& firstSuffix, Field second, const String& secondTitle, const String& secondSuffix) {
+            if (width < (russianInterface() ? 240. : 200.)) {
+                scalar(first, firstTitle, firstSuffix);
+                scalar(second, secondTitle, secondSuffix);
+            } else {
+                auto line = row(24., 4.);
+                propertyHeader(part(line, 0, 2), first, firstTitle);
+                propertyHeader(part(line, 1, 2), second, secondTitle);
+                line = row(30., 10.);
+                numberControl(part(line, 0, 2), first, firstSuffix);
+                numberControl(part(line, 1, 2), second, secondSuffix);
+            }
+        };
         auto property = [&](Field field) {
             const auto& spec = itemPropertySpec(field);
             const auto& value = values[size_t(field)];
             if (field == Field::DotPosition || field == Field::StemDirection || field == Field::BeamDirection) {
                 const bool dot = field == Field::DotPosition;
-                caption(dot ? u"Duration dot position" : spec.label);
-                const auto line = row();
+                propertyHeader(row(26., 5.), field, dot ? u"Duration dot position" : spec.label);
+                const auto line = row(30., 10.);
                 for (int i = 0; i < 3; ++i) {
-                    const int option = dot && i ? 3 - i : i;
+                    const int option = i ? 3 - i : i;
                     const Icon icon = !i ? Icon::AUTO_TEXT : dot ? (option == 1 ? Icon::DOT_ABOVE_LINE : Icon::DOT_BELOW_LINE)
                                                                : (option == 1 ? Icon::ARROW_UP : Icon::ARROW_DOWN);
                     add(part(line, i, 3), score.itemPropertyChoice(field, option), Action::InspectorHead,
-                        int(field) * 100 + option, Cell::Symbol, !value.mixed && value.number == option, editable, false, icon);
+                        int(field) * 100 + option, i ? Cell::Symbol : Cell::Button,
+                        value.supported && !value.mixed && value.number == option, editable && value.supported, false, i ? icon : Icon::NONE);
                 }
                 return;
             }
             if (spec.control != Control::Toggle || field == Field::NoteParentheses) {
-                const auto header = row(28.);
-                add(header.adjusted(0., 0., value.styled ? -58. : -30., 0.),
-                    field == Field::NoteHead ? u"Notehead type" : field == Field::BeamMode ? u"Beam type" : spec.label,
-                    Action::BlockInput, 0, Cell::Caption);
-                if (value.styled) {
-                    add(RectF(header.right() - 56., header.top(), 28., 28.), u"Save as default style for this score",
-                        Action::InspectorSaveStyle, int(field), Cell::Symbol, false, editable && !value.mixed && value.modified, false, Icon::SAVE);
-                }
-                add(RectF(header.right() - 28., header.top(), 28., 28.), u"Reset to default",
-                    Action::InspectorReset, int(field), Cell::Symbol, false,
-                    editable && (value.modified || value.mixed || field == Field::BeamLeft || field == Field::BeamRight), false, Icon::UNDO);
+                propertyHeader(row(28., 4.), field, field == Field::NoteHead ? u"Notehead type" : field == Field::BeamMode ? u"Beam type" : spec.label, true);
             }
             if (field == Field::NoteHead) {
-                const int columns = std::clamp(int((width - 12.) / 40.), 3, 6);
-                RectF line;
-                const int last = m_more ? int(spec.maximum) : std::min(int(spec.maximum), columns * 3 - 1);
-                for (int i = 0; i <= last; ++i) {
-                    if (i % columns == 0) {
-                        line = row(40.);
-                        y -= 6.;
-                    }
-                    const double step = width / columns;
-                    add(RectF(x + (i % columns) * step, line.top(), step, 40.), score.itemPropertyChoice(field, i),
-                        Action::InspectorHead, int(field) * 100 + i, Cell::Glyph, !value.mixed && value.number == i, editable);
-                    cells.back().glyph = score.inspectorHeadGlyph(i);
+                const int columns = std::clamp(int((width - 24.) / 40.), 2, 6);
+                const int total = int(spec.maximum) + 1;
+                headContent = 40. * ((total + columns - 1) / columns);
+                const double viewportHeight = std::min(120., headContent);
+                const auto outer = row(viewportHeight + 16., 12.);
+                add(outer, {}, Action::BlockInput, 0, Cell::GridBox, false, false);
+                headGrid = outer.adjusted(8., 8., -8., -8.);
+                m_headMaxScroll = std::max(0., headContent - viewportHeight);
+                if (m_revealHead && !value.mixed) {
+                    const double selected = (int(value.number) / columns) * 40.;
+                    m_headScroll = std::clamp(selected - viewportHeight + 40., 0., m_headMaxScroll);
                 }
-                y += 12.;
+                m_revealHead = false;
+                m_headScroll = std::clamp(m_headScroll, 0., m_headMaxScroll);
+                for (int i = 0; i < total; ++i) {
+                    const RectF cell(headGrid.left() + (i % columns) * 40., headGrid.top() + (i / columns) * 40. - m_headScroll, 40., 40.);
+                    if (!cell.intersects(headGrid)) continue;
+                    add(cell, score.itemPropertyChoice(field, i), Action::InspectorHead, int(field) * 100 + i,
+                        Cell::Glyph, !value.mixed && value.number == i, editable);
+                    cells.back().glyph = score.inspectorHeadGlyph(i);
+                    cells.back().clip = headGrid;
+                }
                 return;
             }
             if (field == Field::NoteParentheses) {
@@ -314,14 +404,14 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
                 // BeamTypeSelector.qml presents six icon choices in 40 px cells.
                 constexpr Icon modes[] { Icon::AUTO_TEXT, Icon::BEAM_NONE, Icon::BEAM_BREAK_LEFT,
                                          Icon::BEAM_BREAK_INNER_8TH, Icon::BEAM_BREAK_INNER_16TH, Icon::BEAM_JOIN };
-                const int columns = std::clamp(int(width / 40.), 1, 6);
-                RectF line;
+                const int columns = std::clamp(int((width - 16.) / 40.), 1, 6);
+                const int rows = (int(std::size(modes)) + columns - 1) / columns;
+                const auto outer = row(40. * rows + 16., 12.);
+                add(outer, {}, Action::BlockInput, 0, Cell::GridBox, false, false);
                 for (int i = 0; i < int(std::size(modes)); ++i) {
-                    if (i % columns == 0) {
-                        line = row(40.);
-                    }
-                    add(part(line, i % columns, columns), score.itemPropertyChoice(field, i), Action::InspectorBeamMode,
-                        i, Cell::Symbol, !value.mixed && value.number == i, editable, false, modes[i]);
+                    const RectF rect(outer.left() + 8. + (i % columns) * 40., outer.top() + 8. + (i / columns) * 40., 40., 40.);
+                    add(rect, score.itemPropertyChoice(field, i), Action::InspectorBeamMode,
+                        i, Cell::RadioGlyph, value.supported && !value.mixed && value.number == i, editable && value.supported, false, modes[i]);
                 }
                 return;
             }
@@ -332,18 +422,12 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             const String mixed = uiText(u"Mixed");
             auto line = row();
             if (spec.control == Control::Number) {
-                const int step = int(field) + 1;
-                add(RectF(x, line.top(), 32., 30.), u"−", Action::InspectorAdjust, -step, Cell::Button, false,
-                    editable && (value.mixed || value.number > spec.minimum));
-                add(line.adjusted(34., 0., -34., 0.), value.mixed ? mixed : String::number(value.number, 2),
-                    Action::InspectorText, int(field), Cell::Value, false, editable);
-                add(RectF(line.right() - 32., line.top(), 32., 30.), u"+", Action::InspectorAdjust, step, Cell::Button, false,
-                    editable && (value.mixed || value.number < spec.maximum));
+                numberControl(line, field);
             } else if (spec.control == Control::Color) {
-                add(line.adjusted(0., 0., -42., 0.), value.mixed ? mixed : value.text, Action::InspectorColor,
+                add(line, value.mixed ? mixed : value.text, Action::InspectorColor,
                     -1, Cell::Swatch, m_colors, editable, value.mixed);
-                add(RectF(line.right() - 40., line.top(), 40., 30.), u"HEX", Action::InspectorText, int(field), Cell::Button, false, editable);
                 if (m_colors) {
+                    add(row(), u"HEX", Action::InspectorText, int(field), Cell::Button, false, editable);
                     constexpr int palette[] = {
                         0, 0x444444, 0x888888, 0xcccccc, 0xeeeeee, 0xffffff,
                         0x990000, 0xcc4400, 0x997700, 0x006633, 0x003399, 0x660099,
@@ -377,7 +461,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             if (f == Field::Visible || f == Field::Small || f == Field::Autoplace || f == Field::Play) {
                 return General;
             }
-            if (f >= Field::PositionLinked) {
+            if (f >= Field::PositionLinked && f <= Field::ExcludeFromParts) {
                 return Parts;
             }
             if (f == Field::TupletNumber || f == Field::TupletBracket || f == Field::TupletDirection || f == Field::TupletWidth) {
@@ -416,12 +500,42 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
                 const auto type = popup == Playback ? ItemPropertySection::Playback : ItemPropertySection::General;
                 for (size_t i = 0; i < values.size(); ++i) {
                     const auto f = Field(i);
-                    if (!values[i].supported || group(f) != General || itemPropertySpec(f).section != type || f == Field::Play
-                        || f == Field::Visible || f == Field::Small || f == Field::Autoplace) {
-                        continue;
+                    if (values[i].supported && group(f) == General && itemPropertySpec(f).section == type
+                        && f != Field::Play && f != Field::Visible && f != Field::Small && f != Field::Autoplace) enabled = true;
+                }
+                if (m_popup == popup && enabled) {
+                    if (popup == Playback && supported(Field::NoteVelocity) && supported(Field::NoteTuning)) {
+                        add(row(28.), u"Notes", Action::InspectorSection, PlaybackNotes, Cell::Header, !m_collapsed[PlaybackNotes]);
+                        if (!m_collapsed[PlaybackNotes]) paired(Field::NoteVelocity, u"Velocity", {}, Field::NoteTuning, u"Tuning (cents)", {});
                     }
-                    enabled = true;
-                    if (m_popup == popup) {
+                    if (popup == Appearance) {
+                        paired(Field::LeadingSpace, u"Leading space", u" sp", Field::MeasureWidth, u"Measure width", u"%");
+                        scalar(Field::MinimumDistance, u"Minimum distance", u" sp");
+                        if (supported(Field::AppearanceOffsetX) || supported(Field::AppearanceOffsetY)) {
+                            paired(Field::AppearanceOffsetX, u"Offset X", u" sp", Field::AppearanceOffsetY, u"Offset Y", u" sp");
+                            add(row(26., 10.), u"Snap to grid", Action::InspectorGridSnap, 0, Cell::Check, score.snapToGrid(), editable);
+                            if (score.snapToGrid()) add(row(), u"Configure grid", Action::InspectorGridConfig, 0, Cell::Button, false, editable);
+                        }
+                        if (supported(Field::Z)) {
+                            propertyHeader(row(28., 8.), Field::Z, u"Arrange");
+                            auto order = row();
+                            add(part(order, 0, 2), u"Forwards", Action::InspectorArrange, 0, Cell::Button, false, editable);
+                            add(part(order, 1, 2), u"To front", Action::InspectorArrange, 1, Cell::Button, false, editable);
+                            order = row(30., 12.);
+                            add(part(order, 0, 2), u"Backwards", Action::InspectorArrange, 2, Cell::Button, false, editable);
+                            add(part(order, 1, 2), u"To back", Action::InspectorArrange, 3, Cell::Button, false, editable);
+                        }
+                        if (supported(Field::Color)) property(Field::Color);
+                    }
+                    for (size_t i = 0; i < values.size(); ++i) {
+                        const auto f = Field(i);
+                        if (!values[i].supported || group(f) != General || itemPropertySpec(f).section != type
+                            || f == Field::Play || f == Field::Visible || f == Field::Small || f == Field::Autoplace) continue;
+                        if (popup == Playback && supported(Field::NoteVelocity) && supported(Field::NoteTuning)
+                            && (f == Field::NoteVelocity || f == Field::NoteTuning)) continue;
+                        if (popup == Appearance && (f == Field::LeadingSpace || f == Field::MeasureWidth || f == Field::MinimumDistance
+                            || f == Field::OffsetX || f == Field::OffsetY || f == Field::AppearanceOffsetX || f == Field::AppearanceOffsetY
+                            || f == Field::Z || f == Field::Color)) continue;
                         property(f);
                     }
                 }
@@ -518,7 +632,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
                 if (supported(Field::DotPosition)) {
                     property(Field::DotPosition);
                 }
-                add(row(), m_more ? u"Show less" : u"Show more", Action::InspectorMore);
+                add(row(), m_more ? u"Show less" : u"Show more", Action::InspectorMore, 0, Cell::Expandable, m_more);
                 if (m_more) {
                     for (auto f : { Field::NoteHeadScheme, Field::NoteHeadType, Field::NoteHeadSide,
                                     Field::OffsetX, Field::OffsetY, Field::CombineVoices }) {
@@ -527,6 +641,43 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
                         }
                     }
                 }
+                continue;
+            }
+            if (id == Note && m_tab == Stem) {
+                for (auto f : { Field::Stemless, Field::StemSlash, Field::StemDirection }) if (supported(f)) property(f);
+                caption(u"Flag style");
+                const auto flags = score.layoutStyle()[size_t(StyleField::Studio_useStraightNoteFlags)].number != 0.;
+                auto line = row(70., 8.);
+                add(part(line, 0, 2), u"Traditional", Action::InspectorFlagStyle, 0, Cell::BigIcon, !flags, editable, false, Icon::NOTEFLAGS_TRADITIONAL);
+                add(part(line, 1, 2), u"Straight", Action::InspectorFlagStyle, 1, Cell::BigIcon, flags, editable, false, Icon::NOTEFLAGS_STRAIGHT);
+                add(row(), m_more ? u"Show less" : u"Show more", Action::InspectorMore, 0, Cell::Expandable, m_more);
+                if (m_more) {
+                    paired(Field::StemWidth, u"Thickness", u" sp", Field::StemLength, u"Length", u" sp");
+                    paired(Field::StemX, u"Stem offset X", u" sp", Field::StemY, u"Stem offset Y", u" sp");
+                    paired(Field::FlagX, u"Flag offset X", u" sp", Field::FlagY, u"Flag offset Y", u" sp");
+                }
+                continue;
+            }
+            if (id == Note && m_tab == Beam) {
+                if (supported(Field::BeamMode)) property(Field::BeamMode);
+                if (supported(Field::BeamGrowLeft) && supported(Field::BeamGrowRight)) {
+                    caption(u"Feathered beams");
+                    auto line = row(30., 8.);
+                    const auto& left = values[size_t(Field::BeamGrowLeft)];
+                    const auto& right = values[size_t(Field::BeamGrowRight)];
+                    const int mode = left.mixed || right.mixed ? -1 : left.number > right.number ? 1 : left.number < right.number ? 2 : 0;
+                    add(part(line, 0, 3), u"None", Action::InspectorFeathering, 0, Cell::Button, mode == 0, editable);
+                    add(part(line, 1, 3), u"Decelerate", Action::InspectorFeathering, 1, Cell::Symbol, mode == 1, editable, false, Icon::BEAM_FEATHERED_DECELERATE);
+                    add(part(line, 2, 3), u"Accelerate", Action::InspectorFeathering, 2, Cell::Symbol, mode == 2, editable, false, Icon::BEAM_FEATHERED_ACCELERATE);
+                    paired(Field::BeamGrowLeft, u"Feathering left", {}, Field::BeamGrowRight, u"Feathering right", {});
+                }
+                if (supported(Field::BeamCross)) property(Field::BeamCross);
+                else property(Field::BeamDirection);
+                property(Field::BeamHorizontal);
+                const bool moreEnabled = supported(Field::BeamLeft) || supported(Field::BeamRight);
+                add(row(), m_more && moreEnabled ? u"Show less" : u"Show more", Action::InspectorMore, 0, Cell::Expandable,
+                    m_more && moreEnabled, moreEnabled && editable);
+                if (m_more && moreEnabled) paired(Field::BeamLeft, u"Beam height left", u" sp", Field::BeamRight, u"Beam height right", u" sp");
                 continue;
             }
             for (size_t i = 0; i < values.size(); ++i) {
@@ -562,6 +713,16 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
     for (const auto& cell : cells) {
         drawCell(painter, buttons, panel, cell, scroll);
     }
+    if (headGrid.isValid() && popupCells.empty()) {
+        const auto gridViewport = headGrid.translated(0., -scroll);
+        m_headViewport = gridViewport.intersected(panel);
+        if (m_headViewport.isValid()) {
+            painter.save();
+            painter.setClipRect(panel);
+            drawListScrollBar(painter, gridViewport, headContent, m_headScroll);
+            painter.restore();
+        }
+    }
     if (!popupCells.empty()) {
         const double content = popupCells.back().bounds.bottom() + 16.;
         const double h = std::min(content, panel.height() - 12.);
@@ -584,6 +745,14 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
     }
 }
 
+bool InspectorPanel::scrollHeadGrid(const PointF& point, double delta)
+{
+    if (!m_headViewport.contains(point) || m_headMaxScroll <= 0.) return false;
+    const auto old = m_headScroll;
+    m_headScroll = std::clamp(m_headScroll + delta, 0., m_headMaxScroll);
+    return old != m_headScroll;
+}
+
 void InspectorPanel::activate(Action action, int argument, ScoreSession& score)
 {
     switch (action) {
@@ -600,7 +769,16 @@ void InspectorPanel::activate(Action action, int argument, ScoreSession& score)
         break;
     case Action::InspectorSection: m_collapsed.flip(argument); break;
     case Action::InspectorPopup: m_popupScroll = 0.; m_colors = false; m_popup = m_popup == argument ? None : argument; break;
-    case Action::InspectorTab: m_tab = argument; break;
+    case Action::InspectorTab: m_tab = argument; m_more = false; m_revealHead = true; break;
+    case Action::InspectorArrange: score.arrangeSelectedItems(argument); break;
+    case Action::InspectorGridSnap: score.setSnapToGrid(!score.snapToGrid()); break;
+    case Action::InspectorFeathering: score.setBeamFeathering(argument); break;
+    case Action::InspectorFlagStyle: {
+        auto style = score.layoutStyle();
+        style[size_t(StyleField::Studio_useStraightNoteFlags)].number = argument != 0;
+        score.applyLayoutStyle(style);
+        break;
+    }
     case Action::InspectorStyle: {
         auto style = score.layoutStyle();
         auto& setting = style[argument].number;

@@ -93,6 +93,9 @@ struct InterfacePreferences {
     bool useBank = false;
     bool pauseUnplugged = true;
     bool midiPreview = true;
+    bool snapToGrid = false;
+    int horizontalGrid = 2;
+    int verticalGrid = 2;
 
     bool operator==(const InterfacePreferences&) const = default;
 };

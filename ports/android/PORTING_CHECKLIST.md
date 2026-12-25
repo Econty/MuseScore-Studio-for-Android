@@ -120,6 +120,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add staff type name and color, clef, time signature, key signature, staff line and barline display, notehead scheme, and rest merging to **Staff Properties**. Add tablature formatting and separate fonts for fret numbers and duration symbols.
 - ✅ Select the style of regular, staff, and system text in **Properties → Text**. Restore its original formatting on undo.
 - ✅ Add compatible presets and a reset option in **Staff Properties → Presets**. Preserve staff placement when switching presets. Match tablature presets to string count.
+- ✅ Restore non-printing formatting glyphs, desktop Show controls and hit testing: system/page/section/no-break, system locks and hidden staves. Check actual Linux rendering, visibility toggling and print exclusion.
 - ❌ Cover every desktop element type in **Properties**. Add instrument editing from the staff properties dialog, the remaining notation properties, and advanced tuning options. Version v2026.12.62 adds 36 property bindings. [Model inventory](INSPECTOR_MODELS.md)
 - ❌ Match the desktop **Style** dialog's additional engraving and notation options. This version adds 28 [style settings](LAYOUT_STYLES.md).
 - ❌ On physical devices, test paper settings, system picking of **.mss** and **.drm** files, context properties, and hardware percussion shortcuts. Compare engraving and custom styles with desktop MuseScore Studio.

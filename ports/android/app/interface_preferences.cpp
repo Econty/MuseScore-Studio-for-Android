@@ -37,7 +37,7 @@ int setting(std::istream& input, int minimum, int maximum, int fallback)
 InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 {
     std::ifstream file(path);
-    const int version = setting(file, 1, 7, 0);
+    const int version = setting(file, 1, 8, 0);
     if (!version) {
         return {};
     }
@@ -102,6 +102,11 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
         readCustom(result.paper);
         for (auto& background : result.backgrounds) readCustom(background);
     }
+    if (version >= 8) {
+        result.snapToGrid = setting(file, 0, 1, 0);
+        result.horizontalGrid = setting(file, 1, 20, 2);
+        result.verticalGrid = setting(file, 1, 20, 2);
+    }
     return result;
 }
 
@@ -115,7 +120,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     FILE* file = fdopen(fd, "w");
     bool written = false;
     if (file) {
-        written = std::fprintf(file, "7 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
+        written = std::fprintf(file, "8 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
                                preferences.splashSeconds, static_cast<int>(preferences.language), static_cast<int>(preferences.theme),
                                preferences.auditionNotes, preferences.followPlayback,
                                preferences.startWithNewScore, preferences.accent, preferences.defaultZoom,
@@ -136,6 +141,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
         };
         written = written && writeCustom(preferences.paper);
         for (const auto& background : preferences.backgrounds) written = written && writeCustom(background);
+        written = written && std::fprintf(file, " %d %d %d", preferences.snapToGrid, preferences.horizontalGrid, preferences.verticalGrid) > 0;
         written = written && std::fputc('\n', file) != EOF;
         written = std::fclose(file) == 0 && written;
     } else {

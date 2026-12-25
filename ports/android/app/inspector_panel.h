@@ -11,9 +11,10 @@ class InspectorPanel
 public:
     void paint(draw::Painter&, std::vector<EditorButton>&, const RectF&, double& scroll, const ScoreSession&);
     void activate(Action, int argument, ScoreSession&);
+    bool scrollHeadGrid(const PointF& point, double delta);
 
 private:
-    enum Section { Show, ScoreAppearance, Measures, Visibility, General, Text, Note, Accidental, Tuplet, Notation, Parts, Count };
+    enum Section { Show, ScoreAppearance, Measures, Visibility, General, Text, Note, Accidental, Tuplet, Notation, Parts, PlaybackNotes, Count };
     enum Popup { None, Playback, Appearance, EmptyStaves, Insert };
     enum Tab { Head, Stem, Beam };
     std::bitset<Count> m_collapsed;
@@ -23,6 +24,10 @@ private:
     bool m_colors = false;
     double m_popupScroll = 0.;
     double m_lastScroll = 0.;
+    double m_headScroll = 0.;
+    double m_headMaxScroll = 0.;
+    RectF m_headViewport;
+    bool m_revealHead = true;
     std::optional<ItemProperty> m_choice;
     std::optional<uint64_t> m_revision;
     ItemPropertyValues m_values;

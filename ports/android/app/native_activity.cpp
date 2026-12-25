@@ -48,6 +48,7 @@
 #include "engraving/dom/fret.h"
 #include "engraving/dom/instrtemplate.h"
 #include "engraving/dom/score.h"
+#include "engraving/dom/mscore.h"
 
 #include "editor_controls.h"
 #include "desktop_header_layout.h"
@@ -546,6 +547,7 @@ public:
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
         m_preferences = loadInterfacePreferences(m_interfacePreferencesPath);
+        applySnapPreferences();
         pruneCustomWallpapers(false);
         m_zoom = m_preferences.defaultZoom / 100.;
 #ifdef MUSE_LINUX_UI
@@ -1379,6 +1381,7 @@ public:
         if (m_supportOpen) {
             renderSupport(painter, screen);
         }
+        if (m_gridPending) renderInspectorGridDialog(painter, screen);
         if (m_windowOverview) {
             renderWindowOverview(painter, RectF(0., 0., width, height));
         }
@@ -1944,6 +1947,7 @@ private:
         m_followPlayback = m_preferences.followPlayback;
         m_brailleShortValues = m_preferences.shortBraille;
         m_preferencesOpen = false;
+        applySnapPreferences();
         pruneCustomWallpapers(false);
         return true;
     }
@@ -4571,7 +4575,10 @@ private:
         case Panel::Palettes: m_paletteScroll += delta.y(); break;
         case Panel::Instruments: m_instrumentScroll += delta.y(); break;
         case Panel::NoteInput: m_toolbarScroll += delta.x(); break;
-        case Panel::Properties: case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Layout:
+        case Panel::Properties:
+            if (!m_inspector.scrollHeadGrid(m_list.origin, delta.y())) m_panelScroll[panelIndex(panel)] += delta.y();
+            break;
+        case Panel::SelectionFilter: case Panel::History: case Panel::Percussion: case Panel::Layout:
         case Panel::Drumset: case Panel::Extensions:
             m_panelScroll[panelIndex(panel)] += delta.y();
             break;
@@ -6499,6 +6506,35 @@ private:
         }
     }
 
+    void applySnapPreferences()
+    {
+        m_score.setSnapToGrid(m_preferences.snapToGrid);
+        MScore::setHRaster(m_preferences.horizontalGrid);
+        MScore::setVRaster(m_preferences.verticalGrid);
+    }
+
+    void renderInspectorGridDialog(Painter& painter, const RectF& screen)
+    {
+        if (!m_gridPending) return;
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({screen, Action::BlockInput});
+        const auto panel = dialogBounds(screen, Action::InspectorGridCancel, {360., 206.}, {244., 190.});
+        windowTheme::frame(painter, panel);
+        label(painter, RectF(panel.left() + 12., panel.top() + 5., panel.width() - 24., 30.), u"Configure grid", 17, windowTheme::title);
+        for (int i = 0; i < 2; ++i) {
+            const double y = panel.top() + 42. + i * 54.;
+            label(painter, RectF(panel.left() + 12., y, panel.width() - 24., 24.), i ? u"Vertical grid" : u"Horizontal grid", 12, windowTheme::title);
+            const int value = (*m_gridPending)[i];
+            const RectF line(panel.left() + 12., y + 23., panel.width() - 24., 28.);
+            button(painter, RectF(line.left(), line.top(), 38., 28.), u"−", Action::InspectorGridAdjust, false, -i - 1, value > 1);
+            label(painter, line.adjusted(40., 0., -40., 0.), u"1 / " + String::number(value) + u" sp", 13, windowTheme::title, AlignCenter);
+            button(painter, RectF(line.right() - 38., line.top(), 38., 28.), u"+", Action::InspectorGridAdjust, false, i + 1, value < 20);
+        }
+        button(painter, RectF(panel.right() - 164., panel.bottom() - 37., 76., 28.), u"Cancel", Action::InspectorGridCancel);
+        button(painter, RectF(panel.right() - 83., panel.bottom() - 37., 72., 28.), u"OK", Action::InspectorGridApply, true);
+    }
+
     void renderSupport(Painter& painter, const RectF& screen)
     {
         const auto panel = dialogBounds(screen, Action::SupportClose, { 530., 243. }, { 300., 192. });
@@ -7875,6 +7911,7 @@ private:
         case Action::RepeatJump: case Action::RepeatEdit: case Action::RehearsalMark:
         case Action::InspectorAdjust: case Action::InspectorChoice: case Action::InspectorBeamMode:
         case Action::InspectorParentheses: case Action::InspectorReset: case Action::InspectorSaveStyle:
+        case Action::InspectorArrange: case Action::InspectorFlagStyle: case Action::InspectorFeathering:
         case Action::InspectorColor: case Action::InspectorHead: case Action::InspectorText:
         case Action::BrailleCommit: case Action::TouchChord: case Action::NoteInput: return true;
         default: return false;
@@ -8043,9 +8080,34 @@ private:
         case Action::InspectorMore: case Action::InspectorSection: case Action::InspectorPopup: case Action::InspectorTab:
             m_inspector.activate(action, argument, m_score);
             break;
+        case Action::InspectorGridSnap:
+            m_inspector.activate(action, argument, m_score);
+            m_preferences.snapToGrid = m_score.snapToGrid();
+            saveInterfacePreferences(m_interfacePreferencesPath, m_preferences);
+            break;
+        case Action::InspectorGridConfig:
+            m_gridPending = std::array { m_preferences.horizontalGrid, m_preferences.verticalGrid };
+            break;
+        case Action::InspectorGridAdjust:
+            if (m_gridPending && argument != 0 && std::abs(argument) <= 2) {
+                auto& value = (*m_gridPending)[std::abs(argument) - 1];
+                value = std::clamp(value + (argument > 0 ? 1 : -1), 1, 20);
+            }
+            break;
+        case Action::InspectorGridApply:
+            if (m_gridPending) {
+                m_preferences.horizontalGrid = (*m_gridPending)[0];
+                m_preferences.verticalGrid = (*m_gridPending)[1];
+                applySnapPreferences();
+                saveInterfacePreferences(m_interfacePreferencesPath, m_preferences);
+                m_gridPending.reset();
+            }
+            break;
+        case Action::InspectorGridCancel: m_gridPending.reset(); break;
         case Action::InspectorPick: case Action::InspectorAdjust: case Action::InspectorChoice: case Action::InspectorStyle:
         case Action::InspectorSaveStyle: case Action::InspectorColor: case Action::InspectorHead:
         case Action::InspectorBeamMode: case Action::InspectorReset: case Action::InspectorParentheses:
+        case Action::InspectorArrange: case Action::InspectorFlagStyle: case Action::InspectorFeathering:
             if (action != Action::InspectorPick || argument == int(ItemProperty::Reset)
                 || itemPropertySpec(ItemProperty(argument)).control != ItemPropertyControl::Choice) {
                 stopAudio();
@@ -9663,6 +9725,7 @@ private:
             { m_preferencesOpen, Action::PreferencesDone },
             { m_windowOverview, Action::WindowOverviewClose },
             { m_supportOpen, Action::SupportClose },
+            { m_gridPending.has_value(), Action::InspectorGridCancel },
             { m_textPurpose != TextPurpose::None, Action::TextCancel },
             { m_score.scoreTextActive(), Action::InlineDone },
             { m_fretEditor, Action::FretClose },
@@ -10963,6 +11026,7 @@ private:
     int m_customMetadataPage = 0;
     bool m_showCustomMetadata = false;
     InspectorPanel m_inspector;
+    std::optional<std::array<int, 2>> m_gridPending;
     ItemProperty m_inspectorField = ItemProperty::FontFamily;
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;

@@ -418,6 +418,10 @@ public:
     String inspectorHeadGlyph(int group) const;
     void saveItemStyle(ItemProperty field);
     void resetItemProperty(ItemProperty property);
+    bool arrangeSelectedItems(int mode);
+    bool setBeamFeathering(int mode);
+    bool snapToGrid() const { return m_snapToGrid; }
+    void setSnapToGrid(bool enabled) { m_snapToGrid = enabled; }
     void changeItemProperty(ItemProperty property, double change = 0., std::optional<int> choice = {});
     bool changeItemPropertyText(ItemProperty property, const String& text);
     bool transposeScore(const TransposeSettings& settings);
@@ -456,6 +460,7 @@ private:
     struct InlineTextEdit;
     std::shared_ptr<InlineTextEdit> m_inlineText;
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
+    bool m_snapToGrid = false;
     struct SelectionDrag;
     std::shared_ptr<SelectionDrag> m_selectionDrag;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;

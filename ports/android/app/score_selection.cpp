@@ -9,6 +9,7 @@
 #include "notation/utilities/scorerangeutilities.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/mscore.h"
 #include "engraving/dom/navigate.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/page.h"
@@ -99,6 +100,13 @@ EngravingItem* ScoreSession::itemNear(size_t page, const PointF& position, doubl
     EngravingItem* nearest = nullptr;
     double nearestDistance = std::numeric_limits<double>::infinity();
     for (EngravingItem* item : sheet->items(area)) {
+        // Non-printing marks can have a valid hit shape even when their draw
+        // routine suppresses them. Do not select an invisible formatting icon.
+        if (!m_score->showUnprintable()
+            && (item->isLayoutBreak() || item->isIndicatorIcon() || item->isSpacer()
+                || item->isStaffState() || item->isStaffTypeChange())) {
+            continue;
+        }
         if (item->visible() && item->selectable() && !item->isMeasure() && (!notesOnly || item->isNote())
             && (!draggableOnly || item->isMovable() || item->isNote() || item->gripsCount() > 0)) {
             const double distance = item->pageBoundingRect().distanceTo(position);
@@ -429,6 +437,12 @@ bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::op
     auto drag = std::make_shared<SelectionDrag>(m_score, origin + m_score->pages().at(page)->canvasPos(), grip.has_value());
     m_score->startCmd(TranslatableString::untranslatable(grip ? "Drag handle" : "Drag element"));
     drag->edit.element = item;
+    if (m_snapToGrid) {
+        // Desktop NotationConfiguration defaults to two grid divisions per spatium.
+        if (MScore::hRaster() <= 0.) MScore::setHRaster(2);
+        if (MScore::vRaster() <= 0.) MScore::setVRaster(2);
+        drag->edit.hRaster = drag->edit.vRaster = true;
+    }
     if (grip) {
         drag->edit.isEditMode = true;
         drag->edit.curGrip = static_cast<Grip>(*grip);

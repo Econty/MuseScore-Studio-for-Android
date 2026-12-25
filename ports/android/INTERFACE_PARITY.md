@@ -187,3 +187,18 @@ Compared General, Appearance, Canvas, Save & publish, Note input and Audio & MID
 In the port, Ctrl+, opened Preferences. Undo rejected Ctrl+X, which was already assigned, and accepted Ctrl+K. Escape left the previous settings file unchanged. Confirming the edits in the unpacked build saved the shortcut and the new settings. After restart the wizard opened with no file argument. Passing Amazing Grace opened the score at 105% in the Russian dark interface with warm paper. Reset followed by Escape kept the saved settings.
 
 Core checks passed on four inputs. Android signature, version and archive checks passed. Touch handling, physical keyboard input, audio and display scaling on an Android device still need verification.
+
+## Desktop parity development branch: Properties and formatting indicators
+
+Compared the Linux port and MuseScore Studio 4.7.8 with real mouse input at 1280 × 800. The score and note inspectors now follow the desktop spacing and group hierarchy more closely: the Show rows, empty-staves popup, General controls, note tabs, independent notehead grid, numeric fields and Playback/Appearance menus. Measure width, leading space, drawing order, flag style, feathering and persistent configurable snap-to-grid preferences are wired to the score and engraving engine.
+
+Fixed missing non-printing formatting indicators: the native engraving configuration now supplies the icon font and enables icon layout. The displayed system/page/section/no-break indicators, system locks and hidden-staff markers respond to the Formatting toggle, and their hit targets disappear when hidden. These glyphs are excluded from printed/exported pages.
+
+The Linux smoke suite checks the five Show toggles, all 26 notehead shape buttons at three panel widths, supported property edits and undo, grid settings, glyph rendering and hit testing, hide/show and print exclusion. The window inventory test passes (27 dialogs). Physical Android testing and complete coverage of every specialized desktop inspector model remain open.
+
+| Desktop | Port |
+| --- | --- |
+| ![Score properties](docs/parity-next/inspector/desktop-score.jpg) | ![Score properties](docs/parity-next/inspector/port-score.jpg) |
+| ![Note properties](docs/parity-next/inspector/desktop-note.jpg) | ![Note properties](docs/parity-next/inspector/port-note.jpg) |
+
+[Before the fix](docs/parity-next/inspector/formatting-before.jpg) · [Formatting on](docs/parity-next/inspector/formatting-on.jpg) · [Formatting off](docs/parity-next/inspector/formatting-off.jpg) · [System locks and hidden staves](docs/parity-next/inspector/formatting-system.jpg)

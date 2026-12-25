@@ -26,6 +26,8 @@
 #include "engraving/dom/chord.h"
 #include "engraving/dom/fret.h"
 #include "engraving/dom/imageStore.h"
+#include "engraving/dom/layoutbreak.h"
+#include "engraving/dom/page.h"
 #include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
@@ -1266,18 +1268,36 @@ static bool testElementInspector()
         }
         return false;
     };
-    if (!click(Action::InspectorMore, u"Show more")) {
-        return false;
-    }
+    const auto isHead = [](const EditorButton& button) {
+        return button.action == Action::InspectorHead && button.argument / 100 == int(ItemProperty::NoteHead);
+    };
     for (double width : { 202., 240., 300. }) {
-        const auto controls = render(2000., width);
-        if (std::count_if(controls.begin(), controls.end(), [](const auto& button) {
-            return button.action == Action::InspectorHead && button.argument / 100 == int(ItemProperty::NoteHead);
-        }) != 26) {
-            std::cerr << "Missing notehead buttons\n";
+        auto controls = render(2000., width);
+        auto firstHead = std::find_if(controls.begin(), controls.end(), isHead);
+        if (firstHead == controls.end()) return false;
+        inspector.scrollHeadGrid(firstHead->bounds.center(), -10000.);
+        std::unordered_set<int> seen;
+        do {
+            controls = render(2000., width);
+            for (const auto& button : controls) {
+                if (!isHead(button) || !seen.insert(button.argument).second) continue;
+                const auto previous = selected(ItemProperty::NoteHead).number;
+                inspector.activate(button.action, button.argument, score);
+                if (!equal(score, ItemProperty::NoteHead, button.argument % 100)) {
+                    std::cerr << "Notehead control did not apply " << button.argument % 100 << '\n';
+                    return false;
+                }
+                if (previous != button.argument % 100) score.undoRedo(true);
+            }
+            firstHead = std::find_if(controls.begin(), controls.end(), isHead);
+        } while (firstHead != controls.end() && inspector.scrollHeadGrid(firstHead->bounds.center(), 80.));
+        if (seen.size() != 26) {
+            std::cerr << "Missing notehead buttons in scrolling grid: " << seen.size() << '\n';
             return false;
         }
     }
+    if (!click(Action::InspectorMore, u"Show more")) return false;
+    if (!click(Action::InspectorMore, u"Show less")) return false;
     if (!click(Action::InspectorPopup, u"Appearance") || !click(Action::InspectorColor, selected(ItemProperty::Color).text)) {
         std::cerr << "Color popup did not open\n";
         return false;
@@ -1287,6 +1307,43 @@ static bool testElementInspector()
         return false;
     }
     score.undoRedo(true);
+    if (!click(Action::InspectorPopup, u"Appearance")) return false;
+    const auto measureWidth = selected(ItemProperty::MeasureWidth);
+    const auto leading = selected(ItemProperty::LeadingSpace);
+    if (!measureWidth.supported || !leading.supported
+        || !score.changeItemPropertyText(ItemProperty::MeasureWidth, u"120")
+        || !equal(score, ItemProperty::MeasureWidth, 120.)) {
+        std::cerr << "Measure width or leading space binding could not be edited\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (!equal(score, ItemProperty::MeasureWidth, measureWidth.number)) return false;
+    score.changeItemProperty(ItemProperty::LeadingSpace, .25);
+    if (!equal(score, ItemProperty::LeadingSpace, leading.number + .25)) return false;
+    score.undoRedo(true);
+    const auto originalZ = selected(ItemProperty::Z);
+    if (originalZ.supported && (!click(Action::InspectorArrange, u"Forwards") || selected(ItemProperty::Z).number <= originalZ.number)) {
+        std::cerr << "Arrange forwards did not change order\n";
+        return false;
+    }
+    if (originalZ.supported) score.undoRedo(true);
+    if (!click(Action::InspectorGridSnap, u"Snap to grid") || !score.snapToGrid()
+        || !click(Action::InspectorGridSnap, u"Snap to grid") || score.snapToGrid()) return false;
+    if (!click(Action::InspectorPopup, u"Close") || !click(Action::InspectorTab, u"Stem")) return false;
+    const auto oldFlags = score.layoutStyle()[size_t(StyleField::Studio_useStraightNoteFlags)].number;
+    if (!click(Action::InspectorFlagStyle, oldFlags ? u"Traditional" : u"Straight")
+        || score.layoutStyle()[size_t(StyleField::Studio_useStraightNoteFlags)].number == oldFlags) {
+        std::cerr << "Flag style did not change score style\n";
+        return false;
+    }
+    score.undoRedo(true);
+    if (!click(Action::InspectorMore, u"Show more") || !click(Action::InspectorMore, u"Show less")) return false;
+    if (!click(Action::InspectorTab, u"Beam")) return false;
+    if (selected(ItemProperty::BeamGrowLeft).supported && selected(ItemProperty::BeamGrowRight).supported) {
+        if (!click(Action::InspectorFeathering, u"Accelerate") || !equal(score, ItemProperty::BeamGrowLeft, 0.)
+            || !equal(score, ItemProperty::BeamGrowRight, 1.)) return false;
+        score.undoRedo(true);
+    }
     const auto beamLeft = selected(ItemProperty::BeamLeft);
     if (beamLeft.supported) {
         score.changeItemProperty(ItemProperty::BeamLeft, .5);
@@ -1348,6 +1405,31 @@ static bool testElementInspector()
     }
     score.clearSelection();
     const auto display = render(600.);
+    const auto visible = score.showsInvisible();
+    const auto formatting = score.showsUnprintable();
+    int visibilityActions = 0;
+    for (const auto& control : display) {
+        if (control.action == Action::ShowInvisible) {
+            score.toggleShowInvisible();
+            if (score.showsInvisible() == visible) return false;
+            score.toggleShowInvisible();
+            ++visibilityActions;
+        } else if (control.action == Action::ShowUnprintable) {
+            score.toggleShowUnprintable();
+            if (score.showsUnprintable() == formatting) return false;
+            score.toggleShowUnprintable();
+            ++visibilityActions;
+        } else if (control.action == Action::ShowScoreMarks) {
+            const auto mark = static_cast<ScoreDisplayMark>(control.argument);
+            const bool initial = score.showsMark(mark);
+            score.toggleShowMark(mark);
+            if (score.showsMark(mark) == initial) return false;
+            score.toggleShowMark(mark);
+            ++visibilityActions;
+        }
+    }
+    if (visibilityActions != 5 || !click(Action::InspectorPopup, u"Hide empty staves settings")
+        || !click(Action::InspectorPopup, u"Close")) return false;
     if (scroll != 0. || std::none_of(display.begin(), display.end(), [](const auto& b) { return b.action == Action::ShowInvisible; })
         || !selectFirstNote(score)) {
         std::cerr << "Inspector did not switch between score and selection\n";
@@ -2163,6 +2245,190 @@ static bool testRhythmAndStructure()
     return true;
 }
 
+static bool testFormattingIndicators()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    constexpr std::array<char32_t, 6> icons { U'\uF483', U'\uF484', U'\uF485', U'\uF486', U'\uF487', U'\uF4AE' };
+    using Counts = std::array<int, icons.size()>;
+    const auto check = [](bool condition, const char* reason) {
+        if (!condition) {
+            std::cerr << "Formatting indicators: " << reason << '\n';
+        }
+        return condition;
+    };
+    const auto fonts = modularity::globalIoc()->resolve<draw::IFontsEngine>("android");
+    bool glyphsValid = true;
+    const auto capture = [&](ScoreSession& session, bool printing) {
+        Counts counts {};
+        for (size_t page = 0; page < session.pageCount(); ++page) {
+            auto provider = std::make_shared<draw::BufferedPaintProvider>();
+            draw::Painter painter(provider, "Formatting indicator regression");
+            if (printing) {
+                session.paintPrintedPage(painter, page);
+            } else {
+                session.paintPage(painter, page, RectF(PointF(), session.pageSize(page)));
+            }
+            painter.endDraw();
+            const auto data = provider->drawData();
+            if (!data) {
+                glyphsValid = false;
+                continue;
+            }
+            const auto visit = [&](auto&& self, const draw::DrawData::Item& item) -> void {
+                for (const auto& part : item.datas) {
+                    const auto& state = data->states.at(part.state);
+                    for (const auto& text : part.texts) {
+                        for (const auto code : text.text.toStdU32String()) {
+                            const auto it = std::find(icons.begin(), icons.end(), code);
+                            if (it == icons.end()) {
+                                continue;
+                            }
+                            ++counts[size_t(it - icons.begin())];
+                            glyphsValid &= state.font.type() == draw::Font::Type::Icon
+                                           && state.font.family().id() == u"MusescoreIcon";
+                            const auto glyph = fonts->renderBitmaps(state.font, std::u32string(1, code));
+                            glyphsValid &= glyph.size() == 1;
+                            if (glyph.size() == 1) {
+                                const auto& mask = glyph.front().alpha;
+                                glyphsValid &= glyph.front().rect.isValid() && !mask.empty()
+                                               && std::any_of(mask.constData(), mask.constData() + mask.size(),
+                                                              [](auto pixel) { return pixel != 0; });
+                            }
+                        }
+                    }
+                }
+                for (const auto& child : item.chilren) {
+                    self(self, child);
+                }
+            };
+            visit(visit, data->item);
+        }
+        return counts;
+    };
+
+    ScoreSession score;
+    if (!check(score.newScore(ScoreTemplate::TrebleClef), "create score")
+        || !check(score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0), "start note entry")) {
+        return false;
+    }
+    auto* input = score.inputState()->cr();
+    if (!check(input != nullptr, "input staff cursor")) {
+        return false;
+    }
+    auto* core = input->score();
+    score.padNote(Pad::NOTE1);
+    for (int i = 0; i < 8; ++i) {
+        score.enterNote(0, false, 0);
+    }
+    score.endNoteInput();
+    for (const auto& [measure, command] : std::array {
+             std::pair { 1U, LayoutCommand::LineBreak },
+             std::pair { 3U, LayoutCommand::PageBreak },
+             std::pair { 5U, LayoutCommand::SectionBreak } }) {
+        if (!check(score.selectTimelineRange({ measure, {} }, { measure, {} })
+                   && score.runLayoutCommand(command), "apply layout break through editor")) {
+            return false;
+        }
+    }
+    ScorePalettes palettes;
+    bool noBreak = false;
+    for (const auto& group : palettes.groups(true)) {
+        for (const auto& cell : group->cells) {
+            if (cell->element->isLayoutBreak() && toLayoutBreak(cell->element.get())->layoutBreakType() == LayoutBreakType::NOBREAK) {
+                noBreak = score.selectTimelineRange({ 6, {} }, { 6, {} }) && score.applyPaletteElement(*cell->element);
+            }
+        }
+    }
+    if (!check(noBreak, "apply no-break through palette")) {
+        return false;
+    }
+    score.clearSelection();
+    score.markSaved();
+    if (!score.showsUnprintable()) {
+        score.toggleShowUnprintable();
+    }
+    const auto shown = capture(score, false);
+    if (!check(glyphsValid && std::all_of(shown.begin(), shown.begin() + 4, [](int count) { return count > 0; }),
+               "real renderer and FreeType must draw all four break icons")
+        || !check(capture(score, true) == Counts {}, "printed pages must omit formatting icons")) {
+        return false;
+    }
+    // A layout break must have a hit shape in page-local coordinates.
+    LayoutBreak* lineBreak = nullptr;
+    size_t breakPage = 0;
+    for (size_t page = 0; page < core->pages().size() && !lineBreak; ++page) {
+        auto* sheet = core->pages().at(page);
+        for (auto* item : sheet->items(sheet->ldata()->bbox())) {
+            if (item->isLayoutBreak() && toLayoutBreak(item)->layoutBreakType() == LayoutBreakType::LINE) {
+                lineBreak = toLayoutBreak(item);
+                breakPage = page;
+                break;
+            }
+        }
+    }
+    if (!check(lineBreak != nullptr, "line break is in the page paint/hit-test index")) {
+        return false;
+    }
+    const auto point = lineBreak->pageBoundingRect().center();
+    const auto revision = score.paintRevision();
+    if (!check(lineBreak->pageBoundingRect().isValid()
+               && score.selectItem(breakPage, point, 1.) && core->selection().element() == lineBreak,
+               "shown formatting icon is selectable")) {
+        return false;
+    }
+    score.clearSelection();
+    score.toggleShowUnprintable();
+    if (!check(!score.showsUnprintable() && score.paintRevision() > revision && capture(score, false) == Counts {},
+               "hide removes real draw commands and invalidates page cache")
+        || !check(!score.selectItem(breakPage, point, 1.) || core->selection().element() != lineBreak,
+                  "hidden formatting icon is not selectable")) {
+        return false;
+    }
+    score.clearSelection();
+    score.toggleShowUnprintable();
+    if (!check(capture(score, false) == shown && capture(score, true) == Counts {} && !score.hasUnsavedChanges(),
+               "show restores icons without changing score or print")) {
+        return false;
+    }
+
+    // System locks and staff visibility share the IndicatorIcon layout path,
+    // unlike LayoutBreak which lives on the measure.
+    const auto& catalog = instrumentCatalog();
+    const auto index = [&](const std::string& id) {
+        return size_t(std::find_if(catalog.begin(), catalog.end(), [&](const auto& entry) { return entry.identifier == id; }) - catalog.begin());
+    };
+    const std::array instruments { index("violin"), index("flute") };
+    ScoreSession indicators;
+    if (!check(indicators.newScoreFromInstruments(instruments, { .measures = 8 })
+               && indicators.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0), "create two-staff score")) {
+        return false;
+    }
+    indicators.padNote(Pad::NOTE1);
+    indicators.enterNote(0, false, 0);
+    indicators.endNoteInput();
+    if (!check(indicators.setMeasuresPerSystem(4, true)
+               && indicators.selectTimelineRange({ 0, 1 }, { 0, 1 })
+               && indicators.runLayoutCommand(LayoutCommand::HideEmpty), "lock system and hide an empty staff")) {
+        return false;
+    }
+    indicators.clearSelection();
+    if (!indicators.showsUnprintable()) {
+        indicators.toggleShowUnprintable();
+    }
+    const auto systemIcons = capture(indicators, false);
+    if (!check(glyphsValid && systemIcons[4] > 0 && systemIcons[5] > 0
+               && capture(indicators, true) == Counts {}, "draw system-lock and staff-visibility icons without printing them")) {
+        return false;
+    }
+    indicators.toggleShowUnprintable();
+    if (!check(capture(indicators, false) == Counts {}, "hide end-of-system visibility and lock icons")) {
+        return false;
+    }
+    std::cout << "Verified layout break, system-lock and staff visibility icons; real glyphs, hit testing, hide/show and print exclusion\n";
+    return true;
+}
+
 static bool testScoreLayoutModes()
 {
     using namespace android;
@@ -2582,6 +2848,7 @@ static bool testAndroidPreferencesAndExtensions()
     changed.invertScore = true;
     changed.onlyInvertInDarkTheme = true;
     changed.paper = { 0xF4F2EA, 4, true, "wallpaper-Ab1Cd2" };
+    changed.snapToGrid = true; changed.horizontalGrid = 4; changed.verticalGrid = 8;
     changed.fill(true) = { 0x123456, 6, true };
     auto light = changed;
     light.theme = InterfaceTheme::Light;
@@ -2945,7 +3212,7 @@ int main(int argc, char** argv)
     }
     if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testCourtesyAccidentals() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
-        || !testPlaybackCursorAndExchange() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
+        || !testPlaybackCursorAndExchange() || !testFormattingIndicators() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector() || !testInlineScoreText() || !testPalettes()
         || !testAndroidPreferencesAndExtensions() || !testMusicBraille() || !testEmbeddedSvg() || !testPageExportRange()) {
         return 1;

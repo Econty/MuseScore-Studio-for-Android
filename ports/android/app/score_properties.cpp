@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <map>
 #include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
@@ -13,6 +15,8 @@
 #include "engraving/infrastructure/smufl.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/measure.h"
+#include "engraving/dom/page.h"
+#include "engraving/dom/segment.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/score.h"
 #include "engraving/dom/spanner.h"
@@ -26,7 +30,7 @@ using namespace mu::engraving;
 using Section = ItemPropertySection;
 using Control = ItemPropertyControl;
 
-enum class Target { Selection, Tuplet, Chord, Stem, Accidental, Spanner, Text, Barline, Clef, Beam, Flag };
+enum class Target { Selection, Tuplet, Chord, Stem, Accidental, Spanner, Text, Barline, Clef, Beam, Flag, Segment, Measure, AppearanceOffset };
 
 struct Binding {
     Pid pid;
@@ -84,7 +88,7 @@ constexpr Binding bindings[] {
     { Pid::COLOR, { u"Color", Section::General, Control::Color, 0., 0., 0., {} } },
     { Pid::PLAY, toggle(u"Play", Section::Playback) },
     { Pid::SMALL, toggle(u"Small", Section::General) },
-    { Pid::LEADING_SPACE, number(u"Leading space (sp)", Section::General, .25, 0., 20.) },
+    { Pid::LEADING_SPACE, number(u"Leading space (sp)", Section::General, .25, 0., 20.), Target::Segment },
     { Pid::FONT_SIZE, number(u"Font size (pt)", Section::Text, 1., 4., 160.) },
     { Pid::VELOCITY, number(u"Dynamic velocity", Section::Playback, 1., 1., 127.) },
     { Pid::VELO_CHANGE, number(u"Velocity change", Section::Playback, 1., -127., 127.), Target::Spanner },
@@ -282,13 +286,25 @@ constexpr Binding bindings[] {
     { Pid::APPEARANCE_LINKED_TO_MASTER, toggle(u"Style/appearance", Section::General) },
     { Pid::TEXT_LINKED_TO_MASTER, toggle(u"Text", Section::General), Target::Text },
     { Pid::EXCLUDE_FROM_OTHER_PARTS, toggle(u"Exclude from parts", Section::General) },
+    { Pid::USER_STRETCH, number(u"Measure width", Section::General, 10., 10., 400.), Target::Measure },
+    { Pid::OFFSET, number(u"Horizontal offset (sp)", Section::General, .25, -100., 100.), Target::AppearanceOffset },
+    { Pid::OFFSET, number(u"Vertical offset (sp)", Section::General, .25, -100., 100.), Target::AppearanceOffset },
 };
 static_assert(std::size(bindings) == static_cast<size_t>(ItemProperty::Reset));
 
 EngravingItem* propertyTarget(EngravingItem* item, ItemProperty field, bool range)
 {
     const auto target = bindings[static_cast<size_t>(field)].target;
-    if (target == Target::Tuplet && !item->isTuplet()) {
+    if (target == Target::Measure) {
+        if (!item->isMeasure()) item = item->findAncestor(ElementType::MEASURE);
+    } else if (target == Target::Segment) {
+        if (!item->isSegment()) item = item->findAncestor(ElementType::SEGMENT);
+    } else if (target == Target::AppearanceOffset) {
+        if (item->isNote() || item->isStem() || item->isHook()) {
+            auto* parent = item->parentItem();
+            if (parent && parent->isChord()) item = parent;
+        }
+    } else if (target == Target::Tuplet && !item->isTuplet()) {
         if (range) {
             return nullptr;
         }
@@ -360,7 +376,7 @@ void visitItems(Score* score, ItemProperty field, Visitor visit)
     const auto& selection = score->selection();
     std::unordered_set<EngravingItem*> visited;
     for (auto* item : selection.elements()) {
-        if (!item || item->isMeasure()) {
+        if (!item || (item->isMeasure() && field != ItemProperty::MeasureWidth)) {
             continue;
         }
         auto* target = propertyTarget(item, field, selection.isRange());
@@ -375,8 +391,9 @@ double numericProperty(ItemProperty field, const Binding& binding, const Propert
     switch (field) {
     case ItemProperty::BeamLeft: return value.value<PairF>().first;
     case ItemProperty::BeamRight: return value.value<PairF>().second;
-    case ItemProperty::StemX: case ItemProperty::FlagX: case ItemProperty::OffsetX: return value.value<PointF>().x() / item.spatium();
-    case ItemProperty::StemY: case ItemProperty::FlagY: case ItemProperty::OffsetY: return value.value<PointF>().y() / item.spatium();
+    case ItemProperty::StemX: case ItemProperty::FlagX: case ItemProperty::OffsetX: case ItemProperty::AppearanceOffsetX: return value.value<PointF>().x() / item.spatium();
+    case ItemProperty::StemY: case ItemProperty::FlagY: case ItemProperty::OffsetY: case ItemProperty::AppearanceOffsetY: return value.value<PointF>().y() / item.spatium();
+    case ItemProperty::MeasureWidth: return value.toReal() * 100.;
     case ItemProperty::TextAlignH: return static_cast<int>(value.value<Align>().horizontal);
     case ItemProperty::TextAlignV: return static_cast<int>(value.value<Align>().vertical);
     default: break;
@@ -491,6 +508,7 @@ PropertyValue adjustedValue(ItemProperty field, const Binding& binding, const It
         } else if (field == ItemProperty::BendEnd) {
             next = std::max(next, item.getProperty(Pid::BEND_START_TIME_FACTOR).toReal());
         }
+        if (field == ItemProperty::MeasureWidth) return next / 100.;
         if (binding.pid == Pid::BEAM_POS) {
             auto pos = before.value<PairF>();
             if (item.getProperty(Pid::BEAM_NO_SLOPE).toBool()) {
@@ -505,7 +523,7 @@ PropertyValue adjustedValue(ItemProperty field, const Binding& binding, const It
         switch (before.type()) {
         case P_TYPE::POINT: {
             auto point = before.value<PointF>();
-            if (field == ItemProperty::OffsetX || field == ItemProperty::StemX || field == ItemProperty::FlagX) {
+            if (field == ItemProperty::OffsetX || field == ItemProperty::AppearanceOffsetX || field == ItemProperty::StemX || field == ItemProperty::FlagX) {
                 point.setX(next * item.spatium());
             } else {
                 point.setY(next * item.spatium());
@@ -695,6 +713,66 @@ void ScoreSession::resetItemProperty(ItemProperty field)
     }
 }
 
+
+bool ScoreSession::arrangeSelectedItems(int mode)
+{
+    if (mode < 0 || mode > 3 || !canChangeLayout()) return false;
+    std::map<Page*, std::vector<EngravingItem*>> selected;
+    visitItems(m_score, ItemProperty::Z, [&](EngravingItem* item) {
+        if (auto* page = item->findAncestor(ElementType::PAGE); page && item->getProperty(Pid::Z).isValid())
+            selected[toPage(page)].push_back(item);
+        return true;
+    });
+    std::vector<PropertyChange> changes;
+    constexpr int low = -std::numeric_limits<int>::max() + 50;
+    constexpr int high = std::numeric_limits<int>::max() - 50;
+    for (const auto& [page, group] : selected) {
+        if (group.empty()) continue;
+        RectF region = group.front()->pageBoundingRect();
+        int minZ = group.front()->z(), maxZ = minZ;
+        for (const auto* item : group) {
+            region |= item->pageBoundingRect();
+            minZ = std::min(minZ, item->z());
+            maxZ = std::max(maxZ, item->z());
+        }
+        const bool forwards = mode == 0 || mode == 1;
+        const bool absolute = mode == 1 || mode == 3;
+        const auto objects = absolute || !region.isValid() ? page->elements() : page->items(region);
+        int candidate = forwards ? maxZ : minZ;
+        bool found = false;
+        for (const auto* item : objects) {
+            if (!item || item->z() < low || item->z() > high
+                || std::find(group.begin(), group.end(), item) != group.end()) continue;
+            const int z = item->z();
+            if (forwards ? z > maxZ : z < minZ) {
+                if (!found || (absolute ? (forwards ? z > candidate : z < candidate)
+                                         : (forwards ? z < candidate : z > candidate))) {
+                    candidate = z;
+                    found = true;
+                }
+            }
+        }
+        if (!found && absolute) continue;
+        const int next = int(std::clamp(int64_t(candidate) + (forwards ? 50 : -50), int64_t(low), int64_t(high)));
+        for (auto* item : group) if (item->z() != next) changes.push_back({ item, next });
+    }
+    return !changes.empty() && edit("Arrange elements", [&] { applyChanges(Pid::Z, changes); });
+}
+
+bool ScoreSession::setBeamFeathering(int mode)
+{
+    if (mode < 0 || mode > 2 || !canChangeLayout()) return false;
+    std::vector<PropertyChange> left, right;
+    visitItems(m_score, ItemProperty::BeamGrowLeft, [&](EngravingItem* item) {
+        if (item->getProperty(Pid::GROW_LEFT).isValid() && item->getProperty(Pid::GROW_RIGHT).isValid()) {
+            left.push_back({ item, mode == 2 ? 0. : 1. });
+            right.push_back({ item, mode == 1 ? 0. : 1. });
+        }
+        return true;
+    });
+    return !left.empty() && edit("Feather beam", [&] { applyChanges(Pid::GROW_LEFT, left); applyChanges(Pid::GROW_RIGHT, right); });
+}
+
 void ScoreSession::changeItemProperty(ItemProperty field, double change, std::optional<int> choice)
 {
     if (!std::isfinite(change)) {
@@ -705,7 +783,7 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
         std::vector<std::pair<EngravingItem*, Pid>> reset;
         for (size_t i = 0; i < std::size(bindings); ++i) {
             // Keep part membership and synchronization independent of appearance resets.
-            if (ItemProperty(i) >= ItemProperty::PositionLinked || bindings[i].spec.control == Control::Text) {
+            if ((ItemProperty(i) >= ItemProperty::PositionLinked && ItemProperty(i) <= ItemProperty::ExcludeFromParts) || bindings[i].spec.control == Control::Text) {
                 continue;
             }
             const auto pid = bindings[i].pid == Pid::BEAM_POS ? Pid::USER_MODIFIED : bindings[i].pid;

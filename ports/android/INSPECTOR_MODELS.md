@@ -12,7 +12,7 @@ ACCIDENTAL, AMBITUS, ARPEGGIO, ARTICULATION, A_TEMPO, BARLINE, BEAM, BEND, BRACK
 | Desktop source | Matching IDs | IDs without a direct binding |
 | --- | ---: | --- |
 | abstractinspectormodel.cpp | 2/2 | — |
-| general/appearance/appearancesettingsmodel.cpp | 5/6 | USER_STRETCH |
+| general/appearance/appearancesettingsmodel.cpp | 6/6 | — |
 | general/generalsettingsmodel.cpp | 4/4 | — |
 | general/playback/internal/arpeggioplaybackmodel.cpp | 1/1 | — |
 | general/playback/internal/breathplaybackmodel.cpp | 1/1 | — |

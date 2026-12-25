@@ -28,8 +28,11 @@ public:
     async::Channel<io::path_t> partStyleFilePathChanged() const override { return m_partStyleChanged; }
 
     SizeF defaultPageSize() const override { return SizeF(210. / 25.4, 297. / 25.4); }
-    bool canLayoutIcons() const override { return false; }
-    String iconsFontFamily() const override { return {}; }
+    // The port stages and registers this same desktop icon font before score
+    // creation. LayoutBreak and IndicatorIcon require actual font bounds to
+    // enter the page BSP tree and be drawn or hit-tested.
+    bool canLayoutIcons() const override { return true; }
+    String iconsFontFamily() const override { return u"MusescoreIcon"; }
 
     draw::Color defaultColor() const override { return draw::Color::BLACK; }
     draw::Color scoreInversionColor() const override { return draw::Color(220, 220, 220); }
