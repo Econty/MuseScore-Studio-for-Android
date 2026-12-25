@@ -15,7 +15,7 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 - [Screenshots and interface comparison](ports/android/INTERFACE_PARITY.md)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
 
-The Android APK and Linux archive are verified locally; release hosting is not yet confirmed. See the release notes for exact artifact checksums and the Android signing certificate. Once available on the release page, install the APK on a supported Android device. This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before trying new versions; Android hardware testing and desktop feature parity are still in progress.
+Both release assets are published on GitHub and mirrored on Google Drive; their SHA-256 checksums match the verified builds. See the release notes for exact artifact checksums and the Android signing certificate. Download the APK from the release page and install it on a supported Android device. This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before trying new versions; Android hardware testing and desktop feature parity are still in progress.
 
 ![MuseScore Studio for Android and Linux – SATB score, note input and palettes](ports/android/docs/release63/score.png)
 
