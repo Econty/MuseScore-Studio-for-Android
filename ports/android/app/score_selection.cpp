@@ -536,6 +536,11 @@ size_t ScoreSession::historyIndex() const
     return m_score ? m_score->undoStack()->currentIndex() : 0;
 }
 
+void ScoreSession::mergeHistoryFrom(size_t index)
+{
+    if(m_score && index+1<m_score->undoStack()->currentIndex()) m_score->undoStack()->mergeCommands(index);
+}
+
 String ScoreSession::historyLabel(size_t index) const
 {
     const auto* command = m_score ? m_score->undoStack()->lastAtIndex(index) : nullptr;

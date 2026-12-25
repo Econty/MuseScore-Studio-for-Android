@@ -14,6 +14,10 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
 
+## Development branch: multiline text, staff/part properties, floating panels
+
+Resizable multiline fields, desktop-like staff/instrument settings, safe floating bounds and larger touch grips. [Comparison and test report (Russian)](STAFF_WINDOWS_PARITY.ru.md).
+
 ## Development branch: palette rendering and drag magnifier
 
 Reused desktop palette magnification and per-category grids; real graphical drag preview and a live 2× placement magnifier. All 1,716 default/master cells passed rendering checks; Linux drag tested. [Comparison and test report (Russian)](PALETTE_PARITY.ru.md).

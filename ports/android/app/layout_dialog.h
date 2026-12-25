@@ -29,7 +29,10 @@ public:
     void change(Action action, int argument, ScoreSession& score);
     bool apply(ScoreSession& score);
     bool goBack();
+    bool textMultiline(size_t field) const;
     String textLabel(size_t field) const;
+    bool stageInstrumentReplacement(size_t catalog,const ScoreSession& score);
+    std::optional<size_t> instrumentPartIndex() const { return m_kind==LayoutDialogKind::Staff ? m_partIndex : std::nullopt; }
     String textValue(size_t field) const;
     bool setTextValue(size_t field, const String& text, ScoreSession& score);
     bool importDrumset(const ByteArray& data);
@@ -38,6 +41,7 @@ public:
 private:
     enum class DrumPage { Main, Groups, Heads, Glyphs, Variant, VariantPitch, Articulation, Tremolo };
 
+    RectF paintStaffPart(draw::Painter&,std::vector<EditorButton>&,const RectF&,const RectF&,const ScoreSession&);
     void readElementProperties(const ScoreSession& score);
     void showDrumPage(DrumPage page);
     void changeDrumField(int field, int sign);
@@ -75,6 +79,8 @@ private:
     enum class LockMode { Interval, Each, Remove };
     LockMode m_lockMode = LockMode::Interval;
     std::optional<size_t> m_partIndex;
+    std::optional<InstrumentPartSettings> m_instrumentPart;
+    std::optional<size_t> m_replacementCatalog;
     String m_longName;
     String m_shortName;
     bool m_includeParts = false;

@@ -54,6 +54,7 @@
 #include "playback_clicks.h"
 #include "score_palettes.h"
 #include "palette_drag.h"
+#include "editor_text_entry.h"
 #include "score_drumset.h"
 #include "score_timeline.h"
 
@@ -638,6 +639,62 @@ static bool testInstrumentAndPartSetup()
         std::cerr << "Editing instrument names failed\n";
         return false;
     }
+    // Exercise the actual keyboard model and painter used by the native textbox.
+    EditorTextEntry entry;
+    entry.open(u"Сопрано", 256, true);
+    entry.append(U'\n');
+    entry.insert(u"Альт\r\nТенор");
+    const String longName = u"Сопрано\nАльт\nТенор";
+    const String shortName = u"С\nА<br>"; // escaped literal must remain literal, not a markup break
+    if (entry.value() != longName || !entry.multiline() || entry.preferredFieldHeight(300.) <= 3 * 15.) {
+        std::cerr << "Multiline typing or CRLF paste failed\n";
+        return false;
+    }
+    for (bool platformKeyboard : { false, true }) {
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Multiline instrument text field");
+        std::vector<EditorButton> buttons;
+        entry.paint(painter, buttons, RectF(0., 0., 640., 480.), RectF(20., 20., 532., platformKeyboard ? 155. : 350.),
+                    u"Long instrument name", u"Done", {}, platformKeyboard);
+        painter.endDraw();
+        const auto data = provider->drawData();
+        std::array<double, 3> y { -1., -1., -1. };
+        if (!data) return false;
+        const auto visit = [&](auto&& self, const draw::DrawData::Item& item) -> void {
+            for (const auto& part : item.datas) for (const auto& text : part.texts) {
+                if (text.text == u"Сопрано") y[0] = text.rect.top();
+                if (text.text == u"Альт") y[1] = text.rect.top();
+                if (text.text == u"Тенор") y[2] = text.rect.top();
+            }
+            for (const auto& child : item.chilren) self(self, child);
+        };
+        visit(visit, data->item);
+        const bool enterKey = std::any_of(buttons.begin(), buttons.end(), [](const EditorButton& b) { return b.action == Action::TextCharacter && b.argument == '\n'; });
+        if (!(y[0] >= 0. && y[0] < y[1] && y[1] < y[2]) || enterKey == platformKeyboard) {
+            std::cerr << "Three separate text lines or app Enter key were not rendered\n";
+            return false;
+        }
+    }
+    entry.moveHorizontal(-1, true);
+    if (entry.selectedText() != u"р") return false;
+    entry.deleteForward();
+    entry.append(U'р');
+    if (entry.value() != longName) return false;
+    entry.replace(shortName, 0, 1);
+    entry.append(U'Т');
+    if (entry.value() != u"Т\nА<br>") return false;
+    entry.selectAll();
+    entry.insert(shortName);
+    if (entry.value() != shortName || !score.setInstrumentName(0, false, longName)
+        || !score.setInstrumentName(0, true, entry.value())) return false;
+    ScoreSession multilineReopened;
+    if (!multilineReopened.openScore("multiline-instruments.mscz", score.saveScore())
+        || multilineReopened.instrumentName(0, false) != longName
+        || multilineReopened.instrumentName(0, true) != shortName) {
+        std::cerr << "Multiline instrument names or escaped literal did not survive MSCZ round trip\n";
+        return false;
+    }
+    std::cout << "Verified 2/3-line instrument text input, caret selection, CRLF paste, separate painted rows and MSCZ names\n";
     if (!score.createCustomPart(u"Ensemble") || score.partNames().size() != 1 || !score.partInstrumentIds(0).empty()) {
         std::cerr << "Creating an empty part failed\n";
         return false;
@@ -811,6 +868,87 @@ static bool testProjectMetadata()
         }
     }
     std::cout << "Verified project properties, Unicode title frames, linked parts, undo, redo and MSCZ round-trips\n";
+    return true;
+}
+
+static bool testDesktopStaffSetupParity()
+{
+    using namespace android;
+    ScoreSession score;
+    if(!score.newScore(ScoreTemplate::Piano) || !score.selectInstrumentStaff(0,0))return false;
+    const auto original=score.instrumentStaffPopup(0,0);
+    if(!original)return false;
+    const auto verify=[&](bool valid,const char* message){ if(!valid)std::cerr<<"Staff popup: "<<message<<"\n";return valid; };
+    if(!verify(score.setInstrumentStaffPopup(0,0,StaffPopupOption::Small)
+        && score.instrumentStaffPopup(0,0)->small != original->small,"small staff") ||
+       !verify(score.setInstrumentStaffPopup(0,0,StaffPopupOption::Cutaway)
+        && score.instrumentStaffPopup(0,0)->cutaway != original->cutaway,"cutaway") ||
+       !verify(score.setInstrumentStaffPopup(0,0,StaffPopupOption::HideEmpty,2)
+        && score.instrumentStaffPopup(0,0)->hideEmpty==2,"hide empty staff") ||
+       !verify(score.setInstrumentStaffPopup(0,0,StaffPopupOption::ShowWhenSystemEmpty)
+        && score.instrumentStaffPopup(0,0)->showWhenSystemEmpty!=original->showWhenSystemEmpty,"show in empty system"))return false;
+    for(int i=0;i<4;++i)score.undoRedo(true);
+    if(!verify(score.instrumentStaffPopup(0,0)==original,"undo all staff popup edits"))return false;
+    const auto count=score.instrumentStaves(0).size();
+    if(!verify(score.addLinkedInstrumentStaff(0,0)&&score.instrumentStaves(0).size()==count+1,"create linked staff"))return false;
+    score.undoRedo(true);
+    if(!verify(score.instrumentStaves(0).size()==count,"undo linked staff"))return false;
+    if(!score.selectInstrumentStaff(0,0))return false;
+    const auto part=score.instrumentPartSettings(0);
+    if(!part)return false;
+    LayoutDialog dialog(LayoutDialogKind::Staff,score);
+    const auto render=[&] {
+        auto provider=std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider,"Staff/Part properties");
+        std::vector<EditorButton> buttons;
+        const RectF panel(0,0,788,673);
+        dialog.paint(painter,buttons,panel,panel,score);
+        painter.endDraw();
+        return buttons;
+    };
+    auto buttons=render();
+    const auto findField=[&](String title)->std::optional<int>{
+        for(const auto& button:buttons)if(button.action==Action::LayoutText&&dialog.textLabel(size_t(button.argument))==title)return button.argument;
+        return {};
+    };
+    const auto longName=findField(u"Long instrument name:");
+    const auto pitch=findField(u"Amateur range: lowest pitch");
+    const auto scale=findField(u"Scale (%)");
+    if(!verify(longName&&pitch&&scale&&dialog.textMultiline(*longName),"painted editable form fields"))return false;
+    if(!verify(dialog.setTextValue(*longName,u"First\nSecond",score)
+        && dialog.setTextValue(*pitch,u"C3",score)&&dialog.setTextValue(*scale,u"110",score),"stage fields"))return false;
+    if(!verify(score.instrumentPartSettings(0)==part,"editing draft is non-destructive"))return false;
+    const auto apply=std::find_if(buttons.begin(),buttons.end(),[](const auto& b){return b.action==Action::LayoutApply&&b.argument==1;});
+    const auto beforeApply=score.historyIndex();
+    if(!verify(apply!=buttons.end()&&dialog.apply(score)&&score.historyIndex()==beforeApply+1,"apply staff-part staged settings as one undo command"))return false;
+    if(!verify(score.instrumentPartSettings(0)->minAmateur==48&&score.instrumentName(0,false)==u"First\nSecond"
+        && score.staffSettings()&&std::abs(score.staffSettings()->scale-110.)<.001,"actual range, multiline name, scale"))return false;
+    // The native engraving setter performs transposition and spelling preference, not a display-only change.
+    auto draft=*score.instrumentPartSettings(0);
+    draft.interval=4;draft.up=false;draft.preferSharpFlat=2;
+    if(!verify(score.applyInstrumentPartSettings(0,draft)&&score.instrumentPartSettings(0)->interval==4&&!score.instrumentPartSettings(0)->up,
+        "native instrument transposition"))return false;
+    score.undoRedo(true);
+    if(!verify(score.instrumentPartSettings(0)->interval==part->interval,"undo transposition"))return false;
+    ScoreSession reopened;
+    if(!verify(reopened.openScore("staff-properties.mscz",score.saveScore())&&reopened.instrumentName(0,false)==u"First\nSecond"
+        && reopened.instrumentPartSettings(0)->minAmateur==48,"MSCZ part settings round trip"))return false;
+    const auto& catalog=instrumentCatalog();
+    const auto clarinet=std::find_if(catalog.begin(),catalog.end(),[](const auto& row){return row.identifier=="bb-clarinet";});
+    if(clarinet==catalog.end()||!score.selectInstrumentStaff(0,0))return false;
+    const auto priorInstrument=score.scoreInstruments()[0].templateId;
+    const auto beforeReplacement=score.historyIndex();
+    {
+        LayoutDialog canceled(LayoutDialogKind::Staff,score);
+        if(!verify(canceled.stageInstrumentReplacement(size_t(clarinet-catalog.begin()),score),"stage replacement template"))return false;
+    } // original Cancel discards the draft, not the existing instrument
+    if(!verify(score.scoreInstruments()[0].templateId==priorInstrument&&score.historyIndex()==beforeReplacement,"cancel replacement without modifying score"))return false;
+    LayoutDialog replacement(LayoutDialogKind::Staff,score);
+    if(!verify(replacement.stageInstrumentReplacement(size_t(clarinet-catalog.begin()),score)&&replacement.apply(score)
+         && score.scoreInstruments()[0].templateId!=priorInstrument && score.historyIndex()==beforeReplacement+1,"apply replacement as one undo command"))return false;
+    score.undoRedo(true);
+    if(!verify(score.scoreInstruments()[0].templateId==priorInstrument,"undo replacement"))return false;
+    std::cout<<"Verified native staff gear settings, linked staff, painted Staff/Part properties, pitch range, transposition, staged replacement and persistence\n";
     return true;
 }
 
@@ -1203,7 +1341,7 @@ static bool testLayoutDialogs()
 
 static bool testLayoutEditing()
 {
-    if (!testLayoutDialogs() || !testLayoutDialogScrolling() || !testDesktopStyleParity()) { return false; }
+    if (!testLayoutDialogs() || !testLayoutDialogScrolling() || !testDesktopStaffSetupParity() || !testDesktopStyleParity()) { return false; }
     using namespace android;
     using namespace mu::engraving;
     ScoreSession score;

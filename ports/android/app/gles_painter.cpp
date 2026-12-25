@@ -236,7 +236,7 @@ void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const 
     auto ink = mode <= 1 ? interfaceColor(color, m_theme) : color;
     // Recolor UI selection fills only. Score rendering resets the accent.
     if (mode == 0 && m_accent != defaultAccent && m_theme != InterfaceTheme::HighContrast
-        && (color == Color("#BCD9F3") || color == Color("#70AFEA"))) {
+        && (color == Color("#BCD9F3") || color == Color("#70AFEA") || color == Color("#99C6F1"))) {
         const Color accent(accentColors[m_accent]);
         const int base = m_theme == InterfaceTheme::Dark ? 18 : 255;
         ink = Color((accent.red() + base) / 2, (accent.green() + base) / 2, (accent.blue() + base) / 2, color.alpha());

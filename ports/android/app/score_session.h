@@ -116,6 +116,15 @@ struct FretDiagramState {
 };
 
 enum class StaffEdit { Append, AppendLinked, Remove, ToggleVisible, ToggleBarline, SetType, SetBracket };
+enum class StaffPopupOption { Small, Cutaway, HideEmpty, ShowWhenSystemEmpty, VoiceVisible };
+struct StaffPopupSettings {
+    bool small = false;
+    bool cutaway = false;
+    int hideEmpty = 0;
+    bool showWhenSystemEmpty = false;
+    std::array<bool, 4> voices {};
+    bool operator==(const StaffPopupSettings&) const = default;
+};
 
 struct StaffSummary {
     String name;
@@ -199,10 +208,17 @@ public:
     bool replaceInstrument(size_t part, size_t catalog, bool atSelection);
     String instrumentName(size_t part, bool shortName) const;
     bool setInstrumentName(size_t part, bool shortName, const String& name);
+    std::optional<InstrumentPartSettings> instrumentPartSettings(size_t part) const;
+    bool applyInstrumentPartSettings(size_t part, const InstrumentPartSettings& settings);
+    std::optional<InstrumentReplacementDraft> instrumentReplacementDraft(size_t catalog,const StaffSettings& staff) const;
     std::vector<StaffSummary> instrumentStaves(size_t part) const;
     std::vector<std::pair<int, String>> instrumentStaffTypes(size_t part) const;
     bool editInstrumentStaff(size_t part, size_t staff, StaffEdit action, int value = 0);
     bool selectInstrumentStaff(size_t part, size_t staff);
+    std::optional<StaffPopupSettings> instrumentStaffPopup(size_t part, size_t staff) const;
+    bool setInstrumentStaffPopup(size_t part, size_t staff, StaffPopupOption option, int value = 0);
+    bool addLinkedInstrumentStaff(size_t part, size_t staff);
+    bool resetInstrumentFormatting(size_t part);
     std::optional<String> instrumentTuning(size_t part) const;
     bool setInstrumentTuning(size_t part, const String& tuning);
     std::vector<String> partNames() const;
@@ -309,6 +325,7 @@ public:
     void undoRedo(bool undo);
     size_t historySize() const;
     size_t historyIndex() const;
+    void mergeHistoryFrom(size_t index);
     String historyLabel(size_t index) const;
     void goToHistory(size_t index);
     bool canUndo() const;

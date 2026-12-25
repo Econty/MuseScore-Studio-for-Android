@@ -752,8 +752,8 @@ bool ScoreSession::applyStaffSettings(const StaffSettings& settings, std::option
     const auto inRange = [](double current, double old, double min, double max) {
         return current == old || (std::isfinite(current) && current >= min && current <= max);
     };
-    if (!inRange(settings.scale, previous->scale, 25., 250.) || !inRange(settings.extraDistance, previous->extraDistance, 0., 30.)
-        || !inRange(settings.lines, previous->lines, 1, 12) || !inRange(settings.lineDistance, previous->lineDistance, .25, 4.)
+    if (!inRange(settings.scale, previous->scale, 10., 1000.) || !inRange(settings.extraDistance, previous->extraDistance, -50., 50.)
+        || !inRange(settings.lines, previous->lines, 1, 14) || !inRange(settings.lineDistance, previous->lineDistance, .25, 20.)
         || !inRange(settings.barlineFrom, previous->barlineFrom, -32, 32) || !inRange(settings.barlineTo, previous->barlineTo, -32, 32)
         || settings.mergeRests < SettingOverride::Auto || settings.mergeRests > SettingOverride::Off
         || settings.typeName.size() > 160 || settings.noteHeadScheme.has_value() != previous->noteHeadScheme.has_value()

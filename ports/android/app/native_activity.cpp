@@ -40,6 +40,7 @@
 #include "global/serialization/xmlstreamreader.h"
 #include "android_font_fallback.h"
 #include "braille_music.h"
+#include "multiline_text.h"
 #include "draw/painter.h"
 #include "draw/types/pixmap.h"
 #include "draw/types/fontstypes.h"
@@ -917,7 +918,7 @@ public:
             }
             return;
         }
-        m_textEntry.replace(value);
+        m_textEntry.replace(value, static_cast<size_t>(start < 0 ? length : start), static_cast<size_t>(end < 0 ? length : end));
         m_textError.clear();
         if (done) {
             activate(Action::TextConfirm);
@@ -1362,9 +1363,12 @@ public:
                                  : m_textPurpose == TextPurpose::RehearsalLabel ? u"Rehearsal mark"
                                  : m_textPurpose == TextPurpose::RepeatProperty ? repeatFieldTitles[static_cast<size_t>(m_repeatField)]
                                  : m_textPurpose == TextPurpose::NewWorkspace ? u"New workspace" : u"Rename workspace";
+            const double fieldHeight = m_textEntry.preferredFieldHeight(std::max(60., std::min(532., screen.width() - 18.) - 20.));
+            const double extra = fieldHeight - 30.;
+            const auto available = m_imeActive ? screen.adjusted(0., 0., 0., -keyboardOcclusion(screen.height())) : screen;
             const auto panel = m_imeActive
-                               ? dialogBounds(screen, Action::TextCancel, { 532., 105. }, { 275., 89. }, true)
-                               : dialogBounds(screen, Action::TextCancel, { 532., 270. }, { 282., 185. });
+                               ? dialogBounds(available, Action::TextCancel, { 532., 105. + extra }, { 275., 89. }, true)
+                               : dialogBounds(available, Action::TextCancel, { 532., 270. + extra }, { 282., 185. });
             m_textEntry.paint(painter, m_buttons, screen, panel, title,
                               (m_textPurpose == TextPurpose::SearchLibrary || m_textPurpose == TextPurpose::CatalogSearch
                                || m_textPurpose == TextPurpose::SoundLibrarySearch || m_textPurpose == TextPurpose::PaletteSearch) ? u"Search" : u"Done", m_textError, m_imeActive,
@@ -1952,9 +1956,8 @@ private:
 
     Action dialogKey(Action close) const
     {
-        if (close == Action::EditPanelClose && m_editPanel == EditPanel::InstrumentSetup && !m_advancedInstrument) {
-            return Action::InstrumentSetup;
-        }
+        if (close == Action::EditPanelClose && m_editPanel == EditPanel::InstrumentSetup) return Action::InstrumentSetup;
+        if (close == Action::EditPanelClose && m_editPanel == EditPanel::InstrumentStaffSettings) return Action::InstrumentStaffSettings;
         if (close == Action::CatalogCancel && m_catalog.pickingInstrument()) {
             return Action::InstrumentReplace;
         }
@@ -1985,9 +1988,22 @@ private:
         }
         auto& window = m_dialogs.try_emplace(dialogKey(close), minimum).first->second;
         const double margin = std::min(9., std::min(screen.width(), screen.height()) / 4.);
-        const auto stage = screen.adjusted(margin, margin, -margin, -margin);
+        auto stage = screen.adjusted(margin, margin, -margin, -margin);
+        if (!m_home) {
+            const double coordinateScale = close == Action::PreferencesDone ? m_density / m_preferencesDensity : 1.;
+            const double top = std::max(stage.top(), m_headerHeight * coordinateScale + margin);
+            const double bottom = std::min(stage.bottom(), m_canvas.bottom() * coordinateScale - margin);
+            const RectF workspace(stage.left(), top, stage.width(), std::max(0., bottom - top));
+            // Score dialogs stay in the workspace whenever their minimum
+            // responsive controls fit. A true modal in very short landscape
+            // or with the IME visible may need the full available screen
+            // so text fields and confirmation buttons never become unreachable.
+            if (workspace.isValid() && workspace.width() >= minimum.width() && workspace.height() >= minimum.height()) {
+                stage = workspace;
+            }
+        }
         return window.layout(stage, preferred, windowClock(), m_deck.reducedMotion(), alignTop,
-                             dialogKey(close) == Action::InstrumentSetup ? m_gearAnchor : std::nullopt);
+                             (dialogKey(close) == Action::InstrumentSetup || dialogKey(close) == Action::InstrumentStaffSettings) ? m_gearAnchor : std::nullopt);
     }
 
     void cancelDialogInput()
@@ -4160,7 +4176,7 @@ private:
             closing[index] = true;
             auto& image = m_closingPanels[index];
             const RectF body = frame.panel == Panel::NoteInput && m_deck.dockedToolbar()
-                               ? frame.bounds.adjusted(18., 0., -4., 0.)
+                               ? frame.bounds.adjusted(PanelDeck::dockGripWidth + 1., 0., -4., 0.)
                                : m_deck.dockedSidebar(frame.panel) ? frame.bounds.adjusted(5., partTabHeight, -5., -5.)
                                : panelContent(frame.bounds);
             if (image.attempted || !body.isValid()) {
@@ -4217,7 +4233,7 @@ private:
             const RectF panel = frame.bounds;
             const bool toolbar = frame.panel == Panel::NoteInput && m_deck.dockedToolbar();
             const bool sidebar = m_deck.dockedSidebar(frame.panel);
-            const auto content = toolbar ? panel.adjusted(18., 0., -4., 0.)
+            const auto content = toolbar ? panel.adjusted(PanelDeck::dockGripWidth + 1., 0., -4., 0.)
                                  : sidebar ? panel.adjusted(5., partTabHeight, -5., -5.) : panelContent(panel);
             if (frame.opacity < .01 || !content.isValid()) {
                 continue;
@@ -4225,8 +4241,13 @@ private:
             const auto index = panelIndex(frame.panel);
             const PointF pivot(panel.center().x(), panel.top() + PanelDeck::header / 2.);
             const PointF shift = frame.offset + pivot * (1. - frame.scale);
+            const auto panelArea = m_deck.panelStage(frame.panel);
+            if (!panelArea.isValid()) { continue; }
             painter.save();
-            painter.setClipRect(m_canvas);
+            // Clip before the frame's animation transform, including the
+            // outer shadow and hit rectangles. Fixed toolbars/score tabs
+            // are never occluded by a floating panel, even for one frame.
+            painter.setClipRect(panelArea);
             painter.translate(shift);
             painter.scale(frame.scale, frame.scale);
             m_provider->setOpacity(frame.opacity);
@@ -4238,7 +4259,7 @@ private:
                 painter.fillRect(panel.adjusted(0., 0., -1., -1.), windowTheme::background);
                 for (int row = 0; row < 3; ++row) {
                     for (int column = 0; column < 2; ++column) {
-                        painter.fillRect(RectF(titleBar.left() + 4. + 4. * column,
+                        painter.fillRect(RectF(titleBar.center().x() - 3. + 4. * column,
                                                titleBar.center().y() - 5. + 4. * row, 2., 2.), windowTheme::title);
                     }
                 }
@@ -4320,12 +4341,12 @@ private:
                     const auto hit = m_buttons[i].bounds;
                     if (hit.isValid()) {
                         m_buttons[i].bounds = RectF(hit.topLeft() * frame.scale + shift,
-                                                    SizeF(hit.width() * frame.scale, hit.height() * frame.scale)).intersected(m_canvas);
+                                                    SizeF(hit.width() * frame.scale, hit.height() * frame.scale)).intersected(panelArea);
                     }
                 }
             }
             if (m_deck.inputPanel() == frame.panel) {
-                drawDockCue(painter, m_canvas, frame.bounds, m_deck.candidate());
+                drawDockCue(painter, panelArea, frame.bounds, m_deck.candidate());
             }
         }
     }
@@ -4857,6 +4878,7 @@ private:
     {
         const auto parts = m_score.scoreInstruments();
         const bool editable = m_score.canEditInstruments();
+        const bool layoutEditable = m_score.canChangeLayout();
         const double width = panel.width();
         const double top = panel.top() + 8.;
         const bool compact = width < 269.;
@@ -4878,42 +4900,59 @@ private:
         if (!view.isValid()) {
             return;
         }
-        size_t rows = parts.size();
-        for (const auto& part : parts) {
-            if (m_expandedParts.contains(part.id)) {
-                rows += part.staffCount;
-            }
-        }
         constexpr double row = 34.;
-        m_instrumentScroll = std::clamp(m_instrumentScroll, 0., std::max(0., rows * row - view.height()));
+        std::vector<double> heights;
+        double totalHeight = 0.;
+        const auto titleFor = [](const ScoreInstrument& part) { return part.name + (part.soloist ? u" (solo)" : u""); };
+        for (const auto& part : parts) {
+            const double height = std::max(row, multilineTextHeight(titleFor(part), width - 88. - 14., 13) + 10.);
+            heights.push_back(height);
+            totalHeight += height;
+            if (m_expandedParts.contains(part.id)) totalHeight += (part.staffCount + (editable ? 1 : 0)) * row;
+        }
+        m_instrumentScroll = std::clamp(m_instrumentScroll, 0., std::max(0., totalHeight - view.height()));
         double y = view.top() - m_instrumentScroll;
         painter.save();
         painter.setClipRect(view);
         for (size_t i = 0; i < parts.size() && y < view.bottom(); ++i) {
             const auto& part = parts[i];
             const bool expanded = m_expandedParts.contains(part.id);
+            const double height = heights[i];
             if (i == m_instrumentIndex) {
-                painter.fillRect(RectF(1., y, width - 2., row), Color("#BCD9F3"));
+                painter.fillRect(RectF(1., y, width - 2., height), Color("#BCD9F3"));
             }
-            iconButton(painter, m_buttons, RectF(2., y, 23., row), expanded ? Icon::SMALL_ARROW_DOWN : Icon::SMALL_ARROW_RIGHT,
+            iconButton(painter, m_buttons, RectF(2., y, 23., height), expanded ? Icon::SMALL_ARROW_DOWN : Icon::SMALL_ARROW_RIGHT,
                        Action::InstrumentExpand, int(i), false, true, view, part.name);
-            iconButton(painter, m_buttons, RectF(26., y, 27., row), part.visible ? Icon::EYE_OPEN : Icon::EYE_CLOSED,
+            iconButton(painter, m_buttons, RectF(26., y, 27., height), part.visible ? Icon::EYE_OPEN : Icon::EYE_CLOSED,
                        Action::InstrumentShow, int(i + 1), false, editable, view, uiText(u"Show/hide"));
-            textButton(painter, m_buttons, RectF(54., y, width - 88., row), part.name + (part.soloist ? u" (solo)" : u""),
-                       Action::InstrumentSelect, int(i), false, true, true, view);
-            iconButton(painter, m_buttons, RectF(width - 33., y, 31., row), Icon::SETTINGS_COG, Action::InstrumentSetup,
-                       int(i + 1), false, editable, view, uiText(u"Instrument settings"));
-            y += row;
+            const RectF nameBounds(54., y, width - 88., height);
+            const auto title = titleFor(part);
+            multilineLabel(painter, nameBounds.adjusted(9., 4., -5., -4.), title, 13, Color("#111132"));
+            if (const auto hit = nameBounds.intersected(view); hit.isValid()) m_buttons.push_back({ hit, Action::InstrumentSelect, int(i), title });
+            iconButton(painter, m_buttons, RectF(width - 33., y, 31., height), Icon::SETTINGS_COG, Action::InstrumentSetup,
+                       int(i + 1), false, layoutEditable, view, uiText(u"Instrument settings"));
+            y += height;
+            const auto staves = expanded ? m_score.instrumentStaves(i) : std::vector<StaffSummary>();
             for (size_t staff = 0; expanded && staff < part.staffCount && y < view.bottom(); ++staff) {
                 const auto title = uiText(u"Staff") + u" " + String::number(int(staff + 1));
-                textButton(painter, m_buttons, RectF(53., y, width - 55., row), title, Action::InstrumentStaffRow,
-                           int(i * 65536 + staff), false, editable, true, view);
-                drawEditorIcon(painter, RectF(width - 33., y, 31., row), Icon::SETTINGS_COG, editable);
+                const int argument = int(i * 65536 + staff);
+                if (staff < staves.size()) iconButton(painter, m_buttons, RectF(53., y, 27., row), staves[staff].visible ? Icon::EYE_OPEN : Icon::EYE_CLOSED,
+                   Action::InstrumentStaffVisibility, argument, false, editable, view, uiText(u"Show/hide"));
+                textButton(painter, m_buttons, RectF(80., y, width - 114., row), title, Action::InstrumentStaffRow,
+                           argument, false, layoutEditable, true, view);
+                iconButton(painter, m_buttons, RectF(width - 33., y, 31., row), Icon::SETTINGS_COG, Action::InstrumentStaffSettings,
+                           argument, false, layoutEditable, view, uiText(u"Staff settings"));
+                y += row;
+            }
+            if (expanded && editable && y < view.bottom()) {
+                iconButton(painter, m_buttons, RectF(53., y, 27., row), Icon::PLUS, Action::InstrumentAddStaff, int(i), false, true, view, uiText(u"Add staff"));
+                textButton(painter, m_buttons, RectF(80., y, width - 84., row), u"Add staff", Action::InstrumentAddStaff,
+                           int(i), false, true, true, view);
                 y += row;
             }
         }
         painter.restore();
-        drawListScrollBar(painter, view, rows * row, m_instrumentScroll);
+        drawListScrollBar(painter, view, totalHeight, m_instrumentScroll);
     }
 
     ScorePalettes& palettes()
@@ -6880,9 +6919,14 @@ private:
     void openTextEntry(TextPurpose purpose, const String& initial)
     {
         m_textPurpose = purpose;
+        const bool multiline = purpose == TextPurpose::InstrumentName || purpose == TextPurpose::CustomMetadataValue
+                               || (purpose == TextPurpose::Metadata && (m_metadataField < std::size(scoreMetadataFields)
+                                   || scoreProjectDetailFields[m_metadataField - std::size(scoreMetadataFields)].value != &ScoreProjectDetails::creationDate))
+                               || (purpose == TextPurpose::Inspector && m_inspectorFinger < 0 && itemPropertySpec(m_inspectorField).control == ItemPropertyControl::Text)
+                               || (purpose == TextPurpose::Layout && m_layoutDialog && m_layoutDialog->textMultiline(m_layoutTextField));
         m_textEntry.open(initial, purpose == TextPurpose::Layout || purpose == TextPurpose::CustomMetadataValue ? 1024
                          : purpose == TextPurpose::Metadata || purpose == TextPurpose::CustomMetadataName || purpose == TextPurpose::InstrumentName
-                         || purpose == TextPurpose::InstrumentTuning || purpose == TextPurpose::ExportPages ? 256 : 48);
+                         || purpose == TextPurpose::InstrumentTuning || purpose == TextPurpose::ExportPages ? 256 : 48, multiline);
         m_textError.clear();
         showAndroidKeyboard();
     }
@@ -6905,15 +6949,22 @@ private:
             }
             const bool focused = env->CallBooleanMethod(m_activity->clazz, begin, m_textSession, initial,
                                                         static_cast<jint>(text ? 4096 : m_textEntry.limit()),
-                                                        static_cast<jboolean>(text && acceptsScoreTextNewlines(text->kind)));
+                                                        static_cast<jboolean>(text ? acceptsScoreTextNewlines(text->kind) : m_textEntry.multiline()));
             m_imeActive = focused && !env->ExceptionCheck();
             if (text) {
                 syncKeyboardSelection(*text);
+            } else {
+                syncKeyboardSelection(m_textEntry.selectionStart(), m_textEntry.selectionEnd());
             }
         }
     }
 
     void syncKeyboardSelection(const InlineTextState& text)
+    {
+        syncKeyboardSelection(text.selectionStart, text.selectionEnd);
+    }
+
+    void syncKeyboardSelection(size_t start, size_t end)
     {
         if (!m_imeActive) {
             return;
@@ -6922,8 +6973,18 @@ private:
         const JniFrame frame(env);
         const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
         if (const auto set = type ? env->GetMethodID(type, "setTextSelection", "(II)V") : nullptr) {
-            env->CallVoidMethod(m_activity->clazz, set, static_cast<jint>(text.selectionStart), static_cast<jint>(text.selectionEnd));
+            env->CallVoidMethod(m_activity->clazz, set, static_cast<jint>(start), static_cast<jint>(end));
         }
+    }
+
+    double keyboardOcclusion(double screenHeight) const
+    {
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto method = type ? env->GetMethodID(type, "textInputOccludedHeight", "()I") : nullptr;
+        const double pixels = method ? env->CallIntMethod(m_activity->clazz, method) : 0.;
+        return std::clamp(pixels / m_density, 0., std::max(0., screenHeight - 112.));
     }
 
     void advanceInlineText(ScoreTextAdvance move)
@@ -6967,6 +7028,7 @@ private:
     void closeTextEntry()
     {
         m_textPurpose = TextPurpose::None;
+        m_textFieldDrag = m_textScrollbarDrag = false;
         closeAndroidKeyboard();
     }
 
@@ -7042,7 +7104,7 @@ private:
             break;
         case TextPurpose::InstrumentName:
             stopAudio();
-            if (!m_score.setInstrumentName(m_instrumentIndex, m_shortInstrumentName, value)) {
+            if (!m_score.setInstrumentName(m_instrumentIndex, m_shortInstrumentName, m_textEntry.value())) {
                 m_textError = u"Could not change the instrument name";
                 return;
             }
@@ -7444,6 +7506,30 @@ private:
 #endif
     }
 
+    String readSystemTextClipboard()
+    {
+#ifdef MUSE_LINUX_UI
+        if (!SDL_HasClipboardText()) return {};
+        char* data = SDL_GetClipboardText();
+        const auto value = data ? String::fromUtf8(data) : String();
+        SDL_free(data);
+        return value;
+#else
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        const auto method = type ? env->GetMethodID(type, "readScoreClipboard", "(Ljava/lang/String;)[B") : nullptr;
+        const auto mime = method ? env->NewStringUTF("text/plain") : nullptr;
+        const auto array = mime ? static_cast<jbyteArray>(env->CallObjectMethod(m_activity->clazz, method, mime)) : nullptr;
+        if (!array || env->ExceptionCheck()) return {};
+        const auto size = env->GetArrayLength(array);
+        if (size <= 0 || size_t(size) > maxClipboardBytes) return {};
+        ByteArray bytes(static_cast<size_t>(size));
+        env->GetByteArrayRegion(array, 0, size, reinterpret_cast<jbyte*>(bytes.data()));
+        return env->ExceptionCheck() ? String() : String::fromUtf8(bytes);
+#endif
+    }
+
     bool readSystemClipboard()
     {
         if (m_privateClipboard) {
@@ -7628,105 +7714,148 @@ private:
         button(painter, RectF(panel.right() - 69., bottom, 61., 26.), u"Done", close, true);
     }
 
+    // A gear opens the compact original Layout-panel popup, not a second list of unrelated commands.
     void renderInstrumentSettings(Painter& painter, const RectF& screen)
     {
         constexpr auto close = Action::EditPanelClose;
         const auto parts = m_score.scoreInstruments();
-        const bool multiple = m_instrumentIndex < parts.size() && parts[m_instrumentIndex].staffCount > 1;
-        const RectF panel = dialogBounds(screen, close, { 264., multiple ? 418. : 348. }, { 225., 180. });
+        const bool staffPopup = m_editPanel == EditPanel::InstrumentStaffSettings;
+        if (m_instrumentIndex >= parts.size()) return;
+        const bool multiple = parts[m_instrumentIndex].staffCount > 1;
+        const bool mainScore = !m_score.activePart();
+        const auto staves = m_score.instrumentStaves(m_instrumentIndex);
+        const auto staff = staffPopup ? m_score.instrumentStaffPopup(m_instrumentIndex, m_instrumentStaff) : std::nullopt;
+        if (staffPopup && (!staff || m_instrumentStaff >= staves.size())) return;
+        const auto types = staffPopup ? m_score.instrumentStaffTypes(m_instrumentIndex) : std::vector<std::pair<int,String>>{};
+        const double width = std::min(264., screen.width() - 18.);
+        const double contentWidth = std::max(1., width - 24.);
+        const auto nameHeight = [&](bool abbreviated) {
+            return std::max(30., multilineTextHeight(m_score.instrumentName(m_instrumentIndex, abbreviated), contentWidth - 20., 13) + 12.);
+        };
+        const auto checkHeight = [&](const String& text) {
+            return std::max(24., multilineTextHeight(text, contentWidth - 27., 12) + 3.);
+        };
+        const String togetherText = uiText(u"Only hide staves on a system if the entire instrument is empty");
+        const String cutawayText = uiText(u"Hide all measures that do not contain notation (cutaway)");
+        const String systemText = uiText(u"If the entire system is empty, show this staff");
+        const String linkedText = uiText(u"Linked staves contain identical notation (e.g. for guitar tablature)");
+        double content = staffPopup ? 296. + checkHeight(cutawayText) + checkHeight(systemText)
+                         + multilineTextHeight(linkedText,contentWidth,12)
+                         + (!mainScore ? 68. : 0.) + (m_staffTypesOpen ? types.size()*34. : 0.)
+                         : 268. + nameHeight(false) + nameHeight(true) + (multiple ? checkHeight(togetherText) : 0.);
+        // Original 240 px content plus 12 px padding on each edge. Grow for real multiline names.
+        const RectF panel = dialogBounds(screen, close, {width,content+24.}, {200.,180.});
         m_buttons.clear();
-        m_buttons.push_back({ screen, close });
-        m_buttons.push_back({ panel, Action::BlockInput });
-        windowTheme::frame(painter, panel, true);
-        if (m_gearAnchor && m_gearAnchor->x() > panel.left() + 12. && m_gearAnchor->x() < panel.right() - 12.) {
+        m_buttons.push_back({screen,close});
+        m_buttons.push_back({panel,Action::BlockInput});
+        windowTheme::frame(painter,panel,true);
+        if (m_gearAnchor && m_gearAnchor->x() > panel.left()+12. && m_gearAnchor->x() < panel.right()-12.) {
             const bool below = m_gearAnchor->y() < panel.top();
             const double edge = below ? panel.top() : panel.bottom();
-            if (std::abs(m_gearAnchor->y() - edge) < 28.) {
+            if (std::abs(m_gearAnchor->y()-edge) < 40.) {
                 PainterPath triangle;
-                triangle.moveTo(m_gearAnchor->x(), edge + (below ? -10. : 10.));
-                triangle.lineTo(m_gearAnchor->x() + 12., edge);
-                triangle.lineTo(m_gearAnchor->x() - 12., edge);
+                triangle.moveTo(m_gearAnchor->x(),edge + (below ? -10. : 10.));
+                triangle.lineTo(m_gearAnchor->x()+12.,edge);
+                triangle.lineTo(m_gearAnchor->x()-12.,edge);
                 triangle.closeSubpath();
                 painter.setPen(Pen(windowTheme::background));
                 painter.setBrush(Brush(windowTheme::background));
                 painter.drawPath(triangle);
             }
         }
-        const auto ink = windowTheme::title;
-        m_editList = panel.adjusted(12., 12., -12., -12.);
-        if (m_instrumentIndex >= parts.size() || !m_editList.isValid()) {
-            return;
-        }
-        const auto& view = m_editList;
-        const auto [mode, together] = m_score.emptyStaffOptions(m_instrumentIndex);
-        const double content = 324. + (multiple ? 70. : 0.);
-        m_editOffset = std::clamp(m_editOffset, 0., std::max(0., content - view.height()));
-        double y = view.top() - m_editOffset;
-        const double x = view.left(), w = view.width();
-        painter.save();
-        painter.setClipRect(view);
-        for (int i = 0; i < 2; ++i) {
-            label(painter, RectF(x, y, w - (i ? 0. : 25.), 18.), i ? u"Abbreviated name" : u"Name on main score", 13, ink);
-            if (!i) {
-                textButton(painter, m_buttons, RectF(x + w - 25., y - 2., 25., 24.), u"…", Action::InstrumentAdvanced,
-                           0, false, true, false, view);
+        const Color ink = windowTheme::title, muted("#9296A0"), fill("#DCE0E6"), selected("#99C6F1");
+        m_editList = panel.adjusted(12.,12.,-12.,-12.);
+        const auto& view=m_editList;
+        if (!view.isValid()) return;
+        m_editOffset=std::clamp(m_editOffset,0.,std::max(0.,content-view.height()));
+        double y=view.top()-m_editOffset;
+        const double x=view.left(), w=view.width();
+        painter.save(); painter.setClipRect(view);
+        auto hit=[&](const RectF& r,Action action,int arg,const String& title,bool active=false,bool enabled=true) {
+            const auto area=r.intersected(view);
+            if(enabled && area.isValid()) m_buttons.push_back({area,action,arg,title,active});
+        };
+        auto title=[&](const String& text,bool bold=false) {
+            Font font(u"Studio UI",Font::Type::Text); font.setPointSizeF(12.*72./draw::DPI);font.setBold(bold);
+            painter.setFont(font);painter.setPen(Pen(ink));
+            painter.drawText(RectF(x,y,w,19.),AlignVCenter,text);y+=26.;
+        };
+        auto sep=[&] { y+=4.;painter.fillRect(RectF(x,y,w,1.),windowTheme::stroke);y+=12.; };
+        auto flat=[&](String text,Action action,int arg=0,bool active=false,bool enabled=true) {
+            const RectF r(x,y,w,30.);
+            painter.fillRect(r,active?selected:fill);
+            label(painter,r,text,12,enabled?ink:muted,AlignCenter);
+            hit(r,action,arg,text,active,enabled); y+=34.;
+        };
+        auto check=[&](String text,Action action,int arg,bool value,bool enabled=true) {
+            const double h=std::max(24.,multilineTextHeight(text,w-27.,12)+3.);
+            const RectF r(x,y,w,h), box(x,y+2.,20.,20.);
+            painter.fillRect(box,fill);
+            if(value) drawEditorIcon(painter,box,Icon::TICK,enabled);
+            multilineLabel(painter,r.adjusted(27.,0.,0.,0.),text,12,enabled?ink:muted,AlignVCenter);
+            hit(r,action,arg,text,value,enabled);y+=h;
+        };
+        auto name=[&](String labelText,bool abbreviated) {
+            title(labelText);
+            const auto value=m_score.instrumentName(m_instrumentIndex,abbreviated);
+            const double h=std::max(30.,multilineTextHeight(value,w-20.,13)+12.);
+            const RectF r(x,y,w,h);
+            painter.fillRect(r,windowTheme::stroke);
+            painter.fillRect(r.adjusted(1.,1.,-1.,-1.),Color::WHITE);
+            multilineLabel(painter,r.adjusted(11.,4.,-9.,-4.),value,13,ink);
+            hit(r,Action::InstrumentRename,abbreviated?1:0,value);
+            y+=h+11.;
+        };
+        if (!staffPopup) {
+            name(uiText(mainScore?u"Name on main score":u"Name on part score"),false);
+            name(uiText(u"Abbreviated name"),true);
+            sep();
+            title(uiText(u"Hide empty staves"),true);
+            const auto [mode,together]=m_score.emptyStaffOptions(m_instrumentIndex);
+            for(int i=0;i<3;++i) flat(uiText(i==0?u"Auto":i==1?u"Always hide":u"Never hide"),Action::InstrumentHideEmpty,i,i==mode);
+            if(multiple) check(togetherText,Action::InstrumentHideTogether,0,together,mode!=2);
+            sep();
+            if(mainScore) flat(uiText(u"Replace instrument"),Action::InstrumentReplace);
+            else flat(uiText(u"Reset all formatting"),Action::InstrumentResetFormatting);
+        } else {
+            title(uiText(u"Staff type"),true);
+            const auto current=std::find_if(types.begin(),types.end(),[&](const auto& pair){ return pair.first==staves[m_instrumentStaff].type; });
+            const String typeName=current==types.end()?staves[m_instrumentStaff].name:current->second;
+            const RectF combo(x,y,w,30.);
+            painter.fillRect(combo,fill);
+            label(painter,combo.adjusted(10.,0.,-28.,0.),uiMessage(typeName),12,types.size()>1?ink:muted);
+            drawEditorIcon(painter,RectF(combo.right()-26.,combo.top(),26.,combo.height()),Icon::SMALL_ARROW_DOWN,types.size()>1);
+            hit(combo,Action::InstrumentStaffType,-1,typeName,m_staffTypesOpen,types.size()>1);
+            y+=34.;
+            if(m_staffTypesOpen) for(const auto& [id,type]:types) flat(uiMessage(type),Action::InstrumentStaffType,id,id==staves[m_instrumentStaff].type);
+            if(!mainScore) {
+                sep();title(uiText(u"Voices visible in the score"));
+                for(int i=0;i<4;++i) {
+                    const double cell=w/4.;
+                    const RectF r(x+cell*i,y,cell,26.),box(r.left()+2.,r.top()+2.,20.,20.);
+                    painter.fillRect(box,fill);
+                    if(staff->voices[i]) drawEditorIcon(painter,box,Icon::TICK,true);
+                    label(painter,r.adjusted(25.,0.,0.,0.),String::number(i+1),12,ink);
+                    hit(r,Action::InstrumentStaffOption,6+i,String::number(i+1),staff->voices[i]);
+                }
+                y+=26.;
             }
-            const RectF field(x, y + 25., w, 30.);
-            painter.fillRect(field, windowTheme::stroke);
-            painter.fillRect(field.adjusted(1., 1., -1., -1.), Color::WHITE);
-            textButton(painter, m_buttons, field, m_score.instrumentName(m_instrumentIndex, i != 0),
-                       Action::InstrumentRename, i, false, true, true, view);
-            y += 67.;
+            sep();check(uiText(u"Small staff"),Action::InstrumentStaffOption,0,staff->small);
+            check(cutawayText,Action::InstrumentStaffOption,1,staff->cutaway);
+            sep();title(uiText(u"Hide empty staves"),true);
+            for(int i=0;i<3;++i) flat(uiText(i==0?u"Follow instrument":i==1?u"Always hide":u"Never hide"),Action::InstrumentStaffOption,2+i,staff->hideEmpty==i);
+            check(systemText,Action::InstrumentStaffOption,5,staff->showWhenSystemEmpty);
+            sep();flat(uiText(u"Create a linked staff"),Action::InstrumentStaffEdit,int(StaffEdit::AppendLinked));
+            multilineLabel(painter,RectF(x,y+2.,w,multilineTextHeight(linkedText,w,12)),linkedText,12,ink,AlignCenter);
         }
-        painter.fillRect(RectF(x, y, w, 1.), windowTheme::stroke);
-        Font font(u"Studio UI", Font::Type::Text);
-        font.setPointSizeF(12. * 72. / draw::DPI);
-        font.setBold(true);
-        painter.setFont(font);
-        painter.setPen(Pen(ink));
-        painter.drawText(RectF(x, y + 11., w, 19.), AlignVCenter, uiText(u"Hide empty staves"));
-        y += 38.;
-        for (int i = 0; i < 3; ++i) {
-            const RectF rect(x, y, w, 30.);
-            painter.fillRect(rect, Color("#DCE0E6"));
-            textButton(painter, m_buttons, rect, i == 0 ? u"Auto" : i == 1 ? u"Always hide" : u"Never hide",
-                       Action::InstrumentHideEmpty, i, i == mode, true, false, view);
-            y += 34.;
-        }
-        if (multiple) {
-            const RectF check(x, y + 23., 20., 20.);
-            painter.fillRect(check, windowTheme::secondary);
-            if (together) { drawEditorIcon(painter, check, Icon::TICK, mode != 2); }
-            const auto title = uiText(u"Only hide staves on a system if the entire instrument is empty");
-            const auto text = title.toStdU16String();
-            const auto color = mode == 2 ? Color("#9296A0") : ink;
-            size_t start = 0;
-            for (int line = 0; line < 3 && start < text.size(); ++line) {
-                const size_t end = start + size_t((w - 26.) / 7.1);
-                const auto split = end >= text.size() ? text.size() : text.rfind(u' ', end);
-                const auto next = split == std::u16string::npos || split <= start ? end : split;
-                label(painter, RectF(x + 26., y + 5. + line * 19., w - 26., 19.),
-                      String(text.substr(start, next - start).c_str()), 12, color);
-                start = next + 1;
-            }
-            const auto hit = RectF(x, y, w, 68.).intersected(view);
-            if (hit.isValid() && mode != 2) {
-                m_buttons.push_back({ hit, Action::InstrumentHideTogether, 0, title, together });
-            }
-            y += 70.;
-        }
-        painter.fillRect(RectF(x, y + 8., w, 1.), windowTheme::stroke);
-        const RectF replace(x, y + 20., w, 30.);
-        painter.fillRect(replace, Color("#DCE0E6"));
-        textButton(painter, m_buttons, replace, u"Replace instrument", Action::InstrumentReplace, 0, false, true, false, view);
         painter.restore();
-        drawListScrollBar(painter, view, content, m_editOffset);
+        drawListScrollBar(painter,view,content,m_editOffset);
     }
 
     void renderEditPanel(Painter& painter, const RectF& screen)
     {
-        if (*m_editPanel == EditPanel::InstrumentSetup && !m_advancedInstrument) {
-            renderInstrumentSettings(painter, screen);
+        if (*m_editPanel == EditPanel::InstrumentSetup || *m_editPanel == EditPanel::InstrumentStaffSettings) {
+            renderInstrumentSettings(painter,screen);
             return;
         }
         std::vector<EditPanelRow> rows;
@@ -7876,50 +8005,12 @@ private:
             rows.push_back({ u"Clear MIDI remote assignments", Action::MidiClear });
             break;
         }
-        case EditPanel::InstrumentSetup: {
-            const auto instruments = m_score.scoreInstruments();
-            const auto staves = m_score.instrumentStaves(m_instrumentIndex);
-            title = instruments.empty() ? uiText(u"Instrument setup") : instruments[std::min(m_instrumentIndex, instruments.size() - 1)].name;
-            if (staves.empty() || m_instrumentIndex >= instruments.size()) {
-                break;
-            }
-            m_instrumentStaff = std::min(m_instrumentStaff, staves.size() - 1);
-            const auto& staff = staves[m_instrumentStaff];
-            rows = {
-                { u"Replace instrument…", Action::InstrumentReplace },
-                { uiText(u"Long name · ") + m_score.instrumentName(m_instrumentIndex, false), Action::InstrumentRename },
-                { uiText(u"Short name · ") + m_score.instrumentName(m_instrumentIndex, true), Action::InstrumentRename, 1 },
-                { u"Soloist", Action::InstrumentSoloist, 0, instruments[m_instrumentIndex].soloist },
-                { u"String tuning…", Action::InstrumentTuning, 0, false, m_score.instrumentTuning(m_instrumentIndex).has_value() },
-                { u"Drumset…", Action::InstrumentDrums },
-            };
-            for (size_t i = 0; i < staves.size(); ++i) {
-                rows.push_back({ uiText(u"Staff %1 · ").arg(i + 1) + staves[i].name,
-                                 Action::InstrumentStaffSelect, static_cast<int>(i), m_instrumentStaff == i });
-            }
-            const EditPanelRow actions[] {
-                { u"Add staff", Action::InstrumentStaffEdit, int(StaffEdit::Append) },
-                { u"Add linked staff", Action::InstrumentStaffEdit, int(StaffEdit::AppendLinked) },
-                { u"Remove selected staff", Action::InstrumentStaffEdit, int(StaffEdit::Remove), false, staves.size() > 1 },
-                { u"Show selected staff", Action::InstrumentStaffEdit, int(StaffEdit::ToggleVisible), staff.visible },
-                { u"Connect barline to next staff", Action::InstrumentStaffEdit, int(StaffEdit::ToggleBarline), staff.barline },
-                { u"Staff Properties…", Action::InstrumentStaffProperties },
-                { u"Staff Type…", Action::InstrumentStaffType, -1 },
-                { u"Remove bracket", Action::InstrumentBracket, int(BracketType::NO_BRACKET), false, staves.front().bracket != int(BracketType::NO_BRACKET) },
-                { u"Brace staves", Action::InstrumentBracket, int(BracketType::BRACE), staves.front().bracket == int(BracketType::BRACE), staves.size() > 1 },
-                { u"Bracket staves", Action::InstrumentBracket, int(BracketType::NORMAL), staves.front().bracket == int(BracketType::NORMAL), staves.size() > 1 },
-                { u"Square bracket", Action::InstrumentBracket, int(BracketType::SQUARE), staves.front().bracket == int(BracketType::SQUARE), staves.size() > 1 },
-                { u"Line bracket", Action::InstrumentBracket, int(BracketType::LINE), staves.front().bracket == int(BracketType::LINE), staves.size() > 1 },
-            };
-            rows.insert(rows.end(), std::begin(actions), std::end(actions));
+        case EditPanel::InstrumentResetConfirm:
+            title=uiText(u"Reset all formatting?");
+            rows={{u"Reset instrument formatting",Action::InstrumentResetFormatting,1},{u"Cancel",Action::EditPanelClose}};
             break;
-        }
-        case EditPanel::InstrumentStaffTypes:
-            title = u"Staff Type";
-            for (const auto& [type, name] : m_score.instrumentStaffTypes(m_instrumentIndex)) {
-                rows.push_back({ name, Action::InstrumentStaffType, type });
-            }
-            break;
+        case EditPanel::InstrumentSetup: case EditPanel::InstrumentStaffSettings: case EditPanel::InstrumentStaffTypes:
+            return; // Compact popups are rendered above.
         case EditPanel::ScoreText: {
             title = u"Text and Harmony";
             constexpr std::pair<ScoreTextKind, const char16_t*> options[] {
@@ -8145,6 +8236,10 @@ private:
             m_lastCatalogRow = -1;
         }
         if (m_catalog.isOpen() && m_catalog.activate(action, argument)) {
+            if(action==Action::CatalogCancel && m_staffReplacementDraft && !m_catalog.isOpen()){
+                m_layoutDialog=std::move(m_staffReplacementDraft);
+                m_staffReplacementDraft.reset();
+            }
             requestFrame();
             return;
         }
@@ -8497,7 +8592,7 @@ private:
                 m_shortcutCapture.reset();
             }
             break;
-        case Action::EditPanelClose: m_advancedInstrument = false; m_editPanel.reset(); m_shortcutCapture.reset(); m_learningMidi.reset(); break;
+        case Action::EditPanelClose: m_staffTypesOpen = false; m_editPanel.reset(); m_shortcutCapture.reset(); m_learningMidi.reset(); break;
         case Action::EditPanelPage:
             m_editOffset += argument * std::max(29., std::floor(m_editList.height() / 29.) * 29.);
             break;
@@ -9103,6 +9198,39 @@ private:
             m_instrumentStaff = size_t(argument) % 65536;
             activate(Action::InstrumentStaffProperties);
             break;
+        case Action::InstrumentResetFormatting:
+            if (argument==0) {
+                m_editPanel=EditPanel::InstrumentResetConfirm;
+                m_editOffset=0.;
+            } else {
+                stopAudio();
+                m_score.resetInstrumentFormatting(m_instrumentIndex);
+                m_editPanel.reset();
+                m_timeline.reset();
+            }
+            break;
+        case Action::InstrumentStaffVisibility:
+            m_score.editInstrumentStaff(size_t(argument)/65536,size_t(argument)%65536,StaffEdit::ToggleVisible);
+            m_timeline.reset();
+            break;
+        case Action::InstrumentStaffSettings:
+            m_instrumentIndex = size_t(argument) / 65536;
+            m_instrumentStaff = size_t(argument) % 65536;
+            m_gearAnchor=m_pressed;
+            m_staffTypesOpen=false;
+            m_editPanel=EditPanel::InstrumentStaffSettings;
+            m_editOffset=0.;
+            break;
+        case Action::InstrumentAddStaff:
+            stopAudio();
+            if (argument>=0) m_score.editInstrumentStaff(size_t(argument),0,StaffEdit::Append);
+            m_timeline.reset();
+            break;
+        case Action::InstrumentStaffOption: {
+            const auto option=argument==0?StaffPopupOption::Small:argument==1?StaffPopupOption::Cutaway:argument<=4?StaffPopupOption::HideEmpty:argument==5?StaffPopupOption::ShowWhenSystemEmpty:StaffPopupOption::VoiceVisible;
+            m_score.setInstrumentStaffPopup(m_instrumentIndex,m_instrumentStaff,option,argument<=4?argument-2:argument-6);
+            break;
+        }
         case Action::InstrumentHideEmpty: case Action::InstrumentHideTogether: {
             const auto [mode, together] = m_score.emptyStaffOptions(m_instrumentIndex);
             m_score.setEmptyStaffOptions(m_instrumentIndex, action == Action::InstrumentHideEmpty ? argument : mode,
@@ -9110,12 +9238,11 @@ private:
             break;
         }
         case Action::InstrumentAdvanced:
-            m_advancedInstrument = !m_advancedInstrument;
-            m_editOffset = 0.;
+            activate(Action::InstrumentStaffProperties);
             break;
         case Action::InstrumentSetup:
             m_gearAnchor = argument > 0 ? std::optional(m_pressed) : std::nullopt;
-            m_advancedInstrument = false;
+            m_staffTypesOpen = false;
             if (argument > 0) {
                 m_instrumentIndex = size_t(argument - 1);
             }
@@ -9124,6 +9251,11 @@ private:
             m_editOffset = 0.;
             break;
         case Action::InstrumentReplace:
+            if (m_layoutDialog && m_layoutDialog->instrumentPartIndex()) {
+                m_instrumentIndex=*m_layoutDialog->instrumentPartIndex();
+                m_staffReplacementDraft=std::move(m_layoutDialog);
+                m_layoutDialog.reset();
+            }
             if (m_score.canEditInstruments() && (!argument || m_score.canInsertInstrumentChange())) {
                 m_changeAtSelection = argument != 0;
                 m_editPanel.reset();
@@ -9145,24 +9277,26 @@ private:
             break;
         case Action::InstrumentStaffEdit:
             stopAudio();
-            m_score.editInstrumentStaff(m_instrumentIndex, m_instrumentStaff, static_cast<StaffEdit>(argument));
+            if(m_score.editInstrumentStaff(m_instrumentIndex, m_instrumentStaff, static_cast<StaffEdit>(argument))
+               && static_cast<StaffEdit>(argument)==StaffEdit::AppendLinked) m_editPanel.reset();
             m_timeline.reset();
             break;
         case Action::InstrumentStaffType:
             if (argument < 0) {
-                m_editPanel = EditPanel::InstrumentStaffTypes;
-                m_editOffset = 0.;
+                m_staffTypesOpen=!m_staffTypesOpen;
+                m_editOffset=0.;
             } else {
                 stopAudio();
                 m_score.editInstrumentStaff(m_instrumentIndex, m_instrumentStaff, StaffEdit::SetType, argument);
-                m_editPanel = EditPanel::InstrumentSetup;
-                m_editOffset = 0.;
+                m_staffTypesOpen=false;
+                m_editOffset=0.;
             }
             break;
         case Action::InstrumentBracket:
             m_score.editInstrumentStaff(m_instrumentIndex, m_instrumentStaff, StaffEdit::SetBracket, argument);
             break;
         case Action::InstrumentTuning:
+            if(m_layoutDialog && m_layoutDialog->instrumentPartIndex()) m_instrumentIndex=*m_layoutDialog->instrumentPartIndex();
             if (const auto tuning = m_score.instrumentTuning(m_instrumentIndex)) {
                 openTextEntry(TextPurpose::InstrumentTuning, *tuning);
             }
@@ -9330,13 +9464,21 @@ private:
                 break;
             }
             if (m_catalog.pickingInstrument()) {
+                if(m_staffReplacementDraft){
+                    if(m_staffReplacementDraft->stageInstrumentReplacement(m_catalog.instruments().front(),m_score)){
+                        m_catalog.close();
+                        m_layoutDialog=std::move(m_staffReplacementDraft);
+                        m_staffReplacementDraft.reset();
+                    }else m_notice=u"Cannot replace the instrument";
+                    break;
+                }
                 stopAudio();
                 const bool done = m_score.replaceInstrument(m_instrumentIndex, m_catalog.instruments().front(), m_changeAtSelection);
                 if (done) {
                     m_catalog.close();
                     if (!m_changeAtSelection) {
-                        m_editPanel = EditPanel::InstrumentSetup;
-                        m_editOffset = 0.;
+                        m_editPanel=EditPanel::InstrumentSetup;
+                        m_editOffset=0.;
                     }
                     if (panelOpen(Panel::Mixer)) {
                         updateMixerScore(m_score.playbackEvents());
@@ -10151,13 +10293,36 @@ private:
             if (m_imeActive) {
                 return false;
             }
+            const int mods = AKeyEvent_getMetaState(event);
+            const bool ctrl = mods & AMETA_CTRL_ON;
+            const bool extend = mods & AMETA_SHIFT_ON;
             if (key == AKEYCODE_ENTER || key == AKEYCODE_NUMPAD_ENTER) {
-                activate(Action::TextConfirm);
-            } else if (key == AKEYCODE_DEL || key == AKEYCODE_FORWARD_DEL) {
-                activate(Action::TextErase);
+                if (m_textEntry.multiline() && !ctrl) m_textEntry.append(U'\n');
+                else {
+                    activate(Action::TextConfirm);
+                    return true;
+                }
+            } else if (ctrl && key == AKEYCODE_A) {
+                m_textEntry.selectAll();
+            } else if (ctrl && (key == AKEYCODE_C || key == AKEYCODE_X)) {
+                if (writeSystemClipboard("text/plain", m_textEntry.selectedText().toUtf8()) && key == AKEYCODE_X) m_textEntry.eraseSelection();
+            } else if (ctrl && key == AKEYCODE_V) {
+                m_textEntry.insert(readSystemTextClipboard());
+            } else if (key == AKEYCODE_DEL) {
+                m_textEntry.backspace();
+            } else if (key == AKEYCODE_FORWARD_DEL) {
+                m_textEntry.deleteForward();
+            } else if (key == AKEYCODE_DPAD_LEFT || key == AKEYCODE_DPAD_RIGHT) {
+                m_textEntry.moveHorizontal(key == AKEYCODE_DPAD_LEFT ? -1 : 1, extend);
+            } else if (key == AKEYCODE_DPAD_UP || key == AKEYCODE_DPAD_DOWN) {
+                m_textEntry.moveVertical(key == AKEYCODE_DPAD_UP ? -1 : 1, extend);
+            } else if (key == AKEYCODE_MOVE_HOME || key == AKEYCODE_MOVE_END) {
+                m_textEntry.moveLineBoundary(key == AKEYCODE_MOVE_END, extend, ctrl);
             } else if (const auto character = unicodeKey(m_activity, event)) {
-                activate(Action::TextCharacter, static_cast<int>(character));
+                if (!ctrl) m_textEntry.append(character);
             }
+            m_textError.clear();
+            requestFrame();
             return true;
         }
         if (m_projectMetadata) {
@@ -10486,6 +10651,11 @@ private:
     bool handleDeckMotion(AInputEvent* event, int action, const PointF& point, size_t count, double density)
     {
         if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && !m_activeFader && !m_draggingSeek && !m_paletteDrop) {
+            if (m_deck.checkTouchGrip(point)) {
+                m_palettePress.reset();
+                m_scrollPanel.reset();
+                m_scroll.stop();
+            }
             m_deck.checkEdgeHold(point, windowClock());
             if (m_deck.mode() == PanelDeck::Mode::Resize) {
                 m_palettePress.reset();
@@ -10707,6 +10877,41 @@ private:
                 requestFrame();
             }
             return true;
+        }
+        if (m_textPurpose != TextPurpose::None) {
+            if (action == AMOTION_EVENT_ACTION_SCROLL && m_textEntry.containsField(point)) {
+                m_textEntry.scroll(-35. * AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0));
+                requestFrame();
+                return true;
+            }
+            if (action == AMOTION_EVENT_ACTION_DOWN && m_textEntry.containsField(point)) {
+                m_last = m_pressed = point;
+                m_textScrollbarDrag = m_textEntry.scrollbarAt(point);
+                m_textFieldDrag = !m_textScrollbarDrag;
+                if (m_textFieldDrag) {
+                    m_textEntry.placeCaret(point, (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON) != 0);
+                    if (m_imeActive) {
+                        showAndroidKeyboard();
+                        syncKeyboardSelection(m_textEntry.selectionStart(), m_textEntry.selectionEnd());
+                    }
+                }
+                requestFrame();
+                return true;
+            }
+            if (m_textFieldDrag || m_textScrollbarDrag) {
+                if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
+                    if (m_textScrollbarDrag) m_textEntry.dragScrollbar(point.y() - m_last.y());
+                    else {
+                        m_textEntry.placeCaret(point, true);
+                        syncKeyboardSelection(m_textEntry.selectionStart(), m_textEntry.selectionEnd());
+                    }
+                    m_last = point;
+                } else if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                    m_textFieldDrag = m_textScrollbarDrag = false;
+                }
+                requestFrame();
+                return true;
+            }
         }
         if (mouse && (action == AMOTION_EVENT_ACTION_HOVER_ENTER || action == AMOTION_EVENT_ACTION_HOVER_MOVE
                       || action == AMOTION_EVENT_ACTION_HOVER_EXIT)) {
@@ -11245,6 +11450,8 @@ private:
     RepeatField m_repeatField = RepeatField::Text;
     std::optional<double> m_realtimeDue;
     EditorTextEntry m_textEntry;
+    bool m_textFieldDrag = false;
+    bool m_textScrollbarDrag = false;
     String m_textError;
     jlong m_textSession = 0;
     bool m_imeActive = false;
@@ -11329,7 +11536,8 @@ private:
     double m_partScroll = 0.;
     double m_partTabScroll = 0.;
     std::vector<ScoreInstrument> m_partCandidates;
-    bool m_advancedInstrument = false;
+    bool m_staffTypesOpen = false;
+    std::optional<LayoutDialog> m_staffReplacementDraft;
     std::optional<PointF> m_gearAnchor;
     int m_lastCatalogRow = -1;
     double m_lastCatalogTap = 0.;

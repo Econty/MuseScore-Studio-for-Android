@@ -125,6 +125,19 @@ struct TablatureSettings {
     bool operator==(const TablatureSettings&) const = default;
 };
 
+// Values staged in the native Staff/Part dialog; intervals use the original
+// engraving engine's 26-entry Interval::allIntervals table.
+struct InstrumentPartSettings {
+    String instrument;
+    int minAmateur = 0, maxAmateur = 127, minProfessional = 0, maxProfessional = 127;
+    int octaves = 0, interval = 0;
+    bool up = true;
+    int preferSharpFlat = 3;
+    int strings = 0;
+    std::vector<int> stringPitches;
+    bool operator==(const InstrumentPartSettings&) const = default;
+};
+
 struct StaffSettings {
     int number = 1;
     double scale = 100.;
@@ -152,6 +165,12 @@ struct StaffSettings {
     std::optional<TablatureSettings> tablature;
 
     bool operator==(const StaffSettings&) const = default;
+};
+
+struct InstrumentReplacementDraft {
+    InstrumentPartSettings instrument;
+    StaffSettings staff;
+    String longName,shortName;
 };
 
 bool validMeasureLength(int numerator, int denominator);

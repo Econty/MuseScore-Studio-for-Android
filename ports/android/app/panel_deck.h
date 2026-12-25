@@ -26,6 +26,8 @@ class PanelDeck
 public:
     static constexpr double header = 32.;
     static constexpr double toolbarHeight = 42.;
+    static constexpr double dockGripWidth = 36.;
+    static constexpr double touchGripSize = 44.;
 
     explicit PanelDeck(SizeF minimum = { 202., 86. }, bool dialog = false) : m_minimum(minimum), m_dialog(dialog) {}
     void restore(const PanelPlacements& layout);
@@ -50,7 +52,13 @@ public:
     std::optional<Panel> hit(const PointF& point) const;
     RectF bounds(Panel panel) const { return m_windows[panelIndex(panel)].bounds; }
     const RectF& stage() const { return m_stage; }
+    // The score tab strip and docked note-entry toolbar are fixed chrome.
+    // Floating panels use the workspace below both, not the whole deck.
+    RectF floatingStage() const;
+    RectF panelStage(Panel panel) const;
     RectF grip(Panel panel) const;
+    RectF touchGrip(Panel panel) const;
+    bool checkTouchGrip(const PointF& point);
     WindowEdges resizeEdges(Panel panel, const PointF& point, bool touch = false) const;
     void checkEdgeHold(const PointF& point, double now);
     bool covered(Panel panel) const;
@@ -100,15 +108,16 @@ private:
         DockEdge candidate = DockEdge::None;
         DockEdge detachedFrom = DockEdge::None;
         WindowEdges resizeEdges {};
+        bool pendingGrip = false;
     };
     static double duration(Animation animation);
     void raise(Panel panel, double now);
-    void reflowDockedSidebars();
+    void reflowHeaderDependentWindows(std::optional<Panel> except = {});
     void remember(Panel panel);
-    RectF clampRect(const RectF& rect) const;
-    RectF snap(const RectF& rect, DockEdge edge) const;
-    RectF resize(const RectF& rect, double left, double right, double top, double bottom) const;
-    double edgeGap(const RectF& rect, DockEdge edge) const;
+    RectF clampRect(Panel panel, const RectF& rect) const;
+    RectF snap(Panel panel, const RectF& rect, DockEdge edge) const;
+    RectF resize(Panel panel, const RectF& rect, double left, double right, double top, double bottom) const;
+    double edgeGap(Panel panel, const RectF& rect, DockEdge edge) const;
     RectF initialBounds(Panel panel) const;
     void animate(Panel panel, Animation animation, double now);
 
