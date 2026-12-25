@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
 #include "layout_dialog.h"
+#include "list_scrollbar.h"
 
 #include <algorithm>
 #include <cmath>
@@ -165,7 +166,7 @@ String drumVariantTrigger(const mu::engraving::DrumInstrumentVariant& variant)
     return variant.tremolo == TremoloType::INVALID_TREMOLO ? name : name + u" + " + drumTremoloLabel(variant.tremolo);
 }
 
-enum class Control { Step, Toggle, Pick, Radio };
+enum class Control { Step, Toggle, Pick, Radio, Heading, StyleChoices, TextFontStyle, TextAlign };
 struct Row {
     String label;
     String value;
@@ -262,6 +263,22 @@ const char16_t* title(LayoutDialogKind kind)
     case LayoutDialogKind::FretLegend: return u"Fretboard Diagram Legend";
     }
     return u"";
+}
+
+void groupRow(std::vector<Row>& rows, const String& label)
+{
+    rows.push_back({ label, {}, Action::BlockInput, 0, Control::Heading, false });
+}
+
+constexpr int styleChoiceBase = 10000;
+constexpr int textAlignChoiceBase = 20000;
+const std::array<const char16_t*, 3> instrumentNameChoices { u"Long name", u"Short name", u"Hide" };
+const std::array<const char16_t*, 3> swingChoices { u"Off", u"Eighth", u"Sixteenth" };
+
+int swingChoice(const StyleSetting& setting)
+{
+    auto unit = TConv::fromXml(setting.text.toAscii().constChar(), mu::engraving::DurationType::V_INVALID);
+    return unit == mu::engraving::DurationType::V_EIGHTH ? 1 : unit == mu::engraving::DurationType::V_16TH ? 2 : 0;
 }
 
 void toggleRow(std::vector<Row>& rows, const String& label, bool state, Action action, int argument)
@@ -619,7 +636,8 @@ bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession&
     if ((m_kind == LayoutDialogKind::Drums && field == DrumSearch)
         || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
         m_filter = value.trimmed();
-        m_sectionPage = 0;
+        m_sidebar.offset = 0.;
+        m_content.offset = 0.;
         m_firstPage = 0;
         return true;
     }
@@ -892,9 +910,57 @@ void LayoutDialog::changeTablatureField(int field, int sign)
     }
 }
 
+LayoutDialog::ScrollArea LayoutDialog::scrollAreaAt(const PointF& point) const
+{
+    if (m_popup >= 0) return ScrollArea::None;
+    if (m_sidebar.scrollable() && m_sidebar.viewport.contains(point)) return ScrollArea::Sidebar;
+    if (m_content.scrollable() && m_content.viewport.contains(point)) return ScrollArea::Content;
+    return ScrollArea::None;
+}
+
+bool LayoutDialog::scrollbarAt(ScrollArea area, const PointF& point) const
+{
+    if (area == ScrollArea::None) return false;
+    const auto& view = pane(area);
+    return view.scrollable() && view.viewport.contains(point) && point.x() >= view.viewport.right() - 10.;
+}
+
+bool LayoutDialog::scroll(ScrollArea area, double distance)
+{
+    if (area == ScrollArea::None || !std::isfinite(distance)) return false;
+    auto& view = pane(area);
+    if (!view.scrollable()) return false;
+    const double old = view.offset;
+    view.offset = std::clamp(old + distance, 0., view.overflow());
+    return old != view.offset;
+}
+
+bool LayoutDialog::dragScrollbar(ScrollArea area, double distance)
+{
+    if (area == ScrollArea::None) return false;
+    const auto& view = pane(area);
+    if (!view.scrollable()) return false;
+    const double height = view.viewport.height();
+    const double thumb = std::min(height, std::max(8., height * height / view.content));
+    const double travel = height - thumb;
+    return travel > 0. && scroll(area, distance * view.overflow() / travel);
+}
+
+bool LayoutDialog::pageScroll(int direction)
+{
+    if (m_kind != LayoutDialogKind::Style && m_kind != LayoutDialogKind::TextStyles
+        && m_kind != LayoutDialogKind::Staff && m_kind != LayoutDialogKind::Measure
+        && m_kind != LayoutDialogKind::Page && m_kind != LayoutDialogKind::Systems) return false;
+    if (m_content.scrollable()) scroll(ScrollArea::Content, direction * m_content.viewport.height() * .9);
+    else if (m_sidebar.scrollable()) scroll(ScrollArea::Sidebar, direction * m_sidebar.viewport.height() * .9);
+    return true;
+}
+
 RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                           const RectF& panel, const ScoreSession& score)
 {
+    m_sidebar.viewport = {};
+    m_content.viewport = {};
     const bool spread = panel.width() >= 648. && panel.height() >= 400.;
     const bool inlineInterval = m_kind == LayoutDialogKind::Systems && m_tab == 0 && panel.width() >= 425.;
     const bool pageSpread = m_kind == LayoutDialogKind::Page && spread;
@@ -956,11 +1022,19 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             if (std::u16string_view(spec.section) != styleTabs[m_tab]) { continue; }
             const auto& value = m_style[field];
             const int id = static_cast<int>(field);
+            const auto key = static_cast<StyleField>(field);
+            if (key == StyleField::Extra_hideInstrumentNameIfOneInstrument) groupRow(rows, u"Instrument names");
+            if (key == StyleField::Studio_swingUnit) groupRow(rows, u"Swing settings");
+            if (key == StyleField::Extra_minVerticalDistance) groupRow(rows, u"Autoplace");
+            const bool enabled = !(key == StyleField::Extra_firstSystemIndentationValue && !m_style[size_t(StyleField::Extra_enableIndentationOnFirstSystem)].number)
+                                 && !((key == StyleField::KeepFirstSystem || key == StyleField::SingleStaffBrackets) && !m_style[size_t(StyleField::EmptyStaves)].number)
+                                 && !(key == StyleField::Studio_swingRatio && !swingChoice(m_style[size_t(StyleField::Studio_swingUnit)]));
             switch (spec.kind) {
-            case StyleKind::Number: rows.push_back({ spec.label, number(value.number), Action::LayoutAdjust, id + 1, Control::Step }); break;
-            case StyleKind::Toggle: toggleRow(rows, spec.label, value.number != 0., Action::LayoutPick, id); break;
+            case StyleKind::Number: rows.push_back({ spec.label, number(value.number), Action::LayoutAdjust, id + 1, Control::Step, enabled }); break;
+            case StyleKind::Toggle: rows.push_back({ spec.label, onOff(value.number != 0.), Action::LayoutPick, id, Control::Toggle, enabled }); break;
             case StyleKind::Text: rows.push_back({ spec.label, value.text.empty() ? String(u"Edit…") : value.text, Action::LayoutText, id }); break;
             case StyleKind::MusicFont: rows.push_back({ spec.label, value.text, Action::LayoutPick, id }); break;
+            case StyleKind::Choice: rows.push_back({ spec.label, {}, Action::LayoutPick, id, Control::StyleChoices }); break;
             }
         }
         break;
@@ -1102,23 +1176,29 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         toggleRow(rows, u"Transpose entire score", m_transpose.wholeScore, Action::LayoutPick, 5);
         break;
     case LayoutDialogKind::Staff:
-        for (const auto& field : staffToggles) {
-            if (field.tab == m_tab && (!field.standardOnly || !m_staff.tablature)) {
-                toggleRow(rows, field.label, m_staff.*(field.member), Action::LayoutPick, field.field);
-            }
-        }
         if (m_tab == 0) {
+            groupRow(rows, u"Staff properties");
+            rows.push_back({ u"Staff type name", m_staff.typeName.empty() ? String(u"Edit…") : m_staff.typeName, Action::LayoutText, StaffName });
+            rows.push_back({ u"Staff lines", String::number(m_staff.lines), Action::LayoutAdjust, StaffLines + 1, Control::Step });
+            rows.push_back({ u"Line spacing (sp)", number(m_staff.lineDistance), Action::LayoutAdjust, StaffLineSpacing + 1, Control::Step });
+            rows.push_back({ u"Extra distance (sp)", number(m_staff.extraDistance), Action::LayoutAdjust, StaffDistance + 1, Control::Step });
+            rows.push_back({ u"Scale (%)", number(m_staff.scale), Action::LayoutAdjust, StaffScale + 1, Control::Step });
+            for (const auto& field : staffToggles) {
+                if (field.tab == 0 || field.field == StaffClef || field.field == StaffTime || field.field == StaffBarlines || field.field == StaffSystemBarline) {
+                    toggleRow(rows, field.label, m_staff.*(field.member), Action::LayoutPick, field.field);
+                }
+            }
+            rows.push_back({ u"Merge matching rests", settingOverrides[static_cast<size_t>(m_staff.mergeRests)], Action::LayoutPick, StaffMergeRests });
+            rows.push_back({ u"Staff line color", m_staff.lineColor, Action::LayoutText, StaffColor });
             if (m_partIndex) {
+                groupRow(rows, u"Part properties");
                 rows.push_back({ u"Long instrument name:", m_longName, Action::LayoutText, StaffLongName });
                 rows.push_back({ u"Short instrument name:", m_shortName, Action::LayoutText, StaffShortName });
             }
-            rows.push_back({ u"Staff type name", m_staff.typeName.empty() ? String(u"Edit…") : m_staff.typeName, Action::LayoutText, StaffName });
-            rows.push_back({ u"Staff line color", m_staff.lineColor, Action::LayoutText, StaffColor });
-            rows.push_back({ u"Scale (%)", number(m_staff.scale), Action::LayoutAdjust, StaffScale + 1, Control::Step });
-            rows.push_back({ u"Extra distance (sp)", number(m_staff.extraDistance), Action::LayoutAdjust, StaffDistance + 1, Control::Step });
-            rows.push_back({ u"Staff lines", String::number(m_staff.lines), Action::LayoutAdjust, StaffLines + 1, Control::Step });
-            rows.push_back({ u"Line spacing (sp)", number(m_staff.lineDistance), Action::LayoutAdjust, StaffLineSpacing + 1, Control::Step });
         } else if (m_tab == 1) {
+            for (const auto& field : staffToggles) {
+                if (field.tab == 1 && (!field.standardOnly || !m_staff.tablature)) toggleRow(rows, field.label, m_staff.*(field.member), Action::LayoutPick, field.field);
+            }
             rows.push_back({ u"Barline start (half spaces)", String::number(m_staff.barlineFrom), Action::LayoutAdjust,
                              StaffBarlineFrom + 1, Control::Step });
             rows.push_back({ u"Barline end (half spaces)", String::number(m_staff.barlineTo), Action::LayoutAdjust,
@@ -1354,20 +1434,36 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             }
         } else {
             const auto section = static_cast<TextStyleSection>(m_tab - 1);
+            const bool combined = panel.width() >= 610. && panel.height() >= 320.;
+            std::optional<TextStyleSection> previous;
             for (size_t i = 0; i < m_textStyle->fields.size(); ++i) {
                 const auto& setting = m_textStyle->fields[i];
                 const auto field = static_cast<TextStyleField>(i);
                 const auto& spec = textStyleFieldSpec(field);
-                if (!setting || spec.section != section) {
+                if (!setting || (!combined && spec.section != section)) {
                     continue;
                 }
+                if (combined && previous != spec.section) {
+                    groupRow(rows, textTabs[1 + size_t(spec.section)]);
+                    previous = spec.section;
+                }
                 const int id = static_cast<int>(i);
+                if (combined && field >= TextStyleField::Bold && field <= TextStyleField::Strike) {
+                    if (field == TextStyleField::Bold) rows.push_back({ u"Style", {}, Action::LayoutPick, id, Control::TextFontStyle });
+                    continue;
+                }
+                if (combined && (field == TextStyleField::HorizontalAlign || field == TextStyleField::VerticalAlign)) {
+                    rows.push_back({ spec.label, {}, Action::LayoutPick, id, Control::TextAlign });
+                    continue;
+                }
+                const auto& shape = m_textStyle->fields[size_t(TextStyleField::FrameShape)];
+                const bool enabled = field <= TextStyleField::FrameShape || (shape && shape->number != 0.);
                 switch (spec.control) {
                 case TextStyleControl::Toggle: toggleRow(rows, spec.label, setting->number != 0., Action::LayoutPick, id); break;
-                case TextStyleControl::Choice: rows.push_back({ spec.label, textStyleChoice(field, setting->number), Action::LayoutPick, id }); break;
-                case TextStyleControl::Text: rows.push_back({ spec.label, setting->text, Action::LayoutText, id }); break;
+                case TextStyleControl::Choice: rows.push_back({ spec.label, textStyleChoice(field, setting->number), Action::LayoutPick, id, Control::Pick, enabled }); break;
+                case TextStyleControl::Text: rows.push_back({ spec.label, setting->text, Action::LayoutText, id, Control::Pick, enabled }); break;
                 case TextStyleControl::Number:
-                    rows.push_back({ spec.label, number(setting->number), Action::LayoutAdjust, id + 1, Control::Step });
+                    rows.push_back({ spec.label, number(setting->number), Action::LayoutAdjust, id + 1, Control::Step, enabled });
                     break;
                 }
             }
@@ -1423,7 +1519,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         const auto ink = windowTheme::title;
         const auto border = windowTheme::stroke;
         const Color muted("#787E8D");
-        const Color selected("#BCD9F3");
+        const Color selected("#99C6F1");
+        const Color listBackground("#E3E6EA");
         const double width = right - left;
         const double footer = panel.bottom() - 44.;
         double top = panel.top() + 41.;
@@ -1528,10 +1625,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             label(painter, { mid, top + 8.9 * unit, half * .55, unit * .78 }, u"First page number:", 12, ink);
             spinBox(mid + half * .55, top + 8.9 * unit, half * .45, 10);
         }
-        const bool sidebar = (isStyle || isStaff || isText) && panel.width() >= 610. && panel.height() >= 320.;
+        const bool sidebar = (isStyle || isText) && panel.width() >= 610. && panel.height() >= 320.;
         if (isText && sidebar && m_textStyle && m_tab != 0) {
             const double side = std::min(260., width * .32);
-            box({ left, top, side, footer - top - 6. }, Color::WHITE);
+            box({ left, top, side, footer - top - 6. }, listBackground);
             textButton(painter, buttons, { left + 2., top + 1., side - 4., 30. },
                        m_filter.empty() ? uiText(u"Find text style") : m_filter, Action::LayoutText, int(textStyleSearch), false, true, true);
             painter.fillRect({ left, top + 32., side, 1. }, border);
@@ -1542,24 +1639,26 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     filtered.push_back(int(i));
                 }
             }
-            const int count = std::max(1, int((footer - top - 72.) / 29.));
-            m_sectionPage = std::clamp(m_sectionPage, 0, std::max(0, (int(filtered.size()) - 1) / count));
-            const int begin = m_sectionPage * count;
-            for (int i = 0; i < count && begin + i < int(filtered.size()); ++i) {
-                const int index = filtered[begin + i];
+            const RectF view(left + 1., top + 34., side - 2., footer - top - 41.);
+            const double listRow = panel.width() >= 900. ? 22. : 26.;
+            m_sidebar.layout(view, filtered.size() * listRow);
+            const double reserve = m_sidebar.scrollable() ? 10. : 0.;
+            const auto first = int(m_sidebar.offset / listRow);
+            painter.save();
+            painter.setClipRect(view);
+            for (int i = first; i < int(filtered.size()); ++i) {
+                const RectF area(view.left(), view.top() + listRow * i - m_sidebar.offset, view.width() - reserve, listRow);
+                if (area.top() >= view.bottom()) break;
+                const int index = filtered[i];
                 const auto& item = styles[index];
-                textButton(painter, buttons, { left + 1., top + 34. + 29. * i, side - 2., 29. },
-                           uiMessage(item.name), Action::LayoutPick, -index - 1, item.id == m_textStyle->id, true, true);
+                textButton(painter, buttons, area, uiMessage(item.name), Action::LayoutPick, -index - 1,
+                           item.id == m_textStyle->id, true, true, view);
             }
-            button({ left + 1., footer - 37., side * .5 - 2., 29. }, u"▲", Action::LayoutMore, -2, false, begin > 0);
-            button({ left + side * .5, footer - 37., side * .5 - 1., 29. }, u"▼", Action::LayoutMore, 2,
-                   false, begin + count < int(filtered.size()));
+            painter.restore();
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
             x += side + 12.;
-            const double w = (right - x) / 3.;
-            for (int i = 1; i <= 3; ++i) {
-                button({ x + w * (i - 1), top, w - 2., 29. }, textTabs[i], Action::LayoutTab, i, i == m_tab);
-            }
-            top += 34.;
+            label(painter, { x + 3., top, right - x - 6., 28. }, u"Edit text style", 13, ink);
+            top += 29.;
         } else if (isStyle && !sidebar) {
             button({ left, top, 34., 29. }, u"‹", Action::LayoutTab, m_tab - 1, false, m_tab > 0);
             button({ right - 34., top, 34., 29. }, u"›", Action::LayoutTab, m_tab + 1, false, m_tab + 1 < int(tabs.size()));
@@ -1567,27 +1666,29 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             top += 34.;
         } else if (sidebar && !tabs.empty()) {
             const double side = std::min(260., width * .29);
-            const double h = isStyle ? 29. : 33.;
+            const double h = isStyle ? (panel.width() >= 900. ? 24. : 29.) : 28.;
             const double available = footer - top - 8.;
-            const bool overflow = tabs.size() * h > available;
-            const int perPage = std::max(1, int((available - (overflow ? 32. : 0.)) / h));
-            m_sectionPage = std::clamp(m_sectionPage, 0, (int(tabs.size()) - 1) / perPage);
-            box({ left, top, side, available + 2. }, Color::WHITE);
-            const int begin = m_sectionPage * perPage;
-            for (int i = 0; i < perPage && i + begin < int(tabs.size()); ++i) {
-                const RectF area(left + 1., top + 1. + h * i, side - 2., h);
-                const auto name = uiText(tabs[i + begin]);
-                if (i + begin == m_tab) { painter.fillRect(area, selected); }
+            box({ left, top, side, available + 2. }, listBackground);
+            const RectF view(left + 1., top + 1., side - 2., available);
+            m_sidebar.layout(view, tabs.size() * h);
+            const double reserve = m_sidebar.scrollable() ? 10. : 0.;
+            const int first = int(m_sidebar.offset / h);
+            painter.save();
+            painter.setClipRect(view);
+            for (int i = first; i < int(tabs.size()); ++i) {
+                const RectF area(view.left(), view.top() + h * i - m_sidebar.offset, view.width() - reserve, h);
+                if (area.top() >= view.bottom()) break;
+                const auto hit = area.intersected(view);
+                if (!hit.isValid()) continue;
+                const auto name = uiText(tabs[i]);
+                if (i == m_tab) painter.fillRect(area, selected);
                 caption(area.adjusted(8., 0., -4., 0.), name, ink);
-                buttons.push_back({ area, Action::LayoutTab, i + begin, name, i + begin == m_tab });
+                buttons.push_back({ hit, Action::LayoutTab, i, name, i == m_tab });
             }
-            if (overflow) {
-                button({ left + 2., top + available - 29., side * .5 - 3., 28. }, u"▲", Action::LayoutMore, -2, false, begin > 0);
-                button({ left + side * .5, top + available - 29., side * .5 - 2., 28. }, u"▼", Action::LayoutMore, 2,
-                       false, begin + perPage < int(tabs.size()));
-            }
+            painter.restore();
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
             x += side + 14.;
-            label(painter, { x + 4., top, right - x - 8., 29. }, tabs[m_tab], 15, ink);
+            label(painter, { x + 4., top, right - x - 8., 29. }, tabs[m_tab], 13, ink);
             top += 32.;
         } else if (!tabs.empty()) {
             const double w = width / tabs.size();
@@ -1604,48 +1705,148 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const int count = int(m_measure.staves.size());
             const int visible = int(std::count_if(m_measure.staves.begin(), m_measure.staves.end(), [](auto& st) { return st.visible; }));
             const int shown = std::min(count, std::clamp(int((footer - top - 226.) / 27.), 2, 6));
-            const int first = std::clamp(int(m_measureStaff), 0, count - shown);
-            const double cell = (width - 64.) / 5.;
+            label(painter, { left + 2., top, width - 4., 19. }, u"Staves", 12, ink);
+            top += 19.;
+            const double cell = (width - 12.) / 5.;
             const char16_t* headers[] { u"Staff", u"Visible", u"Stemless", u"Hide staff if empty" };
             painter.fillRect({ left, top, width, 27. }, windowTheme::secondary);
             for (int j = 0; j < 4; ++j) {
                 label(painter, { left + cell * j, top, cell * (j == 3 ? 2 : 1), 27. }, headers[j], 12, ink, AlignCenter);
             }
-            button({ right - 62., top, 30., 27. }, u"▲", Action::LayoutAdjust, -(MeasureStaff + 1), false, first > 0);
-            button({ right - 30., top, 30., 27. }, u"▼", Action::LayoutAdjust, MeasureStaff + 1, false, first + shown < count);
             top += 27.;
-            for (int i = first; i < first + shown; ++i) {
+            const RectF view(left, top, width, shown * 27.);
+            m_sidebar.layout(view, count * 27.);
+            const int first = int(m_sidebar.offset / 27.);
+            painter.save();
+            painter.setClipRect(view);
+            for (int i = first; i < count; ++i) {
+                const double y = view.top() + i * 27. - m_sidebar.offset;
+                if (y >= view.bottom()) break;
                 const auto& st = m_measure.staves[i];
-                painter.fillRect({ left, top, width, 26. }, Color::WHITE);
-                label(painter, { left, top, cell, 26. }, String::number(i + 1), 12, ink, AlignCenter);
+                painter.fillRect({ left, y, width, 26. }, listBackground);
+                label(painter, { left, y, cell, 26. }, String::number(i + 1), 12, ink, AlignCenter);
                 for (int j = 0; j < 3; ++j) {
-                    RectF r(left + cell * (j + 1), top, cell * (j == 2 ? 2 : 1), 26.);
+                    RectF r(left + cell * (j + 1), y, cell * (j == 2 ? 2 : 1), 26.);
                     const bool enabled = j != 0 || !st.visible || visible > 1;
                     if (j == 2) {
                         label(painter, r, settingOverrides[size_t(st.hideWhenEmpty)], 12, ink, AlignCenter);
                     } else {
                         check(r.translated(cell * .5 - 15., 0.), j ? st.stemless : st.visible, false, enabled);
                     }
-                    if (enabled) { buttons.push_back({ r, Action::LayoutPick, 100 + i * 3 + j }); }
+                    const auto hit = r.intersected(view);
+                    if (enabled && hit.isValid()) buttons.push_back({ hit, Action::LayoutPick, 100 + i * 3 + j });
                 }
-                top += 27.;
             }
-            top += 8.;
+            painter.restore();
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
+            top = view.bottom() + 8.;
             rows.erase(rows.begin()); // Navigation lives in the footer.
         }
         const bool twin = measureTable;
-        const int split = 4;
-        const double col = twin ? (right - x - 12.) * .5 : right - x;
-        const double step = twin ? std::min(36., (footer - top - 4.) / 4.) : systems && m_tab == 0 ? 30. : 34.;
-        const int capacity = twin ? int(rows.size()) : std::max(1, int((footer - top - 3.) / step));
-        const int last = std::max(0, (int(rows.size()) - 1) / capacity);
+        const int split = 2;
+        if (twin) {
+            label(painter, { x + 4., top, (right - x) * .5 - 8., 19. }, u"Measure duration", 12, ink);
+            label(painter, { x + (right - x) * .5 + 8., top, (right - x) * .5 - 8., 19. }, u"Other", 12, ink);
+            top += 20.;
+        }
+        const bool continuous = !pageSpread;
+        const bool staffGrid = isStaff && m_tab == 0 && panel.width() >= 700.;
+        const bool compact = (isStyle || isText || isStaff || isMeasure) && panel.width() >= 610.;
+        const double step = twin ? 28. : compact ? 29. : systems && m_tab == 0 ? 30. : 34.;
+        const RectF contentView(x, top, right - x, std::max(0., footer - top - 3.));
+        size_t rowCount = twin ? std::max<size_t>(split, rows.size() > size_t(split) ? rows.size() - split : 0) : rows.size();
+        std::vector<std::pair<int, int>> staffCells;
+        if (staffGrid) {
+            staffCells.resize(rows.size());
+            int line = 0;
+            for (size_t i = 0; i < rows.size();) {
+                if (rows[i].control == Control::Heading) {
+                    staffCells[i++] = { line++, -1 };
+                }
+                const size_t begin = i;
+                while (i < rows.size() && rows[i].control != Control::Heading) ++i;
+                const size_t half = (i - begin + 1) / 2;
+                for (size_t j = begin; j < i; ++j) staffCells[j] = { line + int((j - begin) % half), int(j - begin >= half) };
+                line += int(half);
+            }
+            rowCount = size_t(line);
+        }
+        if (continuous) m_content.layout(contentView, rowCount * step);
+        if (compact && contentView.isValid()) box(contentView, windowTheme::background);
+        const double reserve = continuous && m_content.scrollable() ? 10. : 0.;
+        const double col = (twin || staffGrid) ? (right - x - 12. - reserve) * .5 : right - x - reserve;
+        const int capacity = continuous ? int(rows.size()) : twin ? int(rows.size()) : std::max(1, int((footer - top - 3.) / step));
+        const int last = continuous ? 0 : std::max(0, (int(rows.size()) - 1) / std::max(1, capacity));
         m_firstPage = std::clamp(m_firstPage, 0, last);
-        for (int n = 0; n < capacity && n + m_firstPage * capacity < int(rows.size()); ++n) {
-            const auto& row = rows[n + m_firstPage * capacity];
-            const bool second = twin && n >= split;
+        const int firstRow = continuous ? ((twin || staffGrid) ? 0 : int(m_content.offset / step)) : m_firstPage * capacity;
+        const size_t rowButtonStart = buttons.size();
+        if (continuous) {
+            painter.save();
+            painter.setClipRect(contentView);
+        }
+        for (int n = continuous ? firstRow : 0; n < capacity && (continuous ? n : n + firstRow) < int(rows.size()); ++n) {
+            const int index = continuous ? n : n + firstRow;
+            const auto& row = rows[index];
+            const bool second = staffGrid ? staffCells[index].second == 1 : twin && n >= split;
+            const bool full = staffGrid && staffCells[index].second == -1;
             const double resetSpace = isStyle && col > 430. ? 31. : 0.;
-            const RectF r(x + (second ? col + 12. : 0.), top + step * (second ? n - split : n), col - resetSpace, step - 2.);
-            if (resetSpace) {
+            const int line = staffGrid ? staffCells[index].first : twin && second ? n - split : n;
+            const double y = top + step * line - (continuous ? m_content.offset : 0.);
+            if (continuous && y >= contentView.bottom()) {
+                if (twin || staffGrid) continue;
+                break;
+            }
+            if (continuous && y + step <= contentView.top()) continue;
+            const RectF r(x + (second ? col + 12. : 0.), y, full ? right - x - reserve : col - resetSpace, step - 2.);
+            if (row.control == Control::Heading) {
+                label(painter, r.adjusted(4., 0., -4., 0.), row.label, 12, ink);
+                painter.fillRect({ r.left(), r.bottom() - 1., r.width(), 1. }, border);
+                continue;
+            }
+            if (row.control == Control::TextFontStyle || row.control == Control::TextAlign) {
+                using Icon = ui::IconCode::Code;
+                const bool fontStyle = row.control == Control::TextFontStyle;
+                const bool horizontal = row.id == int(TextStyleField::HorizontalAlign);
+                const std::array<Icon, 4> icons = fontStyle
+                    ? std::array { Icon::TEXT_BOLD, Icon::TEXT_ITALIC, Icon::TEXT_UNDERLINE, Icon::TEXT_STRIKE }
+                    : horizontal ? std::array { Icon::TEXT_ALIGN_LEFT, Icon::TEXT_ALIGN_RIGHT, Icon::TEXT_ALIGN_CENTER, Icon::TEXT_ALIGN_JUSTIFY }
+                                 : std::array { Icon::TEXT_ALIGN_TOP, Icon::TEXT_ALIGN_MIDDLE, Icon::TEXT_ALIGN_BOTTOM, Icon::TEXT_ALIGN_BASELINE };
+                caption(r.adjusted(5., 0., -140., 0.), uiMessage(row.label), ink);
+                const double itemWidth = 30.;
+                for (int i = 0; i < 4; ++i) {
+                    const int field = fontStyle ? row.id + i : row.id;
+                    const auto& value = m_textStyle->fields[size_t(field)];
+                    const bool active = value && (fontStyle ? value->number != 0. : int(value->number) == i);
+                    const RectF option(r.right() - (4 - i) * itemWidth, r.top(), itemWidth - 2., r.height());
+                    if (active) painter.fillRect(option, selected);
+                    drawEditorIcon(painter, option, icons[i], value.has_value());
+                    if (value) {
+                        const auto name = fontStyle ? uiText(textStyleFieldSpec(TextStyleField(field)).label)
+                                                   : uiText(horizontal ? horizontalTextAlignment[i] : verticalTextAlignment[i]);
+                        buttons.push_back({ option, Action::LayoutPick,
+                                            fontStyle ? field : textAlignChoiceBase + field * 4 + i, name, active });
+                    }
+                }
+                continue;
+            }
+            if (row.control == Control::StyleChoices) {
+                const auto key = static_cast<StyleField>(row.id);
+                const bool swing = key == StyleField::Studio_swingUnit;
+                const auto& choices = swing ? swingChoices : instrumentNameChoices;
+                const int choice = swing ? swingChoice(m_style[row.id]) : int(m_style[row.id].number);
+                const double labelWidth = std::min(175., r.width() * .40);
+                caption(r.adjusted(4., 0., labelWidth - r.width(), 0.), uiMessage(row.label), ink);
+                const double choiceWidth = (r.width() - labelWidth) / 3.;
+                for (int i = 0; i < 3; ++i) {
+                    const RectF option(r.left() + labelWidth + i * choiceWidth, r.top(), choiceWidth, r.height());
+                    check(option, choice == i, true, true);
+                    caption(option.adjusted(28., 0., -2., 0.), uiText(choices[i]), ink);
+                    buttons.push_back({ option, Action::LayoutPick, -styleChoiceBase - row.id * 3 - i, uiText(choices[i]), choice == i });
+                }
+                if (resetSpace) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
+                continue;
+            }
+            if (resetSpace && row.enabled) {
                 const int id = row.control == Control::Step ? row.id - 1 : row.id;
                 textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, id + 1);
             }
@@ -1674,31 +1875,53 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 continue;
             }
             const bool spin = row.control == Control::Step;
-            const double w = spin ? std::min(155., col * .44) : std::min(230., col * .48);
-            const RectF control(r.right() - w, r.top() + 1., w, r.height() - 2.);
-            caption(r.adjusted(5., 0., -w - 4., 0.), name, color);
-            box(control, row.enabled ? Color::WHITE : windowTheme::secondary);
+            const double w = spin ? std::min(compact ? 145. : 155., col * .44) : std::min(255., col * .48);
+            const double controlX = compact && isStyle ? std::min(r.right() - w, r.left() + std::max(170., r.width() * .40)) : r.right() - w;
+            const RectF control(controlX, r.top() + 1., w, r.height() - 2.);
+            caption(r.adjusted(5., 0., control.left() - r.right() - 4., 0.), name, color);
+            box(control, row.enabled ? (compact ? listBackground : Color::WHITE) : windowTheme::secondary);
             if (spin) {
                 const int field = row.id - 1;
                 const double scale = control.width() < 115. ? 22. : 28.;
                 const bool adjacent = isMeasure && field == AdjacentMeasure;
-                button({ control.left(), control.top(), scale, control.height() }, adjacent ? u"‹" : u"−", row.action, -row.id,
-                       false, row.enabled && (!adjacent || m_measure.hasPrevious));
-                button({ control.right() - scale, control.top(), scale, control.height() }, adjacent ? u"›" : u"+", row.action, row.id,
-                       false, row.enabled && (!adjacent || m_measure.hasNext));
-                RectF value = control.adjusted(scale, 0., -scale, 0.);
-                label(painter, value, row.value, 12, color, AlignCenter);
+                RectF value;
+                if (compact && !adjacent) {
+                    const double arrows = 17.;
+                    const double half = control.height() / 2.;
+                    button({ control.right() - arrows, control.top(), arrows, half }, u"▲", row.action, row.id, false, row.enabled);
+                    button({ control.right() - arrows, control.top() + half, arrows, half }, u"▼", row.action, -row.id, false, row.enabled);
+                    value = control.adjusted(4., 0., -arrows, 0.);
+                } else {
+                    button({ control.left(), control.top(), scale, control.height() }, adjacent ? u"‹" : u"−", row.action, -row.id,
+                           false, row.enabled && (!adjacent || m_measure.hasPrevious));
+                    button({ control.right() - scale, control.top(), scale, control.height() }, adjacent ? u"›" : u"+", row.action, row.id,
+                           false, row.enabled && (!adjacent || m_measure.hasNext));
+                    value = control.adjusted(scale, 0., -scale, 0.);
+                }
+                label(painter, value, row.value, 12, color, compact ? AlignVCenter : AlignCenter);
                 if (row.enabled && !textLabel(field).empty()) { buttons.push_back({ value, Action::LayoutText, field, name }); }
             } else {
                 const bool literal = row.action == Action::LayoutText && !textValue(row.id).empty();
                 const String value = literal ? row.value : uiMessage(row.value);
-                label(painter, control.adjusted(5., 0., -18., 0.), value, 13, color, AlignCenter);
+                const bool swatch = literal && value.startsWith(u"#") && (value.size() == 7 || value.size() == 9);
+                if (swatch) painter.fillRect(control.adjusted(2., 2., -20., -2.), Color::fromString(value));
+                else label(painter, control.adjusted(5., 0., -18., 0.), value, 12, color, compact ? AlignVCenter : AlignCenter);
                 if (row.enabled) {
                     label(painter, { control.right() - 21., control.top(), 20., control.height() },
                           row.action == Action::LayoutText ? u"…" : u"▾", 12, color, AlignCenter);
                     buttons.push_back({ r, row.action, row.id, name });
                 }
             }
+        }
+        if (continuous) {
+            painter.restore();
+            // Vertically clipped rows must not intercept taps on the header or footer.
+            for (size_t i = rowButtonStart; i < buttons.size(); ++i) {
+                buttons[i].bounds = buttons[i].bounds.intersected(contentView);
+            }
+            buttons.erase(std::remove_if(buttons.begin() + rowButtonStart, buttons.end(),
+                                         [](const EditorButton& button) { return !button.bounds.isValid(); }), buttons.end());
+            drawListScrollBar(painter, contentView, m_content.content, m_content.offset);
         }
         painter.fillRect(RectF(panel.left(), footer, panel.width(), 1.), border);
         double start = left;
@@ -1710,9 +1933,13 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             start += 112.;
         }
         if (measureTable) {
-            button({ start, footer + 6., 35., 30. }, u"‹", Action::LayoutAdjust, -(AdjacentMeasure + 1), false, m_measure.hasPrevious);
-            button({ start + 39., footer + 6., 35., 30. }, u"›", Action::LayoutAdjust, AdjacentMeasure + 1, false, m_measure.hasNext);
-            start += 80.;
+            // These actions navigate to a different measure, not a page of this dialog.
+            const double navWidth = std::min(140., (width - 162.) * .5);
+            button({ start, footer + 6., navWidth - 4., 30. }, u"Previous measure", Action::LayoutAdjust,
+                   -(AdjacentMeasure + 1), false, m_measure.hasPrevious);
+            button({ start + navWidth, footer + 6., navWidth - 4., 30. }, u"Next measure", Action::LayoutAdjust,
+                   AdjacentMeasure + 1, false, m_measure.hasNext);
+            start += navWidth * 2. + 4.;
         }
         const bool canApply = !isText || (m_textStyle && m_tab != 0);
         if (pageSpread) {
@@ -1843,14 +2070,12 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
             return;
         }
         m_tab = argument;
+        m_content.offset = 0.;
         m_firstPage = 0;
         return;
     }
     if (action == Action::LayoutMore) {
-        if (std::abs(argument) == 2 && (m_kind == LayoutDialogKind::Style || m_kind == LayoutDialogKind::TextStyles)) {
-            m_sectionPage += argument / 2;
-            return;
-        }
+        if (pageScroll(argument)) return;
         m_firstPage = std::max(0, m_firstPage + argument);
         return;
     }
@@ -1905,6 +2130,20 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         break;
     case LayoutDialogKind::Style: {
+        if (!adjust && id <= -styleChoiceBase) {
+            const int encoded = -id - styleChoiceBase;
+            const size_t field = size_t(encoded / 3);
+            const int choice = encoded % 3;
+            if (field < m_style.size() && styleFieldSpec(StyleField(field)).kind == StyleKind::Choice) {
+                if (StyleField(field) == StyleField::Studio_swingUnit) {
+                    const auto unit = choice == 1 ? mu::engraving::DurationType::V_EIGHTH : choice == 2 ? mu::engraving::DurationType::V_16TH : mu::engraving::DurationType::V_ZERO;
+                    m_style[field].text = String::fromAscii(TConv::toXml(unit).ascii());
+                    auto& ratio = m_style[size_t(StyleField::Studio_swingRatio)].number;
+                    if (choice && (ratio < 50. || ratio > 100.)) ratio = 60.;
+                } else m_style[field].number = choice;
+            }
+            break;
+        }
         if (!adjust && id < 0 && size_t(-id) <= std::size(engravingFonts)) {
             m_style[size_t(StyleField::MusicFont)].text = engravingFonts[-id - 1];
             m_popup = -1;
@@ -1938,6 +2177,8 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
                 if (auto measure = score.selectAdjacentMeasure(m_measure.startTick, sign)) {
                     m_measure = std::move(*measure);
                     m_measureStaff = 0;
+                    m_sidebar.offset = 0.;
+                    m_content.offset = 0.;
                     m_firstPage = 0;
                 }
             }
@@ -2116,7 +2357,12 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         changeDrumField(id, sign);
         break;
     case LayoutDialogKind::TextStyles:
-        if (!m_textStyle || m_tab == 0 || (!adjust && id < 0)) {
+        if (m_textStyle && !adjust && id >= textAlignChoiceBase) {
+            const int encoded = id - textAlignChoiceBase;
+            const size_t field = size_t(encoded / 4);
+            if ((field == size_t(TextStyleField::HorizontalAlign) || field == size_t(TextStyleField::VerticalAlign))
+                && m_textStyle->fields[field]) m_textStyle->fields[field]->number = encoded % 4;
+        } else if (!m_textStyle || m_tab == 0 || (!adjust && id < 0)) {
             if (id < 0) { id = -id - 1; }
             const auto& styles = scoreTextStyles();
             if (!adjust && static_cast<size_t>(id) < styles.size()) {
@@ -2131,6 +2377,7 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
                     }
                 }
                 if (m_tab == 0) { m_tab = 1; }
+                m_content.offset = 0.;
                 m_firstPage = 0;
             }
         } else if (static_cast<size_t>(id) < m_textStyle->fields.size() && m_textStyle->fields[id]) {

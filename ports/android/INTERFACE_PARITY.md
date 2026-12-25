@@ -214,3 +214,20 @@ The Notehead parentheses buttons previously set only the note property, leaving 
 Properties → Show has a sixth eye button, **Irregular measures**, linked to the existing View → Mark irregular measures command. Short measures show a minus above the ending barline and long measures a plus. The button toggles those indicators independently of Formatting, does not change the meter or measure duration, and does not affect printing. Checked actual Linux mouse input, both marks in buffered drawing, Russian narrow layout, and persistence in MSCZ.
 
 [Marks enabled](docs/parity-next/inspector/irregular-measures-on.jpg) · [Marks disabled](docs/parity-next/inspector/irregular-measures-off.jpg)
+
+## Scrollable layout dialogs and desktop visual comparison
+
+Compared the actual Style, Text styles (desktop Style subpage), Staff/Part properties and Measure properties dialogs in MuseScore Studio 4.7.8 on Linux with the native port. The Style and Text Styles lists and form bodies now scroll independently by mouse wheel, drag/swipe, or draggable scrollbar, with clipped hit targets; the six standard layout dialog bodies no longer use numbered pagination. The measure staff table scrolls when necessary, while previous/next measure navigation remains a separate explicitly labeled action. Narrow screens retain essential category navigation.
+
+Style now uses compact desktop-like rows, gray category panels, radio buttons for first/subsequent instrument names and swing, separate musical text font, and dependent controls for indentation, empty staves and swing ratio. Text Styles shows font, placement and frame together with real font-style/alignment icons and color swatches; staff/part properties have a grouped, two-column form on wide screens; Measure properties separately labels the staves, duration and other options. Existing engine bindings are retained. This is a visual/functional improvement, not yet pixel-identical: Studio uses Qt widget-specific controls and additional advanced staff/part and text-style options. The port retains responsive touch layouts and separate text-style navigation.
+
+Linux smoke tests pass: independent scroll regions, scrollbar dragging and clamping, filtered text styles, an eight-staff measure table, desktop radio-style bindings, six dialogs in Russian and compact layouts. Mouse wheel and scrollbar dragging were also checked in the running Linux port. Android physical touch testing remains open.
+
+| Original MuseScore Studio | Port |
+| --- | --- |
+| ![Style](docs/parity-next/dialogs/desktop-style.jpg) | ![Style](docs/parity-next/dialogs/port-style.jpg) |
+| ![Text styles](docs/parity-next/dialogs/desktop-text-styles.jpg) | ![Text styles](docs/parity-next/dialogs/port-text-styles.jpg) |
+| ![Staff/Part properties](docs/parity-next/dialogs/desktop-staff.jpg) | ![Staff/Part properties](docs/parity-next/dialogs/port-staff.jpg) |
+| ![Measure properties](docs/parity-next/dialogs/desktop-measure.jpg) | ![Measure properties](docs/parity-next/dialogs/port-measure.jpg) |
+
+[Scrolled category list](docs/parity-next/dialogs/port-sidebar-bottom.jpg) · [Scrolled text-style fields](docs/parity-next/dialogs/port-text-bottom.jpg).

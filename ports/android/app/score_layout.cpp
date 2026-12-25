@@ -54,6 +54,7 @@ StyleSettings readStyleSettings(const MStyle& style)
         case P_TYPE::STRING: setting.text = value.value<String>(); break;
         case P_TYPE::SPATIUM: setting.number = value.value<Spatium>().val(); break;
         case P_TYPE::BOOL: setting.number = value.toBool(); break;
+        case P_TYPE::INT: setting.number = value.toInt(); break;
         default: setting.number = value.toReal(); break;
         }
     }

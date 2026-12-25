@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <map>
+#include <algorithm>
 
 #include "editor_controls.h"
 #include "score_drumset.h"
@@ -19,6 +20,12 @@ public:
     SizeF preferredSize() const;
     RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                 const RectF& panel, const ScoreSession& score);
+    enum class ScrollArea { None, Sidebar, Content };
+    ScrollArea scrollAreaAt(const PointF& point) const;
+    bool scrollbarAt(ScrollArea area, const PointF& point) const;
+    bool scroll(ScrollArea area, double distance);
+    bool dragScrollbar(ScrollArea area, double distance);
+    bool pageScroll(int direction);
     void change(Action action, int argument, ScoreSession& score);
     bool apply(ScoreSession& score);
     bool goBack();
@@ -71,7 +78,22 @@ private:
     String m_longName;
     String m_shortName;
     bool m_includeParts = false;
-    int m_sectionPage = 0;
+    struct ScrollPane {
+        RectF viewport;
+        double content = 0.;
+        double offset = 0.;
+        double overflow() const { return std::max(0., content - viewport.height()); }
+        bool scrollable() const { return viewport.isValid() && overflow() > 0.; }
+        void layout(const RectF& rect, double height) {
+            viewport = rect;
+            content = height;
+            offset = std::clamp(offset, 0., overflow());
+        }
+    };
+    ScrollPane& pane(ScrollArea area) { return area == ScrollArea::Sidebar ? m_sidebar : m_content; }
+    const ScrollPane& pane(ScrollArea area) const { return area == ScrollArea::Sidebar ? m_sidebar : m_content; }
+    ScrollPane m_sidebar;
+    ScrollPane m_content;
     bool m_inches = false;
     int m_popup = -1;
     void setPageField(size_t field, double value);

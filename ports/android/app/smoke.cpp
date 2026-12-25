@@ -807,6 +807,136 @@ static bool testProjectMetadata()
     return true;
 }
 
+static bool testLayoutDialogScrolling()
+{
+    using namespace android;
+    using Area = LayoutDialog::ScrollArea;
+    ScoreSession score;
+    const auto& catalog = instrumentCatalog();
+    const auto flute = std::find_if(catalog.begin(), catalog.end(), [](const auto& item) { return item.identifier == "flute"; });
+    if (flute == catalog.end()) return false;
+    std::array<size_t, 8> instruments;
+    instruments.fill(size_t(flute - catalog.begin()));
+    if (!score.newScoreFromInstruments(instruments, { .measures = 4 })
+        || !score.selectTimelineRange({ 1, 0 }, { 1, 0 })) return false;
+    const RectF screen(0., 0., 760., 420.);
+    const RectF staffScreen(0., 0., 760., 270.);
+    const auto render = [&](LayoutDialog& dialog, bool small = false) {
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Scrollable layout dialog");
+        std::vector<EditorButton> buttons;
+        const auto bounds = small ? staffScreen : screen;
+        dialog.paint(painter, buttons, bounds, bounds, score);
+        painter.endDraw();
+        return buttons;
+    };
+    const auto has = [](const auto& buttons, Action action, int argument) {
+        return std::any_of(buttons.begin(), buttons.end(), [=](const auto& b) {
+            return b.action == action && b.argument == argument;
+        });
+    };
+    const auto noPages = [](const auto& buttons) {
+        return std::none_of(buttons.begin(), buttons.end(), [](const auto& b) { return b.action == Action::LayoutMore; });
+    };
+    const auto row = [](const auto& buttons, const LayoutDialog& dialog, Area area) -> std::optional<EditorButton> {
+        const auto it = std::find_if(buttons.begin(), buttons.end(), [&](const auto& b) {
+            return b.action != Action::BlockInput && dialog.scrollAreaAt(b.bounds.center()) == area;
+        });
+        return it == buttons.end() ? std::nullopt : std::optional<EditorButton>(*it);
+    };
+    LayoutDialog style(LayoutDialogKind::Style, score);
+    auto buttons = render(style);
+    const auto sidebar = row(buttons, style, Area::Sidebar);
+    const auto content = row(buttons, style, Area::Content);
+    if (!sidebar || !content || !noPages(buttons) || !has(buttons, Action::LayoutTab, 0)
+        || !style.scrollbarAt(Area::Sidebar, { sidebar->bounds.right() + 5., sidebar->bounds.center().y() })) {
+        std::cerr << "Style dialog scroll regions or scrollbar missing\n";
+        return false;
+    }
+    const auto leftBefore = sidebar->bounds;
+    if (!style.scroll(Area::Content, 19.)) return false;
+    buttons = render(style);
+    const auto leftAfter = row(buttons, style, Area::Sidebar);
+    const auto rightAfter = row(buttons, style, Area::Content);
+    if (!leftAfter || leftBefore != leftAfter->bounds || !rightAfter || rightAfter->bounds == content->bounds
+        || !noPages(buttons) || !style.pageScroll(1)) return false;
+    buttons = render(style);
+    if (!style.dragScrollbar(Area::Sidebar, 10000.) || !noPages(buttons)) return false;
+    buttons = render(style);
+    if (has(buttons, Action::LayoutTab, 0) || !has(buttons, Action::LayoutTab, 39)
+        || style.scroll(Area::Sidebar, 1.)) return false;
+    style.change(Action::LayoutTab, 39, score);
+    buttons = render(style);
+    if (!has(buttons, Action::LayoutTab, 39) || !noPages(buttons)) return false;
+    if (!style.dragScrollbar(Area::Sidebar, -10000.)) return false;
+    buttons = render(style);
+    if (!has(buttons, Action::LayoutTab, 0)) return false;
+
+    // Desktop radio choices have actual style bindings, not decorative controls.
+    LayoutDialog scoreStyle(LayoutDialogKind::Style, score);
+    render(scoreStyle);
+    scoreStyle.scroll(Area::Content, 10000.);
+    buttons = render(scoreStyle);
+    const auto selectChoice = [&](const String& title) {
+        const auto it = std::find_if(buttons.begin(), buttons.end(), [&](const auto& b) {
+            return b.action == Action::LayoutPick && b.title == title && b.argument < -10000;
+        });
+        if (it == buttons.end()) return false;
+        scoreStyle.change(it->action, it->argument, score);
+        return true;
+    };
+    if (!selectChoice(u"Eighth") || !selectChoice(u"Hide") || !scoreStyle.apply(score)) {
+        std::cerr << "Score style radio buttons unavailable or apply failed\n";
+        for (const auto& b : buttons) if (b.action == Action::LayoutPick) std::cerr << b.title.toStdString() << " " << b.argument << "\n";
+        return false;
+    }
+    const auto styleValues = score.layoutStyle();
+    if (styleValues[size_t(StyleField::Studio_swingUnit)].text.empty()
+        || (styleValues[size_t(StyleField::Studio_firstSystemInstNameVisibility)].number != 2.
+            && styleValues[size_t(StyleField::Studio_subsSystemInstNameVisibility)].number != 2.)) {
+        std::cerr << "Score style radio values not committed: " << styleValues[size_t(StyleField::Studio_swingUnit)].text.toStdString() << ' '
+                  << styleValues[size_t(StyleField::Studio_firstSystemInstNameVisibility)].number << ' '
+                  << styleValues[size_t(StyleField::Studio_subsSystemInstNameVisibility)].number << '\n';
+        return false;
+    }
+    score.undoRedo(true);
+    if (!score.selectTimelineRange({ 1, 0 }, { 1, 0 })) return false;
+
+    LayoutDialog text(LayoutDialogKind::TextStyles, score);
+    buttons = render(text);
+    if (!row(buttons, text, Area::Sidebar) || !noPages(buttons)
+        || !text.scroll(Area::Sidebar, 10000.)) return false;
+    buttons = render(text);
+    const int lastStyle = -int(scoreTextStyles().size());
+    if (!has(buttons, Action::LayoutPick, lastStyle) || has(buttons, Action::LayoutPick, -1)
+        || !noPages(buttons)) return false;
+    text.change(Action::LayoutPick, lastStyle, score);
+    buttons = render(text);
+    if (!has(buttons, Action::LayoutPick, lastStyle)) return false;
+    const auto search = std::find_if(buttons.begin(), buttons.end(), [](const auto& b) { return b.title == u"Find text style"; });
+    if (search == buttons.end() || !text.setTextValue(search->argument, u"Title", score)) return false;
+    buttons = render(text);
+    if (row(buttons, text, Area::Sidebar) || !noPages(buttons)) return false;
+
+    LayoutDialog staff(LayoutDialogKind::Staff, score);
+    buttons = render(staff, true);
+    if (!row(buttons, staff, Area::Content) || !noPages(buttons) || !staff.scroll(Area::Content, 10000.)) return false;
+    buttons = render(staff, true);
+    if (staff.scroll(Area::Content, 1.) || !noPages(buttons)) return false;
+
+    LayoutDialog measure(LayoutDialogKind::Measure, score);
+    buttons = render(measure);
+    if (!row(buttons, measure, Area::Sidebar) || !noPages(buttons) || !has(buttons, Action::LayoutPick, 100)
+        || !measure.scroll(Area::Sidebar, 10000.)) return false;
+    buttons = render(measure);
+    if (has(buttons, Action::LayoutPick, 100) || !has(buttons, Action::LayoutPick, 100 + 7 * 3 + 1)
+        || !noPages(buttons) || !has(buttons, Action::LayoutAdjust, 1)) return false;
+    measure.change(Action::LayoutPick, 100 + 7 * 3 + 1, score);
+    if (!measure.apply(score) || !score.measureSettings() || !score.measureSettings()->staves.back().stemless) return false;
+    std::cout << "Verified independent scroll areas, scrollbar drag/clamp, filtered text styles, staff and measure table without pagination\n";
+    return true;
+}
+
 static bool testLayoutDialogs()
 {
     using namespace android;
@@ -890,7 +1020,7 @@ static bool testLayoutDialogs()
 
 static bool testLayoutEditing()
 {
-    if (!testLayoutDialogs()) { return false; }
+    if (!testLayoutDialogs() || !testLayoutDialogScrolling()) { return false; }
     using namespace android;
     using namespace mu::engraving;
     ScoreSession score;

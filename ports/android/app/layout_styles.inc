@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Native bindings for MuseScore 4.7.8 editstyle.ui and editstyle.cpp, in page order.
 
-LAYOUT_STYLE(MusicFont, musicalSymbolFont, u"Score", u"Engraving font", StyleKind::MusicFont)
+LAYOUT_STYLE(MusicFont, musicalSymbolFont, u"Score", u"Musical symbols font", StyleKind::MusicFont)
+LAYOUT_STYLE(Studio_musicalTextFont, musicalTextFont, u"Score", u"Musical text font", StyleKind::Text)
 LAYOUT_STYLE(StaffLineWidth, staffLineWidth, u"Score", u"Staff line width (sp)", StyleKind::Number, .01, .01, 2.)
 LAYOUT_STYLE(ConcertPitch, concertPitch, u"Score", u"Concert pitch", StyleKind::Toggle)
+LAYOUT_STYLE(Extra_enableIndentationOnFirstSystem, enableIndentationOnFirstSystem, u"Score", u"Enable indentation on first system", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_firstSystemIndentationValue, firstSystemIndentationValue, u"Score", u"First system indentation: (sp)", StyleKind::Number, 0.5, 0, 1000)
-LAYOUT_STYLE(EmptyStaves, hideEmptyStaves, u"Score", u"Hide empty staves", StyleKind::Toggle)
+LAYOUT_STYLE(EmptyStaves, hideEmptyStaves, u"Score", u"Automatically hide all empty staves", StyleKind::Toggle)
 LAYOUT_STYLE(KeepFirstSystem, dontHideStavesInFirstSystem, u"Score", u"Don’t hide empty staves in first system", StyleKind::Toggle)
 LAYOUT_STYLE(SingleStaffBrackets, alwaysShowBracketsWhenEmptyStavesAreHidden, u"Score", u"Show brackets when spanning a single staff", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_crossMeasureValues, crossMeasureValues, u"Score", u"Display note values across measure boundaries (EXPERIMENTAL, early music only!)", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_hideInstrumentNameIfOneInstrument, hideInstrumentNameIfOneInstrument, u"Score", u"Hide if there is only 1 instrument", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_firstSystemInstNameVisibility, firstSystemInstNameVisibility, u"Score", u"On first system of sections:", StyleKind::Choice)
+LAYOUT_STYLE(Studio_subsSystemInstNameVisibility, subsSystemInstNameVisibility, u"Score", u"On subsequent systems:", StyleKind::Choice)
+LAYOUT_STYLE(Studio_swingUnit, swingUnit, u"Score", u"Swing:", StyleKind::Choice)
+LAYOUT_STYLE(Studio_swingRatio, swingRatio, u"Score", u"Swing ratio:", StyleKind::Number, 1, 50, 100)
 LAYOUT_STYLE(Extra_minVerticalDistance, minVerticalDistance, u"Score", u"Min. vertical distance: (sp)", StyleKind::Number, 0.1, -999.99, 99.99)
-LAYOUT_STYLE(Extra_enableIndentationOnFirstSystem, enableIndentationOnFirstSystem, u"Score", u"Enable indentation on first system", StyleKind::Toggle)
 
 LAYOUT_STYLE(Extra_staffLowerBorder, staffLowerBorder, u"Spacing", u"Music bottom margin: (sp)", StyleKind::Number, 0.5, -1000, 1000)
 LAYOUT_STYLE(Extra_staffUpperBorder, staffUpperBorder, u"Spacing", u"Music top margin: (sp)", StyleKind::Number, 0.5, -1000, 1000)

@@ -26,7 +26,7 @@ enum class StyleField {
     Count
 };
 
-enum class StyleKind { Toggle, Number, Text, MusicFont };
+enum class StyleKind { Toggle, Number, Text, MusicFont, Choice };
 struct StyleFieldSpec {
     const char16_t* section;
     const char16_t* label;

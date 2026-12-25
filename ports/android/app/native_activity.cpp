@@ -1611,7 +1611,7 @@ private:
         GLuint texture = 0;
         bool attempted = false;
     };
-    enum class ListArea { None, Panel, Home, Settings, Toolbar, MainMenu, Submenu, Sounds, Catalog, Parts, Tabs, Editor };
+    enum class ListArea { None, Panel, Home, Settings, Toolbar, MainMenu, Submenu, Sounds, Catalog, Parts, Tabs, Editor, LayoutSidebar, LayoutContent };
     struct ScrollTarget {
         ListArea area = ListArea::None;
         Panel panel = Panel::Count;
@@ -4603,6 +4603,13 @@ private:
         }
     }
 
+    static LayoutDialog::ScrollArea layoutScrollArea(ListArea area)
+    {
+        if (area == ListArea::LayoutSidebar) return LayoutDialog::ScrollArea::Sidebar;
+        if (area == ListArea::LayoutContent) return LayoutDialog::ScrollArea::Content;
+        return LayoutDialog::ScrollArea::None;
+    }
+
     ScrollTarget listAt(const PointF& point) const
     {
         auto at = [&](ListArea area) { return ScrollTarget { area, Panel::Count, point }; };
@@ -4611,6 +4618,13 @@ private:
             switch (*dismiss) {
             case Action::PreferencesDone: case Action::WindowOverviewClose: return at(ListArea::Settings);
             case Action::EditPanelClose: return at(m_editList.contains(point) ? ListArea::Editor : ListArea::None);
+            case Action::LayoutCancel:
+                if (m_layoutDialog) {
+                    const auto area = m_layoutDialog->scrollAreaAt(point);
+                    if (area == LayoutDialog::ScrollArea::Sidebar) return at(ListArea::LayoutSidebar);
+                    if (area == LayoutDialog::ScrollArea::Content) return at(ListArea::LayoutContent);
+                }
+                return {};
             case Action::ToolbarClose: return at(m_toolbarOptionsViewport.contains(point) ? ListArea::Toolbar : ListArea::None);
             case Action::SoundCancel: return at(m_soundTrackViewport.contains(point) ? ListArea::Sounds : ListArea::None);
             case Action::CatalogCancel: return at(ListArea::Catalog);
@@ -4648,6 +4662,9 @@ private:
         case ListArea::Home: m_homeScreen.scroll(m_list.origin, delta.y()); break;
         case ListArea::Settings: scrollWindowOverview(m_list.origin, delta.y()); break;
         case ListArea::Editor: m_editOffset += delta.y(); break;
+        case ListArea::LayoutSidebar: case ListArea::LayoutContent:
+            if (m_layoutDialog) m_layoutDialog->scroll(layoutScrollArea(m_list.area), delta.y());
+            break;
         case ListArea::Toolbar: m_toolbarOptionsScroll += delta.y(); break;
         case ListArea::Submenu: case ListArea::MainMenu: {
             const bool child = m_list.area == ListArea::Submenu;
@@ -10738,6 +10755,9 @@ private:
             }
         }
         if (m_list.area != ListArea::None && m_list.area != ListArea::Panel) {
+            const auto layoutArea = layoutScrollArea(m_list.area);
+            const bool draggingScrollbar = m_layoutDialog && layoutArea != LayoutDialog::ScrollArea::None
+                                           && m_layoutDialog->scrollbarAt(layoutArea, m_list.origin);
             if (action == AMOTION_EVENT_ACTION_MOVE) {
                 const bool horizontal = m_list.area == ListArea::Tabs;
                 const auto distance = point - m_pressed;
@@ -10745,15 +10765,20 @@ private:
                 if (m_dragging) {
                     const auto travel = m_last - point;
                     const PointF delta(horizontal ? travel.x() : 0., horizontal ? 0. : travel.y());
-                    m_scroll.drag(delta, windowClock());
-                    applyListScroll(delta);
+                    if (draggingScrollbar) {
+                        m_scroll.stop();
+                        m_layoutDialog->dragScrollbar(layoutArea, -delta.y());
+                    } else {
+                        m_scroll.drag(delta, windowClock());
+                        applyListScroll(delta);
+                    }
                     requestFrame();
                 }
                 m_last = point;
                 return true;
             }
             if (action == AMOTION_EVENT_ACTION_UP && m_dragging) {
-                m_scroll.release(windowClock(), m_deck.reducedMotion());
+                if (!draggingScrollbar) m_scroll.release(windowClock(), m_deck.reducedMotion());
                 requestFrame();
             }
         }
