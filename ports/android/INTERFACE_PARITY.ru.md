@@ -200,3 +200,9 @@
 | ![Свойства ноты](docs/parity-next/inspector/desktop-note.jpg) | ![Свойства ноты](docs/parity-next/inspector/port-note.jpg) |
 
 [До исправления](docs/parity-next/inspector/formatting-before.jpg) · [Форматирование включено](docs/parity-next/inspector/formatting-on.jpg) · [Форматирование выключено](docs/parity-next/inspector/formatting-off.jpg) · [Замки систем и скрытые станы](docs/parity-next/inspector/formatting-system.jpg)
+
+### Исправление скобок вокруг головки ноты
+
+Раньше кнопки меняли только свойство ноты, не создавая объекты скобок. Теперь используются штатные команды оригинала для добавления и удаления скобок с отменой, в том числе при выделении диапазона. Регрессионная проверка воспроизвела ошибку на старом коде; после исправления проверены две реально отрисованные кривые на экране и при печати, снятие скобок, сброс, диапазон нот, отмена/повтор и повторное открытие MSCZ. Кнопки также проверены мышью в Linux.
+
+[Скобки включены](docs/parity-next/inspector/parentheses-enabled.jpg) · [Скобки выключены](docs/parity-next/inspector/parentheses-disabled.jpg)

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <list>
 #include <map>
 #include <cstdlib>
 #include <unordered_map>
@@ -674,6 +675,10 @@ void ScoreSession::resetItemProperty(ItemProperty field)
     if (field >= ItemProperty::PositionLinked) {
         return;
     }
+    if (field == ItemProperty::NoteParentheses) {
+        changeItemProperty(field, 0., 0);
+        return;
+    }
     const auto& binding = bindings[size_t(field)];
     const auto pid = binding.pid == Pid::BEAM_POS ? Pid::USER_MODIFIED : binding.pid;
     std::vector<EngravingItem*> targets;
@@ -781,12 +786,21 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
     if (field == ItemProperty::Reset) {
         std::unordered_map<EngravingItem*, std::unordered_set<Pid>> registered;
         std::vector<std::pair<EngravingItem*, Pid>> reset;
+        std::list<Note*> parentheses;
+        visitItems(m_score, ItemProperty::NoteParentheses, [&](EngravingItem* item) {
+            auto* note = toNote(item);
+            if (note->parenthesesMode() == ParenthesesMode::BOTH || note->parenthesisInfo()) {
+                parentheses.push_back(note);
+            }
+            return true;
+        });
         for (size_t i = 0; i < std::size(bindings); ++i) {
             // Keep part membership and synchronization independent of appearance resets.
             if ((ItemProperty(i) >= ItemProperty::PositionLinked && ItemProperty(i) <= ItemProperty::ExcludeFromParts) || bindings[i].spec.control == Control::Text) {
                 continue;
             }
             const auto pid = bindings[i].pid == Pid::BEAM_POS ? Pid::USER_MODIFIED : bindings[i].pid;
+            if (pid == Pid::HAS_PARENTHESES) continue; // Reset actual parentheses via the score command.
             visitItems(m_score, static_cast<ItemProperty>(i), [&](EngravingItem* item) {
                 if (item->getProperty(pid).isValid() && item->propertyDefault(pid).isValid() && registered[item].insert(pid).second) {
                     reset.emplace_back(item, pid);
@@ -794,8 +808,9 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
                 return true;
             });
         }
-        if (!reset.empty()) {
+        if (!reset.empty() || !parentheses.empty()) {
             edit("Reset element properties", [&] {
+                if (!parentheses.empty()) m_score->cmdRemoveParenthesesFromNotes(parentheses);
                 for (const auto& [item, pid] : reset) {
                     if (pid == Pid::TEXT_STYLE && item->getProperty(pid) != item->propertyDefault(pid)) {
                         rememberTextFormatting(*item);
@@ -815,6 +830,28 @@ void ScoreSession::changeItemProperty(ItemProperty field, double change, std::op
         return;
     }
     const auto current = collectProperty(m_score, field);
+    if (field == ItemProperty::NoteParentheses) {
+        // The HAS_PARENTHESES flag alone does not create the left and right
+        // engraving elements. Use the same undoable score commands as Studio's
+        // NoteheadSettingsModel, including chord grouping and linked parts.
+        const bool enabled = choice ? *choice != 0 : current.mixed || current.number == 0.;
+        std::list<Note*> notes;
+        bool needsChange = false;
+        visitItems(m_score, field, [&](EngravingItem* item) {
+            auto* note = toNote(item);
+            notes.push_back(note);
+            needsChange |= (note->parenthesesMode() == ParenthesesMode::BOTH) != enabled
+                           || bool(note->parenthesisInfo()) != enabled;
+            return true;
+        });
+        if (needsChange && !notes.empty()) {
+            edit(enabled ? "Add notehead parentheses" : "Remove notehead parentheses", [&] {
+                if (enabled) m_score->cmdAddParenthesesToNotes(notes);
+                else m_score->cmdRemoveParenthesesFromNotes(notes);
+            });
+        }
+        return;
+    }
     std::vector<PropertyChange> changes;
     visitItems(m_score, field, [&](EngravingItem* item) {
         const auto before = item->getProperty(binding.pid);

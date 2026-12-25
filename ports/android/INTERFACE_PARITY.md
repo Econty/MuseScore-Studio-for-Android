@@ -202,3 +202,9 @@ The Linux smoke suite checks the five Show toggles, all 26 notehead shape button
 | ![Note properties](docs/parity-next/inspector/desktop-note.jpg) | ![Note properties](docs/parity-next/inspector/port-note.jpg) |
 
 [Before the fix](docs/parity-next/inspector/formatting-before.jpg) · [Formatting on](docs/parity-next/inspector/formatting-on.jpg) · [Formatting off](docs/parity-next/inspector/formatting-off.jpg) · [System locks and hidden staves](docs/parity-next/inspector/formatting-system.jpg)
+
+### Notehead parentheses regression
+
+The Notehead parentheses buttons previously set only the note property, leaving the actual engraving objects absent. They now call Studio's undoable add/remove parentheses commands, including range selection. The regression failed on the old implementation and passes on the fix: two real curves are drawn around the selected note in both screen and print rendering; remove, reset, range edits, undo/redo and MSCZ reopening are checked. The Linux editor was also clicked directly.
+
+[Parentheses enabled](docs/parity-next/inspector/parentheses-enabled.jpg) · [Parentheses disabled](docs/parity-next/inspector/parentheses-disabled.jpg)

@@ -31,6 +31,7 @@
 #include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/parenthesis.h"
 #include "engraving/dom/score.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/stafftype.h"
@@ -1268,6 +1269,80 @@ static bool testElementInspector()
         }
         return false;
     };
+    // Check the actual score objects and page drawing, not just the inspector's Boolean.
+    const auto drawnPaths = [](ScoreSession& session, bool printing) {
+        size_t count = 0;
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Notehead parentheses");
+        if (printing) session.paintPrintedPage(painter, 0);
+        else session.paintPage(painter, 0, RectF(PointF(), session.pageSize(0)));
+        painter.endDraw();
+        const auto data = provider->drawData();
+        if (!data) return count;
+        const auto visit = [&](auto&& self, const draw::DrawData::Item& item) -> void {
+            for (const auto& part : item.datas) count += part.paths.size();
+            for (const auto& child : item.chilren) self(self, child);
+        };
+        visit(visit, data->item);
+        return count;
+    };
+    const auto parenthesesPresent = [](Note* note) {
+        const auto* group = note->parenthesisInfo();
+        return group && group->leftParen() && group->rightParen()
+               && group->leftParen()->pageBoundingRect().isValid()
+               && group->rightParen()->pageBoundingRect().isValid();
+    };
+    const size_t normalPaths = drawnPaths(score, false);
+    const size_t normalPrintPaths = drawnPaths(score, true);
+    auto* note = chord->upNote();
+    if (!click(Action::InspectorParentheses, u"Notehead with parentheses")
+        || !equal(score, ItemProperty::NoteParentheses, 1.)
+        || !parenthesesPresent(note)
+        || drawnPaths(score, false) != normalPaths + 2
+        || drawnPaths(score, true) != normalPrintPaths + 2) {
+        std::cerr << "Notehead parentheses must create and draw two engraving objects\n";
+        return false;
+    }
+    const auto archiveWithParentheses = score.saveScore();
+    ScoreSession parenthesesReopened;
+    if (!parenthesesReopened.openScore("parenthesized.mscz", archiveWithParentheses)) return false;
+    const auto* reopenedChord = selectFirstNote(parenthesesReopened);
+    if (!reopenedChord || !parenthesesPresent(reopenedChord->upNote())
+        || !equal(parenthesesReopened, ItemProperty::NoteParentheses, 1.)) {
+        std::cerr << "Notehead parentheses did not survive MSCZ save/reopen\n";
+        return false;
+    }
+    if (!click(Action::InspectorParentheses, u"Normal notehead")
+        || !equal(score, ItemProperty::NoteParentheses, 0.) || note->parenthesisInfo()
+        || drawnPaths(score, false) != normalPaths) return false;
+    score.undoRedo(true);
+    if (!parenthesesPresent(note)) return false;
+    score.undoRedo(false);
+    if (note->parenthesisInfo()) return false;
+    score.undoRedo(true);
+    score.undoRedo(true);
+    if (note->parenthesisInfo()) return false;
+    if (!click(Action::InspectorParentheses, u"Notehead with parentheses")) return false;
+    score.resetItemProperty(ItemProperty::NoteParentheses);
+    if (note->parenthesisInfo() || !equal(score, ItemProperty::NoteParentheses, 0.)) return false;
+    score.undoRedo(true);
+    if (!parenthesesPresent(note)) return false;
+    score.undoRedo(true);
+    if (note->parenthesisInfo()) return false;
+    // A range containing several notes is handled by the same desktop command.
+    if (!score.selectTimelineRange({ 0, 0 }, { 0, 0 })) return false;
+    score.changeItemProperty(ItemProperty::NoteParentheses, 0., 1);
+    auto selectedNotes = note->score()->selection().uniqueNotes(muse::nidx, false);
+    if (selectedNotes.size() < 2
+        || !std::all_of(selectedNotes.begin(), selectedNotes.end(), parenthesesPresent)) return false;
+    score.changeItemProperty(ItemProperty::NoteParentheses, 0., 0);
+    if (std::any_of(selectedNotes.begin(), selectedNotes.end(), [](Note* n) { return n->parenthesisInfo(); })) return false;
+    score.undoRedo(true);
+    if (!std::all_of(selectedNotes.begin(), selectedNotes.end(), parenthesesPresent)) return false;
+    score.undoRedo(true);
+    chord = selectFirstNote(score);
+    if (!chord || chord->upNote()->parenthesisInfo()) return false;
+    std::cout << "Verified notehead parentheses buttons, visible and printed curves, reset, range, undo/redo, MSCZ round-trip\n";
     const auto isHead = [](const EditorButton& button) {
         return button.action == Action::InspectorHead && button.argument / 100 == int(ItemProperty::NoteHead);
     };
