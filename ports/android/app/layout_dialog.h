@@ -96,6 +96,7 @@ private:
     ScrollPane m_content;
     bool m_inches = false;
     int m_popup = -1;
+    StyleField m_styleChoiceField = StyleField::MusicFont;
     void setPageField(size_t field, double value);
     int m_measuresPerSystem = 4;
     int m_tab = 0;

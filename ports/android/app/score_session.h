@@ -420,6 +420,14 @@ public:
     void resetItemProperty(ItemProperty property);
     bool arrangeSelectedItems(int mode);
     bool setBeamFeathering(int mode);
+    bool canFeatherBeam() const;
+    bool setBarlineSpanAsStaffDefault();
+    bool setBarlineSpanPreset(int preset);
+    bool matchAmbitusToStaff();
+    std::optional<std::vector<std::pair<int, int>>> inspectorTremoloPoints() const;
+    bool editInspectorTremoloPoint(int column, int row);
+    std::vector<int> inspectorFingerings() const;
+    bool editInspectorFingering(int string, int finger);
     bool snapToGrid() const { return m_snapToGrid; }
     void setSnapToGrid(bool enabled) { m_snapToGrid = enabled; }
     void changeItemProperty(ItemProperty property, double change = 0., std::optional<int> choice = {});

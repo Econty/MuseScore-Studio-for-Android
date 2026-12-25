@@ -231,3 +231,27 @@ Linux smoke tests pass: independent scroll regions, scrollbar dragging and clamp
 | ![Measure properties](docs/parity-next/dialogs/desktop-measure.jpg) | ![Measure properties](docs/parity-next/dialogs/port-measure.jpg) |
 
 [Scrolled category list](docs/parity-next/dialogs/port-sidebar-bottom.jpg) · [Scrolled text-style fields](docs/parity-next/dialogs/port-text-bottom.jpg).
+
+## Specialized inspector and style parity: the 53/122 target
+
+The original target list is frozen in [PARITY_TARGETS.json](PARITY_TARGETS.json), with a reproducible [static audit](PARITY_TARGET_STATUS.md). All 122 target Style IDs have typed engine bindings and native controls; four additional related settings are implemented (capo visibility, two multivoice-rest controls, graphical/rhythmic tuplet-number alignment). All 126 are exercised through painted controls, applied to the engraving engine, read back, undone, and round-tripped through MSCZ/MSS. The desktop visual order and groups were revised across 17 pages, including conditional controls, percentages, actual point X/Y values, choices, and paired tablature flags.
+
+Of the 53 inspector IDs, 47 are direct mappings, three are existing native commands and three are non-editable metadata/notifications; no original target ID is unaccounted for. See [individual ledger](INSPECTOR_PARITY_53.md). Added functional placement radios, paired ornament interval and time-signature controls, barline presets/defaults, 13×33 native tremolo point grid, individual string fingering fields, and other typed properties.
+
+A diagnostic stack trace showed system-start measure numbering queried backing measures without a layout system during multimeasure-rest style changes. Fixed that specific membership check while preserving the original assertion elsewhere. Final Linux build and full smoke suite passed, with zero of the previously reproduced measure-system assertions. The specialized inspector regression checks real controls and undo (reselecting a non-note object when undo clears selection). Actual Linux mouse clicks also changed the tremolo curve and restored it with Undo.
+
+The visual comparison is **not a claim of pixel-perfect 1:1 for every original widget**. The port uses its responsive native rendering rather than Qt. Specialized contexts, the separate desktop time-signature properties dialog, remaining original graphical groups, and physical Android behavior require more comparison. The static audit deliberately distinguishes direct bindings from command routes and metadata.
+
+| Original Studio 4.7.8 | Native Linux port |
+| --- | --- |
+| ![Cue sizes](docs/parity-next/specialized/desktop-sizes.jpg) | ![Cue sizes](docs/parity-next/specialized/port-sizes.jpg) |
+| ![Rests](docs/parity-next/specialized/desktop-rests.jpg) | ![Rests](docs/parity-next/specialized/port-rests.jpg) |
+| ![Tuplets](docs/parity-next/specialized/desktop-tuplets.jpg) | ![Tuplets](docs/parity-next/specialized/port-tuplets.jpg) |
+| ![Ottavas](docs/parity-next/specialized/desktop-ottava.jpg) | ![Ottavas](docs/parity-next/specialized/port-ottava.jpg) |
+| ![Ornament](docs/parity-next/specialized/desktop-ornament.jpg) | ![Ornament](docs/parity-next/specialized/port-ornament.jpg) |
+| ![Articulation](docs/parity-next/specialized/desktop-articulation.jpg) | ![Articulation](docs/parity-next/specialized/port-articulation.jpg) |
+| ![Barline](docs/parity-next/specialized/desktop-barline.jpg) | ![Barline](docs/parity-next/specialized/port-barline.jpg) |
+| ![Meter](docs/parity-next/specialized/desktop-meter.jpg) | ![Meter](docs/parity-next/specialized/port-meter.jpg) |
+| ![Tremolo](docs/parity-next/specialized/desktop-tremolo.jpg) | ![Tremolo](docs/parity-next/specialized/port-tremolo.jpg) |
+
+Actual mouse test: [edited tremolo curve](docs/parity-next/specialized/port-tremolo-edited.jpg) · [restored with Undo](docs/parity-next/specialized/port-tremolo-undo.jpg) · [individual fretboard fingering controls](docs/parity-next/specialized/port-fingerings.jpg).

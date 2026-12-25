@@ -7,7 +7,15 @@
 - [Перечень реализованных параметров стиля](LAYOUT_STYLES.md).
 - [Сверка моделей инспектора с оригиналом](INSPECTOR_MODELS.md).
 
-## Состояние на текущую дату
+## Последнее обновление: перенос исходных 175 позиций
+
+Первоначальные 53 ID инспектора и 122 ID стиля зафиксированы без потери истории в [PARITY_TARGETS.json](PARITY_TARGETS.json). Актуальную статическую сверку формирует [PARITY_TARGET_STATUS.md](PARITY_TARGET_STATUS.md).
+
+- 122/122 параметров стиля имеют прямые привязки. Кроме них добавлены переключатель показа аккордов каподастра, два параметра пауз в нескольких голосах и графическое/ритмическое центрирование номера мультиоли.
+- 47/53 ID инспектора имеют прямые привязки. Три ID соответствуют штатным операциям (два параметра стана для тактовой черты и порядок диаграмм), ещё три — не самостоятельные редактируемые поля, а метаданные длительности или уведомление о размере изображения. [Подробная сверка 53 ID](INSPECTOR_PARITY_53.md).
+- 175/175 исходных ID учтены; это не означает, что каждый экран полностью совпал с оригиналом. Для инспектора проверены специализированные сценарии (см. интеграционный отчёт), а оставшиеся нюансы визуального соответствия и Android-проверки перечислены ниже.
+
+## Исходное состояние до переноса (исторический срез)
 
 | Область | Результат статической сверки | Что ещё не доказано |
 | --- | --- | --- |
@@ -17,7 +25,7 @@
 
 Количество совпадений не является процентом функциональной или визуальной полноты. Отсутствие прямой привязки означает кандидат на проверку, не доказательство полного отсутствия возможности. Источники: `app/score_properties.cpp`, `app/layout_styles.inc`, `src/inspector`, массив `styleWidgets` в `src/notationscene/widgets/editstyle.cpp`.
 
-## Инспектор: открытые прямые привязки
+## Инспектор: исходные 53 прямых привязки до переноса
 
 | Файл модели оригинала | Совпадающие ID | ID без прямой привязки |
 | --- | ---: | --- |
@@ -57,132 +65,132 @@
 
 Часть функций (например отдельные настройки символов аккордов или грифов) уже доступна через другие диалоги. Перед реализацией проверить альтернативный маршрут и целевую семантику.
 
-## Стиль: открытые ID прямых виджетов
+## Стиль: исходные 122 ID прямых виджетов до переноса
 
-Список из 122 уникальных `StyleId`, найденных в массиве `styleWidgets` оригинала, но отсутствующих в прямом `layout_styles.inc`. Он не включает прочие настройки, подключаемые динамически, и не отменяет ручную сверку.
+Список из 122 уникальных `StyleId`, найденных в массиве `styleWidgets` оригинала, которые отсутствовали до этой партии и теперь присутствуют в прямом `layout_styles.inc`. Отметки ниже отражают наличие прямой привязки, не обещают пиксельного совпадения.
 
-- [ ] `accentShowTabCommon`
-- [ ] `accentShowTabSimple`
-- [ ] `articulationMag`
-- [ ] `articulationMinDistance`
-- [ ] `articulationStemHAlign`
-- [ ] `capoPosition`
-- [ ] `chordsXmlFile`
-- [ ] `dividerLeftAlignToSystemBarline`
-- [ ] `dividerLeftSize`
-- [ ] `dividerLeftSym`
-- [ ] `dividerRightAlignToSystemBarline`
-- [ ] `dividerRightSize`
-- [ ] `dividerRightSym`
-- [ ] `dotMag`
-- [ ] `dynamicsFont`
-- [ ] `dynamicsHairpinVoiceBasedPlacement`
-- [ ] `dynamicsMinDistance`
-- [ ] `dynamicsOverrideFont`
-- [ ] `dynamicsPosAbove`
-- [ ] `dynamicsPosBelow`
-- [ ] `dynamicsShowTabCommon`
-- [ ] `dynamicsShowTabSimple`
-- [ ] `dynamicsSize`
-- [ ] `fermataPosAbove`
-- [ ] `fermataPosBelow`
-- [ ] `fermataShowTabCommon`
-- [ ] `fermataShowTabSimple`
-- [ ] `figuredBassAlignment`
-- [ ] `figuredBassStyle`
-- [ ] `golpeShowTabCommon`
-- [ ] `golpeShowTabSimple`
-- [ ] `graceNoteMag`
-- [ ] `hairpinPosAbove`
-- [ ] `hairpinPosBelow`
-- [ ] `hairpinShowTabCommon`
-- [ ] `hairpinShowTabSimple`
-- [ ] `harmonicMarkShowTabCommon`
-- [ ] `harmonicMarkShowTabSimple`
-- [ ] `harmonyDuration`
-- [ ] `harmonyVoicing`
-- [ ] `keySigCourtesyBarlineMode`
-- [ ] `lastSystemFillLimit`
-- [ ] `letRingShowTabCommon`
-- [ ] `letRingShowTabSimple`
-- [ ] `lyricsDashPosAtStartOfSystem`
-- [ ] `lyricsMaxDashCount`
-- [ ] `lyricsMelismaMinLength`
-- [ ] `lyricsPlacement`
-- [ ] `lyricsPosAbove`
-- [ ] `lyricsPosBelow`
-- [ ] `maxChordShiftAbove`
-- [ ] `maxChordShiftBelow`
-- [ ] `maxHarmonyBarDistance`
-- [ ] `minEmptyMeasures`
-- [ ] `minHarmonyDistance`
-- [ ] `mmRestConstantWidth`
-- [ ] `mmRestMaxWidthIncrease`
-- [ ] `mmRestOldStyleMaxMeasures`
-- [ ] `mmRestReferenceWidth`
-- [ ] `mordentShowTabCommon`
-- [ ] `mordentShowTabSimple`
-- [ ] `oldStyleMultiMeasureRests`
-- [ ] `ottavaDashGapLen`
-- [ ] `ottavaDashLineLen`
-- [ ] `ottavaLineStyle`
-- [ ] `ottavaPosAbove`
-- [ ] `ottavaPosBelow`
-- [ ] `palmMuteShowTabCommon`
-- [ ] `palmMuteShowTabSimple`
-- [ ] `pedalLineStyle`
-- [ ] `pedalPlacement`
-- [ ] `pedalPosAbove`
-- [ ] `pedalPosBelow`
-- [ ] `rasgueadoShowTabCommon`
-- [ ] `rasgueadoShowTabSimple`
-- [ ] `rehearsalMarkPlacement`
-- [ ] `rehearsalMarkPosAbove`
-- [ ] `rehearsalMarkPosBelow`
-- [ ] `shortestStem`
-- [ ] `singleMeasureMMRestUseNormalRest`
-- [ ] `slurShowTabCommon`
-- [ ] `slurShowTabSimple`
-- [ ] `smallClefMag`
-- [ ] `smallNoteMag`
-- [ ] `staccatoShowTabCommon`
-- [ ] `staccatoShowTabSimple`
-- [ ] `staffTextPlacement`
-- [ ] `staffTextPosAbove`
-- [ ] `staffTextPosBelow`
-- [ ] `systemHeaderMinStartOfSystemDistance`
-- [ ] `systemTextLineDashGapLen`
-- [ ] `systemTextLineDashLineLen`
-- [ ] `systemTextLineLineStyle`
-- [ ] `systemTextLinePlacement`
-- [ ] `systemTextLinePosAbove`
-- [ ] `systemTextLinePosBelow`
-- [ ] `tabParenthesizeTiedFret`
-- [ ] `tabShowTiedFret`
-- [ ] `tempoPlacement`
-- [ ] `tempoPosAbove`
-- [ ] `tempoPosBelow`
-- [ ] `textLineDashGapLen`
-- [ ] `textLineDashLineLen`
-- [ ] `textLineLineStyle`
-- [ ] `textLinePlacement`
-- [ ] `textLinePosAbove`
-- [ ] `textLinePosBelow`
-- [ ] `timeSigCourtesyBarlineMode`
-- [ ] `trillPlacement`
-- [ ] `trillPosAbove`
-- [ ] `trillPosBelow`
-- [ ] `tupletBracketType`
-- [ ] `tupletDirection`
-- [ ] `tupletMaxSlope`
-- [ ] `tupletNumberType`
-- [ ] `turnShowTabCommon`
-- [ ] `turnShowTabSimple`
-- [ ] `vibratoPlacement`
-- [ ] `vibratoPosAbove`
-- [ ] `vibratoPosBelow`
-- [ ] `wahShowTabCommon`
-- [ ] `wahShowTabSimple`
+- [x] `accentShowTabCommon`
+- [x] `accentShowTabSimple`
+- [x] `articulationMag`
+- [x] `articulationMinDistance`
+- [x] `articulationStemHAlign`
+- [x] `capoPosition`
+- [x] `chordsXmlFile`
+- [x] `dividerLeftAlignToSystemBarline`
+- [x] `dividerLeftSize`
+- [x] `dividerLeftSym`
+- [x] `dividerRightAlignToSystemBarline`
+- [x] `dividerRightSize`
+- [x] `dividerRightSym`
+- [x] `dotMag`
+- [x] `dynamicsFont`
+- [x] `dynamicsHairpinVoiceBasedPlacement`
+- [x] `dynamicsMinDistance`
+- [x] `dynamicsOverrideFont`
+- [x] `dynamicsPosAbove`
+- [x] `dynamicsPosBelow`
+- [x] `dynamicsShowTabCommon`
+- [x] `dynamicsShowTabSimple`
+- [x] `dynamicsSize`
+- [x] `fermataPosAbove`
+- [x] `fermataPosBelow`
+- [x] `fermataShowTabCommon`
+- [x] `fermataShowTabSimple`
+- [x] `figuredBassAlignment`
+- [x] `figuredBassStyle`
+- [x] `golpeShowTabCommon`
+- [x] `golpeShowTabSimple`
+- [x] `graceNoteMag`
+- [x] `hairpinPosAbove`
+- [x] `hairpinPosBelow`
+- [x] `hairpinShowTabCommon`
+- [x] `hairpinShowTabSimple`
+- [x] `harmonicMarkShowTabCommon`
+- [x] `harmonicMarkShowTabSimple`
+- [x] `harmonyDuration`
+- [x] `harmonyVoicing`
+- [x] `keySigCourtesyBarlineMode`
+- [x] `lastSystemFillLimit`
+- [x] `letRingShowTabCommon`
+- [x] `letRingShowTabSimple`
+- [x] `lyricsDashPosAtStartOfSystem`
+- [x] `lyricsMaxDashCount`
+- [x] `lyricsMelismaMinLength`
+- [x] `lyricsPlacement`
+- [x] `lyricsPosAbove`
+- [x] `lyricsPosBelow`
+- [x] `maxChordShiftAbove`
+- [x] `maxChordShiftBelow`
+- [x] `maxHarmonyBarDistance`
+- [x] `minEmptyMeasures`
+- [x] `minHarmonyDistance`
+- [x] `mmRestConstantWidth`
+- [x] `mmRestMaxWidthIncrease`
+- [x] `mmRestOldStyleMaxMeasures`
+- [x] `mmRestReferenceWidth`
+- [x] `mordentShowTabCommon`
+- [x] `mordentShowTabSimple`
+- [x] `oldStyleMultiMeasureRests`
+- [x] `ottavaDashGapLen`
+- [x] `ottavaDashLineLen`
+- [x] `ottavaLineStyle`
+- [x] `ottavaPosAbove`
+- [x] `ottavaPosBelow`
+- [x] `palmMuteShowTabCommon`
+- [x] `palmMuteShowTabSimple`
+- [x] `pedalLineStyle`
+- [x] `pedalPlacement`
+- [x] `pedalPosAbove`
+- [x] `pedalPosBelow`
+- [x] `rasgueadoShowTabCommon`
+- [x] `rasgueadoShowTabSimple`
+- [x] `rehearsalMarkPlacement`
+- [x] `rehearsalMarkPosAbove`
+- [x] `rehearsalMarkPosBelow`
+- [x] `shortestStem`
+- [x] `singleMeasureMMRestUseNormalRest`
+- [x] `slurShowTabCommon`
+- [x] `slurShowTabSimple`
+- [x] `smallClefMag`
+- [x] `smallNoteMag`
+- [x] `staccatoShowTabCommon`
+- [x] `staccatoShowTabSimple`
+- [x] `staffTextPlacement`
+- [x] `staffTextPosAbove`
+- [x] `staffTextPosBelow`
+- [x] `systemHeaderMinStartOfSystemDistance`
+- [x] `systemTextLineDashGapLen`
+- [x] `systemTextLineDashLineLen`
+- [x] `systemTextLineLineStyle`
+- [x] `systemTextLinePlacement`
+- [x] `systemTextLinePosAbove`
+- [x] `systemTextLinePosBelow`
+- [x] `tabParenthesizeTiedFret`
+- [x] `tabShowTiedFret`
+- [x] `tempoPlacement`
+- [x] `tempoPosAbove`
+- [x] `tempoPosBelow`
+- [x] `textLineDashGapLen`
+- [x] `textLineDashLineLen`
+- [x] `textLineLineStyle`
+- [x] `textLinePlacement`
+- [x] `textLinePosAbove`
+- [x] `textLinePosBelow`
+- [x] `timeSigCourtesyBarlineMode`
+- [x] `trillPlacement`
+- [x] `trillPosAbove`
+- [x] `trillPosBelow`
+- [x] `tupletBracketType`
+- [x] `tupletDirection`
+- [x] `tupletMaxSlope`
+- [x] `tupletNumberType`
+- [x] `turnShowTabCommon`
+- [x] `turnShowTabSimple`
+- [x] `vibratoPlacement`
+- [x] `vibratoPosAbove`
+- [x] `vibratoPosBelow`
+- [x] `wahShowTabCommon`
+- [x] `wahShowTabSimple`
 
 ## Отдельные функциональные различия
 

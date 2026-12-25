@@ -35,6 +35,7 @@
 #include "engraving/dom/score.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/stafftype.h"
+#include "engraving/dom/staff.h"
 #include "engraving/dom/tuplet.h"
 #include "engraving/infrastructure/mscreader.h"
 #include "engraving/infrastructure/mscwriter.h"
@@ -937,6 +938,182 @@ static bool testLayoutDialogScrolling()
     return true;
 }
 
+// Every formerly missing desktop binding is exercised through a painted native
+// Style dialog control, read back from the engraving engine, and undone.
+static bool testDesktopStyleParity()
+{
+    using namespace android;
+    struct Entry { StyleField field; const char* name; };
+    static constexpr Entry entries[] {
+#define LAYOUT_STYLE(field, sid, ...) { StyleField::field, #field },
+#include "layout_styles.inc"
+#undef LAYOUT_STYLE
+    };
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::Piano)
+        || !score.startNoteInput(mu::engraving::NoteEntryMethod::BY_NOTE_NAME, 0)) return false;
+    // A real opening note followed by empty measures exercises multimeasure
+    // rests without collapsing an entirely empty score into one system-less measure.
+    score.padNote(mu::engraving::Pad::NOTE4);
+    score.enterNote(0, false, 0);
+    score.endNoteInput();
+    const auto same = [](const StyleSetting& a, const StyleSetting& b) {
+        return std::abs(a.number - b.number) < .000001 && std::abs(a.second - b.second) < .000001 && a.text == b.text;
+    };
+    const auto tabFor = [&](StyleField field) {
+        int tab = -1;
+        std::u16string_view previous;
+        for (size_t i = 0; i <= size_t(field); ++i) {
+            const auto name = std::u16string_view(styleFieldSpec(StyleField(i)).section);
+            if (name != previous) { ++tab; previous = name; }
+        }
+        return tab;
+    };
+    auto changes = score.layoutStyle();
+    size_t tested = 0;
+    for (const auto& entry : entries) {
+        if (!std::string_view(entry.name).starts_with("Parity_") && !std::string_view(entry.name).starts_with("Visual_")) continue;
+        const auto field = entry.field;
+        const auto id = size_t(field);
+        const auto& spec = styleFieldSpec(field);
+        auto prepared = score.layoutStyle();
+        const auto on = [&](StyleField dep, double value = 1.) { prepared[size_t(dep)].number = value; };
+        const auto section = std::u16string_view(spec.section);
+        if (section == u"System") {
+            on(StyleField::Studio_dividerLeft);
+            on(StyleField::Studio_dividerRight);
+        }
+        on(StyleField::MultiMeasureRests, section == u"Rests" && field != StyleField::Visual_multiVoiceRestTwoSpaceOffset
+           && field != StyleField::Visual_mergeMatchingRests ? 1. : 0.);
+        if (section == u"Rests") {
+            on(StyleField::Parity_minEmptyMeasures, 1.);
+            on(StyleField::Parity_singleMeasureMMRestUseNormalRest);
+            on(StyleField::Parity_mmRestConstantWidth, field == StyleField::Parity_mmRestReferenceWidth ? 1. : 0.);
+            on(StyleField::Parity_oldStyleMultiMeasureRests, field == StyleField::Parity_mmRestOldStyleMaxMeasures ? 1. : 0.);
+        } else if (section == u"Lyrics") {
+            on(StyleField::Extra_lyricsLimitDashCount);
+            on(StyleField::Parity_lyricsMaxDashCount, 2.);
+        } else if (section == u"Dynamics & hairpins") {
+            on(StyleField::Parity_dynamicsOverrideFont);
+        } else if (section == u"Tablature") {
+            on(StyleField::Parity_tabShowTiedFret);
+        } else if (section == u"Chord symbols") {
+            on(StyleField::Parity_displayCapoChords);
+        } else if (section == u"Ottavas") {
+            on(StyleField::Parity_ottavaLineStyle);
+        } else if (section == u"Pedal lines") {
+            on(StyleField::Parity_pedalLineStyle);
+        } else if (section == u"Text lines") {
+            on(StyleField::Parity_textLineLineStyle);
+        } else if (section == u"System text lines") {
+            on(StyleField::Parity_systemTextLineLineStyle);
+        }
+        if (!score.applyLayoutStyle(prepared)) {
+            std::cerr << "Could not prepare style dependencies for " << entry.name << '\n';
+            return false;
+        }
+        const auto baseline = score.layoutStyle();
+        auto expected = baseline[id];
+        LayoutDialog dialog(LayoutDialogKind::Style, score);
+        dialog.change(Action::LayoutTab, tabFor(field), score);
+        const RectF screen(0., 0., 1024., 670.);
+        const auto paint = [&]() {
+            auto provider = std::make_shared<draw::BufferedPaintProvider>();
+            draw::Painter painter(provider, "Desktop style parity");
+            std::vector<EditorButton> buttons;
+            dialog.paint(painter, buttons, screen, screen, score);
+            painter.endDraw();
+            return buttons;
+        };
+        // Scroll to the actual control in the form, preserving the parent layout's
+        // independent sidebar/content offsets rather than dispatching invisible IDs.
+        const auto visibleControl = [&](Action action, int argument) -> std::optional<EditorButton> {
+            auto buttons = paint();
+            for (int n = 0; n < 30; ++n) {
+                const auto it = std::find_if(buttons.begin(), buttons.end(), [&](const auto& button) {
+                    return button.action == action && button.argument == argument && button.bounds.isValid();
+                });
+                if (it != buttons.end()) return *it;
+                if (!dialog.scroll(LayoutDialog::ScrollArea::Content, 350.)) break;
+                buttons = paint();
+            }
+            return {};
+        };
+        bool ok = false;
+        if (spec.kind == StyleKind::Toggle) {
+            const auto button = visibleControl(Action::LayoutPick, int(id));
+            expected.number = expected.number == 0. ? 1. : 0.;
+            if (button) { dialog.change(button->action, button->argument, score); ok = true; }
+        } else if (isNumericStyle(spec.kind)) {
+            const auto button = visibleControl(Action::LayoutText, int(id));
+            const auto next = [&](double value) {
+                if (value + spec.step <= spec.maximum && value + spec.step >= spec.minimum) return value + spec.step;
+                if (value - spec.step >= spec.minimum && value - spec.step <= spec.maximum) return value - spec.step;
+                return spec.minimum;
+            };
+            expected.number = next(expected.number);
+            if (button) ok = dialog.setTextValue(button->argument, String::number(expected.number * spec.displayScale, 6), score);
+            if (ok && spec.kind == StyleKind::Point) {
+                expected.second = next(expected.second);
+                // Secondary editor is the actual Y-spinbox, not an independent fake property.
+                const auto y = visibleControl(Action::LayoutText, int(id) + 1000);
+                ok = y && dialog.setTextValue(y->argument, String::number(expected.second, 6), score);
+            }
+        } else {
+            const auto options = styleFieldOptions(field);
+            const auto selected = [&](const StyleOption& option) {
+                return option.text ? expected.text == option.text : expected.number == option.value;
+            };
+            const auto it = std::find_if(options.begin(), options.end(), [&](const StyleOption& option) { return !selected(option); });
+            if (it != options.end()) {
+                const int arg = -30000 - int(id) * 16 - int(it - options.begin());
+                if (spec.kind == StyleKind::Combo) {
+                    const auto combo = visibleControl(Action::LayoutPick, int(id));
+                    if (combo) dialog.change(combo->action, combo->argument, score);
+                }
+                const auto button = visibleControl(Action::LayoutPick, arg);
+                if (button) {
+                    dialog.change(button->action, button->argument, score);
+                    if (it->text) expected.text = it->text;
+                    else expected.number = it->value;
+                    ok = true;
+                }
+            }
+        }
+        if (!ok || !dialog.apply(score) || !same(score.layoutStyle()[id], expected)) {
+            const auto current = score.layoutStyle()[id];
+            std::cerr << "Desktop style parity control or apply failed: " << entry.name
+                      << " expected " << expected.number << "," << expected.second << "," << expected.text.toStdString()
+                      << " got " << current.number << "," << current.second << "," << current.text.toStdString() << '\n';
+            return false;
+        }
+        changes[id] = score.layoutStyle()[id];
+        score.undoRedo(true);
+        if (!same(score.layoutStyle()[id], baseline[id])) {
+            std::cerr << "Desktop style parity undo failed: " << entry.name << '\n';
+            return false;
+        }
+        ++tested;
+    }
+    // Serialise all changed properties through standard MSCZ and MSS, without
+    // depending on a private test-only model or rewriting the score XML.
+    if (tested != 126 || !score.applyLayoutStyle(changes)) return false;
+    const auto expected = score.layoutStyle();
+    ScoreSession reopened, imported;
+    if (!reopened.openScore("desktop-style-parity.mscz", score.saveScore())
+        || !imported.newScore(ScoreTemplate::Piano) || !imported.importStyle(score.exportStyle())) return false;
+    for (const auto& entry : entries) {
+        if (!std::string_view(entry.name).starts_with("Parity_") && !std::string_view(entry.name).starts_with("Visual_")) continue;
+        const auto i = size_t(entry.field);
+        if (!same(reopened.layoutStyle()[i], expected[i]) || !same(imported.layoutStyle()[i], expected[i])) {
+            std::cerr << "Desktop style parity MSCZ/MSS round-trip failed: " << entry.name << '\n';
+            return false;
+        }
+    }
+    std::cout << "Verified 122 missing desktop style bindings plus capo-display dependency and three QML-only desktop controls through painted controls, undo and MSCZ/MSS round-trips\n";
+    return true;
+}
+
 static bool testLayoutDialogs()
 {
     using namespace android;
@@ -1020,7 +1197,7 @@ static bool testLayoutDialogs()
 
 static bool testLayoutEditing()
 {
-    if (!testLayoutDialogs() || !testLayoutDialogScrolling()) { return false; }
+    if (!testLayoutDialogs() || !testLayoutDialogScrolling() || !testDesktopStyleParity()) { return false; }
     using namespace android;
     using namespace mu::engraving;
     ScoreSession score;
@@ -1332,6 +1509,190 @@ static bool testMeasureAndStaffProperties()
     return true;
 }
 
+static bool testSpecializedInspector()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    using Field = ItemProperty;
+    const ByteArray fixture(R"xml(<?xml version="1.0"?>
+<score-partwise version="4.0">
+<work><work-title>UI regression fixture</work-title></work>
+<part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list>
+<part id="P1">
+<measure number="1"><attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><articulations><staccato/></articulations></notations></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type><notations><ornaments><trill-mark/></ornaments></notations></note>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+<note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+</measure>
+<measure number="2"><note><rest measure="yes"/><duration>16</duration></note><barline location="right"><bar-style>light-heavy</bar-style></barline></measure>
+</part>
+</score-partwise>
+)xml");
+    ScoreSession score;
+    if (!score.openSharedScore(fixture) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) return false;
+    auto* cr = score.inputState()->cr();
+    auto* core = cr ? cr->score() : nullptr;
+    score.endNoteInput();
+    if (!core) return false;
+    auto select = [&](auto predicate) -> EngravingItem* {
+        for (auto* page : core->pages()) {
+            for (auto* item : page->elements()) {
+                if (predicate(item)) {
+                    core->select(item);
+                    return item;
+                }
+            }
+        }
+        return nullptr;
+    };
+    auto equal = [&](Field field, double n) {
+        const auto v = score.itemProperty(field);
+        return v.supported && !v.mixed && std::abs(v.number - n) < 1e-6;
+    };
+    auto click = [&](InspectorPanel& inspector, Action action, const String& title) {
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Specialized inspector");
+        std::vector<EditorButton> buttons;
+        double scroll = 0.;
+        inspector.paint(painter, buttons, RectF(0., 0., 300., 3000.), scroll, score);
+        painter.endDraw();
+        for (auto& button : buttons) {
+            if (button.action == action && button.title == title) {
+                inspector.activate(action, button.argument, score);
+                return true;
+            }
+        }
+        std::cerr << "Missing specialized inspector action " << title.toStdString() << "\n";
+        return false;
+    };
+    auto* articulation = select([](auto* item) { return item->isArticulation() && !item->isOrnament(); });
+    InspectorPanel anchor;
+    if (!articulation || !click(anchor, Action::InspectorHead, u"Above") || !equal(Field::NativeArticulationAnchor, 0.)
+        || articulation->getProperty(Pid::ARTICULATION_ANCHOR).toInt() != 0) return false;
+    score.undoRedo(true);
+    if (articulation->getProperty(Pid::ARTICULATION_ANCHOR).toInt() == 0) return false;
+    auto* ornament = select([](auto* item) { return item->isOrnament(); });
+    if (!ornament) return false;
+    const auto initial = ornament->getProperty(Pid::INTERVAL_ABOVE);
+    score.changeItemProperty(Field::NativeOrnamentAboveStep, 0., int(IntervalStep::THIRD));
+    score.changeItemProperty(Field::NativeOrnamentAboveType, 0., int(IntervalType::MINOR));
+    if (ornament->getProperty(Pid::INTERVAL_ABOVE).value<OrnamentInterval>() != OrnamentInterval(IntervalStep::THIRD, IntervalType::MINOR)) return false;
+    score.undoRedo(true);
+    score.undoRedo(true);
+    if (ornament->getProperty(Pid::INTERVAL_ABOVE) != initial) return false;
+    auto* meter = select([](auto* item) { return item->isTimeSig(); });
+    if (!meter) return false;
+    const auto before = meter->getProperty(Pid::SCALE).value<ScaleF>();
+    if (!score.changeItemPropertyText(Field::NativeTimeScaleX, u"1.5") || !equal(Field::NativeTimeScaleX, 1.5)
+        || meter->getProperty(Pid::SCALE).value<ScaleF>().height() != before.height()) return false;
+    score.undoRedo(true);
+    if (meter->getProperty(Pid::SCALE).value<ScaleF>() != before) return false;
+    auto* barline = select([](auto* item) { return item->isBarLine() && !item->generated(); });
+    InspectorPanel bar;
+    if (!barline || !score.changeItemPropertyText(Field::BarlineFrom, u"2")
+        || !click(bar, Action::InspectorMore, u"Show more")
+        || !click(bar, Action::InspectorBarlineDefaults, u"Set as staff default")) return false;
+    if (barline->staff()->getProperty(Pid::STAFF_BARLINE_SPAN_FROM).toInt() != 2) return false;
+    score.undoRedo(true);
+    if (barline->staff()->getProperty(Pid::STAFF_BARLINE_SPAN_FROM).toInt() == 2) return false;
+    // Undo may replace generated barline geometry or change the inspector
+    // selection context. Select the same explicit end barline again and expand.
+    barline = select([](auto* item) { return item->isBarLine() && !item->generated(); });
+    InspectorPanel presetPanel;
+    if (!barline || !click(presetPanel, Action::InspectorMore, u"Show more")) return false;
+    const auto priorFrom = score.itemProperty(Field::BarlineFrom).number;
+    if (!click(presetPanel, Action::InspectorBarlinePreset, u"Tick 1")
+        || !equal(Field::BarlineFrom, -1.) || !equal(Field::BarlineTo, -7.)) {
+        std::cerr << "Barline span preset did not apply the original endpoints\n"; return false;
+    }
+    score.undoRedo(true);
+    barline = select([](auto* item) { return item->isBarLine() && !item->generated(); });
+    if (!barline || !equal(Field::BarlineFrom, priorFrom)) return false;
+
+    // Actual sixteenth-note beam allows feathering, unlike an eighth-note beam.
+    const ByteArray beamFixture(R"xml(<?xml version="1.0"?>
+<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Test</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>4</divisions><time><beats>1</beats><beat-type>4</beat-type></time></attributes>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><beam number="1">begin</beam><beam number="2">begin</beam></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><beam number="1">continue</beam><beam number="2">continue</beam></note>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><beam number="1">continue</beam><beam number="2">continue</beam></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><beam number="1">end</beam><beam number="2">end</beam></note></measure></part></score-partwise>)xml");
+    if (!score.openSharedScore(beamFixture) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) return false;
+    score.endNoteInput();
+    if (!score.canFeatherBeam() || !score.setBeamFeathering(2)
+        || !equal(Field::BeamGrowLeft, 0.) || !equal(Field::BeamGrowRight, 1.)) return false;
+    score.undoRedo(true);
+    if (!equal(Field::BeamGrowLeft, 1.) || !equal(Field::BeamGrowRight, 1.)) return false;
+    // Synthetic guitar score; the curve editor must draw and edit real native points.
+    const ByteArray guitarFixture(R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.60"><Score><Part>
+<Staff><StaffType group="tablature"><name>tab6StrSimple</name><lines>6</lines><stemless>1</stemless></StaffType></Staff>
+<trackName>Guitar</trackName><Instrument id="classical-guitar"><trackName>Guitar</trackName>
+<StringData><frets>19</frets><string>40</string><string>45</string><string>50</string><string>55</string><string>59</string><string>64</string></StringData><Channel><program value="24"/></Channel>
+</Instrument></Part><Staff id="1"><Measure><voice>
+<FretDiagram><string no="0"><dot>3</dot></string><string no="1"><dot>2</dot></string></FretDiagram>
+<TremoloBar><point time="0" pitch="0" vibrato="0"/><point time="30" pitch="-100" vibrato="0"/><point time="60" pitch="0" vibrato="0"/></TremoloBar>
+<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc><fret>0</fret><string>0</string></Note></Chord>
+<Rest><durationType>half</durationType><dots>1</dots></Rest>
+</voice></Measure></Staff></Score></museScore>)xml");
+    if (!score.openScore("synthetic-guitar.mscx", guitarFixture) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
+        std::cerr << "Cannot open synthetic guitar test score\n"; return false;
+    }
+    cr = score.inputState()->cr();
+    core = cr ? cr->score() : nullptr;
+    score.endNoteInput();
+    if (!core || !select([](auto* item) { return item->isTremoloBar(); })) {
+        std::cerr << "No synthetic tremolo bar\n"; return false;
+    }
+    const auto curve = score.inspectorTremoloPoints();
+    if (!curve || curve->size() != 3) { std::cerr << "Synthetic tremolo curve: expected 3 points, got " << (curve ? int(curve->size()) : -1) << "\n"; return false; }
+    InspectorPanel curvePanel;
+    auto provider = std::make_shared<draw::BufferedPaintProvider>();
+    draw::Painter painter(provider, "Tremolo curve grid");
+    std::vector<EditorButton> buttons;
+    double scroll = 0.;
+    curvePanel.paint(painter, buttons, RectF(0.,0.,300.,3000.), scroll, score);
+    painter.endDraw();
+    const int pointArg = 3 * 33 + 8;
+    const auto hit = std::find_if(buttons.begin(), buttons.end(), [pointArg](const auto& b) {
+        return b.action == Action::InspectorTremoloPoint && b.argument == pointArg;
+    });
+    if (hit == buttons.end()) { std::cerr << "Tremolo curve grid has no clickable point cell\n"; return false; }
+    curvePanel.activate(hit->action, hit->argument, score);
+    const auto edited = score.inspectorTremoloPoints();
+    if (!edited || edited->size() != 4 || std::find(edited->begin(), edited->end(), std::pair<int,int>{15,100}) == edited->end()) {
+        std::cerr << "Tremolo point edit did not insert time=15 pitch=100\n";
+        if (edited) for (auto [time,pitch] : *edited) std::cerr << time << ':' << pitch << ' ';
+        std::cerr << '\n'; return false;
+    }
+    score.undoRedo(true);
+    // Engraving undo restores the score state, but selection of this non-note
+    // element may be cleared. Reselect the native element before reading it.
+    auto* restoredTremolo = select([](auto* item) { return item->isTremoloBar(); });
+    if (!restoredTremolo || score.inspectorTremoloPoints() != curve) {
+        std::cerr << "Tremolo curve undo mismatch after reselecting the native item\n"; return false;
+    }
+
+    auto* fret = select([](auto* item) { return item->isFretDiagram(); });
+    if (!fret) { std::cerr << "No synthetic fret diagram\n"; return false; }
+    score.changeItemProperty(Field::FretShowFingerings, 0., 1);
+    const auto fingers = score.inspectorFingerings();
+    if (fingers.size() != 6) { std::cerr << "Expected 6 fret fingers, got " << fingers.size() << "\n"; return false; }
+    if (!score.editInspectorFingering(2, 3) || score.inspectorFingerings()[2] != 3
+        || fret->getProperty(Pid::FRET_FINGERING).value<std::vector<int>>()[2] != 3) {
+        std::cerr << "Fret per-string input failed to apply to engine\n"; return false;
+    }
+    score.undoRedo(true);
+    fret = select([](auto* item) { return item->isFretDiagram(); });
+    if (!fret || score.inspectorFingerings() != fingers
+        || fret->getProperty(Pid::FRET_FINGERING).value<std::vector<int>>() != fingers) {
+        std::cerr << "Fret per-string undo mismatch after reselecting the native item\n"; return false;
+    }
+    std::cout << "Verified specialized articulation, ornament, barline, time signature, tremolo and fret controls\n";
+    return true;
+}
+
 static bool testElementInspector()
 {
     using namespace android;
@@ -1545,9 +1906,8 @@ static bool testElementInspector()
     if (!click(Action::InspectorMore, u"Show more") || !click(Action::InspectorMore, u"Show less")) return false;
     if (!click(Action::InspectorTab, u"Beam")) return false;
     if (selected(ItemProperty::BeamGrowLeft).supported && selected(ItemProperty::BeamGrowRight).supported) {
-        if (!click(Action::InspectorFeathering, u"Accelerate") || !equal(score, ItemProperty::BeamGrowLeft, 0.)
-            || !equal(score, ItemProperty::BeamGrowRight, 1.)) return false;
-        score.undoRedo(true);
+        // Original inspector does not enable feathering on eighth-note triplets.
+        if (score.canFeatherBeam() || click(Action::InspectorFeathering, u"Accelerate")) return false;
     }
     const auto beamLeft = selected(ItemProperty::BeamLeft);
     if (beamLeft.supported) {
@@ -3496,7 +3856,7 @@ int main(int argc, char** argv)
     if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testCourtesyAccidentals() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testFormattingIndicators() || !testIrregularMeasureMarks() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
-        || !testElementInspector() || !testInlineScoreText() || !testPalettes()
+        || !testElementInspector() || !testSpecializedInspector() || !testInlineScoreText() || !testPalettes()
         || !testAndroidPreferencesAndExtensions() || !testMusicBraille() || !testEmbeddedSvg() || !testPageExportRange()) {
         return 1;
     }

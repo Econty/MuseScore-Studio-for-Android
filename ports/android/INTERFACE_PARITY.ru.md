@@ -231,3 +231,27 @@
 | ![Свойства такта](docs/parity-next/dialogs/desktop-measure.jpg) | ![Свойства такта](docs/parity-next/dialogs/port-measure.jpg) |
 
 [Прокрутка списка категорий](docs/parity-next/dialogs/port-sidebar-bottom.jpg) · [Прокрутка полей стилей текста](docs/parity-next/dialogs/port-text-bottom.jpg).
+
+## Перенос специализированных настроек: 53/122
+
+Исходный список сохранён в [PARITY_TARGETS.json](PARITY_TARGETS.json), актуальная статическая сверка — в [PARITY_TARGET_STATUS.md](PARITY_TARGET_STATUS.md). Все 122 параметра стиля получили типизированные привязки и реальные элементы управления. Добавлены ещё четыре сопутствующих параметра: показ аккордов каподастра, две настройки пауз при нескольких голосах и графическое/ритмическое центрирование номера мультиоли. Все 126 настроек проверены через отрисованные кнопки и поля: применение в движке, чтение, отмена, сохранение и повторное открытие MSCZ/MSS. Порядок и группировка приближены к оригиналу в 17 разделах; поддерживаются составные координаты X/Y, проценты, списки вариантов, зависимые параметры и парные флажки табулатуры.
+
+Из 53 ID инспектора 47 получили прямые привязки, три относятся к штатным командам и ещё три — к служебным метаданным/уведомлениям, а не отдельным редактируемым настройкам. Ни один исходный ID не остался без проверки маршрута. [Поэлементный учёт 53 ID](INSPECTOR_PARITY_53.md). Добавлены кнопки размещения артикуляции, парные интервалы орнаментов и масштаб тактового размера, типы и пресеты тактовых черт с установкой на стан, графическая сетка 13×33 для кривой тремоло, отдельные поля аппликатуры по струнам и другие свойства.
+
+При проверке многотактовых пауз найден вызов определения начала системы для скрытых тактов без системы. Причина подтверждена стеком вызовов. Исправлена именно проверка принадлежности такта к системе; остальные проверки движка сохранены. Итоговый Linux build и полный smoke-тест прошли, прежних сообщений об ошибке системы такта нет. Регрессионный тест проверяет специализированные операции и отмену; при отмене выделение отдельных графических объектов может сбрасываться, поэтому тест вновь выделяет объект и сравнивает его полное состояние. Кривая тремоло также проверена настоящими кликами в Linux: новая точка появляется и исчезает после отмены.
+
+**Пиксельное совпадение всех виджетов 1 в 1 пока не подтверждено.** Нативный порт сохраняет адаптивную сенсорную компоновку, тогда как оригинал использует Qt. Отдельный диалог параметров размера, более редкие контексты и оригинальные графические группы требуют дальнейшей сверки. Физический Android пока не проверен. Статический список привязок не подменяет ручную функциональную проверку каждого специализированного сценария.
+
+| Оригинал Studio 4.7.8 | Нативный Linux-порт |
+| --- | --- |
+| ![Размеры](docs/parity-next/specialized/desktop-sizes.jpg) | ![Размеры](docs/parity-next/specialized/port-sizes.jpg) |
+| ![Паузы](docs/parity-next/specialized/desktop-rests.jpg) | ![Паузы](docs/parity-next/specialized/port-rests.jpg) |
+| ![Мультиоли](docs/parity-next/specialized/desktop-tuplets.jpg) | ![Мультиоли](docs/parity-next/specialized/port-tuplets.jpg) |
+| ![Октавы](docs/parity-next/specialized/desktop-ottava.jpg) | ![Октавы](docs/parity-next/specialized/port-ottava.jpg) |
+| ![Орнамент](docs/parity-next/specialized/desktop-ornament.jpg) | ![Орнамент](docs/parity-next/specialized/port-ornament.jpg) |
+| ![Артикуляция](docs/parity-next/specialized/desktop-articulation.jpg) | ![Артикуляция](docs/parity-next/specialized/port-articulation.jpg) |
+| ![Тактовая черта](docs/parity-next/specialized/desktop-barline.jpg) | ![Тактовая черта](docs/parity-next/specialized/port-barline.jpg) |
+| ![Размер](docs/parity-next/specialized/desktop-meter.jpg) | ![Размер](docs/parity-next/specialized/port-meter.jpg) |
+| ![Тремоло](docs/parity-next/specialized/desktop-tremolo.jpg) | ![Тремоло](docs/parity-next/specialized/port-tremolo.jpg) |
+
+Проверка мышью: [добавленная точка кривой](docs/parity-next/specialized/port-tremolo-edited.jpg) · [кривая после отмены](docs/parity-next/specialized/port-tremolo-undo.jpg) · [поля аппликатуры по струнам](docs/parity-next/specialized/port-fingerings.jpg).

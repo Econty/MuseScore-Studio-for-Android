@@ -6961,13 +6961,20 @@ private:
                 }
             }
             break;
-        case TextPurpose::Inspector:
+        case TextPurpose::Inspector: {
             stopAudio();
-            if (!m_score.changeItemPropertyText(m_inspectorField, value)) {
+            bool ok = false;
+            if (m_inspectorFinger >= 0) {
+                bool number = false;
+                const int finger = value.empty() ? 0 : value.toInt(&number);
+                ok = (number || value.empty()) && m_score.editInspectorFingering(m_inspectorFinger, finger);
+            } else ok = m_score.changeItemPropertyText(m_inspectorField, value);
+            if (!ok) {
                 m_textError = u"Check the value and try again";
                 return;
             }
             break;
+        }
         case TextPurpose::Layout:
             if (m_layoutDialog && !m_layoutDialog->setTextValue(m_layoutTextField, m_textEntry.value(), m_score)) {
                 m_textError = u"Check the value and try again";
@@ -7929,7 +7936,8 @@ private:
         case Action::InspectorAdjust: case Action::InspectorChoice: case Action::InspectorBeamMode:
         case Action::InspectorParentheses: case Action::InspectorReset: case Action::InspectorSaveStyle:
         case Action::InspectorArrange: case Action::InspectorFlagStyle: case Action::InspectorFeathering:
-        case Action::InspectorColor: case Action::InspectorHead: case Action::InspectorText:
+        case Action::InspectorBarlineDefaults: case Action::InspectorAmbitusMatch: case Action::InspectorTremoloPoint: case Action::InspectorBarlinePreset:
+        case Action::InspectorColor: case Action::InspectorHead: case Action::InspectorText: case Action::InspectorFretFinger:
         case Action::BrailleCommit: case Action::TouchChord: case Action::NoteInput: return true;
         default: return false;
         }
@@ -8087,7 +8095,17 @@ private:
                 }
             }
             break;
+        case Action::InspectorFretFinger: {
+            const auto fingers = m_score.inspectorFingerings();
+            if (argument >= 0 && size_t(argument) < fingers.size()) {
+                m_inspectorFinger = argument;
+                m_inspectorField = ItemProperty::NativeFretFingerings;
+                openTextEntry(TextPurpose::Inspector, fingers[argument] <= 0 ? String() : String::number(fingers[argument]));
+            }
+            break;
+        }
         case Action::InspectorText: {
+            m_inspectorFinger = -1;
             m_inspectorField = static_cast<ItemProperty>(argument);
             const auto current = m_score.itemProperty(m_inspectorField);
             const bool number = itemPropertySpec(m_inspectorField).control == ItemPropertyControl::Number;
@@ -8125,6 +8143,7 @@ private:
         case Action::InspectorSaveStyle: case Action::InspectorColor: case Action::InspectorHead:
         case Action::InspectorBeamMode: case Action::InspectorReset: case Action::InspectorParentheses:
         case Action::InspectorArrange: case Action::InspectorFlagStyle: case Action::InspectorFeathering:
+        case Action::InspectorBarlineDefaults: case Action::InspectorAmbitusMatch: case Action::InspectorTremoloPoint: case Action::InspectorBarlinePreset:
             if (action != Action::InspectorPick || argument == int(ItemProperty::Reset)
                 || itemPropertySpec(ItemProperty(argument)).control != ItemPropertyControl::Choice) {
                 stopAudio();
@@ -11053,6 +11072,7 @@ private:
     InspectorPanel m_inspector;
     std::optional<std::array<int, 2>> m_gridPending;
     ItemProperty m_inspectorField = ItemProperty::FontFamily;
+    int m_inspectorFinger = -1;
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;
     size_t m_metadataField = 0;

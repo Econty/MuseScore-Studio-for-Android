@@ -582,8 +582,12 @@ bool Measure::showMeasureNumberInAutoMode() const
         // Show either if
         //   1) This is the first measure of the system OR
         //   2) The previous measure in the system is the first, and is irregular.
-        return isFirstInSystem()
-               || (prevMeasure && prevMeasure->irregular() && prevMeasure->isFirstInSystem());
+        // Style changes scan the score's backing measures as well as rendered
+        // multi-measure rests. A backing measure without a laid-out system
+        // cannot be the first measure of that system.
+        return system() && (isFirstInSystem()
+                            || (prevMeasure && prevMeasure->irregular()
+                                && prevMeasure->system() == system() && prevMeasure->isFirstInSystem()));
     } else {
         // In the case of an interval, we should show the measure number either if:
         //   1) We should show them every measure

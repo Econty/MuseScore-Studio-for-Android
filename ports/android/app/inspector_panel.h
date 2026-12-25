@@ -22,6 +22,7 @@ private:
     int m_tab = Head;
     bool m_more = false;
     bool m_colors = false;
+    ItemProperty m_colorField = ItemProperty::Color;
     double m_popupScroll = 0.;
     double m_lastScroll = 0.;
     double m_headScroll = 0.;

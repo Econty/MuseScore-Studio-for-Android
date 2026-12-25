@@ -166,7 +166,7 @@ String drumVariantTrigger(const mu::engraving::DrumInstrumentVariant& variant)
     return variant.tremolo == TremoloType::INVALID_TREMOLO ? name : name + u" + " + drumTremoloLabel(variant.tremolo);
 }
 
-enum class Control { Step, Toggle, Pick, Radio, Heading, StyleChoices, TextFontStyle, TextAlign };
+enum class Control { Step, Toggle, Pick, Radio, Heading, StyleChoices, StylePoint, StyleTabPair, TextFontStyle, TextAlign };
 struct Row {
     String label;
     String value;
@@ -271,6 +271,134 @@ void groupRow(std::vector<Row>& rows, const String& label)
 }
 
 constexpr int styleChoiceBase = 10000;
+constexpr int styleOptionBase = 30000;
+constexpr int styleOptionStride = 16;
+constexpr int styleYBase = 1000;
+int styleOptionAction(StyleField field, int option)
+{
+    return -styleOptionBase - int(field) * styleOptionStride - option;
+}
+bool optionSelected(const StyleOption& option, const StyleSetting& setting)
+{
+    return option.text ? setting.text == option.text : setting.number == option.value;
+}
+String selectedStyleOption(StyleField field, const StyleSetting& setting)
+{
+    for (const auto& option : styleFieldOptions(field)) if (optionSelected(option, setting)) return option.label;
+    return setting.text.empty() ? String::number(setting.number, 2) : setting.text;
+}
+bool simpleTabField(StyleField field)
+{
+    const auto name = std::u16string_view(styleFieldSpec(field).label);
+    return name.ends_with(u" — Simple");
+}
+bool commonTabField(StyleField field)
+{
+    const auto name = std::u16string_view(styleFieldSpec(field).label);
+    return name.ends_with(u" — Common");
+}
+bool styleDashFieldVisible(StyleField field, const StyleSettings& values)
+{
+    const auto dashed = [&](StyleField style) { return values[size_t(style)].number == 1.; };
+    switch (field) {
+    case StyleField::Parity_ottavaDashLineLen:
+    case StyleField::Parity_ottavaDashGapLen: return dashed(StyleField::Parity_ottavaLineStyle);
+    case StyleField::Studio_pedalDashLineLen:
+    case StyleField::Studio_pedalDashGapLen: return dashed(StyleField::Parity_pedalLineStyle);
+    case StyleField::Parity_textLineDashLineLen:
+    case StyleField::Parity_textLineDashGapLen: return dashed(StyleField::Parity_textLineLineStyle);
+    case StyleField::Parity_systemTextLineDashLineLen:
+    case StyleField::Parity_systemTextLineDashGapLen: return dashed(StyleField::Parity_systemTextLineLineStyle);
+    default: return true;
+    }
+}
+// Preserve stable StyleField IDs while following the desktop's control group order.
+std::vector<StyleField> orderedStyleFields(std::u16string_view section)
+{
+    std::vector<StyleField> order;
+#define STYLE_PAGE_ORDER(page, ...) if (section == page) { order = { __VA_ARGS__ }; }
+#include "style_page_order.inc"
+#undef STYLE_PAGE_ORDER
+    for (size_t i = 0; i < size_t(StyleField::Count); ++i) {
+        const auto field = StyleField(i);
+        if (section == styleFieldSpec(field).section && std::find(order.begin(), order.end(), field) == order.end()) {
+            order.push_back(field);
+        }
+    }
+    return order;
+}
+
+const char16_t* desktopStyleGroup(StyleField field)
+{
+    switch (field) {
+    case StyleField::SmallStaffScale: return u"Cue sizes";
+    case StyleField::BracketWidth: return u"Brackets and braces";
+    case StyleField::Studio_dividerLeft: return u"Left system divider";
+    case StyleField::Studio_dividerRight: return u"Right system divider";
+    case StyleField::Visual_multiVoiceRestTwoSpaceOffset: return u"Rests (multiple voices)";
+    case StyleField::Extra_mmRestNumberPos: return u"Number layout";
+    case StyleField::Extra_mmRestHBarThickness: return u"H-bar";
+    case StyleField::Parity_tupletDirection: return u"Properties";
+    case StyleField::Parity_tupletBracketType: return u"Brackets";
+    case StyleField::Parity_tupletMaxSlope: return u"Vertical distance from notes";
+    case StyleField::Extra_tupletStemLeftDistance: return u"Horizontal distance from notes";
+    case StyleField::Parity_dynamicsHairpinVoiceBasedPlacement: return u"Default positions of dynamics and hairpins";
+    case StyleField::Parity_dynamicsOverrideFont: return u"Dynamics";
+    case StyleField::Parity_hairpinPosAbove: return u"Hairpins";
+    case StyleField::Extra_ottavaNumbersOnly: return u"Ottavas";
+    default: return nullptr;
+    }
+}
+
+bool styleFieldEnabled(StyleField field, const StyleSettings& values)
+{
+    const auto on = [&](StyleField style) { return values[size_t(style)].number != 0.; };
+    switch (field) {
+    case StyleField::Parity_dividerLeftSize:
+    case StyleField::Parity_dividerLeftAlignToSystemBarline:
+    case StyleField::Parity_dividerLeftSym:
+    case StyleField::Extra_dividerLeftX:
+    case StyleField::Extra_dividerLeftY: return on(StyleField::Studio_dividerLeft);
+    case StyleField::Parity_dividerRightSize:
+    case StyleField::Parity_dividerRightAlignToSystemBarline:
+    case StyleField::Parity_dividerRightSym:
+    case StyleField::Extra_dividerRightX:
+    case StyleField::Extra_dividerRightY: return on(StyleField::Studio_dividerRight);
+    case StyleField::Parity_minEmptyMeasures:
+    case StyleField::Parity_mmRestConstantWidth:
+    case StyleField::Extra_minMMRestWidth:
+    case StyleField::Extra_multiMeasureRestMargin:
+    case StyleField::Parity_oldStyleMultiMeasureRests:
+    case StyleField::Extra_mmRestBetweenStaves:
+    case StyleField::Extra_mmRestNumberPos:
+    case StyleField::Extra_mmRestNumberMaskHBar:
+    case StyleField::Studio_mmRestShowMeasureNumberRange: return on(StyleField::MultiMeasureRests);
+    case StyleField::Parity_mmRestReferenceWidth:
+        return on(StyleField::MultiMeasureRests) && on(StyleField::Parity_mmRestConstantWidth);
+    case StyleField::Parity_mmRestMaxWidthIncrease:
+        return on(StyleField::MultiMeasureRests);
+    case StyleField::Parity_singleMeasureMMRestUseNormalRest:
+        return on(StyleField::MultiMeasureRests) && values[size_t(StyleField::Parity_minEmptyMeasures)].number == 1.;
+    case StyleField::Extra_singleMeasureMMRestShowNumber:
+        return on(StyleField::MultiMeasureRests) && values[size_t(StyleField::Parity_minEmptyMeasures)].number == 1.
+               && on(StyleField::Parity_singleMeasureMMRestUseNormalRest);
+    case StyleField::Parity_mmRestOldStyleMaxMeasures:
+    case StyleField::Extra_mmRestOldStyleSpacing:
+        return on(StyleField::MultiMeasureRests) && on(StyleField::Parity_oldStyleMultiMeasureRests);
+    case StyleField::Extra_mmRestHBarThickness:
+    case StyleField::Extra_mmRestHBarVStrokeThickness:
+    case StyleField::Extra_mmRestHBarVStrokeHeight:
+        return on(StyleField::MultiMeasureRests);
+    case StyleField::Parity_lyricsMaxDashCount: return on(StyleField::Extra_lyricsLimitDashCount);
+    case StyleField::Extra_lyricsDashMaxDistance: return !on(StyleField::Extra_lyricsLimitDashCount)
+        || values[size_t(StyleField::Parity_lyricsMaxDashCount)].number > 1.;
+    case StyleField::Parity_dynamicsFont: return on(StyleField::Parity_dynamicsOverrideFont);
+    case StyleField::Parity_tabParenthesizeTiedFret:
+    case StyleField::Extra_parenthesizeTiedFretIfArticulation: return on(StyleField::Parity_tabShowTiedFret);
+    case StyleField::Parity_capoPosition: return on(StyleField::Parity_displayCapoChords);
+    default: return true;
+    }
+}
 constexpr int textAlignChoiceBase = 20000;
 const std::array<const char16_t*, 3> instrumentNameChoices { u"Long name", u"Short name", u"Hide" };
 const std::array<const char16_t*, 3> swingChoices { u"Off", u"Eighth", u"Sixteenth" };
@@ -419,9 +547,14 @@ String LayoutDialog::textLabel(size_t field) const
     if (m_kind == LayoutDialogKind::Capo && !m_capo.automaticLabel && field == 0) {
         return u"Capo label";
     }
-    if (m_kind == LayoutDialogKind::Style && field < static_cast<size_t>(StyleField::Count)) {
-        const auto& spec = styleFieldSpec(static_cast<StyleField>(field));
-        return spec.kind == StyleKind::Text || spec.kind == StyleKind::Number ? String(spec.label) : String();
+    if (m_kind == LayoutDialogKind::Style) {
+        const bool second = field >= size_t(styleYBase);
+        const size_t index = second ? field - styleYBase : field;
+        if (index >= m_style.size()) return {};
+        const auto& spec = styleFieldSpec(StyleField(index));
+        if (second && spec.kind != StyleKind::Point) return {};
+        if (spec.kind == StyleKind::Point) return String(spec.label) + (second ? u" · Y" : u" · X");
+        return spec.kind == StyleKind::Text || isNumericStyle(spec.kind) ? String(spec.label) : String();
     }
     if (m_textStyle && field < m_textStyle->fields.size() && m_textStyle->fields[field]) {
         const auto& spec = textStyleFieldSpec(static_cast<TextStyleField>(field));
@@ -492,7 +625,12 @@ String LayoutDialog::textValue(size_t field) const
         return m_capo.label;
     }
     if (m_kind == LayoutDialogKind::Style) {
-        return styleFieldSpec(StyleField(field)).kind == StyleKind::Number ? number(m_style[field].number) : m_style[field].text;
+        const bool second = field >= size_t(styleYBase);
+        const size_t index = second ? field - styleYBase : field;
+        if (index >= m_style.size()) return {};
+        const auto& spec = styleFieldSpec(StyleField(index));
+        return isNumericStyle(spec.kind) ? number((second ? m_style[index].second : m_style[index].number) * spec.displayScale)
+                                         : m_style[index].text;
     }
     if (m_textStyle) {
         const auto& value = *m_textStyle->fields[field];
@@ -537,10 +675,14 @@ bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession&
         return n.has_value();
     }
     if (m_kind == LayoutDialogKind::Style) {
-        const auto& spec = styleFieldSpec(StyleField(field));
-        if (spec.kind == StyleKind::Number) {
-            auto n = numeric(spec.minimum, spec.maximum, field == size_t(StyleField::MeasureNumberInterval));
-            if (n) { m_style[field].number = *n; }
+        const bool second = field >= size_t(styleYBase);
+        const size_t index = second ? field - styleYBase : field;
+        if (index >= m_style.size()) return false;
+        const auto& spec = styleFieldSpec(StyleField(index));
+        if (isNumericStyle(spec.kind)) {
+            auto n = numeric(spec.minimum * spec.displayScale, spec.maximum * spec.displayScale,
+                             spec.kind == StyleKind::Integer || index == size_t(StyleField::MeasureNumberInterval));
+            if (n) (second ? m_style[index].second : m_style[index].number) = *n / spec.displayScale;
             return n.has_value();
         }
     }
@@ -1017,24 +1159,59 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         break;
     }
     case LayoutDialogKind::Style: {
-        for (size_t field = 0; field < m_style.size(); ++field) {
-            const auto& spec = styleFieldSpec(static_cast<StyleField>(field));
-            if (std::u16string_view(spec.section) != styleTabs[m_tab]) { continue; }
-            const auto& value = m_style[field];
-            const int id = static_cast<int>(field);
-            const auto key = static_cast<StyleField>(field);
+        for (const auto key : orderedStyleFields(styleTabs[m_tab])) {
+            const auto& spec = styleFieldSpec(key);
+            if (!styleDashFieldVisible(key, m_style)) continue;
+            const auto& value = m_style[size_t(key)];
+            const int id = static_cast<int>(key);
+            if (const auto group = desktopStyleGroup(key)) groupRow(rows, group);
             if (key == StyleField::Extra_hideInstrumentNameIfOneInstrument) groupRow(rows, u"Instrument names");
             if (key == StyleField::Studio_swingUnit) groupRow(rows, u"Swing settings");
             if (key == StyleField::Extra_minVerticalDistance) groupRow(rows, u"Autoplace");
-            const bool enabled = !(key == StyleField::Extra_firstSystemIndentationValue && !m_style[size_t(StyleField::Extra_enableIndentationOnFirstSystem)].number)
+            const bool enabled = styleFieldEnabled(key, m_style)
+                                 && !(key == StyleField::Extra_firstSystemIndentationValue && !m_style[size_t(StyleField::Extra_enableIndentationOnFirstSystem)].number)
                                  && !((key == StyleField::KeepFirstSystem || key == StyleField::SingleStaffBrackets) && !m_style[size_t(StyleField::EmptyStaves)].number)
                                  && !(key == StyleField::Studio_swingRatio && !swingChoice(m_style[size_t(StyleField::Studio_swingUnit)]));
+            if (simpleTabField(key)) {
+                // The original Tablature page has a matrix: one row per mark and a checkbox for
+                // each staff preset. Keep independent engine styles for Simple and Common.
+                if (key == StyleField::Parity_slurShowTabSimple) groupRow(rows, u"Select the elements displayed in common and simple tablature staves");
+                const auto name = std::u16string_view(spec.label);
+                rows.push_back({ String(std::u16string(name.substr(0, name.size() - 9)).c_str()), {}, Action::LayoutPick, id, Control::StyleTabPair });
+                continue;
+            }
+            if (commonTabField(key)) continue;
             switch (spec.kind) {
-            case StyleKind::Number: rows.push_back({ spec.label, number(value.number), Action::LayoutAdjust, id + 1, Control::Step, enabled }); break;
+            case StyleKind::Integer:
+            case StyleKind::PointY:
+            case StyleKind::Number: {
+                const double displayed = value.number * spec.displayScale;
+                const auto display = spec.displayScale == 100. ? String::number(std::lround(displayed)) + u"%"
+                                     : spec.kind == StyleKind::Integer ? String::number(std::lround(displayed)) : number(displayed);
+                rows.push_back({ spec.label, display, Action::LayoutAdjust, id + 1, Control::Step, enabled });
+                break;
+            }
+            case StyleKind::Point: rows.push_back({ spec.label, {}, Action::LayoutAdjust, id, Control::StylePoint, enabled }); break;
             case StyleKind::Toggle: rows.push_back({ spec.label, onOff(value.number != 0.), Action::LayoutPick, id, Control::Toggle, enabled }); break;
-            case StyleKind::Text: rows.push_back({ spec.label, value.text.empty() ? String(u"Edit…") : value.text, Action::LayoutText, id }); break;
-            case StyleKind::MusicFont: rows.push_back({ spec.label, value.text, Action::LayoutPick, id }); break;
-            case StyleKind::Choice: rows.push_back({ spec.label, {}, Action::LayoutPick, id, Control::StyleChoices }); break;
+            case StyleKind::Text: rows.push_back({ spec.label, value.text.empty() ? String(u"Edit…") : value.text, Action::LayoutText, id, Control::Pick, enabled }); break;
+            case StyleKind::MusicFont: rows.push_back({ spec.label, value.text, Action::LayoutPick, id, Control::Pick, enabled }); break;
+            case StyleKind::Combo: rows.push_back({ spec.label, selectedStyleOption(key, value), Action::LayoutPick, id, Control::Pick, enabled }); break;
+            case StyleKind::Choice: {
+                const auto options = styleFieldOptions(key);
+                if (options.empty()) {
+                    rows.push_back({ spec.label, {}, Action::LayoutPick, id, Control::StyleChoices, enabled });
+                    break;
+                }
+                // Long desktop radio groups are vertical so labels and their targets fit on a phone.
+                rows.push_back({ spec.label, {}, Action::LayoutReset, id + 1, Control::Heading, enabled });
+                for (size_t i = 0; i < options.size(); ++i) {
+                    const bool permitted = key != StyleField::Parity_singleMeasureMMRestUseNormalRest
+                                           || options[i].value != 0 || !m_style[size_t(StyleField::Parity_oldStyleMultiMeasureRests)].number;
+                    rows.push_back({ options[i].label, onOff(optionSelected(options[i], value)), Action::LayoutPick,
+                                     styleOptionAction(key, int(i)), Control::Radio, enabled && permitted });
+                }
+                break;
+            }
             }
         }
         break;
@@ -1799,8 +1976,43 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             if (continuous && y + step <= contentView.top()) continue;
             const RectF r(x + (second ? col + 12. : 0.), y, full ? right - x - reserve : col - resetSpace, step - 2.);
             if (row.control == Control::Heading) {
-                label(painter, r.adjusted(4., 0., -4., 0.), row.label, 12, ink);
+                label(painter, r.adjusted(4., 0., -4., 0.), uiMessage(row.label), 12, ink);
                 painter.fillRect({ r.left(), r.bottom() - 1., r.width(), 1. }, border);
+                if (isStyle && row.action == Action::LayoutReset && resetSpace && row.enabled)
+                    textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id);
+                continue;
+            }
+            if (row.control == Control::StyleTabPair) {
+                const double itemWidth = std::min(110., r.width() * .25);
+                caption(r.adjusted(5., 0., -2. * itemWidth, 0.), uiMessage(row.label), ink);
+                for (int side = 0; side < 2; ++side) {
+                    const int field = row.id + side;
+                    const RectF option(r.right() - (2 - side) * itemWidth, r.top(), itemWidth, r.height());
+                    check(option, m_style[field].number != 0., false, true);
+                    caption(option.adjusted(28., 0., -2., 0.), uiText(side ? u"Common" : u"Simple"), ink);
+                    buttons.push_back({ option, Action::LayoutPick, field, uiText(styleFieldSpec(StyleField(field)).label), m_style[field].number != 0. });
+                }
+                if (resetSpace) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
+                continue;
+            }
+            if (row.control == Control::StylePoint) {
+                const double itemWidth = std::min(130., r.width() * .32);
+                caption(r.adjusted(5., 0., -2. * (itemWidth + 2.), 0.), uiMessage(row.label), row.enabled ? ink : muted);
+                for (int axis = 0; axis < 2; ++axis) {
+                    const int field = row.id + (axis ? styleYBase : 0);
+                    const RectF input(r.right() - (2 - axis) * (itemWidth + 2.), r.top() + 1., itemWidth, r.height() - 2.);
+                    box(input, windowTheme::secondary);
+                    label(painter, { input.left() + 2., input.top(), 15., input.height() }, axis ? u"Y" : u"X", 11, row.enabled ? ink : muted);
+                    RectF value = input.adjusted(18., 0., -17., 0.);
+                    label(painter, value, textValue(field), 12, row.enabled ? ink : muted, AlignVCenter);
+                    if (row.enabled) {
+                        buttons.push_back({ value, Action::LayoutText, field, textLabel(field) });
+                        const double half = input.height() * .5;
+                        button({ input.right() - 17., input.top(), 17., half }, u"▲", Action::LayoutAdjust, field + 1);
+                        button({ input.right() - 17., input.top() + half, 17., half }, u"▼", Action::LayoutAdjust, -field - 1);
+                    }
+                }
+                if (resetSpace && row.enabled) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
                 continue;
             }
             if (row.control == Control::TextFontStyle || row.control == Control::TextAlign) {
@@ -1846,7 +2058,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 if (resetSpace) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
                 continue;
             }
-            if (resetSpace && row.enabled) {
+            if (resetSpace && row.enabled && row.id >= 0) {
                 const int id = row.control == Control::Step ? row.id - 1 : row.id;
                 textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, id + 1);
             }
@@ -1969,6 +2181,24 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             for (int i = 0; i < int(std::size(engravingFonts)); ++i) {
                 button({ popup.left() + 6. + (i % 2) * 160., popup.top() + 6. + (i / 2) * h, 158., h - 2. },
                        engravingFonts[i], Action::LayoutPick, -i - 1, m_style[size_t(StyleField::MusicFont)].text == engravingFonts[i]);
+            }
+        }
+        if (m_popup == 2 && isStyle) {
+            const auto options = styleFieldOptions(m_styleChoiceField);
+            if (!options.empty()) {
+                buttons.clear();
+                buttons.push_back({ screen, Action::LayoutCancel });
+                const double h = std::min(34., (panel.height() - 18.) / options.size());
+                const double w = std::min(390., panel.width() - 18.);
+                const RectF popup(panel.center().x() - w * .5, panel.center().y() - h * options.size() * .5 - 6., w, h * options.size() + 12.);
+                windowTheme::frame(painter, popup, true);
+                for (size_t i = 0; i < options.size(); ++i) {
+                    const RectF r(popup.left() + 6., popup.top() + 6. + h * i, w - 12., h - 2.);
+                    const auto& option = options[i];
+                    const bool current = optionSelected(option, m_style[size_t(m_styleChoiceField)]);
+                    if (current) painter.fillRect(r, selected);
+                    textButton(painter, buttons, r, option.label, Action::LayoutPick, styleOptionAction(m_styleChoiceField, int(i)), current, true, true);
+                }
             }
         }
         if (m_popup == 0 && isPage) {
@@ -2130,6 +2360,22 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         break;
     case LayoutDialogKind::Style: {
+        if (!adjust && id <= -styleOptionBase) {
+            const int encoded = -id - styleOptionBase;
+            const size_t field = size_t(encoded / styleOptionStride);
+            const size_t choice = size_t(encoded % styleOptionStride);
+            if (field < m_style.size()) {
+                const auto key = StyleField(field);
+                const auto options = styleFieldOptions(key);
+                if (choice < options.size() && styleFieldEnabled(key, m_style)
+                    && (key != StyleField::Parity_singleMeasureMMRestUseNormalRest || options[choice].value != 0 || !m_style[size_t(StyleField::Parity_oldStyleMultiMeasureRests)].number)) {
+                    if (options[choice].text) m_style[field].text = options[choice].text;
+                    else m_style[field].number = options[choice].value;
+                }
+            }
+            m_popup = -1;
+            break;
+        }
         if (!adjust && id <= -styleChoiceBase) {
             const int encoded = -id - styleChoiceBase;
             const size_t field = size_t(encoded / 3);
@@ -2146,17 +2392,32 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         if (!adjust && id < 0 && size_t(-id) <= std::size(engravingFonts)) {
             m_style[size_t(StyleField::MusicFont)].text = engravingFonts[-id - 1];
+            if (!m_style[size_t(StyleField::Parity_dynamicsOverrideFont)].number)
+                m_style[size_t(StyleField::Parity_dynamicsFont)].text = m_style[size_t(StyleField::MusicFont)].text;
             m_popup = -1;
             break;
         }
-        const auto& spec = styleFieldSpec(static_cast<StyleField>(id));
+        const bool second = adjust && id >= styleYBase;
+        if (second) id -= styleYBase;
+        if (id < 0 || size_t(id) >= m_style.size()) break;
+        const auto key = StyleField(id);
+        const auto& spec = styleFieldSpec(key);
         auto& setting = m_style[id];
-        if (adjust) {
-            setting.number = std::clamp(setting.number + sign * spec.step, spec.minimum, spec.maximum);
-        } else if (spec.kind == StyleKind::Toggle) {
+        if (!styleFieldEnabled(key, m_style)) break;
+        if (adjust && isNumericStyle(spec.kind)) {
+            auto& number = second ? setting.second : setting.number;
+            number = std::clamp(number + sign * spec.step, spec.minimum, spec.maximum);
+        } else if (spec.kind == StyleKind::Toggle && !adjust) {
             setting.number = setting.number == 0.;
+            if (key == StyleField::Parity_oldStyleMultiMeasureRests && setting.number)
+                m_style[size_t(StyleField::Parity_singleMeasureMMRestUseNormalRest)].number = 1.;
+            if (key == StyleField::Parity_dynamicsOverrideFont && !setting.number)
+                m_style[size_t(StyleField::Parity_dynamicsFont)].text = m_style[size_t(StyleField::MusicFont)].text;
         } else if (spec.kind == StyleKind::MusicFont) {
             m_popup = 1;
+        } else if (spec.kind == StyleKind::Combo) {
+            m_styleChoiceField = key;
+            m_popup = 2;
         }
         break;
     }

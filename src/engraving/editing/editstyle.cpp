@@ -110,6 +110,7 @@ static void changeStyleValue(Score* score, Sid idx, const PropertyValue& oldValu
     case Sid::chordModifierMag:
     case Sid::chordModifierAdjust:
     case Sid::chordDescriptionFile:
+    case Sid::chordsXmlFile:
     case Sid::verticallyStackModifiers:
     case Sid::chordAlignmentExcludeModifiers:
     case Sid::musicalTextFont: {
