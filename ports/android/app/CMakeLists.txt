@@ -3,6 +3,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 
 add_library(android_score STATIC
     score_session.cpp
+    midi_import.cpp
     score_image_hash.cpp
     interface_preferences.cpp
     braille_music.cpp

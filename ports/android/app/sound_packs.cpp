@@ -108,6 +108,9 @@ bool soundPackInstalled(const std::filesystem::path& cache, size_t pack)
 std::vector<size_t> missingSoundPacks(const std::filesystem::path& cache, const SoundPlan& plan)
 {
     std::vector<size_t> missing;
+    if (!plan.customBank.empty()) {
+        return missing;
+    }
     for (size_t pack = 0; pack < soundPackCount; ++pack) {
         if (plan.packs[pack] && !soundPackInstalled(cache, pack)) {
             missing.push_back(pack);

@@ -41,6 +41,7 @@
 #include "page_export.h"
 #include "score_session.h"
 #include "project_mixer.h"
+#include "midi_import.h"
 #include "playback_clicks.h"
 #include "score_palettes.h"
 #include "score_drumset.h"
@@ -195,6 +196,21 @@ static bool testNoteEntry()
     setup.strips[42].sends[1] = .25f;
     setup.presets[trackId] = 32;
     setup.strips[mixerBusId(3)].volume = .5f;
+    const auto midiData = touchScore.exportMidi(false);
+    MidiImport midiImport;
+    ScoreSession midiScore;
+    if (!midiImport.scan(midiData) || midiImport.names.empty() || !midiScore.openSharedScore(midiData)
+        || midiScore.noteEvents().size() != touchScore.noteEvents().size() || !midiScore.openScore("input.kar", midiData)
+        || midiScore.openSharedScore(ByteArray("MThd", 4)) || midiScore.openScore("bad.mscz", ByteArray("PK00", 4))
+        || midiScore.noteEvents().size() != touchScore.noteEvents().size()) {
+        std::cerr << "MIDI import or damaged document check failed\n";
+        return false;
+    }
+    midiImport.enabled.assign(midiImport.enabled.size(), false);
+    if (!midiImport.convert(midiData).empty()) {
+        return false;
+    }
+    std::cout << "Verified MIDI import, track exclusion, KAR detection and damaged file isolation\n";
     const auto mix = writeProjectMixer(setup);
     if (!saved.openScore("mix.mscz", touchScore.saveScore(false, mix))) {
         return false;

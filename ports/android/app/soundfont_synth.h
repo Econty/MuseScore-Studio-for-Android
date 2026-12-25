@@ -25,7 +25,7 @@ public:
     void seek(const ScorePlayback& playback, const SoundPlan& plan, uint64_t frame);
     void mix(const ScorePlayback& playback, std::span<const MixerTrackSettings> tracks);
     bool render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo,
-                std::span<const int16_t> clicks = {}, MixerMeters* meters = nullptr);
+                std::span<const int16_t> clicks = {}, MixerMeters* meters = nullptr, std::span<float> precision = {});
 
 private:
     static constexpr int midiChannels = playbackMidiChannels;
@@ -41,6 +41,9 @@ private:
     std::unique_ptr<fluid_synth_t, decltype(&delete_fluid_synth)> m_synth { nullptr, delete_fluid_synth };
     std::set<const SoundPreset*> m_pinnedPresets;
     std::array<int, soundPackCount> m_soundFonts {};
+    std::filesystem::path m_bankFile;
+    std::filesystem::file_time_type m_bankModified {};
+    int m_bankId = FLUID_FAILED;
     size_t m_nextSoundChange = 0;
     // FluidSynth maps MIDI channels modulo its audio groups (128 maximum per instance).
     static constexpr size_t bankSize = 128;

@@ -12,7 +12,7 @@ int interfaceScaleAt(const RectF& track, double x);
 
 bool isUpwardTabSwipe(const PointF& delta, double threshold = 43.);
 
-enum class PreferencesTab { General, Appearance, Canvas, Save, NoteInput, Score, Audio, Shortcuts, Advanced, Count };
+enum class PreferencesTab { General, Appearance, Canvas, Save, NoteInput, Score, Audio, Midi, Percussion, Import, Folders, Braille, Video, Shortcuts, Advanced, Count };
 
 struct PreferencesView {
     PreferencesTab tab = PreferencesTab::General;

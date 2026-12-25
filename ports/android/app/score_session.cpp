@@ -14,6 +14,9 @@
 #include "draw/painter.h"
 #include "engraving/compat/midi/compatmidirender.h"
 #include "engraving/compat/mscxcompat.h"
+#include "engraving/compat/engravingcompat.h"
+#include "engraving/types/constants.h"
+#include "midi_import.h"
 #include "engraving/compat/scoreaccess.h"
 #include "engraving/dom/instrument.h"
 #include "engraving/dom/excerpt.h"
@@ -171,6 +174,29 @@ Ret ScoreSession::openScore(const std::string& name, const ByteArray& contents)
     if (!runtime().files || contents.empty()) {
         return make_ret(Ret::Code::UnknownError, "The score file is empty or unavailable");
     }
+    const std::string_view bytes(contents.constChar(), contents.size());
+    if (bytes.starts_with("MThd")) {
+        const auto xml = MidiImport().convert(contents);
+        return xml.empty() ? make_ret(Err::FileBadFormat) : openScore("MIDI.musicxml", xml);
+    }
+    if (bytes.starts_with("PK")) {
+        io::Buffer buffer(ByteArray::fromRawData(contents.constData(), contents.size()));
+        if (!buffer.open(io::IODevice::ReadOnly)) {
+            return make_ret(Err::FileBadFormat);
+        }
+        ZipReader archive(&buffer);
+        const auto entries = archive.fileInfoList();
+        uint64_t budget = 256 * 1024 * 1024;
+        if (archive.hasError() || entries.empty() || entries.size() > 16384) {
+            return make_ret(Err::FileBadFormat);
+        }
+        for (const auto& item : entries) {
+            if (item.isSymLink || item.size > budget) {
+                return make_ret(Err::FileBadFormat);
+            }
+            budget -= item.size;
+        }
+    }
     const std::string path = "/scores/" + name;
     runtime().files->writeFile(path, contents);
     const Ret result = open(path);
@@ -196,6 +222,9 @@ Ret ScoreSession::openSharedScore(const ByteArray& contents, const String& fallb
         return result;
     };
     const std::string_view data(contents.constChar(), contents.size());
+    if (data.starts_with("MThd")) {
+        return openImport("Imported score.mid");
+    }
     if (data.starts_with("ptab")) {
         return openImport("Imported score.ptb");
     }
@@ -332,9 +361,23 @@ Ret ScoreSession::open(const std::string& path)
     if (!result) {
         return result;
     }
+    const bool native = suffix == "mscz" || suffix == "mscx";
+    if (!score->firstMeasure() || !score->nstaves() || score->parts().empty()) {
+        return make_ret(Err::FileCorrupted, io::path_t(path));
+    }
+    if (native) {
+        compat::EngravingCompat::doPreLayoutCompatIfNeeded(score.get());
+        const auto checked = score->sanityCheck();
+        if (!checked) {
+            return make_ret(Err::FileCorrupted, io::path_t(path));
+        }
+    }
     replaceScore(std::move(score));
+    if (native) {
+        compat::EngravingCompat::doPostLayoutCompatIfNeeded(m_masterScore.get());
+    }
     markSaved(suffix == "mscz" ? runtime().files->readFile(path).val : ByteArray());
-    m_legacySource = (suffix == "mscx" || suffix == "mscz") && m_masterScore->mscVersion() < 400;
+    m_legacySource = (suffix == "mscx" || suffix == "mscz") && m_masterScore->mscVersion() < Constants::MSC_VERSION;
     return make_ok();
 }
 

@@ -7,6 +7,10 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <future>
+#include "global/serialization/zipwriter.h"
+#include "soundfont_synth.h"
+#include "midi_import.h"
 #include <fstream>
 #include <iterator>
 #include <numeric>
@@ -351,7 +355,8 @@ std::vector<DownloadedScore> downloadedScores(ANativeActivity* activity)
                     const String title(decoded.c_str());
                     if (title.endsWith(u".mscz", CaseInsensitive) || title.endsWith(u".mscx", CaseInsensitive)
                         || title.endsWith(u".mxl", CaseInsensitive) || title.endsWith(u".musicxml", CaseInsensitive)
-                        || title.endsWith(u".mei", CaseInsensitive)
+                        || title.endsWith(u".mei", CaseInsensitive) || title.endsWith(u".mid", CaseInsensitive)
+                        || title.endsWith(u".midi", CaseInsensitive) || title.endsWith(u".kar", CaseInsensitive)
                         || title.endsWith(u".gtp", CaseInsensitive) || title.endsWith(u".gp3", CaseInsensitive)
                         || title.endsWith(u".gp4", CaseInsensitive) || title.endsWith(u".gp5", CaseInsensitive)
                         || title.endsWith(u".gpx", CaseInsensitive) || title.endsWith(u".gp", CaseInsensitive)
@@ -551,6 +556,7 @@ public:
         m_systemRussian = language[0] == 'r' && language[1] == 'u';
         setInterfaceLanguage(m_preferences.language, m_systemRussian);
         m_followPlayback = m_preferences.followPlayback;
+        m_brailleShortValues = m_preferences.shortBraille;
         m_shortcuts = readEditorShortcuts(m_shortcutPath);
         std::ifstream bindings(m_midiRemotePath);
         m_midiRemote.fill(-1);
@@ -603,8 +609,10 @@ public:
         bool external = false;
         std::string origin;
         std::string source;
-        const auto bytes = readLaunchScore(activity, external, origin, source);
-        if (external) {
+        auto bytes = readLaunchScore(activity, external, origin, source);
+        if (external && isMidiFile(bytes)) {
+            beginMidi({ { origin, {} }, std::move(bytes), source });
+        } else if (external) {
 #ifdef MUSE_LINUX_UI
             const Ret opened = m_score.openScore(std::filesystem::path(linux_ui::launchScore()).filename().string(), bytes);
 #else
@@ -630,6 +638,9 @@ public:
 
     ~ScoreActivity()
     {
+        if (m_installBank.valid()) {
+            m_installBank.wait();
+        }
         if (m_audioExport) {
             m_audioExport->stopAndJoin();
             if (m_audioExport->status != AudioExportJob::Status::Saved) {
@@ -802,8 +813,12 @@ public:
             requestFrame();
             return;
         }
-        DocumentDestination destination { std::move(uri), request == FileRequest::ExportFolder };
+        DocumentDestination destination { std::move(uri), request == FileRequest::ExportFolder || request == FileRequest::PartsFolder };
         switch (request) {
+        case FileRequest::ImportBank: installBank(destination.uri); break;
+        case FileRequest::PartsFolder:
+        case FileRequest::PartsArchive: saveParts(destination); break;
+        case FileRequest::PartsPdf: startPageExport(std::move(destination), true); break;
         case FileRequest::Save:
         case FileRequest::SaveCopy:
         case FileRequest::SaveBeforeSwitch:
@@ -973,6 +988,31 @@ public:
         }
     }
 
+    void onAudioChange(int change)
+    {
+        if (!change && !m_preferences.pauseUnplugged) {
+            return;
+        }
+        if (change <= 0) {
+            m_resumeOnGain = change < -1 && m_audio.playing();
+            m_audition.stop();
+            if (m_audio.playing()) {
+                m_audio.setPaused(true);
+            }
+            if (!change) {
+                m_output = 0;
+                m_audio.setOutputDevice(0);
+                m_audition.setOutputDevice(0);
+            }
+            if (change == -1) {
+                m_hasFocus = false;
+            }
+        } else if (std::exchange(m_resumeOnGain, false) && !m_paused && m_audio.paused()) {
+            m_audio.setPaused(false);
+        }
+        requestFrame();
+    }
+
     void onMidiStatus(JNIEnv* env, jstring status)
     {
         if (!status) {
@@ -1090,6 +1130,22 @@ public:
             if (const auto* renderer = glGetString(GL_RENDERER)) {
                 m_graphicsRenderer = String::fromUtf8(reinterpret_cast<const char*>(renderer));
             }
+        }
+        if (m_installBank.valid()) {
+            if (m_installBank.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+                if (m_installBank.get()) {
+                    m_preferences.useBank = m_originalPreferences.useBank = true;
+                    saveInterfacePreferences(m_interfacePreferencesPath, m_preferences);
+                    m_notice = uiText(u"SoundFont installed");
+                } else {
+                    m_notice = uiText(u"Could not install SoundFont");
+                }
+            } else {
+                requestFrame(100);
+            }
+        }
+        if (m_hasFocus && !m_audio.active()) {
+            mediaFocus(false);
         }
         scheduleRecovery();
         finishSoundDownload();
@@ -1209,6 +1265,9 @@ public:
 
         }
         renderExportDialog(painter, RectF(0., 0., width, height));
+        if (m_midiDocument) {
+            renderMidiImport(painter, screen);
+        }
         renderSaveDialog(painter, width, height);
         renderSoundDialog(painter, RectF(0., 0., width, height));
         renderAudioExport(painter, RectF(0., 0., width, height));
@@ -1545,9 +1604,14 @@ private:
         Axis axis = Axis::Undecided;
         double offset = 0.;
     };
+    struct RecentDocument {
+        RecentScores::Entry entry;
+        ByteArray contents;
+        std::string source {};
+    };
     enum class FileRequest {
         Open = 0x4101, Save, SaveCopy, SaveBeforeSwitch, Part, ExportFile, ExportFolder, ImportStyle, SaveStyle,
-        ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette, ImportExtension, SaveSelection
+        ImportDrumset, SaveDrumset, SaveUnrolled, ImportPalette, SavePalette, ImportExtension, SaveSelection, ImportBank, PartsFolder, PartsArchive, PartsPdf
     };
     static constexpr char scoreMime[] = "application/vnd.musescore.mscz";
     struct SelectedPlaybackLoop {
@@ -1861,6 +1925,7 @@ private:
         }
         setInterfaceLanguage(m_preferences.language, m_systemRussian);
         m_followPlayback = m_preferences.followPlayback;
+        m_brailleShortValues = m_preferences.shortBraille;
         m_preferencesOpen = false;
         return true;
     }
@@ -2040,6 +2105,11 @@ private:
         bool transparent = false;
         int fd = -1;
         std::unique_ptr<PdfWriter> pdf;
+        std::vector<size_t> parts;
+        std::optional<size_t> originalPart;
+        size_t partIndex = 0;
+        bool partActive = false;
+        bool wasOpen = false;
         DocumentDestination destination;
     };
     struct ExportOption {
@@ -2077,7 +2147,7 @@ private:
 
     void report(const Ret& result)
     {
-        m_error = result ? String() : result.text().empty() ? String(u"Unable to open the score") : String::fromStdString(result.text());
+        m_error = result ? String() : result.text().empty() ? uiText(u"Unable to open the score") : String::fromStdString(result.text());
         if (!result) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Score operation failed (%d): %s", result.code(), result.text().c_str());
         }
@@ -2233,7 +2303,7 @@ private:
             button(painter, rect, labelText, Action::PartOpen, false, index, true, true, clip);
             painter.restore();
         };
-        const String title = m_score.title() + (documentDirty() ? u" *" : u"");
+        const String title = uiMessage(m_score.title()) + (documentDirty() ? u" *" : u"");
         tab(0., scoreWidth, title, -1, !active);
         for (size_t slot = 0; slot < visibleParts.size(); ++slot) {
             const size_t index = visibleParts[slot];
@@ -2245,6 +2315,9 @@ private:
 
     std::vector<EditorMenuChoice> currentMenuChoices(Menu menu) const
     {
+        if (menu == Menu::OutputDevices) {
+            return m_outputs;
+        }
         if (menu >= Menu::MixerOptions && m_mixerScore) {
             return m_mixerView.choices(menu, *m_mixerScore, m_mixerSettings, m_mixerTracks);
         }
@@ -2441,7 +2514,7 @@ private:
         popup.scroll = std::clamp(popup.scroll, 0., editorMenuMaxScroll(choices.size(), popup.bounds.height()));
         m_buttons.push_back({ popup.bounds, Action::BlockInput });
         auto& layer = m_openMenus[index];
-        layer.above = (layer.menu == Menu::ScoreContext || layer.menu >= Menu::MixerOptions) && m_contextMenuOrigin.y() > popup.bounds.center().y();
+        layer.above = (layer.menu == Menu::ScoreContext || layer.menu >= Menu::OutputDevices) && m_contextMenuOrigin.y() > popup.bounds.center().y();
         layer.left = layer.child && popup.bounds.center().x() < m_mainMenuPopup.bounds.center().x();
         layer.popup = popup;
         layer.choices = choices;
@@ -2463,7 +2536,7 @@ private:
             return;
         }
         const auto choices = currentMenuChoices(m_menu);
-        const bool context = m_menu == Menu::ScoreContext || m_menu >= Menu::MixerOptions;
+        const bool context = m_menu == Menu::ScoreContext || m_menu >= Menu::OutputDevices;
         const double shieldTop = context ? 0. : menuHeight;
         m_buttons.push_back({ RectF(0., shieldTop, width, height - shieldTop), Action::Cancel });
         const double menuWidth = std::min(editorMenuWidth(choices), width - 2.);
@@ -2590,7 +2663,7 @@ private:
                     }
                 }
             }
-            if (m_menu == Menu::ScoreContext || m_menu >= Menu::MixerOptions) {
+            if (m_menu == Menu::ScoreContext || m_menu >= Menu::OutputDevices) {
                 break;
             }
             const int count = static_cast<int>(editorMenuTabs.size());
@@ -2657,7 +2730,7 @@ private:
                 }
                 const RectF name(left, y, right - left - 64., rowHeight);
                 if (row == 0) {
-                    button(painter, name, u"Full score", Action::PartOpen, !active, -1, !m_selectingParts, true, m_partViewport);
+                    button(painter, name, u"Full score", Action::PartOpen, !active && !m_selectingParts, -1, !m_selectingParts, true, m_partViewport);
                 } else if (row <= parts.size()) {
                     const int index = static_cast<int>(row - 1);
                     const bool hasInstruments = !m_score.partInstrumentIds(row - 1).empty();
@@ -2680,7 +2753,15 @@ private:
             painter.restore();
         }
         const double cell = (right - left) / 5.;
-        button(painter, RectF(left, footer, cell, 30.), u"New…", Action::PartNew, false, 0, !m_selectingParts && m_score.canChangeParts());
+        if (m_selectingParts) {
+            const double slot = (right - left) / 4.;
+            button(painter, RectF(left, footer, slot, 30.), u"MSCZ files…", Action::ExportParts, false, 0, !m_selectedParts.empty());
+            button(painter, RectF(left + slot, footer, slot, 30.), u"ZIP archive…", Action::ExportParts, false, 1, !m_selectedParts.empty());
+            button(painter, RectF(left + 2. * slot, footer, slot, 30.), u"Combined PDF…", Action::ExportParts, false, 2, !m_selectedParts.empty());
+            button(painter, RectF(left + 3. * slot, footer, slot, 30.), u"Close", Action::PartsClose);
+            return;
+        }
+        button(painter, RectF(left, footer, cell, 30.), u"New…", Action::PartNew, false, 0, m_score.canChangeParts());
         button(painter, RectF(left + cell, footer, cell, 30.), u"Create all", Action::PartsCreateAll, false, 0, !m_selectingParts && !m_partCandidates.empty());
         button(painter, RectF(left + 2. * cell, footer, cell, 30.), u"Open all", Action::PartsOpenAll, false, 0, !parts.empty());
         button(painter, RectF(left + 3. * cell, footer, cell, 30.), u"Export", Action::PartExport, false, 0, !m_selectingParts && active.has_value());
@@ -2706,6 +2787,138 @@ private:
         button(painter, RectF(dialog.left() + 24. + 2. * slot, dialog.bottom() - 43., slot, 30.), m_pendingDocument == Action::Save ? u"Replace" : u"Save", Action::ConfirmSave, true);
     }
 
+    void saveParts(const DocumentDestination& destination)
+    {
+        const auto names = m_score.partNames();
+        const auto active = m_score.activePart();
+        ByteArray data;
+        io::Buffer output(&data);
+        std::unique_ptr<ZipWriter> zip;
+        if (!destination.folder) {
+            if (!output.open(io::IODevice::WriteOnly)) {
+                m_notice = uiText(u"Could not export the part");
+                return;
+            }
+            zip = std::make_unique<ZipWriter>(&output);
+        }
+        size_t done = 0;
+        for (size_t i = 0; i < names.size(); ++i) {
+            if (!m_selectedParts.contains(i)) {
+                continue;
+            }
+            const bool wasOpen = m_score.isPartTabOpen(i);
+            if (!m_score.switchPart(i)) {
+                break;
+            }
+            const auto bytes = m_score.exportPart(true);
+            m_score.switchPart(active);
+            if (!wasOpen) {
+                m_score.closePartTab(i);
+            }
+            std::string name = std::to_string(i + 1) + " " + names[i].toStdString();
+            for (auto& c : name) {
+                if (c == '/' || c == 92 || c == ':' || static_cast<unsigned char>(c) < 32) {
+                    c = '_';
+                }
+            }
+            name += ".mscz";
+            if (bytes.empty()) {
+                break;
+            }
+            if (zip) {
+                zip->addFile(name, bytes);
+                if (zip->hasError()) {
+                    break;
+                }
+            } else if (!saveDocument(m_activity, destination, bytes, scoreMime, name.c_str())) {
+                break;
+            }
+            ++done;
+        }
+        bool ok = done && done == m_selectedParts.size();
+        if (zip) {
+            zip->close();
+            ok = ok && !zip->hasError() && saveDocument(m_activity, destination, data, "application/zip");
+            if (!ok) {
+                discardOutput(destination);
+            }
+        }
+        m_notice = uiText(ok ? u"Parts exported" : u"Could not export all parts");
+        if (ok) {
+            m_selectedParts.clear();
+            m_selectingParts = m_partsOpen = false;
+        }
+    }
+
+    static bool isMidiFile(const ByteArray& bytes)
+    {
+        return bytes.size() >= 4 && std::string_view(bytes.constChar(), 4) == "MThd";
+    }
+
+    void beginMidi(RecentDocument document)
+    {
+        m_import = {};
+        m_import.grid = m_preferences.midiGrid;
+        m_import.lyrics = m_preferences.midiLyrics;
+        m_importPage = 0;
+        if (!m_import.scan(document.contents)) {
+            m_notice = uiText(u"Invalid or unsupported MIDI file");
+            return;
+        }
+        m_midiDocument = std::move(document);
+        if (!m_preferences.askMidi) {
+            importMidi();
+        }
+    }
+
+    void importMidi()
+    {
+        if (!m_midiDocument) {
+            return;
+        }
+        auto xml = m_import.convert(m_midiDocument->contents);
+        if (xml.empty()) {
+            m_notice = uiText(u"Select tracks with up to four voices each");
+            return;
+        }
+        // Keep the import choices on reopen and never write XML back to a MIDI URI.
+        m_midiDocument->contents = std::move(xml);
+        m_midiDocument->source.clear();
+        if (m_midiDocument->entry.title.empty()) {
+            m_midiDocument->entry.title = uiText(u"Imported score");
+        }
+        m_recentDocument = std::exchange(m_midiDocument, std::nullopt);
+        openDocument(Action::OpenScore);
+    }
+
+    void renderMidiImport(Painter& painter, const RectF& screen)
+    {
+        painter.fillRect(screen, Color(17, 17, 50, 85));
+        m_buttons.clear();
+        m_buttons.push_back({ screen, Action::BlockInput });
+        const auto panel = dialogBounds(screen, Action::MidiCancel, { 485., 374. }, { 310., 198. });
+        windowTheme::frame(painter, panel);
+        const double x = panel.left() + 10., y = panel.top() + 6., w = panel.width() - 20.;
+        label(painter, RectF(x, y, w, 29.), u"MIDI and KAR", 17, Color("#111132"));
+        button(painter, RectF(x, y + 34., w / 2., 30.), uiText(u"Quantization") + u" 1/" + String::number(m_import.grid), Action::MidiGrid);
+        button(painter, RectF(x + w / 2., y + 34., w / 2., 30.), u"Import lyrics", Action::MidiLyrics, m_import.lyrics);
+        const int rows = std::max(1, int((panel.height() - 120.) / 30.));
+        const int n = int(m_import.names.size());
+        m_importPage = std::clamp(m_importPage, 0, (n - 1) / rows);
+        for (int row = 0; row < rows && row + rows * m_importPage < n; ++row) {
+            int i = row + rows * m_importPage;
+            button(painter, RectF(x, y + 69. + 30. * row, w, 29.), String::fromStdString(m_import.names[i]),
+                   Action::MidiTracks, m_import.enabled[i], i, true, true);
+        }
+        const double bottom = panel.bottom() - 38.;
+        button(painter, RectF(x, bottom, 32., 30.), u"‹", Action::MidiTracksPage, false, -1, m_importPage > 0);
+        button(painter, RectF(x + 35., bottom, 32., 30.), u"›", Action::MidiTracksPage, false, 1, (m_importPage + 1) * rows < n);
+        button(painter, RectF(x + 69., bottom, 52., 30.), u"All", Action::MidiAllTracks);
+        button(painter, RectF(x + w - 166., bottom, 82., 30.), u"Cancel", Action::MidiCancel);
+        button(painter, RectF(x + w - 82., bottom, 82., 30.), u"Import", Action::MidiImport, true, 0,
+               std::count(m_import.enabled.begin(), m_import.enabled.end(), true) > 0);
+    }
+
     void renderExportDialog(Painter& painter, const RectF& screen)
     {
         if (!m_exportOpen) {
@@ -2719,7 +2932,9 @@ private:
         const bool images = pageExport && m_exportFormat != ExportFormat::Pdf;
         const bool midi = m_exportFormat == ExportFormat::Midi;
         const bool lrc = m_exportFormat == ExportFormat::Lrc;
-        const size_t count = rows + (midi || lrc || pageExport ? 1 : 0) + (images ? 1 : 0);
+        const bool pcm = m_exportFormat == ExportFormat::Wave || m_exportFormat == ExportFormat::Flac;
+        const bool encoded = m_exportFormat == ExportFormat::Mp3 || m_exportFormat == ExportFormat::Ogg;
+        const size_t count = rows + (midi || lrc || pageExport || pcm || encoded ? 1 : 0) + (images ? 1 : 0);
         const auto panel = dialogBounds(screen, Action::ExportCancel, { 525., 88. + 29. * count }, { 300., 88. + 18. * count });
         const double rowHeight = std::max(1., (panel.height() - 88.) / count);
         windowTheme::frame(painter, panel);
@@ -2731,7 +2946,15 @@ private:
                    static_cast<int>(i), true, true);
         }
         const double settingsTop = panel.top() + 40. + rows * rowHeight;
-        if (midi) {
+        if (pcm) {
+            button(painter, RectF(panel.left() + 9., settingsTop, column, rowHeight), String::number(m_quality.rate) + uiText(u" Hz"), Action::AudioQuality);
+            button(painter, RectF(panel.left() + 9. + column, settingsTop, column, rowHeight), String::number(m_quality.bits)
+                   + uiText(u" bit"), Action::AudioQuality, false, 1);
+        } else if (encoded) {
+            const bool mp3 = m_exportFormat == ExportFormat::Mp3;
+            button(painter, RectF(panel.left() + 9., settingsTop, column * 2., rowHeight),
+                   String::number(mp3 ? m_quality.mp3 : m_quality.opus) + uiText(u" kbps"), Action::AudioQuality, false, mp3 ? 2 : 3);
+        } else if (midi) {
             const RectF row(panel.left() + 9., settingsTop, column, rowHeight);
             button(painter, row, u"Expand repeats", Action::ExportRepeats,
                    m_expandMidiRepeats, 0, true, true);
@@ -2764,14 +2987,130 @@ private:
                        m_exportTransparent, 0, true, true);
             }
         }
-        label(painter, RectF(panel.left() + 9., panel.bottom() - 40., panel.width() - 173., 30.), m_exportPageError, 11, Color("#B53232"));
-        button(painter, RectF(panel.right() - 157., panel.bottom() - 40., 70., 30.), u"Cancel", Action::ExportCancel);
-        button(painter, RectF(panel.right() - 81., panel.bottom() - 40., 70., 30.), u"Export", Action::ExportSubmit, true);
+        label(painter, RectF(panel.left() + 9., panel.bottom() - 40., panel.width() - 218., 30.), m_exportPageError, 11, Color("#B53232"));
+        button(painter, RectF(panel.right() - 202., panel.bottom() - 40., 70., 30.), u"Cancel", Action::ExportCancel);
+        button(painter, RectF(panel.right() - 126., panel.bottom() - 40., 115., 30.), u"Export", Action::ExportSubmit, true);
 
+    }
+
+    bool mediaFocus([[maybe_unused]] bool acquire)
+    {
+#ifdef __ANDROID__
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        auto method = type ? env->GetMethodID(type, "mediaFocus", "(Z)Z") : nullptr;
+        const bool ok = method && env->CallBooleanMethod(m_activity->clazz, method, jboolean(acquire));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return false;
+        }
+        m_hasFocus = ok && acquire;
+        return ok;
+#else
+        return true;
+#endif
+    }
+
+    void chooseOutput()
+    {
+        m_outputs = { { u"System default", Action::AudioRoute, true, {}, m_output == 0, -1 } };
+#ifdef __ANDROID__
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
+        auto method = type ? env->GetMethodID(type, "audioOutputs", "()[Ljava/lang/String;") : nullptr;
+        auto rows = method ? static_cast<jobjectArray>(env->CallObjectMethod(m_activity->clazz, method)) : nullptr;
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            return;
+        }
+        for (int i = 0; rows && i < env->GetArrayLength(rows); ++i) {
+            auto row = static_cast<jstring>(env->GetObjectArrayElement(rows, i));
+            const auto* chars = env->GetStringChars(row, nullptr);
+            if (chars) {
+                String name(reinterpret_cast<const Char*>(chars), env->GetStringLength(row));
+                env->ReleaseStringChars(row, chars);
+                const int id = std::atoi(name.toStdString().c_str());
+                if (id > 0) {
+                    m_outputs.push_back({ u"", Action::AudioRoute, true, {}, id == m_output, id, false, name.mid(name.indexOf(u' ') + 1) });
+                }
+            }
+            env->DeleteLocalRef(row);
+        }
+#endif
+        m_contextMenuOrigin = m_pressed;
+        activate(Action::Menu, int(Menu::OutputDevices));
+    }
+
+    std::filesystem::path bankPath() const
+    {
+        return std::filesystem::path(m_activity->internalDataPath) / "custom.sf2";
+    }
+
+    void installBank(const std::string& uri)
+    {
+        if (m_installBank.valid()) {
+            return;
+        }
+#ifdef MUSE_LINUX_UI
+        const int fd = open(uri.c_str(), O_RDONLY);
+#else
+        auto* env = m_activity->env;
+        const JniFrame frame(env);
+        const auto file = frame.ready() ? parseDocumentUri(env, uri) : nullptr;
+        const int fd = file ? openDocumentFd(env, contentResolver(m_activity), file, "r") : -1;
+#endif
+        if (fd < 0) {
+            m_notice = uiText(u"Could not install SoundFont");
+            return;
+        }
+        stopAudio();
+        m_audition.stop();
+        m_notice = uiText(u"Installing SoundFont…");
+        m_installBank = std::async(std::launch::async, [fd, path = bankPath()] {
+            const auto staging = path.string() + ".import.sf2";
+            std::ofstream out(staging, std::ios::binary | std::ios::trunc);
+            std::array<char, 65536> buffer {};
+            size_t total = 0;
+            bool complete = false;
+            while (out) {
+                const ssize_t got = read(fd, buffer.data(), buffer.size());
+                if (got < 0 && errno == EINTR) {
+                    continue;
+                }
+                if (got <= 0) {
+                    complete = got == 0;
+                    break;
+                }
+                total += size_t(got);
+                if (total > 1024ULL * 1024 * 1024) {
+                    break;
+                }
+                out.write(buffer.data(), got);
+            }
+            close(fd);
+            out.close();
+            std::error_code ec;
+            if (complete && total >= 12 && out && fluid_is_soundfont(staging.c_str())) {
+                SoundFontSynth probe;
+                SoundPlan plan;
+                plan.customBank = staging;
+                if (probe.start(ScorePlayback {}, plan, {}, 0.)) {
+                    std::filesystem::rename(staging, path, ec);
+                    if (!ec) {
+                        return true;
+                    }
+                }
+            }
+            std::filesystem::remove(staging, ec);
+            return false;
+        });
     }
 
     void stopAudio()
     {
+        m_resumeOnGain = false;
         m_audio.stop();
         m_cuedPlayback.reset();
         m_cuedPosition.reset();
@@ -2809,6 +3148,10 @@ private:
     {
         m_cuedPlayback.reset();
         m_cuedPosition.reset();
+        if (!mediaFocus(true)) {
+            m_notice = uiText(u"Audio focus unavailable");
+            return;
+        }
         updateMixerScore(playback);
         m_audition.stop();
         m_audio.play(std::move(playback), std::move(plan), [fd = m_audioNotification] {
@@ -2834,7 +3177,7 @@ private:
         };
         try {
             job.worker = std::thread([state = &job, playback = std::move(playback), plan = std::move(plan), cache = m_soundCache,
-                                       tracks = m_mixerTracks, vm = m_activity->vm, activity = m_activity->clazz,
+                                       quality = m_quality, tracks = m_mixerTracks, vm = m_activity->vm, activity = m_activity->clazz,
                                        directory = std::string(m_activity->internalDataPath), notify, encoding] {
                 bool saved = false;
                 const int fd = createTemporaryDocument(directory);
@@ -2843,7 +3186,7 @@ private:
                         const bool encoded = writeAudio(fd, encoding, *playback, plan, cache, tracks, state->cancelled, [&](unsigned progress) {
                             state->progress = progress;
                             notify();
-                        });
+                        }, quality);
                         JNIEnv* env = nullptr;
                         if (encoded && !state->cancelled && (!vm || vm->AttachCurrentThread(&env, nullptr) == JNI_OK)) {
                             saved = copyDocument(env, activity, state->destination, fd, &state->cancelled);
@@ -2905,8 +3248,8 @@ private:
         windowTheme::frame(painter, panel);
         const Color ink("#111132");
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export Audio", 18, ink);
-        const String status = stopping ? String(u"Cancelling…")
-                              : progress == 0 ? String(u"Preparing sounds…") : String::number(static_cast<int>(progress)) + u"%";
+        const String status = stopping ? uiText(u"Cancelling…")
+                              : progress == 0 ? uiText(u"Preparing sounds…") : String::number(static_cast<int>(progress)) + u"%";
         label(painter, RectF(panel.left() + 14., panel.top() + 39., panel.width() - 28., 22.), status, 13, ink);
         const RectF bar(panel.left() + 14., panel.top() + 61., panel.width() - 28., 5.);
         painter.fillRect(bar, Color("#D7D7DC"));
@@ -2989,7 +3332,7 @@ private:
         const auto top = panel.top() + 37.;
         const auto footer = panel.bottom() - 36.;
         label(painter, RectF(left, panel.top() + 7., width, 25.), u"Choose instruments", 16, ink);
-        button(painter, RectF(left, top, width, 26.), m_soundLibraryQuery.empty() ? String(u"Search instruments…") : m_soundLibraryQuery,
+        button(painter, RectF(left, top, width, 26.), m_soundLibraryQuery.empty() ? uiText(u"Search instruments…") : m_soundLibraryQuery,
                Action::SoundLibrarySearch, false, 0, true, true);
 
         const auto& catalog = instrumentCatalog();
@@ -3030,8 +3373,8 @@ private:
             bytes += soundPacks[pack].bytes;
         }
         const uint64_t tenths = (bytes * 10 + 524288) / 1048576;
-        const String action = missing.empty() ? String(u"Download selected")
-                              : String(u"Download selected · %1.%2 MiB").arg(tenths / 10, tenths % 10);
+        const String action = missing.empty() ? uiText(u"Download selected")
+                              : uiText(u"Download selected · %1.%2 MiB").arg(tenths / 10, tenths % 10);
         button(painter, RectF(left + 66., footer, width - 125., 28.), action, Action::SoundLibrarySelected, true, 0, !missing.empty());
         button(painter, RectF(panel.right() - 65., footer, 56., 28.), u"Close", close);
     }
@@ -3297,7 +3640,20 @@ private:
         const double statusWidth = details ? 141. : 102.;
         label(painter, RectF(panel.right() - statusWidth, panel.top(), statusWidth - 4., panel.height()),
               status, 12, Color("#111132"), AlignCenter);
-        const double trackLeft = showLoop ? 348. : showClicks ? 291. : showTempo ? 206. : showRepeats ? 139. : 97.;
+        double trackLeft = showLoop ? 348. : showClicks ? 291. : showTempo ? 206. : showRepeats ? 139. : 97.;
+        if (panel.width() >= 710.) {
+            for (int jump : { -1, 0, 1 }) {
+                const RectF rect(panel.left() + trackLeft, buttonTop, 35., buttonHeight);
+                if (jump == -1) {
+                    tool(painter, rect, Icon::REWIND_START_FILL, Action::TransportJump);
+                } else {
+                    button(painter, rect, jump ? u"+5" : u"−5", Action::TransportJump, false, jump ? 5 : -5);
+                }
+                trackLeft += 36.;
+            }
+            tool(painter, RectF(panel.left() + trackLeft, buttonTop, 35., buttonHeight), Icon::MIXER, Action::Mixer, panelOpen(Panel::Mixer));
+            trackLeft += 40.;
+        }
         m_transportTrack = RectF(panel.left() + trackLeft, panel.top() + 4., panel.width() - trackLeft - 12. - statusWidth, panel.height() - 8.);
         if (m_transportTrack.isValid() && duration > 0.) {
             const double progress = std::clamp(position / duration, 0., 1.);
@@ -3947,7 +4303,7 @@ private:
         button(painter, RectF(bounds.left() + 3., controls, 39., 24.), u"−", Action::PianoOctave, false, -1, m_pianoOctave > 0);
         button(painter, RectF(bounds.right() - 43., controls, 39., 24.), u"+", Action::PianoOctave, false, 1, m_pianoOctave < 8);
         label(painter, RectF(bounds.left() + 45., controls, bounds.width() - 90., 24.),
-              String(u"Octave ") + String::number(m_pianoOctave), 12, windowTheme::title, AlignCenter);
+              uiText(u"Octave ") + String::number(m_pianoOctave), 12, windowTheme::title, AlignCenter);
         const double y = bounds.top() + 30.;
         const double height = std::max(0., bounds.bottom() - y);
         const double width = bounds.width() / 7.;
@@ -4391,7 +4747,7 @@ private:
         };
         struct Control { String label; Action action; bool checked = false; };
         const std::array top {
-            Control { m_paletteQuery.empty() ? String(u"Search") : m_paletteQuery, Action::PaletteSearch },
+            Control { m_paletteQuery.empty() ? uiText(u"Search") : m_paletteQuery, Action::PaletteSearch },
             Control { u"Master", Action::PaletteMaster, m_masterPalette },
             Control { u"Symbols", Action::PaletteSymbols, m_paletteSymbols },
         };
@@ -5045,6 +5401,10 @@ private:
             m_notice = u"Could not read the selected score";
             return;
         }
+        if (isMidiFile(contents)) {
+            beginMidi({ { origin, {} }, std::move(contents), uriText });
+            return;
+        }
         m_recentDocument = RecentDocument { { std::move(origin), {} }, std::move(contents), uriText };
         openDocument(Action::OpenScore);
     }
@@ -5343,10 +5703,45 @@ private:
         m_exportOpen = false;
     }
 
-    void startPageExport(DocumentDestination destination)
+    void restorePart(PageExportJob& job)
+    {
+        if (job.partActive) {
+            m_score.setLayoutMode(job.previousLayout);
+            m_score.switchPart(job.originalPart);
+            if (!job.wasOpen) {
+                m_score.closePartTab(job.parts[job.partIndex]);
+            }
+            job.partActive = false;
+        }
+    }
+
+    bool preparePartPages(PageExportJob& job)
+    {
+        const size_t part = job.parts[job.partIndex];
+        job.wasOpen = m_score.isPartTabOpen(part);
+        if (!m_score.switchPart(part)) {
+            return false;
+        }
+        job.partActive = true;
+        job.previousLayout = m_score.layoutMode();
+        m_score.setLayoutMode(LayoutMode::PAGE);
+        job.next = 0;
+        job.pages.resize(m_score.pageCount());
+        for (size_t i = 0; i < job.pages.size(); ++i) {
+            job.pages[i] = i;
+        }
+        return !job.pages.empty();
+    }
+
+    void startPageExport(DocumentDestination destination, bool selectedParts = false)
     {
         auto& job = m_pageExport.emplace();
-        job.format = m_exportFormat;
+        job.format = selectedParts ? ExportFormat::Pdf : m_exportFormat;
+        if (selectedParts) {
+            job.originalPart = m_score.activePart();
+            job.parts.assign(m_selectedParts.begin(), m_selectedParts.end());
+            std::sort(job.parts.begin(), job.parts.end());
+        }
         job.previousLayout = m_score.layoutMode();
         job.previousPage = m_page;
         job.previousPan = m_pan;
@@ -5364,6 +5759,12 @@ private:
             }
             job.pdf = std::make_unique<PdfWriter>(job.fd);
         }
+        if (selectedParts) {
+            if (job.parts.empty() || !preparePartPages(job)) {
+                finishPageExport(u"No pages to export");
+            }
+            return;
+        }
         m_score.setLayoutMode(LayoutMode::PAGE);
         if (job.pages.empty() || job.pages.back() >= m_score.pageCount()) {
             finishPageExport(u"No pages to export");
@@ -5378,7 +5779,15 @@ private:
             if (!saved) {
                 discardOutput(m_pageExport->destination);
             }
-            m_score.setLayoutMode(m_pageExport->previousLayout);
+            if (m_pageExport->parts.empty()) {
+                m_score.setLayoutMode(m_pageExport->previousLayout);
+            } else {
+                restorePart(*m_pageExport);
+                if (saved) {
+                    m_selectedParts.clear();
+                    m_selectingParts = m_partsOpen = false;
+                }
+            }
             setCurrentPage(m_pageExport->previousPage);
             m_pan = m_pageExport->previousPan;
             m_updateVisiblePage = false;
@@ -5413,6 +5822,14 @@ private:
                 saved = saveDocument(m_activity, job.destination, contents, option.mimeType, name.c_str());
             }
             if (saved && ++job.next == job.pages.size()) {
+                if (job.partIndex + 1 < job.parts.size()) {
+                    restorePart(job);
+                    ++job.partIndex;
+                    if (!preparePartPages(job)) {
+                        finishPageExport(u"Could not export all parts");
+                    }
+                    return;
+                }
                 if (job.pdf) {
                     saved = job.pdf->finish() && copyDocument(m_activity->env, m_activity->clazz, job.destination, job.fd);
                 }
@@ -5442,7 +5859,10 @@ private:
         const auto panel = dialogBounds(screen, Action::PageExportCancel, { 360., 112. }, { 224., 106. });
         windowTheme::frame(painter, panel);
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 31.), u"Export pages", 18, Color("#111132"));
-        const auto progress = uiText(u"%1 of %2 pages").arg(job.next, job.pages.size());
+        auto progress = uiText(u"%1 of %2 pages").arg(job.next, job.pages.size());
+        if (!job.parts.empty()) {
+            progress = uiText(u"Part %1 of %2").arg(job.partIndex + 1, job.parts.size()) + u" · " + progress;
+        }
         label(painter, RectF(panel.left() + 14., panel.top() + 41., panel.width() - 28., 24.), progress, 13, Color("#111132"));
         button(painter, RectF(panel.right() - 88., panel.bottom() - 41., 75., 30.), u"Cancel", Action::PageExportCancel);
         if (!m_paused) {
@@ -6327,13 +6747,19 @@ private:
                 scheduleRealtime();
                 followInput();
             }
-            audition(message.first, message.second);
+            if (m_preferences.midiPreview) {
+                audition(message.first, message.second);
+            }
         }
     }
 
     SoundPlan mixerSounds(const ScorePlayback& score) const
     {
         auto plan = planSounds(score);
+        std::error_code bankError;
+        if (m_preferences.useBank && std::filesystem::is_regular_file(bankPath(), bankError)) {
+            plan.customBank = bankPath();
+        }
         if (!m_mixerSettings.presets.empty()) {
             plan.packs = {};
             for (auto& change : plan.changes) {
@@ -6552,7 +6978,7 @@ private:
                 move(u"Hyphen", ScoreTextAdvance::Hyphen, 52.);
                 move(u"Extend", ScoreTextAdvance::Melisma, 51.);
                 move(u"−", ScoreTextAdvance::VerseUp, 26., text.verse > 0);
-                const String verse = String(u"Verse %1").arg(text.verse + 1);
+                const String verse = uiText(u"Verse %1").arg(text.verse + 1);
                 label(painter, RectF(x, 3., 44. * scale, 29.), verse, 12, Color("#111132"), AlignCenter);
                 x += 44. * scale;
                 move(u"+", ScoreTextAdvance::VerseDown, 26., text.verse + 1 < 32);
@@ -6647,15 +7073,15 @@ private:
             button(painter, RectF(toolsX + toolsWidth - 49., y, 23., row - 1.), u"−", Action::FretAdjust, false, -int(operation), down);
             button(painter, RectF(toolsX + toolsWidth - 24., y, 23., row - 1.), u"+", Action::FretAdjust, false, int(operation), up);
         };
-        button(painter, RectF(toolsX, top, toolsWidth, row - 1.), state->chord.empty() ? String(u"Chord label…") : state->chord,
+        button(painter, RectF(toolsX, top, toolsWidth, row - 1.), state->chord.empty() ? uiText(u"Chord label…") : state->chord,
                Action::FretLabel, false, 0, m_score.canAddScoreText(ScoreTextKind::Chord));
-        stepper(top + row, String(u"First fret %1").arg(state->offset + 1), FretEdit::Offset, state->offset > 0, state->offset < 24);
-        stepper(top + 2. * row, String(u"Strings %1").arg(state->strings), FretEdit::Strings, state->strings > 3, state->strings < 12);
-        stepper(top + 3. * row, String(u"Frets %1").arg(state->frets), FretEdit::Frets, state->frets > 3, state->frets < 8);
+        stepper(top + row, uiText(u"First fret %1").arg(state->offset + 1), FretEdit::Offset, state->offset > 0, state->offset < 24);
+        stepper(top + 2. * row, uiText(u"Strings %1").arg(state->strings), FretEdit::Strings, state->strings > 3, state->strings < 12);
+        stepper(top + 3. * row, uiText(u"Frets %1").arg(state->frets), FretEdit::Frets, state->frets > 3, state->frets < 8);
         button(painter, RectF(toolsX, top + 4. * row, toolsWidth, row - 1.), u"Barre", Action::FretBarre, m_fretBarreMode);
         constexpr const char16_t* dotNames[] { u"Circle", u"Cross", u"Square", u"Triangle" };
         button(painter, RectF(toolsX, top + 5. * row, toolsWidth, row - 1.), dotNames[static_cast<size_t>(m_fretDotType)], Action::FretDotType);
-        const String shape = state->shapeIndex ? String(u"Shape %1 of %2").arg(*state->shapeIndex + 1, state->shapeCount) : String(u"Choose chord shape");
+        const String shape = state->shapeIndex ? uiText(u"Shape %1 of %2").arg(*state->shapeIndex + 1, state->shapeCount) : uiText(u"Choose chord shape");
         button(painter, RectF(toolsX, top + 6. * row, toolsWidth, row - 1.), shape, Action::FretShape, false, 0,
                state->shapeCount && (!state->shapeIndex || state->shapeCount > 1));
         button(painter, RectF(toolsX, top + 7. * row, toolsWidth, row - 1.), u"Clear", Action::FretClear);
@@ -6799,8 +7225,8 @@ private:
             }
             break;
         case EditPanel::Shortcuts:
-            title = m_shortcutError && m_shortcutCapture ? String(u"Choose an unused Ctrl shortcut")
-                    : m_shortcutCapture ? String(u"Press Ctrl or Ctrl+Shift with a letter") : String(u"Keyboard Shortcuts");
+            title = m_shortcutError && m_shortcutCapture ? uiText(u"Choose an unused Ctrl shortcut")
+                    : m_shortcutCapture ? uiText(u"Press Ctrl or Ctrl+Shift with a letter") : uiText(u"Keyboard Shortcuts");
             for (size_t index = 0; index < m_shortcuts.size(); ++index) {
                 const auto& binding = m_shortcuts[index];
                 rows.push_back({ String(binding.name) + u"  ·  " + keyChordLabel(binding.chord),
@@ -6895,7 +7321,7 @@ private:
             break;
         }
         case EditPanel::Midi: {
-            title = m_learningMidi ? String(u"Play a note or press a controller") : m_midiStatus;
+            title = m_learningMidi ? uiText(u"Play a note or press a controller") : m_midiStatus;
             rows = {
                 { u"Connect USB MIDI", Action::MidiConnect, 1 },
                 { u"Find Bluetooth MIDI", Action::MidiConnect, 2 },
@@ -6903,7 +7329,7 @@ private:
             };
             for (size_t i = 0; i < m_midiRemote.size(); ++i) {
                 const int binding = m_midiRemote[i];
-                const String trigger = binding < 0 ? String(u"Unassigned") : (binding >= 2048 ? String(u"CC ") : String(u"Note "))
+                const String trigger = binding < 0 ? uiText(u"Unassigned") : (binding >= 2048 ? String(u"CC ") : uiText(u"Note "))
                                        + String::number(binding % 128) + u" (channel " + String::number((binding / 128) % 16 + 1) + u")";
                 rows.push_back({ String(midiRemoteCommands[i].title) + u" · " + trigger, Action::MidiLearn, static_cast<int>(i), m_learningMidi == i });
             }
@@ -6913,7 +7339,7 @@ private:
         case EditPanel::InstrumentSetup: {
             const auto instruments = m_score.scoreInstruments();
             const auto staves = m_score.instrumentStaves(m_instrumentIndex);
-            title = instruments.empty() ? String(u"Instrument setup") : instruments[std::min(m_instrumentIndex, instruments.size() - 1)].name;
+            title = instruments.empty() ? uiText(u"Instrument setup") : instruments[std::min(m_instrumentIndex, instruments.size() - 1)].name;
             if (staves.empty() || m_instrumentIndex >= instruments.size()) {
                 break;
             }
@@ -6921,14 +7347,14 @@ private:
             const auto& staff = staves[m_instrumentStaff];
             rows = {
                 { u"Replace instrument…", Action::InstrumentReplace },
-                { String(u"Long name · ") + m_score.instrumentName(m_instrumentIndex, false), Action::InstrumentRename },
-                { String(u"Short name · ") + m_score.instrumentName(m_instrumentIndex, true), Action::InstrumentRename, 1 },
+                { uiText(u"Long name · ") + m_score.instrumentName(m_instrumentIndex, false), Action::InstrumentRename },
+                { uiText(u"Short name · ") + m_score.instrumentName(m_instrumentIndex, true), Action::InstrumentRename, 1 },
                 { u"Soloist", Action::InstrumentSoloist, 0, instruments[m_instrumentIndex].soloist },
                 { u"String tuning…", Action::InstrumentTuning, 0, false, m_score.instrumentTuning(m_instrumentIndex).has_value() },
                 { u"Drumset…", Action::InstrumentDrums },
             };
             for (size_t i = 0; i < staves.size(); ++i) {
-                rows.push_back({ String(u"Staff %1 · ").arg(i + 1) + staves[i].name,
+                rows.push_back({ uiText(u"Staff %1 · ").arg(i + 1) + staves[i].name,
                                  Action::InstrumentStaffSelect, static_cast<int>(i), m_instrumentStaff == i });
             }
             const EditPanelRow actions[] {
@@ -6991,17 +7417,17 @@ private:
             for (size_t i = 0; i < instruments.size(); ++i) {
                 const auto& part = instruments[i];
                 const bool checked = std::find(included.begin(), included.end(), part.id) != included.end();
-                rows.push_back({ String(u"Include · ") + part.name, Action::PartInclude, static_cast<int>(i), checked });
+                rows.push_back({ uiText(u"Include · ") + part.name, Action::PartInclude, static_cast<int>(i), checked });
             }
             const auto staves = m_score.partStaves(m_partSettingsIndex);
             if (!staves.empty()) {
                 m_partStaff = std::min(m_partStaff, staves.size() - 1);
                 for (size_t i = 0; i < staves.size(); ++i) {
-                    rows.push_back({ String(u"Show staff %1 · ").arg(i + 1) + staves[i].name,
+                    rows.push_back({ uiText(u"Show staff %1 · ").arg(i + 1) + staves[i].name,
                                      Action::PartStaffVisibility, static_cast<int>(i), staves[i].visible });
                 }
                 for (size_t voice = 0; voice < staves[m_partStaff].voices.size(); ++voice) {
-                    rows.push_back({ String(u"Staff %1 · Voice %2").arg(m_partStaff + 1, voice + 1), Action::PartVoiceVisibility,
+                    rows.push_back({ uiText(u"Staff %1 · Voice %2").arg(m_partStaff + 1, voice + 1), Action::PartVoiceVisibility,
                                      static_cast<int>(voice), staves[m_partStaff].voices[voice] });
                 }
                 rows.push_back({ u"Next staff for voice controls", Action::PartVoiceVisibility, -1, false, staves.size() > 1 });
@@ -7212,6 +7638,10 @@ private:
         case Action::HomeGrid: case Action::HomeList: m_homeScreen.setGrid(action == Action::HomeGrid); break;
         case Action::LearnTab: m_homeScreen.learnTab(argument); break;
         case Action::LearnVideo: {
+            if (!m_preferences.showVideo) {
+                m_notice = uiText(u"Enable video lessons in Preferences");
+                break;
+            }
             const auto url = HomeScreen::videoUrl(argument);
             if (url.empty() || !openWebPage(m_activity, url.c_str())) {
                 m_notice = u"Could not open video";
@@ -7395,7 +7825,7 @@ private:
         case Action::PluginColorNotes:
             if (m_colorNotesEnabled) {
                 stopAudio();
-                m_notice = m_score.colorNotesByPitch() ? String() : String(u"No notes to color");
+                m_notice = m_score.colorNotesByPitch() ? String() : uiText(u"No notes to color");
             }
             break;
         case Action::Diagnostics: case Action::CheckUpdate:
@@ -7475,7 +7905,7 @@ private:
                 m_score.clearSelection();
                 m_notice = u"Pan and zoom only";
             } else {
-                m_notice = m_editEnabled ? String(u"Editing enabled") : String(u"Selection only");
+                m_notice = m_editEnabled ? uiText(u"Editing enabled") : uiText(u"Selection only");
             }
             break;
         case Action::SelectMode:
@@ -7488,13 +7918,13 @@ private:
                 if (m_selectionMode == SelectionMode::Range) {
                     m_score.clearSelection();
                 }
-                m_notice = m_selectionMode == SelectionMode::Range ? String(u"Tap the first and last measures")
-                           : m_selectionMode == SelectionMode::Add ? String(u"Tap items to add or remove them") : String();
+                m_notice = m_selectionMode == SelectionMode::Range ? uiText(u"Tap the first and last measures")
+                           : m_selectionMode == SelectionMode::Add ? uiText(u"Tap items to add or remove them") : String();
                 m_timelineAnchor.reset();
             }
             break;
         case Action::SelectSimilar:
-            m_notice = m_score.selectSimilar(argument != 0) ? String() : String(u"Select one item first");
+            m_notice = m_score.selectSimilar(argument != 0) ? String() : uiText(u"Select one item first");
             break;
         case Action::FilterAll: {
             // Desktop bulk actions preserve the voice buttons. The "All"
@@ -7562,7 +7992,7 @@ private:
         case Action::Paste:
             stopAudio();
             m_notice = readSystemClipboard() && m_score.pasteSelection(argument)
-                       ? String() : String(u"Could not paste at the selected position");
+                       ? String() : uiText(u"Could not paste at the selected position");
             followInput();
             break;
         case Action::SwapClipboard:
@@ -7592,6 +8022,10 @@ private:
                 m_originalPreferences = m_preferences;
                 m_preferencesView = {};
                 m_preferencesView.shortcuts = m_shortcuts;
+                if (argument == 1) {
+                    m_preferencesView.tab = PreferencesTab::Audio;
+                    m_preferencesView.revealTab = true;
+                }
             }
             break;
         case Action::PreferencesPage:
@@ -7713,6 +8147,98 @@ private:
         }
         case Action::PreferencesAudition: m_preferences.auditionNotes = !m_preferences.auditionNotes; break;
         case Action::PreferencesFollow: m_preferences.followPlayback = !m_preferences.followPlayback; break;
+        case Action::AudioQuality:
+            if (argument == 0) {
+                m_quality.rate = m_quality.rate == 48000 ? 44100 : m_quality.rate == 44100 ? 32000 : 48000;
+            } else if (argument == 1) {
+                m_quality.bits = m_quality.bits == 16 ? 24 : 16;
+            } else {
+                auto& rate = argument == 2 ? m_quality.mp3 : m_quality.opus;
+                rate = rate == 320 ? 96 : rate == 96 ? 128 : rate + 64;
+            }
+            break;
+        case Action::AudioRoute:
+            if (!argument) {
+                if (finishPreferences(true)) {
+                    chooseOutput();
+                }
+            } else {
+                const auto position = m_audio.positionSeconds();
+                const bool paused = m_audio.paused();
+                stopAudio();
+                m_audition.stop();
+                m_output = std::max(0, argument);
+                m_audio.setOutputDevice(m_output);
+                m_audition.setOutputDevice(m_output);
+                if (position) {
+                    prepareAudio(*position, paused);
+                }
+            }
+            break;
+        case Action::UseBank: {
+            std::error_code ec;
+            if (!m_preferences.useBank && !std::filesystem::is_regular_file(bankPath(), ec)) {
+                activate(Action::InstallBank);
+            } else {
+                stopAudio();
+                m_preferences.useBank = !m_preferences.useBank;
+            }
+            break;
+        }
+        case Action::InstallBank:
+            if (!m_installBank.valid() && finishPreferences(true)) {
+                requestFile(FileRequest::ImportBank, DocumentPicker::Open, "*/*");
+            }
+            break;
+        case Action::ExportParts:
+            stopAudio();
+            if (!m_selectedParts.empty()) {
+                if (argument == 2) {
+                    requestFile(FileRequest::PartsPdf, DocumentPicker::Create, "application/pdf", u"Parts.pdf");
+                } else if (argument == 1) {
+                    requestFile(FileRequest::PartsArchive, DocumentPicker::Create, "application/zip", u"Parts.zip");
+                } else {
+                    requestFile(FileRequest::PartsFolder, DocumentPicker::Folder);
+                }
+            }
+            break;
+        case Action::MidiGrid: {
+            auto& grid = m_midiDocument ? m_import.grid : m_preferences.midiGrid;
+            grid = grid >= 64 ? 8 : grid * 2;
+            break;
+        }
+        case Action::MidiTracks:
+            if (size_t(argument) < m_import.enabled.size()) {
+                m_import.enabled[argument] = !m_import.enabled[argument];
+            }
+            break;
+        case Action::MidiTracksPage: m_importPage += argument; break;
+        case Action::MidiAllTracks:
+            std::fill(m_import.enabled.begin(), m_import.enabled.end(),
+                      std::find(m_import.enabled.begin(), m_import.enabled.end(), false) != m_import.enabled.end());
+            break;
+        case Action::MidiLyrics: m_import.lyrics = !m_import.lyrics; break;
+        case Action::MidiImport: importMidi(); break;
+        case Action::MidiCancel: m_midiDocument.reset(); break;
+        case Action::TransportJump:
+            m_seekPreview = argument ? m_audio.positionSeconds().value_or(m_cuedPosition.value_or(0.)) + argument : 0.;
+            applySeek();
+            break;
+        case Action::PrefOption: {
+            bool* options[] { nullptr, &m_preferences.askMidi, &m_preferences.midiLyrics, &m_preferences.shortBraille,
+                &m_preferences.percussionPreview, &m_preferences.showVideo, &m_preferences.pauseUnplugged, &m_preferences.midiPreview };
+            if (!argument && finishPreferences(true)) {
+                activate(Action::LayoutDialog, int(LayoutDialogKind::Drums));
+            } else if (argument > 0 && size_t(argument) < std::size(options)) {
+                *options[argument] = !*options[argument];
+            }
+            break;
+        }
+        case Action::SystemFolder:
+            if (finishPreferences(true)) {
+                activate(Action::OpenDownloads);
+            }
+            break;
         case Action::PreferencesMidi:
             if (!finishPreferences(true)) {
                 break;
@@ -7755,7 +8281,9 @@ private:
         case Action::PianoKey: case Action::PercussionPad:
             stopAudio();
             m_score.enterPanelPitch(argument, m_page, action == Action::PercussionPad);
-            audition();
+            if (action != Action::PercussionPad || m_preferences.percussionPreview) {
+                audition();
+            }
             scheduleRealtime();
             followInput();
             break;
@@ -8209,7 +8737,7 @@ private:
             openDocument(action);
             break;
         case Action::OpenScore:
-            if (m_initError) {
+            if (m_initError && finishPreferences(true)) {
                 stopAudio();
                 requestFile(FileRequest::Open, DocumentPicker::Open);
             }
@@ -8238,8 +8766,13 @@ private:
                 m_notice = u"Could not read the downloaded score";
                 break;
             }
-            m_recentDocument = RecentDocument { { std::move(origin), row.title }, std::move(contents), std::move(source) };
-            openDocument(action);
+            RecentDocument document { { std::move(origin), row.title }, std::move(contents), std::move(source) };
+            if (isMidiFile(document.contents)) {
+                beginMidi(std::move(document));
+            } else {
+                m_recentDocument = std::move(document);
+                openDocument(action);
+            }
             break;
         }
         case Action::SwitchScore: switchScore(static_cast<size_t>(argument)); break;
@@ -8307,7 +8840,10 @@ private:
             break;
         case Action::Play:
             if (m_audio.active()) {
-                m_audio.setPaused(m_audio.playing());
+                m_resumeOnGain = false;
+                if (m_audio.playing() || mediaFocus(true)) {
+                    m_audio.setPaused(m_audio.playing());
+                }
             } else {
                 prepareAudio(m_cuedPlayback == m_score.playbackEvents() ? m_cuedPosition.value_or(0.) : 0.);
             }
@@ -8578,7 +9114,7 @@ private:
                             : action == Action::RepeatEnding ? m_score.addEnding(std::abs(argument), argument < 0)
                             : action == Action::RepeatMarker ? m_score.addMarker(static_cast<MarkerType>(argument))
                             : m_score.addJump(static_cast<JumpType>(argument));
-            m_notice = ok ? String() : String(u"Cannot add the repeat marking here");
+            m_notice = ok ? String() : uiText(u"Cannot add the repeat marking here");
             break;
         }
         case Action::RepeatEdit: {
@@ -8628,7 +9164,7 @@ private:
         case Action::Triplet: case Action::Tuplet:
             m_editPanel.reset();
             stopAudio();
-            m_notice = m_score.addTuplet(action == Action::Triplet ? 3 : argument) ? String() : String(u"Tuplet does not fit here");
+            m_notice = m_score.addTuplet(action == Action::Triplet ? 3 : argument) ? String() : uiText(u"Tuplet does not fit here");
             followInput();
             break;
         case Action::CustomTuplet:
@@ -8777,6 +9313,7 @@ private:
             { m_pendingSounds.has_value(), Action::SoundCancel },
             { m_soundLibraryOpen, Action::SoundLibraryClose },
             { m_pendingDocument.has_value(), Action::Cancel },
+            { m_midiDocument.has_value(), Action::MidiCancel },
             { m_exportOpen, Action::ExportCancel },
             { m_catalog.isOpen(), m_catalog.editingDetails() ? Action::CatalogDetailsBack : Action::CatalogCancel },
             { m_partsOpen, Action::PartsClose },
@@ -9053,6 +9590,12 @@ private:
                 activate(Action::MeasureDigit, key - AKEYCODE_0);
             } else if (key >= AKEYCODE_NUMPAD_0 && key <= AKEYCODE_NUMPAD_9) {
                 activate(Action::MeasureDigit, key - AKEYCODE_NUMPAD_0);
+            }
+            return true;
+        }
+        if (m_midiDocument) {
+            if (key == AKEYCODE_ENTER) {
+                activate(Action::MidiImport);
             }
             return true;
         }
@@ -9869,7 +10412,7 @@ private:
                         bool selected = m_score.selectItem(*page, local, (touch ? 12. : 8.) / scale, false, mode);
                         if (pair && selected) {
                             m_rangeAnchored = !m_rangeAnchored;
-                            m_notice = m_rangeAnchored ? String(u"Tap the last measure") : String(u"Range selected");
+                            m_notice = m_rangeAnchored ? uiText(u"Tap the last measure") : uiText(u"Range selected");
                         } else if (mode == SelectionMode::Single && !selected && m_selectEnabled) {
                             // A blank part of the staff selects its whole measure.
                             selected = m_score.selectContextMeasure(*page, local);
@@ -10052,11 +10595,6 @@ private:
     std::optional<LayoutDialog> m_layoutDialog;
     size_t m_layoutTextField = 0;
     size_t m_metadataField = 0;
-    struct RecentDocument {
-        RecentScores::Entry entry;
-        ByteArray contents;
-        std::string source {};
-    };
     std::string m_originalUri;
     ByteArray m_originalBytes;
     bool m_originalXml = false;
@@ -10065,6 +10603,15 @@ private:
     std::optional<std::pair<uint64_t, size_t>> m_checkpointRevision;
     FrameRequest* m_recoveryFrame = nullptr;
     std::optional<RecentDocument> m_recentDocument;
+    std::optional<RecentDocument> m_midiDocument;
+    MidiImport m_import;
+    int m_importPage = 0;
+    AudioQuality m_quality;
+    std::future<bool> m_installBank;
+    bool m_hasFocus = false;
+    bool m_resumeOnGain = false;
+    int m_output = 0;
+    std::vector<EditorMenuChoice> m_outputs;
     std::optional<FileRequest> m_filePicker;
     std::string m_recentId;
     std::string m_libraryId;
@@ -10223,6 +10770,13 @@ void JNICALL onMidiBytes(JNIEnv* env, jobject, jlong handle, jbyteArray bytes)
     }
 }
 
+void JNICALL onAudioChange(JNIEnv*, jobject, jlong handle, jint change)
+{
+    if (handle) {
+        reinterpret_cast<ScoreActivity*>(handle)->onAudioChange(change);
+    }
+}
+
 void JNICALL onMidiStatus(JNIEnv* env, jobject, jlong handle, jstring status)
 {
     if (handle != 0) {
@@ -10265,6 +10819,7 @@ void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
             { const_cast<char*>("onAccessibleAction"), const_cast<char*>("(JIZ)Z"), reinterpret_cast<void*>(onAccessibleAction) },
             { const_cast<char*>("onFileResult"), const_cast<char*>("(JIILandroid/content/Intent;)V"), reinterpret_cast<void*>(onFileResult) },
             { const_cast<char*>("onMidiBytes"), const_cast<char*>("(J[B)V"), reinterpret_cast<void*>(onMidiBytes) },
+            { const_cast<char*>("onAudioChange"), const_cast<char*>("(JI)V"), reinterpret_cast<void*>(onAudioChange) },
             { const_cast<char*>("onMidiStatus"), const_cast<char*>("(JLjava/lang/String;)V"), reinterpret_cast<void*>(onMidiStatus) },
             { const_cast<char*>("onTextInput"), const_cast<char*>("(JJLjava/lang/String;IIZ)V"), reinterpret_cast<void*>(onTextInput) },
         };

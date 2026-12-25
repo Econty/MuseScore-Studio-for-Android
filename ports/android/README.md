@@ -1,14 +1,17 @@
-# MuseScore Studio for Android and Linux · v2026.12.61
+# MuseScore Studio for Android and Linux · v2026.12.62
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
-This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES.
+This port is based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES. Manual device selection routes OpenAL output through AAudio.
 
-**v2026.12.61** · Mixer with Muse Reverb, MS Basic presets, sends, pan and master. The toolbar supports single notes, chords and four voices. A blue outline shows the selected range. [Usage and screenshots](INTERFACE_PARITY.md)
+**v2026.12.62** · [Download the APK for Android 11+ and arm64-v8a](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.62) · [Release checklist in Russian](RELEASE_CHECKLIST.ru.md) · [Screenshots](INTERFACE_PARITY.md)
 
 ## Features
 
-- View scores in landscape orientation. Home opens with recent scores, the Amazing Grace example, and Learn (F1). Local copies of recent scores are available offline. Android can open MSCZ, MSCX, MusicXML, MXL, MEI, Guitar Pro, Power Tab, and TablEdit files in the app through Open with. The format is detected from the file contents.
+- View scores in landscape orientation. Home opens with recent scores, the Amazing Grace example, and Learn (F1). Local copies of recent scores are available offline. Android can open MSCZ, MSCX, MusicXML, MXL, MEI, MIDI, KAR, Guitar Pro, Power Tab, and TablEdit files in the app through Open with. The format is detected from the file contents.
+- For MIDI and KAR, select tracks, a 1/8 to 1/64 grid and whether to import lyrics. Save the result as MSCZ. SMF types 0 and 1 with ticks per quarter note support up to four voices per track channel.
+- In **Parts**, create the parts, tap **Select parts**, mark the rows and choose separate MSCZ files, a ZIP archive or a combined PDF. PDF pages follow the order of the parts list.
+- Under **Preferences → Audio & MIDI**, install an SF2 or SF3 file. The app validates the new bank before replacing the old one. Clear **Use installed SoundFont** to return to MS Basic.
 - Tablature import uses the desktop importers for Guitar Pro (`gtp`, `gp3`, `gp4`, `gp5`, `gpx`, `gp`), Power Tab (`ptb`), and unencrypted TablEdit (`tef`, format version 10). You can edit the imported score and save it as MSCZ.
 - `File → New Score…` and `Ctrl+N` open a wizard with an instrument catalog and 41 built-in templates in eight categories. When starting from instruments, you can set the measure count, time and key signatures, pickup, and tempo. When replacing a changed score, the app offers to save a copy.
 - **Score details** in the wizard lets you enter a title, subtitle, composer, lyricist, arranger, translator, copyright, and source. The title, subtitle, composer, and lyricist appear on the first page.
@@ -24,7 +27,7 @@ This is a preview of the port based on MuseScore Studio `v4.7.7` (`b750c43e316cf
 - **File → Recover unsaved scores** opens local snapshots. The app checks for changes every 30 seconds by default and on pause. Periodic writes wait during playback, dragging and text editing. **File → Open backup** opens the previous version from before an overwrite. The app keeps backups of up to eight recent files within a 128 MB limit.
 - **File → Save Selection…** saves selected measures and staves as a separate MSCZ. Select them on the score or in the Timeline, including from a part tab.
 - `File → Export…` asks for a format, then a file name and location. Android asks for a folder when exporting multiple PNG or SVG files. MIDI export lets you configure repeat expansion and RPN. LRC exports the first available lyrics with timestamps and follows repeats. **Enhanced LRC** adds word and syllable timestamps.
-- Audio export writes stereo WAV and FLAC at 48 kHz and 16 bits. MP3 uses 192 kbps and OGG Opus uses 128 kbps. The export follows repeats and mixer settings, asks to download missing sounds, and shows progress with a cancel option.
+- Choose 32, 44.1 or 48 kHz and 16 or 24 bits for WAV and FLAC. MP3 and Ogg Opus support bitrates from 96 to 320 kbps. Tap the value below the selected format to cycle through the options. Export follows repeats and mixer settings and can be cancelled.
 - PDF saves the current page or all pages in one file with the physical paper dimensions. Notes and text use vector outlines. Pages with raster illustrations render as raster images in PDF. PNG and SVG save each page as a separate file. PNG supports 150 or 300 dpi, and both formats support white or transparent backgrounds. Export from continuous view uses the print layout.
 - Playback uses the MuseScore engine's MIDI events, the MS Basic sound bank from MuseScore Studio, and FluidSynth. OpenAL Soft outputs stereo PCM. The blue cursor follows audio playback, accounts for repeats, and scrolls the score. `View → Mixer` or `F10` gives access to per-part gain, pan, effects, sends, Mute and Solo during playback. MSCZ stores the port’s mix by part ID in `Android/audiosettings.json`. Use MSCZ to retain mixer edits to an MSCX. The playback panel and **Tools → Editor controls** offer a metronome and one measure of count-in. Neither is mixed into exports.
 
@@ -111,7 +114,9 @@ export ANDROID_SDK_ROOT=/path/to/android-sdk
 ports/android/build-apk.sh
 ```
 
-The script builds and debug-signs an APK for `arm64-v8a` and Android 11 (API 30) or later. The package uses the manifest's version and is saved under `ports/android/build/`. Override paths with `ANDROID_NDK_HOME`, `ANDROID_BUILD_TOOLS_DIR`, `ANDROID_PORT_BUILD_DIR`, and `ANDROID_PORT_CMAKE_DIR`.
+By default the script builds and debug-signs an APK for `arm64-v8a` and Android 11 (API 30) or later. The package uses the manifest's version and is saved under `ports/android/build/`. Override paths with `ANDROID_NDK_HOME`, `ANDROID_BUILD_TOOLS_DIR`, `ANDROID_PORT_BUILD_DIR`, and `ANDROID_PORT_CMAKE_DIR`.
+
+For a release, set `ANDROID_RELEASE_SIGNING_DIR` to a private directory containing `studio.p12` with alias `studio`, `studio.lineage` and the `password` file. This disables debug mode and uses APK Signature Scheme v3. Preserve the existing signing lineage for updates. Keep the key and password outside the source tree.
 
 ## Playback controls
 

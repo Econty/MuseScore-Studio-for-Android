@@ -38,6 +38,41 @@ import android.window.SplashScreenView;
 
 public final class FileActivity extends NativeActivity {
     private long nativeHandle;
+    private android.media.AudioManager audio;
+    private android.media.AudioFocusRequest focus;
+    private boolean focused;
+    private final android.content.BroadcastReceiver noisy = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) {
+            if (nativeHandle != 0 && android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+                onAudioChange(nativeHandle, 0);
+            }
+        }
+    };
+    private boolean mediaFocus(boolean active) {
+        if (audio == null || focus == null) return false;
+        if (!active) {
+            if (focused) audio.abandonAudioFocusRequest(focus);
+            focused = false;
+        } else if (!focused) {
+            focused = audio.requestAudioFocus(focus) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        }
+        return !active || focused;
+    }
+
+    private String[] audioOutputs() {
+        java.util.ArrayList<String> results = new java.util.ArrayList<>();
+        if (audio != null) {
+            for (android.media.AudioDeviceInfo device : audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
+                if (device.getType() != android.media.AudioDeviceInfo.TYPE_TELEPHONY
+                        && device.getType() != android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) {
+                    results.add(device.getId() + " " + device.getProductName() + " (" + device.getId() + ")");
+                }
+            }
+        }
+        return results.toArray(new String[0]);
+    }
+
+    private native void onAudioChange(long handle, int change);
     private AndroidMidiInput midiInput;
     private ScoreAccessibilityView accessibilityView;
     private AccessibilityManager accessibilityManager;
@@ -58,6 +93,19 @@ public final class FileActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        audio = getSystemService(android.media.AudioManager.class);
+        focus = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setWillPauseWhenDucked(true)
+                .setOnAudioFocusChangeListener(new android.media.AudioManager.OnAudioFocusChangeListener() {
+                    @Override public void onAudioFocusChange(int change) {
+                        if (change == android.media.AudioManager.AUDIOFOCUS_LOSS) focused = false;
+                        if (nativeHandle != 0) onAudioChange(nativeHandle, change);
+                    }
+                }).build();
+        registerReceiver(noisy, new android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         accessibilityManager = getSystemService(AccessibilityManager.class);
         if (accessibilityManager != null) {
             accessibilityView = new ScoreAccessibilityView(this);
@@ -112,6 +160,8 @@ public final class FileActivity extends NativeActivity {
         if (midiInput != null) {
             midiInput.stop();
         }
+        unregisterReceiver(noisy);
+        mediaFocus(false);
         super.onDestroy();
     }
 

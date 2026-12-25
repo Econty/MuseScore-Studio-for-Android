@@ -56,7 +56,9 @@ enum class Action {
     DesktopDensity, HomeGrid, HomeList, LearnTab, LearnVideo, LearnCourse, InstrumentExpand, InstrumentStaffRow,
     FilterAll, ToggleSelection, ToggleEditing, CatalogHighlight, CatalogAdd, CatalogSelected, CatalogGenre, CatalogOrder,
     InstrumentHideEmpty, InstrumentHideTogether, InstrumentAdvanced,
-    TouchChord, MixerOptions, MixerSend, MixerSlot, MixerEffect, MixerSection, MixerSound
+    TouchChord, MixerOptions, MixerSend, MixerSlot, MixerEffect, MixerSection, MixerSound,
+    AudioQuality, AudioRoute, UseBank, InstallBank, ExportParts, MidiAllTracks, MidiTracksPage,
+    MidiGrid, MidiTracks, MidiLyrics, MidiImport, MidiCancel, TransportJump, PrefOption, SystemFolder
 };
 
 struct EditorButton {

@@ -37,7 +37,7 @@ int setting(std::istream& input, int minimum, int maximum, int fallback)
 InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 {
     std::ifstream file(path);
-    const int version = setting(file, 1, 5, 0);
+    const int version = setting(file, 1, 6, 0);
     if (!version) {
         return {};
     }
@@ -80,6 +80,20 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
             readFill(background);
         }
     }
+    if (version >= 6) {
+        result.midiGrid = setting(file, 8, 64, 16);
+        if (result.midiGrid & (result.midiGrid - 1)) {
+            result.midiGrid = 16;
+        }
+        result.midiLyrics = setting(file, 0, 1, 1);
+        result.askMidi = setting(file, 0, 1, 1);
+        result.shortBraille = setting(file, 0, 1, 0);
+        result.percussionPreview = setting(file, 0, 1, 1);
+        result.showVideo = setting(file, 0, 1, 1);
+        result.useBank = setting(file, 0, 1, 0);
+        result.pauseUnplugged = setting(file, 0, 1, 1);
+        result.midiPreview = setting(file, 0, 1, 1);
+    }
     return result;
 }
 
@@ -93,7 +107,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     FILE* file = fdopen(fd, "w");
     bool written = false;
     if (file) {
-        written = std::fprintf(file, "5 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
+        written = std::fprintf(file, "6 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
                                preferences.splashSeconds, static_cast<int>(preferences.language), static_cast<int>(preferences.theme),
                                preferences.auditionNotes, preferences.followPlayback,
                                preferences.startWithNewScore, preferences.accent, preferences.defaultZoom,
@@ -106,6 +120,9 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
         for (const auto& background : preferences.backgrounds) {
             written = written && writeFill(background);
         }
+        written = written && std::fprintf(file, " %d %d %d %d %d %d %d %d %d", preferences.midiGrid, preferences.midiLyrics,
+            preferences.askMidi, preferences.shortBraille, preferences.percussionPreview, preferences.showVideo,
+            preferences.useBank, preferences.pauseUnplugged, preferences.midiPreview) > 0;
         written = written && std::fputc('\n', file) != EOF;
         written = std::fclose(file) == 0 && written;
     } else {

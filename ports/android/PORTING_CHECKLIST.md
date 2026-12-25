@@ -2,15 +2,15 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**77.4% complete** · 178 of 230 tasks
+**78.3% complete** · 180 of 230 tasks
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android build is **v2026.12.61**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.61) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+The current Android build is **v2026.12.62**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.62) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
 
-The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, and MEI, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
+The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, MEI, MIDI and KAR, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
 ## 1. Files and projects
 
@@ -29,7 +29,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Compare the original bytes immediately before replacement, including same-size edits. Read back in-place Android writes before marking a score saved.
 - ✅ Skip redundant recovery writes for an unchanged score and mixer. Verify across two 30-second intervals on Linux.
 - ✅ Warn on pre-4.0 scores and route Save to a new file. Compare all 175 pitches and durations in the MuseScore 2.0.2 Amazing Grace demo with the 4.7.8 conversion.
-- ❌ Port legacy score migration, import warnings, damaged document validation, and batch conversion.
+- ❌ Add batch conversion and an import warning summary. Native scores now run compatibility passes before and after layout, undergo consistency checks and use Save As for older formats.
 
 ## 2. New score wizard, instruments, and parts
 
@@ -120,8 +120,8 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add staff type name and color, clef, time signature, key signature, staff line and barline display, notehead scheme, and rest merging to **Staff Properties**. Add tablature formatting and separate fonts for fret numbers and duration symbols.
 - ✅ Select the style of regular, staff, and system text in **Properties → Text**. Restore its original formatting on undo.
 - ✅ Add compatible presets and a reset option in **Staff Properties → Presets**. Preserve staff placement when switching presets. Match tablature presets to string count.
-- ❌ Cover every desktop element type in **Properties**. Add instrument editing from the staff properties dialog, the remaining notation properties, and advanced tuning options.
-- ❌ Match the desktop **Style** dialog's additional engraving and notation options.
+- ❌ Cover every desktop element type in **Properties**. Add instrument editing from the staff properties dialog, the remaining notation properties, and advanced tuning options. Version v2026.12.62 adds 36 property bindings. [Model inventory](INSPECTOR_MODELS.md)
+- ❌ Match the desktop **Style** dialog's additional engraving and notation options. This version adds 28 [style settings](LAYOUT_STYLES.md).
 - ❌ On physical devices, test paper settings, system picking of **.mss** and **.drm** files, context properties, and hardware percussion shortcuts. Compare engraving and custom styles with desktop MuseScore Studio.
 
 ## 8. Interface and navigation
@@ -148,7 +148,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Toggle page margins, frames, irregular measure markers, and sound flags. Save status bar visibility for each workspace.
 - ✅ Implement closing a score, selecting all or a section, cutting, copying, pasting, and pasting at half or double duration through the app clipboard.
 - ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.
-- ❌ Port the remaining desktop commands and submenus, panel settings, and shortcuts. Verify copying notation between apps on Android and the Linux system clipboard.
+- ❌ Port the remaining desktop commands and submenus, panel settings, and shortcuts. Verify copying notation between apps on Android and the Linux system clipboard. Added note, voice, measure and staff submenus.
 - ✅ Add the Plugins menu, controls for enabling built-in extensions, and a native Color Notes port with undo.
 - ❌ Port third-party extension installation and a compatible JavaScript extension and QML form runtime without Qt.
 
@@ -232,9 +232,9 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Add a metronome and count-in.
 - ✅ Port MS Basic preset selection, pan, stereo meters, master, Audio FX with Muse Reverb and two sends. Verify bypass and decay with an impulse test.
 - ✅ Save and restore mixer settings in the project.
-- ❌ Port SoundFont installation and selection, sound profiles, expressive playback, sound flags, and online sounds.
+- ❌ Add sound profiles, expressive playback, sound flags and online sounds. One local SF2/SF3 can now be installed and toggled against MS Basic.
 - ❌ Port Muse Sounds once an Android-compatible MuseSampler library and distribution terms are available.
-- ❌ Port audio and MIDI settings, device switching, and handling of headphone and Bluetooth disconnects, Android audio focus, and interruptions.
+- ❌ Verify output switching, audio focus and wired and Bluetooth disconnection on devices. Output selection, focus change handling and pause on disconnect are implemented.
 
 ### APK size and on-demand sounds
 
@@ -251,7 +251,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 
 - ✅ Export MIDI (`.mid`) from the current score or part. Provide a toggle to expand repeats.
 - ✅ Port the RPN setting for MIDI export.
-- ❌ Add MIDI (`.midi`, `.mid`) and KAR import, including track selection, quantization, and import settings.
+- ✅ Import MIDI (.mid and .midi) and KAR with track selection, quantization from 1/8 to 1/64 and optional lyrics. Supports SMF types 0 and 1 with ticks per quarter note.
 - ❌ Port experimental MNX support. Complete MusicXML and MEI settings, import warnings, and batch operations.
 - ✅ Add Guitar Pro (`gtp`, `gp3`, `gp4`, `gp5`, `gpx`, `gp`) and Power Tab (`ptb`) import through the desktop importers.
 - ✅ Import unencrypted TablEdit (`tef`, format version 10).
@@ -262,14 +262,14 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ❌ Add Android system printing with page ranges and margin cropping options. Test complex graphics and file saving on a physical device.
 - ✅ Export WAV and FLAC from the current score or part using MS Basic and mixer settings, with progress and cancellation.
 - ✅ Add MP3 (192 kbps) and OGG Opus (128 kbps) to background audio export.
-- ❌ Add AAC and sample rate, bit depth, and bitrate settings. Port MP4 when a video module is available.
+- ❌ Add AAC and, when a video module is available, MP4. WAV/FLAC now offer sample rate and bit depth, MP3 and Ogg Opus offer bitrate selection.
 - ❌ On Android, test saving WAV and FLAC to Downloads, cancellation, low disk space, and exporting after downloading a sound pack.
 - ✅ Export standard LRC from the current score or part with timestamps, repeats, and Unicode.
 - ✅ Export enhanced LRC with word and syllable timestamps.
 - ❌ Add BRF export.
 - ✅ Use the system picker for export names and locations, including separate MSCZ parts. Allow picking a folder when exporting several PNG or SVG files.
 - ✅ Select individual pages and ranges for PDF, PNG, and SVG. Write selected PDF pages to one document and multiple images to the chosen folder.
-- ❌ Select multiple parts and export them to separate or combined files.
+- ✅ Export selected parts as separate MSCZ files, a ZIP archive or a combined PDF in score order.
 
 ## 11. Preferences, accessibility, plugins, and services
 
@@ -282,9 +282,9 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Port desktop score inversion including dark theme only. Use the same page settings in the magnifier and navigator.
 - ✅ Add RGB page and background colors, eight bundled textures, a background per theme and a separate appearance reset.
 - ❌ Pick custom page and background images from the system file browser and retain access across restarts.
-- ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings.
+- ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings. All 15 sections now open. New pages expose a subset of desktop options.
 - ✅ Allow switching between the Android system language, English, and Russian. Translate the main menus, Preferences, and primary controls.
-- ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations.
+- ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations. Added 399 translation entries.
 - ✅ Add an Android accessibility tree for named OpenGL controls, button activation, keyboard focus, and a high-contrast toggle.
 - ❌ Test TalkBack on a device. Add semantics for the score area, input fields, and scrolling lists.
 - ✅ Add a braille panel that reads selected notes and rests, navigates between notes, and accepts input from on-screen dots or six-key chords.
@@ -306,7 +306,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
 - ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
-- ❌ Prepare release signing and verify installation and updates. The current builds are debug-signed APKs for Android 11+ on `arm64-v8a`.
+- ❌ Test a clean install and an upgrade from v2026.12.61 on Android. Release v2026.12.62 uses APK v3 release signing with a proof of rotation.
 
 ## Proposed work order
 

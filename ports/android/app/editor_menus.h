@@ -18,7 +18,7 @@ namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
     FileRecent, FileSwitch, FileRecovery, FileBackups, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic, EditMore,
-    MixerOptions, MixerFxMenu, MixerMuse, MixerSound, MixerBank
+    ContextMeasures, ContextNotes, ContextStaff, OutputDevices, MixerOptions, MixerFxMenu, MixerMuse, MixerSound, MixerBank
 };
 
 struct EditorMenuTab {
@@ -137,6 +137,29 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     const bool note = state.scoreVisible && state.hasSelectedNote;
 
     switch (menu) {
+    case EditorMenu::ContextStaff:
+        return {
+            { u"Staff Properties…", Action::LayoutDialog, state.hasStaff, {}, false, int(LayoutDialogKind::Staff) },
+            { u"Measure Properties…", Action::LayoutDialog, state.hasMeasure, {}, false, int(LayoutDialogKind::Measure) },
+            { u"Drumset…", Action::LayoutDialog, state.hasDrumset, {}, false, int(LayoutDialogKind::Drums) },
+            { u"Selection filter", Action::PanelToggle, true, {}, false, int(Panel::SelectionFilter) },
+        };
+    case EditorMenu::ContextNotes:
+        return {
+            { u"Add tie", Action::Tie, note },
+            { u"Change enharmonic spelling", Action::ScoreUtility, note, {}, false, int(ScoreUtility::Enharmonic) },
+            { u"Reset Beams", Action::ScoreUtility, selection, {}, false, int(ScoreUtility::ResetBeams) },
+            { u"Play from selection", Action::PlayFromSelection, selection },
+        };
+    case EditorMenu::ContextMeasures:
+        return {
+            { u"Split measure before selected note/rest", Action::MeasureEdit, state.canSplitMeasure, {}, false, int(MeasureEdit::Split) },
+            { u"Join selected measures", Action::MeasureEdit, state.canJoinMeasures, {}, false, int(MeasureEdit::Join) },
+            { u"Remove selected range", Action::MeasureEdit, state.canDeleteTime, {}, false, int(MeasureEdit::DeleteTime) },
+            { u"Save selection…", Action::SaveSelection, range },
+            { u"Loop Selection (A–B)", Action::PlaybackLoop, range },
+        };
+    case EditorMenu::OutputDevices:
     case EditorMenu::None:
     case EditorMenu::MixerOptions: case EditorMenu::MixerFxMenu: case EditorMenu::MixerMuse:
     case EditorMenu::MixerSound: case EditorMenu::MixerBank:
@@ -196,6 +219,14 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             choices.push_back({ u"Element Properties…", Action::LayoutDialog, selection, u"", false, int(LayoutDialogKind::Elements), true });
             choices.push_back({ u"Style…", Action::LayoutDialog, state.canChangeLayout, u"", false, int(LayoutDialogKind::Style), true });
         }
+        choices.push_back({ u"Staff", Action::MenuSubmenu, true, {}, false, int(EditorMenu::ContextStaff), true });
+        choices.push_back({ u"Measures", Action::MenuSubmenu, state.hasMeasure, {}, false, int(EditorMenu::ContextMeasures) });
+        if (note) {
+            choices.push_back({ u"Note", Action::MenuSubmenu, true, {}, false, int(EditorMenu::ContextNotes) });
+            choices.push_back({ u"Voices", Action::MenuSubmenu, true, {}, false, int(EditorMenu::ToolsVoices) });
+        }
+        choices.push_back({ u"Paste half duration", Action::Paste, selection && state.hasClipboard, {}, false, -1 });
+        choices.push_back({ u"Paste double duration", Action::Paste, selection && state.hasClipboard, {}, false, 1 });
         return choices;
     }
     case EditorMenu::InsertMeasures:
@@ -268,7 +299,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Mixer", Action::Mixer, state.scoreVisible, u"F10", state.mixer },
             { u"Piano keyboard", Action::PanelToggle, state.scoreVisible, u"P", state.panels[panelIndex(Panel::Piano)].open, int(Panel::Piano) },
             { u"Percussion", Action::PanelToggle, state.scoreVisible, u"O", state.panels[panelIndex(Panel::Percussion)].open, int(Panel::Percussion) },
-            { u"Playback setup", Action::BlockInput, false },
+            { u"Playback setup", Action::Preferences, true, {}, false, 1 },
             { u"Toolbars", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ViewToolbars), true },
             { u"Workspaces", Action::MenuSubmenu, true, u"", false, int(EditorMenu::ViewWorkspaces) },
             { u"Show", Action::MenuSubmenu, state.scoreVisible, u"", false, int(EditorMenu::ViewShow), true },

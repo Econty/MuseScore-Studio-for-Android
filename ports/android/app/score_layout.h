@@ -180,6 +180,15 @@ enum class ItemProperty {
     FretFrameRowGap, FretFrets, FretStrings, FretOffset, HarmonyBassScale, StepOffset,
     RepeatCount, TempoChangeFactor, Verse, Z, BeginText, EndText,
     ContinueText, GlissText, JumpTo, PlayUntil, ContinueAt, Label,
+    NativeCenterBetweenStaves, NativeOrnamentShowCueNote, NativeImageFramed, NativeTextSizeSpatiumDependent,
+    NativeHarmonyVoiceLiteral, NativeChordLineStraight, NativeChordLineWavy, NativeFirstSystemIndentation,
+    NativeStaffCutaway, NativeStaffHideSystemBarline, NativeStaffBarlineSpan, NativeCapoGenerateText,
+    NativeHarpIsDiagram, NativePlaybackVoice1, NativePlaybackVoice2, NativePlaybackVoice3,
+    NativePlaybackVoice4, NativeBendTargetTimeFactor, NativeMag, NativeMusicSymbolSize,
+    NativeSymbolsSize, NativeSpace, NativeBracketHookLen, NativePaddingToNotationAbove,
+    NativePaddingToNotationBelow, NativeArpUserLen1, NativeArpUserLen2, NativeMinLength,
+    NativeBeginFilledArrowHeight, NativeBeginFilledArrowWidth, NativeBeginLineArrowHeight, NativeBeginLineArrowWidth,
+    NativeEndFilledArrowHeight, NativeEndFilledArrowWidth, NativeEndLineArrowHeight, NativeEndLineArrowWidth,
     PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, Reset
 };
 enum class ItemPropertySection { General, Notation, Text, Playback, Count };

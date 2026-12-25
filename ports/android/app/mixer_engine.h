@@ -22,7 +22,7 @@ public:
     void reset();
     void begin();
     void add(size_t part, const float* left, const float* right, size_t frames);
-    void finish(std::span<int16_t> stereo, std::span<const int16_t> clicks, MixerMeters* meters);
+    void finish(std::span<int16_t> stereo, std::span<const int16_t> clicks, MixerMeters* meters, std::span<float> precision = {});
     bool hasTail() const;
 
 private:

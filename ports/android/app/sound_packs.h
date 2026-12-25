@@ -35,6 +35,7 @@ struct SoundChange {
 };
 
 struct SoundPlan {
+    std::filesystem::path customBank;
     std::vector<SoundChange> changes;
     std::array<bool, soundPackCount> packs {};
 };

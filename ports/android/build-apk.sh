@@ -93,8 +93,12 @@ else
     cp "$apk_stage/classes.dex" "$apk_stage/bridge.dex"
     mv "$apk_stage/bridge.dex" "$dex_cache"
 fi
+mode=(--debug-mode)
+if [[ -n ${ANDROID_RELEASE_SIGNING_DIR:-} ]]; then
+    mode=()
+fi
 "$build_tools/aapt2" link -I "$android_jar" \
-    --manifest "$port_dir/AndroidManifest.xml" --debug-mode "$apk_stage/compiled-resources.zip" -A "$asset_dir" -o "$apk_stage/unsigned.apk"
+    --manifest "$port_dir/AndroidManifest.xml" "${mode[@]}" "$apk_stage/compiled-resources.zip" -A "$asset_dir" -o "$apk_stage/unsigned.apk"
 (
     cd -- "$apk_stage"
     zip -q -0 unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"
@@ -102,13 +106,26 @@ fi
 )
 "$build_tools/zipalign" -P 16 -f 4 "$apk_stage/unsigned.apk" "$apk_stage/aligned.apk"
 
-keystore="$build_dir/debug.keystore"
-if [[ ! -f $keystore ]]; then
-    keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
-        -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+if [[ -n ${ANDROID_RELEASE_SIGNING_DIR:-} ]]; then
+    # API 30+ verifies APK Signature Scheme v3 and its proof of rotation.
+    # The old debug private key is not required when signing future releases.
+    signing=$ANDROID_RELEASE_SIGNING_DIR
+    for required in studio.p12 studio.lineage password; do
+        test -s "$signing/$required" || { echo "Missing release signing file $required" >&2; exit 1; }
+    done
+    "$build_tools/apksigner" sign --ks "$signing/studio.p12" --ks-key-alias studio \
+        --ks-pass "file:$signing/password" --lineage "$signing/studio.lineage" --rotation-min-sdk-version 28 \
+        --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true \
+        --out "$apk" "$apk_stage/aligned.apk"
+else
+    keystore="$build_dir/debug.keystore"
+    if [[ ! -f $keystore ]]; then
+        keytool -genkeypair -keystore "$keystore" -storepass android -keypass android \
+            -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+    fi
+    "$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias androiddebugkey \
+        --ks-pass pass:android --key-pass pass:android --out "$apk" "$apk_stage/aligned.apk"
 fi
-"$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias androiddebugkey \
-    --ks-pass pass:android --key-pass pass:android --out "$apk" "$apk_stage/aligned.apk"
 "$build_tools/apksigner" verify --verbose "$apk"
 "$build_tools/zipalign" -P 16 -c 4 "$apk"
 printf '\n%s\n' "$apk"

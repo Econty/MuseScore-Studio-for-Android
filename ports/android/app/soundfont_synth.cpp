@@ -101,6 +101,7 @@ bool SoundFontSynth::initialize(size_t groups)
     static audio::codec::VorbisDecoder decoder;
     audio::fluid::FluidVorbisDecoder::decoder = &decoder;
 
+    m_bankId = FLUID_FAILED;
     m_soundFonts.fill(FLUID_FAILED);
     return true;
 }
@@ -148,11 +149,36 @@ bool SoundFontSynth::startBank(const ScorePlayback& playback, const SoundPlan& p
                                const std::filesystem::path& cache, double startSeconds)
 {
     std::lock_guard lock(soundFontCache);
+    std::filesystem::file_time_type modified {};
+    if (!plan.customBank.empty()) {
+        std::error_code ec;
+        modified = std::filesystem::last_write_time(plan.customBank, ec);
+        if (ec) {
+            return false;
+        }
+    }
+    // Installing another SoundFont replaces the file at the same private path.
+    if (m_bankFile != plan.customBank || modified != m_bankModified) {
+        m_bankModified = modified;
+        m_synth.reset();
+        m_bankFile = plan.customBank;
+    }
     if (!initialize(std::clamp(playback.channels.size() - m_first, size_t(1), bankSize))) {
         return false;
     }
     auto* synth = m_synth.get();
     resetChannels(playback);
+
+    if (!plan.customBank.empty()) {
+        if (m_bankId == FLUID_FAILED) {
+            m_bankId = fluid_synth_sfload(synth, m_bankFile.c_str(), false);
+        }
+        if (m_bankId == FLUID_FAILED) {
+            return false;
+        }
+        positionAt(playback, plan, sampleFrame(startSeconds));
+        return true;
+    }
 
     // Pin every preset addressed by a sounding note before filling OpenAL buffers.
     std::set<const SoundPreset*> presets;
@@ -226,7 +252,19 @@ void SoundFontSynth::processEvent(const ScorePlayback& playback, const SoundPlan
         }
         const int channel = static_cast<int>(event.channel);
         if (preset) {
-            fluid_synth_program_select(synth, channel, m_soundFonts[preset->pack], preset->bank, preset->program);
+            if (m_bankId == FLUID_FAILED) {
+                fluid_synth_program_select(synth, channel, m_soundFonts[preset->pack], preset->bank, preset->program);
+            } else if (fluid_synth_program_select(synth, channel, m_bankId, preset->bank, preset->program) != FLUID_OK
+                       && fluid_synth_program_select(synth, channel, m_bankId, 0, preset->program) != FLUID_OK) {
+                // Single-instrument banks often contain only one non-GM preset.
+                auto* font = fluid_synth_get_sfont_by_id(synth, m_bankId);
+                if (font) {
+                    fluid_sfont_iteration_start(font);
+                    if (auto* first = fluid_sfont_iteration_next(font)) {
+                        fluid_synth_program_select(synth, channel, m_bankId, fluid_preset_get_banknum(first), fluid_preset_get_num(first));
+                    }
+                }
+            }
         } else {
             fluid_synth_unset_program(synth, channel);
         }
@@ -274,7 +312,7 @@ void SoundFontSynth::positionAt(const ScorePlayback& playback, const SoundPlan& 
 }
 
 bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo,
-                            std::span<const int16_t> clicks, MixerMeters* meters)
+                            std::span<const int16_t> clicks, MixerMeters* meters, std::span<float> precision)
 {
     const size_t tail = m_mixer.hasTail() ? maxTailFrames : minTailFrames;
     if (m_releasing && (m_tailFrames >= maxTailFrames || (m_tailFrames >= tail
@@ -290,7 +328,8 @@ bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan
             return false;
         }
         const size_t clickSize = std::min(size, clicks.size());
-        m_mixer.finish(stereo.first(size), clicks.first(clickSize), meters);
+        m_mixer.finish(stereo.first(size), clicks.first(clickSize), meters, precision);
+        precision = precision.subspan(std::min(size, precision.size()));
         stereo = stereo.subspan(size);
         clicks = clicks.subspan(clickSize);
     }

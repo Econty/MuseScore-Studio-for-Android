@@ -23,6 +23,7 @@ public:
     void setMetronome(bool enabled) { m_metronome = enabled; }
     bool metronome() const { return m_metronome.load(); }
     void setMix(const std::vector<MixerTrackSettings>& tracks);
+    void setOutputDevice(int id) { m_outputDevice = id; }
     void setPaused(bool paused);
     void stop();
     void shutdown();
@@ -62,6 +63,7 @@ private:
     std::atomic<double> m_positionSeconds = -1.;
     std::atomic<bool> m_metronome = false;
     std::atomic<bool> m_failed = false;
+    std::atomic<int> m_outputDevice = 0;
     MixerMeters m_meters;
     std::atomic<unsigned> m_underruns = 0;
 };

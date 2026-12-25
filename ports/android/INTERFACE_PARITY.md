@@ -1,4 +1,4 @@
-# Desktop interface comparison · v2026.12.61
+# Desktop interface comparison · v2026.12.62
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
@@ -7,11 +7,22 @@ Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port
 | Area | Implemented in the port | Remaining differences |
 | --- | --- | --- |
 | Main window | Home and Score tabs sized to the translated text, active underline, Noto Sans regular and bold | Extra touch controls, different toolbar groups and partially translated palette and wizard labels |
-| Preferences | Sidebar with icons, separate scrolling, Reset preferences, Cancel and OK | Nine of fifteen categories. MIDI mappings, Video, Percussion, Import, Folders and Braille have no dedicated pages |
+| Preferences | All 15 categories, independent scrolling, reset, cancel and apply | New pages cover a subset of options. Folders uses system pickers. Video controls opening lessons |
 | General and Appearance | Language, startup, splash, theme previews, high contrast, accents, inversion, RGB and eight bundled textures | Startup offers Home or a new score. Image selection is limited to a built-in gallery. Font and advanced interface color controls are missing |
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
-| Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI input and sound downloads | Full input and engraving options, device selection and mixer routing |
+| Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI, sound downloads, SF2/SF3 installation and Android output selection | More engraving and input options and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
+
+## v2026.12.62
+
+These captures show the Russian interface of the Linux build at 1280 × 800. Physical audio output selection is available on Android.
+
+| Audio preferences | Import defaults |
+| --- | --- |
+| ![Install SoundFont](docs/release62/audio.png) | ![Quantization and lyrics](docs/release62/import.png) |
+| ![MIDI track selection](docs/release62/midi.png) | ![Selected part export](docs/release62/parts.png) |
+
+The wide playback toolbar adds return to start and five-second jumps. Context submenus group staff, measure, note and voice commands. See the [property inventory](INSPECTOR_MODELS.md) and [style bindings](LAYOUT_STYLES.md) for coverage.
 
 ## v2026.12.61
 

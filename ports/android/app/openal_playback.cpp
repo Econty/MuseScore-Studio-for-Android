@@ -14,6 +14,9 @@
 #include <AL/alc.h>
 #include <AL/alext.h>
 #include <android/log.h>
+#ifdef __ANDROID__
+#include <aaudio/AAudio.h>
+#endif
 
 namespace muse::android {
 namespace {
@@ -23,15 +26,71 @@ constexpr size_t bufferCount = 6;
 class AudioDevice
 {
 public:
-    AudioDevice()
+    explicit AudioDevice(int id) : m_id(id)
     {
+        const ALCint* attributes = nullptr;
+#ifdef __ANDROID__
+        const ALCint loopFormat[] { ALC_FORMAT_CHANNELS_SOFT, ALC_STEREO_SOFT, ALC_FORMAT_TYPE_SOFT, ALC_SHORT_SOFT,
+                                    ALC_FREQUENCY, SoundFontSynth::sampleRate, 0 };
+        if (id) {
+            // OpenSL ES follows the default media route. Keep OpenAL's source queue
+            // and use its loopback output when a specific Android sink is requested.
+            auto open = reinterpret_cast<LPALCLOOPBACKOPENDEVICESOFT>(alcGetProcAddress(nullptr, "alcLoopbackOpenDeviceSOFT"));
+            m_render = reinterpret_cast<LPALCRENDERSAMPLESSOFT>(alcGetProcAddress(nullptr, "alcRenderSamplesSOFT"));
+            AAudioStreamBuilder* builder = nullptr;
+            if (!open || !m_render || AAudio_createStreamBuilder(&builder) != AAUDIO_OK) {
+                return;
+            }
+            AAudioStreamBuilder_setDeviceId(builder, id);
+            AAudioStreamBuilder_setChannelCount(builder, 2);
+            AAudioStreamBuilder_setSampleRate(builder, SoundFontSynth::sampleRate);
+            AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+            AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_MEDIA);
+            const auto result = AAudioStreamBuilder_openStream(builder, &m_sink);
+            AAudioStreamBuilder_delete(builder);
+            if (result != AAUDIO_OK || AAudioStream_requestStart(m_sink) != AAUDIO_OK) {
+                return;
+            }
+            attributes = loopFormat;
+            m_device = open(nullptr);
+        } else
+#endif
+        {
+            m_device = alcOpenDevice(nullptr);
+        }
         if (m_device) {
-            m_context = alcCreateContext(m_device, nullptr);
+            m_context = alcCreateContext(m_device, attributes);
             m_setThreadContext = reinterpret_cast<PFNALCSETTHREADCONTEXTPROC>(alcGetProcAddress(m_device, "alcSetThreadContext"));
         }
     }
+    int id() const { return m_id; }
+    bool pump()
+    {
+#ifdef __ANDROID__
+        if (m_sink) {
+            constexpr int count = 256;
+            std::array<int16_t, count * 2> block;
+            m_render(m_device, block.data(), count);
+            int done = 0;
+            while (done < count) {
+                int sent = AAudioStream_write(m_sink, block.data() + done * 2, count - done, 250000000);
+                if (sent <= 0) {
+                    return false;
+                }
+                done += sent;
+            }
+        }
+#endif
+        return true;
+    }
+
     ~AudioDevice()
     {
+#ifdef __ANDROID__
+        if (m_sink) {
+            AAudioStream_close(m_sink);
+        }
+#endif
         if (m_context) {
             if (m_active) {
                 makeCurrent(nullptr);
@@ -54,7 +113,12 @@ private:
         return m_setThreadContext ? m_setThreadContext(context) : alcMakeContextCurrent(context);
     }
 
-    ALCdevice* m_device = alcOpenDevice(nullptr);
+    int m_id;
+#ifdef __ANDROID__
+    LPALCRENDERSAMPLESSOFT m_render = nullptr;
+    AAudioStream* m_sink = nullptr;
+#endif
+    ALCdevice* m_device = nullptr;
     ALCcontext* m_context = nullptr;
     PFNALCSETTHREADCONTEXTPROC m_setThreadContext = nullptr;
     bool m_active = false;
@@ -214,7 +278,12 @@ StreamResult stream(AudioDevice& device, SoundFontSynth& synth, const ScorePlayb
             nextUpdate = now + updateInterval;
         }
         error = alGetError();
-        waitForBuffers(false);
+        if (!device.id()) {
+            waitForBuffers(false);
+        } else if (!device.pump()) {
+            error = AL_INVALID_OPERATION;
+            break;
+        }
     }
     alSourceStop(source);
     alDeleteSources(1, &source);
@@ -347,8 +416,9 @@ void OpenAlPlayback::run()
                 std::lock_guard mixLock(m_mutex);
                 return m_mix;
             };
-            if (!device) {
-                device.emplace();
+            const int id = m_outputDevice.load();
+            if (!device || device->id() != id) {
+                device.emplace(id);
             }
             result = stream(*device, synth, *request.playback, request.sounds, request.startSeconds, request.loop, request.countIn, m_metronome, m_meters,
                             currentMix, current, [this] { return m_paused.load(); },

@@ -50,6 +50,7 @@ LAYOUT_STYLE(MinMeasureWidth, minMeasureWidth, u"Spacing", u"Minimum measure wid
 LAYOUT_STYLE(Extra_systemHeaderTimeSigDistance, systemHeaderTimeSigDistance, u"Spacing", u"Time signature to first note: (sp)", StyleKind::Number, 0.1, 0, 99.99)
 LAYOUT_STYLE(Extra_systemHeaderDistance, systemHeaderDistance, u"Spacing", u"Clef/key signature to first note: (sp)", StyleKind::Number, 0.1, 0, 99.99)
 LAYOUT_STYLE(MeasureSpacing, measureSpacing, u"Spacing", u"Measure spacing", StyleKind::Number, .1, .1, 5.)
+LAYOUT_STYLE(Studio_spacingDensity, spacingDensity, u"Spacing", u"Spacing density", StyleKind::Number, .05, .1, 4)
 
 LAYOUT_STYLE(Extra_scaleRythmicSpacingForSmallNotes, scaleRythmicSpacingForSmallNotes, u"Sizes", u"Reduce rhythmic spacing for small notes", StyleKind::Toggle)
 LAYOUT_STYLE(SmallStaffScale, smallStaffMag, u"Sizes", u"Small staff scale", StyleKind::Number, .05, .25, 1.)
@@ -88,10 +89,15 @@ LAYOUT_STYLE(Extra_dividerLeftY, dividerLeftY, u"System", u"Vertical offset: (sp
 LAYOUT_STYLE(Extra_dividerLeftX, dividerLeftX, u"System", u"Horizontal offset: (sp)", StyleKind::Number, 1, -99, 99.99)
 LAYOUT_STYLE(Extra_dividerRightX, dividerRightX, u"System", u"Horizontal offset: (sp)", StyleKind::Number, 1, -99, 99.99)
 LAYOUT_STYLE(Extra_dividerRightY, dividerRightY, u"System", u"Vertical offset: (sp)", StyleKind::Number, 1, -99, 99.99)
+LAYOUT_STYLE(Studio_alignSystemToMargin, alignSystemToMargin, u"System", u"Align system to margin", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_dividerLeft, dividerLeft, u"System", u"Left system divider", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_dividerRight, dividerRight, u"System", u"Right system divider", StyleKind::Toggle)
 
 LAYOUT_STYLE(CourtesyClef, genCourtesyClef, u"Clefs, key & time signatures", u"Courtesy clefs", StyleKind::Toggle)
 LAYOUT_STYLE(CourtesyKey, genCourtesyKeysig, u"Clefs, key & time signatures", u"Courtesy key signatures", StyleKind::Toggle)
 LAYOUT_STYLE(CourtesyTime, genCourtesyTimesig, u"Clefs, key & time signatures", u"Courtesy time signatures", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_timeSigCenterOnBarline, timeSigCenterOnBarline, u"Clefs, key & time signatures", u"Center on barline", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_timeSigCenterAcrossStaveGroup, timeSigCenterAcrossStaveGroup, u"Clefs, key & time signatures", u"Center across staff group", StyleKind::Toggle)
 
 LAYOUT_STYLE(Extra_bracketedAccidentalPadding, bracketedAccidentalPadding, u"Accidentals", u"Padding inside parentheses: (sp)", StyleKind::Number, .01, 0, 10)
 LAYOUT_STYLE(Extra_accidentalOrderFollowsNoteDisplacement, accidentalOrderFollowsNoteDisplacement, u"Accidentals", u"Keep accidentals close to offset notes", StyleKind::Toggle)
@@ -119,6 +125,8 @@ LAYOUT_STYLE(LedgerLineLength, ledgerLineLength, u"Notes", u"Ledger line extensi
 LAYOUT_STYLE(Extra_dotNoteDistance, dotNoteDistance, u"Notes", u"Note to dot distance: (sp)", StyleKind::Number, 0.1, 0, 99.99)
 LAYOUT_STYLE(Extra_accidentalNoteDistance, accidentalNoteDistance, u"Notes", u"Accidental to note distance: (sp)", StyleKind::Number, 0.01, 0, 99.99)
 LAYOUT_STYLE(Extra_combineVoice, combineVoice, u"Notes", u"Combine voices that share the same stem direction", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_useStraightNoteFlags, useStraightNoteFlags, u"Notes", u"Straight flags", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_shortenStem, shortenStem, u"Notes", u"Shorten stems", StyleKind::Toggle)
 
 LAYOUT_STYLE(MultiMeasureRests, createMultiMeasureRests, u"Rests", u"Multi-measure rests", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_minMMRestWidth, minMMRestWidth, u"Rests", u"Minimum width: (sp)", StyleKind::Number, 1, 2, 99.99)
@@ -131,6 +139,7 @@ LAYOUT_STYLE(Extra_multiMeasureRestMargin, multiMeasureRestMargin, u"Rests", u"M
 LAYOUT_STYLE(Extra_mmRestHBarThickness, mmRestHBarThickness, u"Rests", u"Horizontal stroke thickness: (sp)", StyleKind::Number, 0.1, 0, 4)
 LAYOUT_STYLE(Extra_mmRestHBarVStrokeThickness, mmRestHBarVStrokeThickness, u"Rests", u"Vertical stroke thickness: (sp)", StyleKind::Number, 0.05, 0, 4)
 LAYOUT_STYLE(Extra_mmRestHBarVStrokeHeight, mmRestHBarVStrokeHeight, u"Rests", u"Vertical stroke height: (sp)", StyleKind::Number, 0.5, 0, 10)
+LAYOUT_STYLE(Studio_mmRestShowMeasureNumberRange, mmRestShowMeasureNumberRange, u"Rests", u"Measure range on multimeasure rests", StyleKind::Toggle)
 
 LAYOUT_STYLE(Extra_measureRepeatNumberPos, measureRepeatNumberPos, u"Repeats", u"Number position: (sp)", StyleKind::Number, .01, -10, 10)
 LAYOUT_STYLE(Extra_oneMeasureRepeatShow1, oneMeasureRepeatShow1, u"Repeats", u"Show ‘1’ on 1-measure repeats", StyleKind::Toggle)
@@ -140,6 +149,9 @@ LAYOUT_STYLE(Extra_mrNumberSeriesWithParentheses, mrNumberSeriesWithParentheses,
 
 LAYOUT_STYLE(BeamWidth, beamWidth, u"Beams", u"Beam thickness (sp)", StyleKind::Number, .05, .05, 3.)
 LAYOUT_STYLE(BeamMinLength, beamMinLen, u"Beams", u"Minimum beam length (sp)", StyleKind::Number, .1, .1, 8.)
+LAYOUT_STYLE(Studio_useWideBeams, useWideBeams, u"Beams", u"Wide beams", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_beamNoSlope, beamNoSlope, u"Beams", u"Horizontal beams", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_snapCustomBeamsToGrid, snapCustomBeamsToGrid, u"Beams", u"Snap beams to grid", StyleKind::Toggle)
 
 LAYOUT_STYLE(Extra_tupletVHeadDistance, tupletVHeadDistance, u"Tuplets", u"Vertical distance from notehead: (sp)", StyleKind::Number, 0.05, -5, 5)
 LAYOUT_STYLE(Extra_tupletVStemDistance, tupletVStemDistance, u"Tuplets", u"Vertical distance from stem: (sp)", StyleKind::Number, 0.05, -5, 5)
@@ -170,6 +182,8 @@ LAYOUT_STYLE(Extra_hairpinHeight, hairpinHeight, u"Dynamics & hairpins", u"Heigh
 LAYOUT_STYLE(Extra_autoplaceHairpinDynamicsDistance, autoplaceHairpinDynamicsDistance, u"Dynamics & hairpins", u"Autoplace, distance to dynamics: (sp)", StyleKind::Number, 0.1, 0, 99.99)
 LAYOUT_STYLE(HairpinLineWidth, hairpinLineWidth, u"Dynamics & hairpins", u"Hairpin line width (sp)", StyleKind::Number, .01, .01, 2.)
 LAYOUT_STYLE(Extra_hairpinContHeight, hairpinContHeight, u"Dynamics & hairpins", u"Continue height: (sp)", StyleKind::Number, 0.1, 0, 99.99)
+LAYOUT_STYLE(Studio_hairpinDashLineLen, hairpinDashLineLen, u"Dynamics & hairpins", u"Dash length", StyleKind::Number, .1, .1, 50)
+LAYOUT_STYLE(Studio_hairpinDashGapLen, hairpinDashGapLen, u"Dynamics & hairpins", u"Dash spacing", StyleKind::Number, .1, .1, 50)
 
 LAYOUT_STYLE(Extra_voltaHook, voltaHook, u"Voltas", u"Hook height: (sp)", StyleKind::Number, .01, 0, 10)
 LAYOUT_STYLE(Extra_voltaLineWidth, voltaLineWidth, u"Voltas", u"Line thickness: (sp)", StyleKind::Number, .01, 0, 10)
@@ -182,6 +196,8 @@ LAYOUT_STYLE(Extra_ottavaHookAbove, ottavaHookAbove, u"Ottavas", u"Hook height a
 LAYOUT_STYLE(Extra_ottavaLineWidth, ottavaLineWidth, u"Ottavas", u"Line thickness: (sp)", StyleKind::Number, 0.01, 0, 99.99)
 
 LAYOUT_STYLE(Extra_pedalLineWidth, pedalLineWidth, u"Pedal lines", u"Line thickness: (sp)", StyleKind::Number, 0.01, 0, 99.99)
+LAYOUT_STYLE(Studio_pedalDashLineLen, pedalDashLineLen, u"Pedal lines", u"Dash length", StyleKind::Number, .1, .1, 50)
+LAYOUT_STYLE(Studio_pedalDashGapLen, pedalDashGapLen, u"Pedal lines", u"Dash spacing", StyleKind::Number, .1, .1, 50)
 
 LAYOUT_STYLE(Extra_trillAlwaysShowCueNote, trillAlwaysShowCueNote, u"Trill lines", u"Always show cue note", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_trillMinDistance, trillMinDistance, u"Trill lines", u"Min. space to notation: (sp)", StyleKind::Number, .01, -10, 10)
@@ -191,6 +207,10 @@ LAYOUT_STYLE(Extra_vibratoMinDistance, vibratoMinDistance, u"Vibrato lines", u"M
 LAYOUT_STYLE(Extra_glissandoLineWidth, glissandoLineWidth, u"Glissandos & note-anchored lines", u"Line thickness: (sp)", StyleKind::Number, .01, 0, 10)
 LAYOUT_STYLE(Extra_glissandoShowText, glissandoShowText, u"Glissandos & note-anchored lines", u"Show text:", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_glissandoText, glissandoText, u"Glissandos & note-anchored lines", u"Glissando text", StyleKind::Text)
+LAYOUT_STYLE(Studio_glissandoDashLineLen, glissandoDashLineLen, u"Glissandos & note-anchored lines", u"Dash length", StyleKind::Number, .1, .1, 50)
+LAYOUT_STYLE(Studio_glissandoDashGapLen, glissandoDashGapLen, u"Glissandos & note-anchored lines", u"Dash spacing", StyleKind::Number, .1, .1, 50)
+LAYOUT_STYLE(Studio_noteLineDashLineLen, noteLineDashLineLen, u"Glissandos & note-anchored lines", u"Dash length (note line)", StyleKind::Number, .1, .1, 50)
+LAYOUT_STYLE(Studio_noteLineDashGapLen, noteLineDashGapLen, u"Glissandos & note-anchored lines", u"Dash spacing (note line)", StyleKind::Number, .1, .1, 50)
 
 LAYOUT_STYLE(Extra_guitarBendLineWidth, guitarBendLineWidth, u"Bends & dives", u"Bend line thickness (sp)", StyleKind::Number, .01, 0, 10)
 LAYOUT_STYLE(Extra_guitarBendLineWidthTab, guitarBendLineWidthTab, u"Bends & dives", u"Bend line thickness (TAB) (sp)", StyleKind::Number, .01, 0, 10)
@@ -207,6 +227,7 @@ LAYOUT_STYLE(Extra_systemTextLineLineWidth, systemTextLineLineWidth, u"System te
 LAYOUT_STYLE(Extra_propertyDistanceHead, propertyDistanceHead, u"Articulations & ornaments", u"Distance from notehead: (sp)", StyleKind::Number, 0.1, 0, 99.99)
 LAYOUT_STYLE(Extra_propertyDistance, propertyDistance, u"Articulations & ornaments", u"Distance from staff: (sp)", StyleKind::Number, 0.1, 0, 99.99)
 LAYOUT_STYLE(Extra_propertyDistanceStem, propertyDistanceStem, u"Articulations & ornaments", u"Distance from stem: (sp)", StyleKind::Number, 0.1, 0, 99.99)
+LAYOUT_STYLE(Studio_articulationKeepTogether, articulationKeepTogether, u"Articulations & ornaments", u"Keep articulations together", StyleKind::Toggle)
 
 LAYOUT_STYLE(Extra_hopoShowOnStandardStaves, hopoShowOnStandardStaves, u"Hammer-ons, pull-offs & tapping", u"Show ‘H’ and ‘P’ on standard staves", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_hopoShowOnTabStaves, hopoShowOnTabStaves, u"Hammer-ons, pull-offs & tapping", u"Show ‘H’ and ‘P’ on tablature staves", StyleKind::Toggle)
@@ -220,6 +241,8 @@ LAYOUT_STYLE(Extra_fermataMinDistance, fermataMinDistance, u"Fermatas", u"Autopl
 LAYOUT_STYLE(Extra_staffTextMinDistance, staffTextMinDistance, u"Staff text", u"Autoplace min. distance: (sp)", StyleKind::Number, 0.5, -100, 99.99)
 
 LAYOUT_STYLE(Extra_tempoMinDistance, tempoMinDistance, u"Tempo text", u"Autoplace min. distance: (sp)", StyleKind::Number, 0.5, -100, 99.99)
+LAYOUT_STYLE(Studio_tempoChangeDashLineLen, tempoChangeDashLineLen, u"Tempo text", u"Dash length", StyleKind::Number, .1, .1, 50)
+LAYOUT_STYLE(Studio_tempoChangeDashGapLen, tempoChangeDashGapLen, u"Tempo text", u"Dash spacing", StyleKind::Number, .1, .1, 50)
 
 LAYOUT_STYLE(Extra_lyricsMinTopDistance, lyricsMinTopDistance, u"Lyrics", u"Min. margin to current staff: (sp)", StyleKind::Number, 0.5, -100, 99.99)
 LAYOUT_STYLE(Extra_lyricsMinBottomDistance, lyricsMinBottomDistance, u"Lyrics", u"Min. margin to other staves: (sp)", StyleKind::Number, 0.5, -100, 99.99)
@@ -237,6 +260,10 @@ LAYOUT_STYLE(Extra_lyricsDashForce, lyricsDashForce, u"Lyrics", u"Omit dash when
 LAYOUT_STYLE(Extra_lyricsLineThickness, lyricsLineThickness, u"Lyrics", u"Line thickness: (sp)", StyleKind::Number, 0.01, 0, 1)
 LAYOUT_STYLE(Extra_lyricsMelismaPad, lyricsMelismaPad, u"Lyrics", u"Line gap: (sp)", StyleKind::Number, 0.01, 0, 1)
 LAYOUT_STYLE(Extra_lyricsMelismaForce, lyricsMelismaForce, u"Lyrics", u"Omit extension line when space is limited", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_lyricsDashYposRatio, lyricsDashYposRatio, u"Lyrics", u"Dash height ratio", StyleKind::Number, .05, 0, 1)
+LAYOUT_STYLE(Studio_lyricsDashFirstAndLastGapAreHalf, lyricsDashFirstAndLastGapAreHalf, u"Lyrics", u"Half gaps at both ends", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_lyricsShowDashIfSyllableOnFirstNote, lyricsShowDashIfSyllableOnFirstNote, u"Lyrics", u"Dash before first syllable", StyleKind::Toggle)
+LAYOUT_STYLE(Studio_lyricsCenterDashedSyllables, lyricsCenterDashedSyllables, u"Lyrics", u"Center syllables with dashes", StyleKind::Toggle)
 
 LAYOUT_STYLE(Extra_snapToDynamics, snapToDynamics, u"Expression text", u"Snap to dynamics", StyleKind::Toggle)
 
@@ -255,6 +282,7 @@ LAYOUT_STYLE(Extra_verticallyAlignChordSymbols, verticallyAlignChordSymbols, u"C
 LAYOUT_STYLE(Extra_chordAlignmentExcludeModifiers, chordAlignmentExcludeModifiers, u"Chord symbols", u"Exclude modifiers from horizontal alignment", StyleKind::Toggle)
 LAYOUT_STYLE(Extra_harmonyFretDist, harmonyFretDist, u"Chord symbols", u"Min. space to fretboard diagram: (sp)", StyleKind::Number, .01, 0, 10)
 LAYOUT_STYLE(Extra_harmonyHarmonyDistance, harmonyHarmonyDistance, u"Chord symbols", u"Min. space between chord symbols: (sp)", StyleKind::Number, .01, 0, 10)
+LAYOUT_STYLE(Studio_harmonyVoiceLiteral, harmonyVoiceLiteral, u"Chord symbols", u"Literal chord voicing", StyleKind::Toggle)
 
 LAYOUT_STYLE(Extra_fretMinDistance, fretMinDistance, u"Fretboard diagrams", u"Min. space to notation: (sp)", StyleKind::Number, .01, -10, 10)
 LAYOUT_STYLE(Extra_fretNutThickness, fretNutThickness, u"Fretboard diagrams", u"Nut line thickness: (sp)", StyleKind::Number, .01, 0, 10)

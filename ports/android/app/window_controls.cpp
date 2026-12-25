@@ -75,7 +75,9 @@ struct Category {
 constexpr Category categories[] {
     { u"General", Icon::SETTINGS_COG }, { u"Appearance", Icon::EYE_OPEN }, { u"Canvas", Icon::PAGE },
     { u"Save & publish", Icon::CLOUD }, { u"Note input", Icon::EDIT }, { u"Score", Icon::SCORE },
-    { u"Audio & MIDI", Icon::AUDIO }, { u"Shortcuts", Icon::SHORTCUTS }, { u"Advanced", Icon::CONFIGURE }
+    { u"Audio & MIDI", Icon::AUDIO }, { u"MIDI", Icon::AUDIO }, { u"Percussion", Icon::SCORE },
+    { u"Import", Icon::EDIT }, { u"Folders", Icon::PAGE }, { u"Braille", Icon::EYE_OPEN },
+    { u"Video", Icon::EYE_OPEN }, { u"Shortcuts", Icon::SHORTCUTS }, { u"Advanced", Icon::CONFIGURE }
 };
 static_assert(std::size(categories) == size_t(PreferencesTab::Count));
 constexpr const char16_t* languages[] { u"System default", u"English", u"Russian" };
@@ -248,8 +250,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 painter.fillRect(rect, overlay);
             }
         };
-        auto check = [&](const char16_t* title, Action action, bool active) {
-            choice(left, width, title, action, 0, active, false);
+        auto check = [&](const char16_t* title, Action action, bool active, int arg = 0) {
+            choice(left, width, title, action, arg, active, false);
             y += 36.;
         };
         auto command = [&](const char16_t* title, Action action, bool enabled = true) {
@@ -520,6 +522,44 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             divider();
             section(u"MIDI devices");
             command(u"MIDI input…", Action::PreferencesMidi);
+            command(u"Audio output…", Action::AudioRoute);
+            check(u"Pause when headphones disconnect", Action::PrefOption, prefs.pauseUnplugged, 6);
+            command(u"Install SoundFont…", Action::InstallBank);
+            check(u"Use installed SoundFont", Action::UseBank, prefs.useBank);
+            break;
+        case PreferencesTab::Midi:
+            section(u"MIDI devices");
+            command(u"MIDI input…", Action::PreferencesMidi);
+            check(u"Preview incoming MIDI notes", Action::PrefOption, prefs.midiPreview, 7);
+            break;
+        case PreferencesTab::Percussion:
+            section(u"Percussion");
+            check(u"Preview percussion pads", Action::PrefOption, prefs.percussionPreview, 4);
+            command(u"Drumset…", Action::PrefOption);
+            break;
+        case PreferencesTab::Import:
+            section(u"MIDI and KAR");
+            check(u"Choose tracks on import", Action::PrefOption, prefs.askMidi, 1);
+            check(u"Import lyrics", Action::PrefOption, prefs.midiLyrics, 2);
+            command(prefs.midiGrid == 8 ? u"Quantization 1/8" : prefs.midiGrid == 16 ? u"Quantization 1/16"
+                    : prefs.midiGrid == 32 ? u"Quantization 1/32" : u"Quantization 1/64", Action::MidiGrid);
+            break;
+        case PreferencesTab::Folders:
+            section(u"Scores");
+            command(u"Downloads", Action::SystemFolder);
+            command(u"Open score…", Action::OpenScore);
+            divider();
+            section(u"Sounds");
+            command(u"Install SoundFont…", Action::InstallBank);
+            command(u"Choose instruments…", Action::SoundLibrary);
+            break;
+        case PreferencesTab::Braille:
+            section(u"Braille input");
+            check(u"Short values", Action::PrefOption, prefs.shortBraille, 3);
+            break;
+        case PreferencesTab::Video:
+            section(u"Getting started");
+            check(u"Open video lessons in browser", Action::PrefOption, prefs.showVideo, 5);
             break;
         case PreferencesTab::Shortcuts:
             section(u"Keyboard Shortcuts");

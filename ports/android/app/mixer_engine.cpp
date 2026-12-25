@@ -102,7 +102,7 @@ void MixerEngine::add(size_t part, const float* left, const float* right, size_t
     }
 }
 
-void MixerEngine::finish(std::span<int16_t> stereo, std::span<const int16_t> clicks, MixerMeters* meters)
+void MixerEngine::finish(std::span<int16_t> stereo, std::span<const int16_t> clicks, MixerMeters* meters, std::span<float> precision)
 {
     const size_t size = stereo.size();
     const size_t n = m->parts;
@@ -137,6 +137,9 @@ void MixerEngine::finish(std::span<int16_t> stereo, std::span<const int16_t> cli
         }
     }
     master.process(size, n + size_t(MixerBus::Master), meters);
+    if (precision.size() >= size) {
+        std::copy_n(master.data.begin(), size, precision.begin());
+    }
     for (size_t i = 0; i < size; ++i) {
         stereo[i] = static_cast<int16_t>(std::clamp(master.data[i] * 32768.f, -32768.f, 32767.f));
     }

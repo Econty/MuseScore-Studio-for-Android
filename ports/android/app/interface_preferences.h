@@ -72,6 +72,15 @@ struct InterfacePreferences {
     int zoomPrecision = 6;
     int previewMs = 230;
     int recoverySeconds = 30;
+    int midiGrid = 16;
+    bool midiLyrics = true;
+    bool askMidi = true;
+    bool shortBraille = false;
+    bool percussionPreview = true;
+    bool showVideo = true;
+    bool useBank = false;
+    bool pauseUnplugged = true;
+    bool midiPreview = true;
 
     bool operator==(const InterfacePreferences&) const = default;
 };
