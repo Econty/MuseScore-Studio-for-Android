@@ -9,15 +9,18 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 
 ## Download MuseScore Studio for Android
 
-- **[Latest Android APK and release notes](https://github.com/Econty/MuseScore-Studio-for-Android/releases/latest)** — Android 11 or later, 64-bit ARM (arm64-v8a).
+- **[v2026.12.63 – Android APK and Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63)** — Android 11 or later, arm64-v8a; Linux runs the same native editor.
+- [English release notes](ports/android/releases/v2026.12.63.md) · [Русское описание выпуска](ports/android/releases/v2026.12.63.ru.md)
 - [Screenshots and interface comparison](ports/android/INTERFACE_PARITY.md)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
 
-Download the APK from the release page and install it on a supported Android device. This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before trying new versions; Android hardware testing and desktop feature parity are still in progress.
+The Android APK and Linux archive are verified locally; release hosting is not yet confirmed. See the release notes for exact artifact checksums and the Android signing certificate. Once available on the release page, install the APK on a supported Android device. This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before trying new versions; Android hardware testing and desktop feature parity are still in progress.
 
-![MuseScore Studio Android port interface — four-part score, note input and palettes](ports/android/docs/mixer/chord.png)
+![MuseScore Studio for Android and Linux – SATB score, note input and palettes](ports/android/docs/release63/score.png)
 
-*Editor interface preview captured using the Linux build of the port, which shares the APK's native C++/OpenGL ES UI.*
+*English-language editor screenshot captured using the Linux build of v2026.12.63, which shares the APK's native C++/OpenGL ES UI. It is not a photograph of an Android device.*
+
+**What changed in v2026.12.63:** 175 previously missing inspector/style property IDs accounted for; 1,716 palette cells tested; graphical palette dragging with a placement magnifier; multi-line instrument names; desktop-inspired staff/part properties; floating windows constrained to the editing workspace. See the [comparison and validation report](ports/android/INTERFACE_PARITY.md). This is an independent port, not complete desktop or service parity.
 
 ## What you can do on Android
 
@@ -31,7 +34,7 @@ For the current limitations and tested workflows, see the [Android documentation
 
 ### MuseScore Studio для Android
 
-Неофициальный бесплатный порт редактора нот MuseScore Studio для Android. Позволяет создавать, редактировать, воспроизводить и экспортировать партитуры на телефоне или планшете. [Скачать APK](https://github.com/Econty/MuseScore-Studio-for-Android/releases/latest) · [Документация на русском](ports/android/README.ru.md).
+Неофициальный бесплатный порт редактора нот MuseScore Studio для Android. Позволяет создавать, редактировать, воспроизводить и экспортировать партитуры на телефоне или планшете. [Скачать APK для Android и сборку Linux](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Документация на русском](ports/android/README.ru.md).
 
 ## About the upstream MuseScore Studio project
 

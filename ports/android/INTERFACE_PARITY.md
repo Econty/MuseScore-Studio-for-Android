@@ -1,28 +1,55 @@
-# Desktop interface comparison · v2026.12.62
+# Desktop interface comparison · v2026.12.63
 
 [Russian translation](INTERFACE_PARITY.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port uses the 4.7.7 engraving engine. At 100% scale, the original Preferences content measures 880 × 640. The new port uses the same space when available, plus a draggable title bar. The old port used 568 × 280.
 
+## v2026.12.63 – current English screenshot gallery
+
+29 screenshots of the native Linux runner, in English, with a synthetic test score. These are real GUI captures of the shared editor used by the Android APK; they are not Android-device screenshots. Earlier captures further down are preserved as comparisons with the original desktop application or previous releases.
+
+| Score editor and toolbar | Master palette |
+| --- | --- |
+| ![Score editor and toolbar](docs/release63/score.png) | ![Master palette](docs/release63/palettes.png) |
+
+| Note Properties | Style |
+| --- | --- |
+| ![Note Properties](docs/release63/properties.png) | ![Style](docs/release63/style.png) |
+
+| Staff/Part properties | Multiline name editor |
+| --- | --- |
+| ![Staff/Part properties](docs/release63/staff.png) | ![Multiline name editor](docs/release63/multiline.png) |
+
+| Graphical drag magnifier | Floating windows |
+| --- | --- |
+| ![Graphical drag magnifier](docs/release63/drag-loupe.png) | ![Floating windows](docs/release63/floating.png) |
+
+**More English screenshots:** [Score Properties](docs/release63/properties-score.png) · [Layout panel](docs/release63/layout.png) · [Page setup](docs/release63/page.png) · [System layout](docs/release63/systems.png) · [Text styles](docs/release63/text-style.png) · [Measure properties](docs/release63/measure.png) · [Windows and panels](docs/release63/windows.png) · [Instrument tree](docs/release63/instruments.png) · [Instrument settings](docs/release63/instrument-settings.png) · [Staff gear popup](docs/release63/staff-settings.png) · [Home / recent scores](docs/release63/home.png) · [Mixer](docs/release63/mixer.png) · [Playback controls](docs/release63/playback.png) · [Parts](docs/release63/parts.png) · [Publish preview](docs/release63/publish.png) · [Preferences](docs/release63/preferences.png) · [Add or remove instruments](docs/release63/add-instruments.png) · [Mixer effects controls](docs/release63/mixer-effects.png) · [Cloud scores entry (offline)](docs/release63/cloud-scores.png) · [Learn](docs/release63/learn.png) · [Master accidental palette](docs/release63/accidentals.png)
+
+**Release highlights:** all 175 requested IDs accounted for (47 direct inspector bindings + 3 command routes + 3 metadata IDs; 122 direct style bindings), all 126 new/related style controls checked, 1,716 default/master palette cells rendered, graphical drag preview and live magnifier, multiline names, staged Staff/Part form with one Undo, and safe floating-window bounds with simulated touch checks. This does not assert complete widget-by-widget visual parity or physical Android testing.
+
+[Release notes](releases/v2026.12.63.md) · [Verification checklist](RELEASE_CHECKLIST.ru.md) · [Remaining differences](PARITY_GAPS.ru.md).
+
+
 | Area | Implemented in the port | Remaining differences |
 | --- | --- | --- |
-| Main window | Home and Score tabs sized to the translated text, active underline, Noto Sans regular and bold | Extra touch controls, different toolbar groups and partially translated palette and wizard labels |
+| Main window | Home / Score / Publish tabs sized to the translated text, active underline, Noto Sans regular and bold | Extra touch controls, different toolbar groups and partially translated palette and wizard labels |
 | Preferences | All 15 categories, independent scrolling, reset, cancel and apply | New pages cover a subset of options. Folders uses system pickers. Video controls opening lessons |
-| General and Appearance | Language, startup, splash, theme previews, high contrast, accents, inversion, RGB and eight bundled textures | Startup offers Home or a new score. Image selection is limited to a built-in gallery. Font and advanced interface color controls are missing |
+| General and Appearance | Language, startup, splash, theme previews, high contrast, accents, inversion, RGB and eight bundled textures plus custom local paper images | Startup offers Home or a new score. Font and advanced interface color controls are missing |
 | Canvas and Save & publish | Initial zoom, wheel precision, swipe option and recovery interval | Other navigation settings, publication and account controls |
 | Note input, Score and Audio & MIDI | Note audition duration, follow playback, MIDI, sound downloads, SF2/SF3 installation and Android output selection | More engraving and input options and mixer routing |
 | Shortcuts and Advanced | Inline key assignment, conflict detection, reset, diagnostics and help | Full desktop command list, filtering, import/export and advanced preference table |
 
 
-## Development branch: multiline text, staff/part properties, floating panels
+## v2026.12.63: multiline text, staff/part properties, floating panels
 
 Resizable multiline fields, desktop-like staff/instrument settings, safe floating bounds and larger touch grips. [Comparison and test report (Russian)](STAFF_WINDOWS_PARITY.ru.md).
 
-## Development branch: palette rendering and drag magnifier
+## v2026.12.63: palette rendering and drag magnifier
 
 Reused desktop palette magnification and per-category grids; real graphical drag preview and a live 2× placement magnifier. All 1,716 default/master cells passed rendering checks; Linux drag tested. [Comparison and test report (Russian)](PALETTE_PARITY.ru.md).
 
-## Development branch: desktop header and Publish preview
+## v2026.12.63: desktop header and Publish preview
 
 Compared the native Linux runner and the official MuseScore Studio 4.7.8 AppImage offline on the same 1280 × 800 virtual display (the desktop window occupied 1150 × 800). Used the repository's Adeste Fideles sample. The app now follows the desktop Home / Score / Publish strip, Parts/Mixer controls, right-aligned transport, position, measure and quarter-note BPM. The real score tabs include close controls and dirty markers. Visible dock tabs have active bold labels and management options, and the status bar has the desktop-style icons and separators.
 
@@ -36,7 +63,7 @@ Publish uses the printing renderer on white paper and hides editing panels. The 
 
 Native system printing, direct MuseScore.com and Audio.com uploads, full desktop layout parity, and physical Android touch/printing checks remain open. The Publish website button opens the official site only when selected.
 
-## Development branch: desktop comparison (2026-12-25)
+## v2026.12.63: desktop comparison (2026-12-25)
 
 Built `musescore_linux` and `android_score_smoke` from source on Debian Linux, GCC 14, software OpenGL ES. Ran the official MuseScore Studio 4.7.8 AppImage and the native port offline on an Xvfb 1280 × 800 display, opening the repository's `adeste.mscx` in both. The desktop app applied its legacy engraving migration; the port preserved its own legacy layout, so page spacing still differs.
 
@@ -44,7 +71,7 @@ Built `musescore_linux` and `android_score_smoke` from source on Debian Linux, G
 | --- | --- |
 | ![Original desktop editor](docs/parity-next/original-score.png) | ![Native port with all four voice buttons](docs/parity-next/port-score.png) |
 
-The updated toolbar uses icon-sized touch controls at typical landscape tablet widths, leaving all four voice buttons visible at 1280 × 800. The original desktop's Publish tab, migration options, some menus, typography and detailed panel layout remain different.
+The updated toolbar uses icon-sized touch controls at typical landscape tablet widths, leaving all four voice buttons visible at 1280 × 800. At the time of this intermediate capture, the desktop Publish tab, migration options, some menus, typography and detailed panel layout remained different. The later header comparison above documents the native Publish preview.
 
 - [Extension manager](docs/parity-next/extension-manager.png): imported a local test macro via the Linux picker callback, enabled it, and verified saved state.
 - [Cloud scores page](docs/parity-next/cloud-scores.png): verified the new account/file entry points; no real account credentials or upload were used. [Cloud workflow and limitations](CLOUD_ACCOUNT.md).

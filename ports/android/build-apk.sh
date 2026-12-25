@@ -19,7 +19,8 @@ version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$port_dir/Android
 apk="$build_dir/MuseScore-Android-$version-$ANDROID_ABI.apk"
 
 for required in "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" "$build_tools/aapt2" "$build_tools/zipalign" \
-    "$build_tools/apksigner" "$build_tools/d8" "$ANDROID_SDK_ROOT/platforms/android-35/android.jar"; do
+    "$build_tools/apksigner" "$build_tools/d8" "$build_tools/core-lambda-stubs.jar" \
+    "$ANDROID_SDK_ROOT/platforms/android-35/android.jar"; do
     if [[ ! -r $required ]]; then
         printf 'Missing Android SDK component %s\n' "$required" >&2
         exit 1
@@ -70,7 +71,7 @@ android_jar="$ANDROID_SDK_ROOT/platforms/android-35/android.jar"
 activity_class="org/musescore/studio/androidport/FileActivity"
 # Reuse the bridge only for identical sources, platform and compiler inputs.
 java_sources=("$port_dir/java/${activity_class%/*}/"*.java)
-dex_key=$(python3 - "$0" "$android_jar" "$build_tools/d8" "$build_tools/lib/d8.jar"     "$(command -v "$JAVAC")" "$("$JAVAC" -version 2>&1)" "${java_sources[@]}" <<'PYTHON'
+dex_key=$(python3 - "$0" "$android_jar" "$build_tools/d8" "$build_tools/lib/d8.jar" "$build_tools/core-lambda-stubs.jar"     "$(command -v "$JAVAC")" "$("$JAVAC" -version 2>&1)" "${java_sources[@]}" <<'PYTHON'
 import hashlib, pathlib, sys
 digest = hashlib.sha256()
 for arg in sys.argv[1:]:
@@ -87,7 +88,9 @@ if [[ -s $dex_cache ]]; then
     echo "Reusing Android bridge"
 else
     mkdir -p "$apk_stage/classes"
-    "$JAVAC" -source 8 -target 8 -encoding UTF-8 -proc:none -bootclasspath "$android_jar" \
+    # Android's API stub jar omits javac's lambda bootstrap signatures.
+    # The matching build-tools provides these; D8 subsequently desugars the bridge.
+    "$JAVAC" -source 8 -target 8 -encoding UTF-8 -proc:none -bootclasspath "$android_jar:$build_tools/core-lambda-stubs.jar" \
         -d "$apk_stage/classes" "$port_dir/java/${activity_class%/*}/"*.java
     "$build_tools/d8" --min-api 30 --lib "$android_jar" --output "$apk_stage" "$apk_stage/classes/${activity_class%/*}/"*.class
     cp "$apk_stage/classes.dex" "$apk_stage/bridge.dex"
