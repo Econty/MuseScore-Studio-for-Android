@@ -247,6 +247,11 @@ public final class FileActivity extends NativeActivity {
                 editor.queueUpdate();
             }
         });
+        // The OpenGL textbox uses the real IME inset rather than assuming a keyboard height.
+        editor.setOnApplyWindowInsetsListener((view, insets) -> {
+            editor.queueUpdate();
+            return insets;
+        });
         editor.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override public boolean onEditorAction(TextView view, int action, KeyEvent event) {
                 if (multiline) {
@@ -274,6 +279,12 @@ public final class FileActivity extends NativeActivity {
         }
         showTextKeyboard();
         return true;
+    }
+
+    private int textInputOccludedHeight() {
+        WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
+        return insets != null && insets.isVisible(WindowInsets.Type.ime())
+            ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
     }
 
     private void replaceTextInput(String value) {
@@ -338,7 +349,7 @@ public final class FileActivity extends NativeActivity {
         }
         String text = new String(bytes, StandardCharsets.UTF_8);
         if (mime.equals(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("MuseScore lyrics", text));
+            clipboard.setPrimaryClip(ClipData.newPlainText("MuseScore text", text));
         } else {
             clipboard.setPrimaryClip(new ClipData("MuseScore selection", new String[] { mime }, new ClipData.Item(text)));
         }

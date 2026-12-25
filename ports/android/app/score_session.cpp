@@ -507,6 +507,10 @@ void ScoreSession::paintPage(draw::Painter& painter, size_t index, const RectF& 
     const RectF sheet(PointF(), pageSize(index));
     const RectF area = visible.isValid() ? sheet.intersected(visible) : sheet;
     painter.fillRect(area, paper.color);
+    if (paper.printPreview) {
+        paintPrintedPage(painter, index, visible);
+        return;
+    }
     if (paper.wallpaper) {
         painter.drawTiledPixmap(area, *paper.wallpaper, area.topLeft());
     }

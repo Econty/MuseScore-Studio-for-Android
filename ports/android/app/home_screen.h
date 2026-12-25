@@ -12,7 +12,7 @@ namespace muse::android {
 class HomeScreen
 {
 public:
-    enum class Tab { Recent, Library, Help };
+    enum class Tab { Recent, Library, Help, Cloud };
     void show(Tab tab);
     const String& libraryQuery() const { return m_libraryQuery; }
     void setLibraryQuery(const String& query);
@@ -28,7 +28,7 @@ public:
     bool scroll(const PointF& start, double delta);
     void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                const std::vector<RecentScores::Entry>& recent, const std::vector<RecentScores::Entry>& library,
-               bool scoreOperationsAvailable, const String& notice);
+               bool scoreOperationsAvailable, bool scoreAvailable, const String& notice);
 
 private:
 #ifndef MUSE_LINUX_UI

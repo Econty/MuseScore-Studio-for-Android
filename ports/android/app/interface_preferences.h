@@ -4,6 +4,7 @@
 #include <array>
 #include <filesystem>
 #include <string_view>
+#include <string>
 
 #include "global/types/string.h"
 #include "draw/types/color.h"
@@ -37,10 +38,21 @@ inline constexpr std::array wallpaperFiles {
     "paper1.png", "paper2.png", "paper3.png", "paper4.png", "paper5.png", "paper6.png", "paper7.png", "background1.png"
 };
 
+// Only internally generated filenames are accepted; never persist external paths or URIs.
+inline bool validWallpaperName(std::string_view name)
+{
+    if (name.size() != 16 || !name.starts_with("wallpaper-")) return false;
+    for (char c : name.substr(10)) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) return false;
+    }
+    return true;
+}
+
 struct CanvasFill {
     int rgb;
     int wallpaper = 0;
     bool useImage = false;
+    std::string customWallpaper {};
 
     draw::Color color() const { return draw::Color(rgb >> 16, (rgb >> 8) & 255, rgb & 255); }
     bool operator==(const CanvasFill&) const = default;
@@ -81,6 +93,9 @@ struct InterfacePreferences {
     bool useBank = false;
     bool pauseUnplugged = true;
     bool midiPreview = true;
+    bool snapToGrid = false;
+    int horizontalGrid = 2;
+    int verticalGrid = 2;
 
     bool operator==(const InterfacePreferences&) const = default;
 };

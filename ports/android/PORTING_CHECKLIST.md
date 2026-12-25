@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**78.3% complete** · 180 of 230 tasks
+**78.7% complete** · 181 of 230 tasks on the development branch
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current Android build is **v2026.12.62**. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.62) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
+The current release target is **v2026.12.63** (Android arm64-v8a and Linux x86-64). Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, MEI, MIDI and KAR, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -39,6 +39,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add creating, removing, and linking staves, staff types, string tunings, drumsets, brackets, and joined barlines.
 - ✅ Add empty and composite parts, copying instrumentation, style, and visibility, renaming parts, and resetting their formatting.
 - ✅ Configure part instrumentation and staff and voice visibility. Open selected parts or all parts at once.
+- ✅ Add multiline instrument names, compact instrument/staff gear popups, native pitch ranges, transposition, linked-staff creation, staged replacement and string editing. Confirm changes as one Undo operation; Cancel leaves the score unchanged. Verify Linux UI and MSCZ readback. [Details](STAFF_WINDOWS_PARITY.ru.md).
 - ❌ On a physical Android device, test long instrument lists, name entry, part creation and settings, and instrument changes during playback.
 
 ## 3. Selection, clipboard, and editing
@@ -75,12 +76,14 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add the Master Palette, name and SMuFL symbol search, More elements, applying a palette item to a selection, and dragging onto a staff. Localize palette groups and items, support Russian search and use a compact grid.
 - ✅ Store a custom palette and allow adding and removing cells. Import and export notation elements in .mpal format.
 - ✅ Add guitar bends, slides, and hammer-ons and pull-offs from palettes. Edit bend timing, slide appearance and playback, tablature staves, tuning, capo settings, harp pedals, and drumset layouts.
-- ❌ Port the graphical bend curve editor, full management of multiple custom palettes, and .mpal archives with embedded images.
+- ✅ Port shared desktop palette scaling and per-category grids; verify rendering all 1,716 default/master cells and 71 original action glyphs, including equal 2/4 and 16/32 glyph scaling. Show a graphical drag preview and live 2× magnifier; apply, Escape, blank drop and Undo verified on Linux. [Details](PALETTE_PARITY.ru.md).
+- ❌ Port the remaining graphical bend editor (the tremolo-bar editor is implemented), full management of multiple custom palettes, and .mpal archives with embedded images.
 - ❌ Test rendering, touch, scrolling, and dragging palette items on a physical Android device.
 
 ## 6. Text, harmony, and note tools
 
 - ✅ Use the Android on-screen keyboard for metadata fields, library search, and workspace names. Keep the in-app keyboard available.
+- ✅ Preserve explicit multiline names, UTF-16 caret/selection, CRLF paste and scrolling in the native text editor. Send multiline state to Android IME; verify two/three-line names and MSCZ round trips on Linux.
 - ❌ Test the system keyboard on physical Android devices. Check autocorrect, language switching, on-screen and hardware keyboards, selection, and dismissing the keyboard while editing a score.
 - ✅ Edit text directly on the score. Add text selection, canceling changes, bold, italic, underline, strikethrough, superscript, and subscript.
 - ✅ Add the title, subtitle, composer and lyricist names, system and staff text, expressions, tempo, rehearsal marks, fingering, string numbers, and percussion indications.
@@ -102,7 +105,7 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add basic measure and staff properties, text font size, tuplet number and bracket display, and transposition by interval or key.
 - ✅ Edit dynamics velocity, capo position, the seven harp pedals, and string pitches in a selected tuning indication. **Staff Properties** supports scale, extra distance, hiding staff lines, and joined barlines.
 - ✅ Add **Format → Page Settings** for paper size, orientation, odd and even page margins, staff size, and the first page number. Support inches, millimeters and applying settings to parts.
-- ✅ Add **Format → Style** for staff and system spacing, headers and footers, numbering, music font, text sizes, hiding empty staves, and multimeasure rests. The Layout panel opens six localized dialogs. Style now offers 232 settings across all 40 desktop sections.
+- ✅ Add **Format → Style** for staff and system spacing, headers and footers, numbering, music font, text sizes, hiding empty staves, and multimeasure rests. The Layout panel opens six localized dialogs. Style covers all 40 desktop sections; the original 122 missing target IDs and four related settings are accounted for below.
 - ✅ Import and export **.mss** through the Android system file picker. Support resetting **Style** values, score positions, text overrides, and beams.
 - ✅ Add system, page, and section breaks and horizontal, vertical, text, and fretboard diagram frames.
 - ✅ Port measure stretch, measures per system, system locks, and moving measures between systems.
@@ -120,8 +123,10 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add staff type name and color, clef, time signature, key signature, staff line and barline display, notehead scheme, and rest merging to **Staff Properties**. Add tablature formatting and separate fonts for fret numbers and duration symbols.
 - ✅ Select the style of regular, staff, and system text in **Properties → Text**. Restore its original formatting on undo.
 - ✅ Add compatible presets and a reset option in **Staff Properties → Presets**. Preserve staff placement when switching presets. Match tablature presets to string count.
-- ❌ Cover every desktop element type in **Properties**. Add instrument editing from the staff properties dialog, the remaining notation properties, and advanced tuning options. Version v2026.12.62 adds 36 property bindings. [Model inventory](INSPECTOR_MODELS.md)
-- ❌ Match the desktop **Style** dialog's additional engraving and notation options. This version adds 28 [style settings](LAYOUT_STYLES.md).
+- ✅ Restore non-printing formatting glyphs, desktop Show controls and hit testing: system/page/section/no-break, system locks and hidden staves. Check actual Linux rendering, visibility toggling and print exclusion.
+- ✅ Account for all **175 requested IDs**: 122 direct Style target IDs, 47 direct Inspector bindings, three native Inspector command routes and three metadata IDs. Verify the 126 total new/related Style controls via UI, native application, undo and MSCZ/MSS; verify specialized inspector scenarios (barlines, ornaments, articulation, meter, tremolo/fingering). [Static audit](PARITY_TARGET_STATUS.md) · [Inspector ledger](INSPECTOR_PARITY_53.md) · [Style registry](LAYOUT_STYLES.md).
+- ✅ Add desktop Show controls, notehead parentheses and irregular-measure marking; fix the system-membership check for unlaid backing measures when changing multimeasure-rest settings.
+- ❌ Continue visual comparison and complete remaining specialized editor/context/dialog differences (including the separate desktop time-signature properties dialog); direct binding counts do not establish pixel-perfect parity. [Model inventory](INSPECTOR_MODELS.md)
 - ❌ On physical devices, test paper settings, system picking of **.mss** and **.drm** files, context properties, and hardware percussion shortcuts. Compare engraving and custom styles with desktop MuseScore Studio.
 
 ## 8. Interface and navigation
@@ -150,7 +155,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Add voice exchange, rhythmic slashes, grouping, enharmonic spelling, renumbering rehearsal marks, removing empty trailing measures, resetting beams, and resetting text styles.
 - ❌ Port the remaining desktop commands and submenus, panel settings, and shortcuts. Verify copying notation between apps on Android and the Linux system clipboard. Added note, voice, measure and staff submenus.
 - ✅ Add the Plugins menu, controls for enabling built-in extensions, and a native Color Notes port with undo.
-- ❌ Port third-party extension installation and a compatible JavaScript extension and QML form runtime without Qt.
+- ❌ Port third-party extension installation and a compatible JavaScript extension and QML form runtime without Qt. The port adds a 32-entry native macro library and Courtesy Accidentals Add with passing tests.
 
 ### View modes
 
@@ -176,6 +181,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Allow mouse resizing from any edge for Windows & Tabs, Display Mode, Zoom, Workspaces, and Customize Note Input Toolbar.
 - ✅ Move 15 editor panels to the shared window system based on the HTML prototype. Panels open independently and support resizing, overlapping, and docking to any edge.
 - ✅ Group Palettes, Layout, and Properties in a tabbed sidebar with adjustable width. Dock the note input toolbar at the top.
+- ✅ Constrain floating windows to the usable editing workspace during movement, resize, restore, rotation and animation; enlarge dock handles. Test compact landscape and simulated SDL touch swipe versus adjacent tap on Linux. [Window report](STAFF_WINDOWS_PARITY.ru.md).
 - ❌ Port the remaining desktop panel groups and layout import.
 - ❌ On devices, test saved layout migration, rotation, and overlapping floating panels.
 - ✅ Implement choosing individual note input toolbar buttons, resetting the selection, and saving it per workspace.
@@ -212,7 +218,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Build the implemented changes in section 8 and run editing, clipboard, Color Notes, and navigation tests on Linux.
 - ✅ On Linux, verify hit targets on Home, menus, and navigation dialogs at several window sizes.
 - ✅ Build and run the port's interface on Linux and test all eight top-level menus, dialogs, tabs, and palette scrolling with an open score.
-- ❌ Match the desktop interface and behavior. Compare the remaining context menus, playback panel layout, inspector contents, and first-run wizard.
+- ❌ Match the desktop interface and behavior. Compare the remaining context menus, playback panel layout, inspector contents, and first-run wizard. The development branch now matches the main navigation, wide transport grouping, dock/status tab styling and a read-only Publish preview with local export. Full desktop publishing and Android device testing remain open.
 
 On Linux, testing covered note and measure context menus, element, measure, and staff properties, and moving and resizing windows with a mouse. The system picker opened an MSCZ and saved a two-page PDF. These results apply to the Linux build.
 
@@ -281,7 +287,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Edit shortcuts in Preferences, reject duplicate assignments and discard unconfirmed changes with Escape.
 - ✅ Port desktop score inversion including dark theme only. Use the same page settings in the magnifier and navigator.
 - ✅ Add RGB page and background colors, eight bundled textures, a background per theme and a separate appearance reset.
-- ❌ Pick custom page and background images from the system file browser and retain access across restarts.
+- ✅ Pick custom page and background images using the system file browser and retain local copies across restarts. Verified on Linux; the Android provider still needs device verification.
 - ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings. All 15 sections now open. New pages expose a subset of desktop options.
 - ✅ Allow switching between the Android system language, English, and Russian. Translate the main menus, Preferences, and primary controls.
 - ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations. Added 399 translation entries.
@@ -292,7 +298,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Import, replace, run, and remove one local extension with an approved score command. Keep the built-in Color Notes toggle.
 - ❌ Port the full extension manager and score API. Support desktop QML extensions.
 - ❌ Add a compatible VST host and test plugins built for Android.
-- ❌ Port MuseScore accounts, opening and saving from the cloud, publishing scores and audio to Audio.com, upload progress, and cloud file management.
+- ❌ Port MuseScore accounts, opening and saving from the cloud, publishing scores and audio to Audio.com, upload progress, and cloud file management. The port provides browser account access, system file providers and a mock-tested desktop API protocol core; live authorization and sync await approved configuration and transport. [Details](CLOUD_ACCOUNT.md).
 - ✅ Link to the MuseScore Studio handbook, provide a local report for the version, OpenGL, sounds, and storage, and add a manual GitHub update check for the Android port.
 
 ## 12. Build and release engineering
@@ -306,7 +312,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
 - ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
-- ❌ Test a clean install and an upgrade from v2026.12.61 on Android. Release v2026.12.62 uses APK v3 release signing with a proof of rotation.
+- ❌ Test v2026.12.63 clean installation and upgrade from v2026.12.62 on physical Android. Preserve the existing release signing lineage; artifact signing and checksums are verified per release, not inferred from prior packages. [Release verification](RELEASE_CHECKLIST.ru.md).
 
 ## Proposed work order
 

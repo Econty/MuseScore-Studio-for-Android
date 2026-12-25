@@ -39,7 +39,7 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 42., 'H' }
 });
 
-enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, PartSetup, ScoreText };
+enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, InstrumentStaffSettings, InstrumentResetConfirm, PartSetup, ScoreText };
 
 struct EditorMenuState {
     bool canCreateScore = false;
@@ -439,6 +439,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Manage Extensions…", Action::PluginManager },
             { u"Color Notes", Action::PluginColorNotes, state.scoreVisible && state.colorNotesEnabled },
+            { u"Courtesy Accidentals · Add", Action::PluginCourtesyAccidentals, state.canChangeLayout },
         };
     case EditorMenu::Help:
         return {

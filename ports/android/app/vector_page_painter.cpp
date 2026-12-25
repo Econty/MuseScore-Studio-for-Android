@@ -505,17 +505,23 @@ private:
 };
 }
 
-ByteArray renderSvgPage(const ScoreSession& score, size_t page, bool transparent)
+ByteArray renderSvgDrawing(const SizeF& size, bool transparent, const std::function<void(draw::Painter&)>& draw)
 {
-    const auto paper = score.pageSize(page);
-    if (!(paper.width() > 0. && paper.height() > 0.)) {
+    if (!(size.width() > 0. && size.height() > 0.)) {
         return {};
     }
     auto provider = std::make_shared<VectorPagePainter>(true);
     Painter painter(provider, "SVG export");
-    score.paintPrintedPage(painter, page);
+    draw(painter);
     painter.endDraw();
-    return provider->svg(paper, transparent);
+    return provider->svg(size, transparent);
+}
+
+ByteArray renderSvgPage(const ScoreSession& score, size_t page, bool transparent)
+{
+    return renderSvgDrawing(score.pageSize(page), transparent, [&](Painter& painter) {
+        score.paintPrintedPage(painter, page);
+    });
 }
 
 PdfPage renderPdfPage(const ScoreSession& score, size_t page)

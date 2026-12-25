@@ -13,6 +13,10 @@ struct PaletteCell {
     std::shared_ptr<engraving::EngravingItem> element;
     muse::String name;
     double mag = 1.;
+    // Native preview context copied from the originating palette. Keep the
+    // desktop palette's designed magnification and grid even in search results.
+    double paletteMag = 1.;
+    muse::SizeF previewGrid { 64., 64. };
     double xoffset = 0.;
     double yoffset = 0.;
     muse::String tag;
@@ -20,6 +24,25 @@ struct PaletteCell {
     mutable bool laidOut = false;
     void setElementTranslated(bool translated) { translateElement = translated; }
     bool translateElement = false;
+
+    // Same default as PaletteCell in the Qt build; creators can override it
+    // (e.g. the repeat-barlines palette).
+    static bool needsStaff(const engraving::EngravingItem* e)
+    {
+        if (!e) { return false; }
+        switch (e->type()) {
+        case engraving::ElementType::CHORD:
+        case engraving::ElementType::BAR_LINE:
+        case engraving::ElementType::CLEF:
+        case engraving::ElementType::KEYSIG:
+        case engraving::ElementType::TIMESIG:
+        case engraving::ElementType::REST:
+        case engraving::ElementType::BAGPIPE_EMBELLISHMENT:
+            return true;
+        default:
+            return false;
+        }
+    }
 };
 using PaletteCellPtr = std::shared_ptr<PaletteCell>;
 
@@ -44,6 +67,7 @@ struct Palette {
         auto cell = std::make_shared<PaletteCell>();
         cell->element = std::move(element);
         cell->name = text;
+        cell->drawStaff = PaletteCell::needsStaff(cell->element.get());
         cell->mag = scale;
         cell->xoffset = offset.x();
         cell->yoffset = offset.y();
@@ -63,7 +87,7 @@ struct Palette {
 
     Type type;
     muse::String name;
-    muse::SizeF grid;
+    muse::SizeF grid { 64., 64. };
     std::vector<PaletteCellPtr> cells;
     bool drawGrid = false;
     bool visible = true;

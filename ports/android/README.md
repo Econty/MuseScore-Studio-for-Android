@@ -1,10 +1,25 @@
-# MuseScore Studio for Android and Linux · v2026.12.62
+# MuseScore Studio for Android and Linux · v2026.12.63
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
 
 This port is based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES. Manual device selection routes OpenAL output through AAudio.
 
-**v2026.12.62** · [Download the APK for Android 11+ and arm64-v8a](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.62) · [Release checklist in Russian](RELEASE_CHECKLIST.ru.md) · [Screenshots](INTERFACE_PARITY.md)
+**v2026.12.63** · [Android 11+ APK (arm64-v8a) and Linux x86-64 packages](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Release notes](releases/v2026.12.63.md) · [Release checklist in Russian](RELEASE_CHECKLIST.ru.md) · [Screenshots](INTERFACE_PARITY.md)
+
+**Verified download mirrors (Google Drive):** [Android APK](https://drive.google.com/file/d/1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII/view?usp=drivesdk) · [Linux x86-64 archive](https://drive.google.com/file/d/1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-/view?usp=drivesdk). Both publicly downloadable files were re-downloaded and their SHA-256 checksums matched the release artifacts.
+
+Both Linux and Android release artifacts have been built and verified locally. The Android APK signature matches v62; the exact SHA-256 checksums and verification results are in the [release notes](releases/v2026.12.63.md). Public Google Drive mirrors have been independently downloaded and verified; GitHub release publication and physical-device installation/upgrading still require confirmation.
+
+## New in v2026.12.63
+
+- **175 requested inspector/style IDs accounted for:** 122/122 requested style IDs have native typed bindings; four related controls are also implemented. All 126 style controls were exercised via rendered UI controls, engine state, undo, and MSCZ/MSS round trips. Of 53 inspector IDs, 47 are direct bindings, three use existing native commands, and three are non-editable duration/image metadata. This is a coverage ledger, not a claim of pixel-perfect parity for every desktop widget. [Audit](PARITY_TARGET_STATUS.md) · [Inspector ledger](INSPECTOR_PARITY_53.md).
+- **Properties and notation:** restored notehead parentheses, formatting symbols and the irregular-measure visibility control; added barline presets, paired ornament intervals/time-signature scales, the 13×33 tremolo curve editor and per-string fingering fields. Scroll long lists normally instead of paging.
+- **Palette:** 29 categories, 1,716 default/master cells and 71 original action glyphs render with desktop-style shared scale factors. Drag the actual notation glyph onto the score; a live 2× magnifier shows its drop target. Linux tests cover scroll, apply, Escape, blank-drop cancellation and Undo.
+- **Instrument and staff editing:** compact gear popups, separate long and abbreviated multiline names, independent staff settings and linked staff creation. The Staff/Part Properties form includes usable pitch ranges, transposition and string tuning; instrument replacement stays in a draft until Apply/OK. Cancel leaves the score unchanged and one Undo reverses a committed form.
+- **Floating windows and text:** taller multiline editing fields preserve explicit breaks, use a scrolling caret/selection editor and pass multiline information to Android's keyboard. Floating panels stay below fixed score bars and above the status bar; touch grips are enlarged, with responsive scrolling on compact displays. Simulated SDL touch and real Linux mouse tests were used, not a physical Android phone.
+- **Home / Score / Publish:** desktop-style header and complete score tabs, local read-only publishing preview, browser account entry, and supported native extensions. Live account authentication, automatic cloud synchronization/uploads and third-party JavaScript/QML plugin compatibility still require approved integration and additional runtime work.
+
+[English screenshots and detailed comparisons](INTERFACE_PARITY.md) · [Release verification](RELEASE_CHECKLIST.ru.md).
 
 ## Features
 
@@ -31,9 +46,12 @@ This port is based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231
 - PDF saves the current page or all pages in one file with the physical paper dimensions. Notes and text use vector outlines. Pages with raster illustrations render as raster images in PDF. PNG and SVG save each page as a separate file. PNG supports 150 or 300 dpi, and both formats support white or transparent backgrounds. Export from continuous view uses the print layout.
 - Playback uses the MuseScore engine's MIDI events, the MS Basic sound bank from MuseScore Studio, and FluidSynth. OpenAL Soft outputs stereo PCM. The blue cursor follows audio playback, accounts for repeats, and scrolls the score. `View → Mixer` or `F10` gives access to per-part gain, pan, effects, sends, Mute and Solo during playback. MSCZ stores the port’s mix by part ID in `Android/audiosettings.json`. Use MSCZ to retain mixer edits to an MSCX. The playback panel and **Tools → Editor controls** offer a metronome and one measure of count-in. Neither is mixed into exports.
 
-Work continues on the desktop interface and feature set. The remaining work includes the full Properties and palette features, workspaces, Muse Sounds, plugins, score SVG support, and additional formats. The Android target builds without Qt. The repository also contains the MuseScore Studio desktop sources. [Porting checklist](PORTING_CHECKLIST.md)
+Work continues on exact desktop UI and unimplemented specialized contexts, full workspaces, Muse Sounds, third-party plugin compatibility, authorized cloud transport and broader SVG/format fidelity. The reported Linux checks do not replace physical Android installation, touch, IME, file-picker or audio testing. The Android target builds without Qt. The repository also contains the MuseScore Studio desktop sources. [Porting checklist](PORTING_CHECKLIST.md)
 
 ## Interface and navigation
+
+- The development branch follows the desktop **Home / Score / Publish** navigation. The wide score toolbar contains Parts, Mixer, restart/play/loop/metronome, playback position, measure/beat, quarter-note BPM and Undo/Redo; narrow layouts retain complete icon targets. The note toolbar and touch-specific mode switches remain available in Score.
+- Score and part tabs have visible close controls and measured labels. **Publish** provides a separate read-only white-paper preview without editing panels, with PDF preparation, audio export, regular export and the MuseScore.com website entry point. It does not upload automatically or implement system printing. The existing export pipeline writes the PDF to the chosen local destination. Returning to Score restores the editor's view and mode switches.
 
 - **View** includes **Toolbars**, **Workspaces**, and **Show** submenus. Hover or click to open a submenu. The right arrow enters a submenu, and the left arrow returns to its parent. **View → Toolbars → Status bar** saves visibility in the active workspace.
 
@@ -43,8 +61,8 @@ Work continues on the desktop interface and feature set. The remaining work incl
 
 - **Format → Drumset…** opens the selected instrument's drumset. In **Sound**, choose a notehead group or **Custom** to edit noteheads by duration. Search previews glyphs in the score's music font. In **Variants**, map an articulation, tremolo, or both to a different MIDI sound. **Palettes → Tremolos** adds single-note tremolo and rolls to the selected note. Open and save **.drm** files through the system file picker.
 - **Format → Text Styles…** edits the selected text style's font, style, color, alignment, offset, and frame. **Style → Engraving** includes note spacing, beams, barlines, and courtesy notation settings.
-- In **Staff Properties…**, **Staff** and **Notation** control the staff type name and color, staff lines, clefs, key and time signatures, stems, and barlines. Tablature staves add **Tablature** and **Tab fonts** for fret numbers, strings, durations, and fonts. **Capo Settings…** controls individual strings, transposition mode, and the capo label.
-- **Staff Properties → Presets** applies a compatible preset. Tablature presets match the number of strings. **Reset current preset** restores that preset's formatting and **Apply** updates the staff.
+- In **Staff/Part Properties…**, the main form edits staff and part settings; **Advanced style properties…** opens the notation, presets and tablature settings that control the staff type name and color, staff lines, clefs, key and time signatures, stems, and barlines. Tablature staves add **Tablature** and **Tab fonts** for fret numbers, strings, durations, and fonts. **Capo Settings…** controls individual strings, transposition mode, and the capo label.
+- **Staff/Part Properties → Advanced style properties → Presets** applies a compatible preset. Tablature presets match the number of strings. **Reset current preset** restores that preset's formatting and **Apply** updates the staff.
 
 - **Format → Page Settings** sets paper size and orientation, margins for odd and even pages, staff size, and the first page number.
 - **Format → Style** sets staff and system spacing, numbering, headers and footers, music font, and text sizes. **Load Style…** and **Save Style…** import and export **.mss** files.
@@ -53,13 +71,14 @@ Work continues on the desktop interface and feature set. The remaining work incl
 - **Format → Measure Properties…** shows the nominal time signature and allows changing the actual duration and measure numbering offset. **Staves** sets visibility, stems, and hiding an empty staff for the current measure. Navigating to an adjacent measure applies the current changes and keeps the dialog open.
 
 - The gear icon, **Edit → Preferences…** and **Ctrl+,** open Preferences. Choose the language and startup behavior in **General**. **Appearance** previews light and dark themes, high contrast, seven accent colors, warm paper and interface scaling from 20% to 120% in 5% steps (90% by default). **OK** saves changes. **Cancel** or **Esc** discards them, including an unconfirmed reset. Select Desktop size for 1:1 pixel sizing.
-- In **Appearance**, invert the score in all themes or only in dark mode. Inversion forces black paper. Otherwise, press a color swatch and adjust the RGB channels with sliders or the − and + buttons. Choose **Image** to open the gallery of eight bundled textures. Each theme remembers its own background. Resetting appearance keeps other settings including interface scale.
+- In **Appearance**, invert the score in all themes or only in dark mode. Inversion forces black paper. Otherwise, press a color swatch and adjust the RGB channels with sliders or the − and + buttons. Choose **Image** to open the gallery of eight bundled textures, or use the file-picker icon to choose a custom raster image (up to 16 MiB and 4096 × 4096). The port retains a private local copy; Cancel restores the previous image. Each theme remembers its own background. Resetting appearance keeps other settings including interface scale.
 - **Canvas** sets the initial score zoom and Ctrl+wheel precision. **Save & publish** sets the recovery interval from 30 seconds to 30 minutes. **Note input** controls note audition and preview duration from 50 to 2,000 ms. **Score** controls playback following. In **Shortcuts**, select a command and press a new key combination. **Advanced** opens diagnostics, the handbook and update checks.
 - When the interface or score font lacks a Chinese, Japanese, or Korean character, the app selects a glyph from Android system fonts based on the device language. PDF and SVG use outlines from the same glyphs. The fallback fonts are provided by Android.
 - MSCZ scores display embedded SVG and SVGZ with curves, shapes, transforms, and translucent fills and strokes. OpenGL ES draws these paths on screen, and PDF and SVG preserve them as vectors. Saving MSCZ packages the original attachment. SVG gradients, masks, filters, text, and references are tracked in the checklist.
 - With TalkBack enabled, Android receives the names and states of OpenGL buttons and menus. On an external keyboard, **F6** starts control navigation, **Tab** and **Shift+Tab** move focus, **Enter** or **Space** activates a command, and **Esc** exits.
 - **View → Braille** shows the selected note or rest in braille. The arrow keys navigate between notes. In input mode, select dots on screen and press **Insert cell**, or hold **F D S J K L** for dots **1 2 3 4 5 6**. **Short values** selects durations from 1/16 to 1/128.
-- **Plugins → Manage Extensions…** installs and runs one local score command. A `.msplugin` is a plain-text file with three lines. The first is `MuseScore Android Extension 1`, the second is a name of up to 32 Latin characters, and the third is one of `reset-beams`, `regroup-rhythms`, `resequence-rehearsal-marks`, `spell-pitches`, or `color-notes-by-pitch`.
+- **Plugins → Manage Extensions…** installs, enables, disables, replaces and removes up to 32 local native macros. The original single-command format and the new bounded multi-command format are supported. [Native extension format and tests](NATIVE_EXTENSIONS.md). Desktop JavaScript/QML extensions are not yet supported.
+- **Home → Scores → Cloud scores** opens the official MuseScore.com account in the system browser and provides separate controls for opening or saving files through the system document picker. Native MuseScore.com sign-in and automatic synchronization require an approved service integration. [Account and cloud workflow](CLOUD_ACCOUNT.md).
 - Double-tap a title bar to close a panel or in-app dialog. The system Back button closes the top window. Swipe up on a tab to close it, or swipe sideways to scroll the tab strip. Closing a changed score prompts to save it.
 - The **New score** wizard includes instrument and template search, categories, instrument ordering, and a soloist option. Keep the template's settings or specify a time signature, key signature, measure count, pickup, and tempo marking.
 - **Tools → Editor controls → Instruments → Setup** edits names and replaces instruments, adds standard or linked staves, and configures staff type, brackets, connected barlines, string tunings, and percussion. **Add → Instrument Change at Selection** inserts an instrument change from the selected note or rest.
@@ -162,7 +181,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The release includes a ready-to-run Linux x86‑64 archive. Extract it and run `./start.sh`. You can pass a score path as its first argument. [Release v2026.12.55](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.55)
+The [v2026.12.63 release page](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) is the distribution location for the Linux x86-64 archive. The packaged Linux binary was built on Debian 13 and requires glibc 2.38 or newer. Extract the archive and run `./start.sh`. You can pass a score path as its first argument.
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, and `libstb-dev`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 
@@ -175,7 +194,7 @@ cp ports/android/branding/desktop_loading_screen.png src/framework/learn/qml/Mus
 build-linux/app/musescore_linux build-linux/assets build-linux/profile
 ```
 
-To open a score at startup, add its file path after the profile directory. The Linux target uses local files. Android sound downloads, MediaStore, Android MIDI, and TalkBack are tested on Android.
+To open a score at startup, add its file path after the profile directory. The Linux target uses local files. Android sound downloads, MediaStore, Android MIDI, and TalkBack require testing on Android; no physical-device result is asserted here.
 
 ## Performance
 

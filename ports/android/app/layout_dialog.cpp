@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
 #include "layout_dialog.h"
+#include "list_scrollbar.h"
+#include "multiline_text.h"
+#include "draw/types/pixmap.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,8 +45,49 @@ enum StaffField {
     StaffName, StaffColor, StaffClef, StaffTime, StaffKey, StaffBarlines, StaffLedgerLines, StaffStemless, StaffSystemBarline,
     StaffCutaway, StaffMergeRests, StaffReflectTransposition, StaffHeadScheme, TabDurationMode, TabNumbers, TabOnLines,
     TabThroughLines, TabReverse, TabRests, TabFingerings, TabTied, TabStemsDown, TabStemsThrough, TabMinim, TabRepeat,
-    TabDurationFont, TabDurationSize, TabDurationOffset, TabFretStyle, TabFretPreset, TabFretSize, TabFretOffset, StaffLongName, StaffShortName
+    TabDurationFont, TabDurationSize, TabDurationOffset, TabFretStyle, TabFretPreset, TabFretSize, TabFretOffset, StaffLongName, StaffShortName,
+    StaffMinAmateur, StaffMaxAmateur, StaffMinProfessional, StaffMaxProfessional,
+    StaffTransposeOctaves, StaffTransposeInterval, StaffTransposeUp, StaffTransposeDown, StaffPreferSharpFlat, StaffAdjacent,
+    StaffDropdownClose, StaffStringData, StaffIntervalFirst=100, StaffMergeFirst=130, StaffPreferFirst=140
 };
+constexpr const char16_t* staffIntervals[] {
+    u"0 - Perfect unison",u"1 - Augmented unison",u"0 - Diminished second",u"1 - Minor second",u"2 - Major second",u"3 - Augmented second",
+    u"2 - Diminished third",u"3 - Minor third",u"4 - Major third",u"5 - Augmented third",u"4 - Diminished fourth",u"5 - Perfect fourth",
+    u"6 - Augmented fourth",u"6 - Diminished fifth",u"7 - Perfect fifth",u"8 - Augmented fifth",u"7 - Diminished sixth",u"8 - Minor sixth",
+    u"9 - Major sixth",u"10 - Augmented sixth",u"9 - Diminished seventh",u"10 - Minor seventh",u"11 - Major seventh",u"12 - Augmented seventh",
+    u"11 - Diminished octave",u"12 - Perfect octave"
+};
+// Images are not recolored by the interface theme. A one-pixel BMP
+// provides an exact engraving color swatch in dark and high-contrast themes.
+void literalStaffColor(Painter& painter,const RectF& bounds,const Color& color)
+{
+    const uint8_t pixels[] {
+        'B','M',58,0,0,0,0,0,0,0,54,0,0,0,40,0,0,0,
+        1,0,0,0,1,0,0,0,1,0,24,0,0,0,0,0,4,0,0,0,
+        0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+        uint8_t(color.blue()),uint8_t(color.green()),uint8_t(color.red()),0
+    };
+    const Pixmap pixmap(ByteArray(pixels,sizeof(pixels)),Size(1,1));
+    painter.save();painter.translate(bounds.left(),bounds.top());painter.scale(bounds.width(),bounds.height());
+    painter.drawPixmap(PointF(),pixmap);painter.restore();
+}
+constexpr const char16_t* staffPreferences[] {u"None",u"Sharps",u"Flats",u"Auto"};
+String staffPitchName(int pitch) {
+    constexpr const char16_t* names[]{u"C",u"C#",u"D",u"Eb",u"E",u"F",u"F#",u"G",u"Ab",u"A",u"Bb",u"B"};
+    pitch=std::clamp(pitch,0,127);
+    return String(names[pitch%12])+String::number(pitch/12-1);
+}
+std::optional<int> staffPitch(const String& input) {
+    const auto text=input.trimmed();bool ok=false;int pitch=text.toInt(&ok);
+    if(ok) return pitch>=0&&pitch<=127?std::optional<int>(pitch):std::nullopt;
+    if(text.size()<2) return {};
+    int note=-1;
+    switch(text[0]) {case u'C':case u'c':note=0;break;case u'D':case u'd':note=2;break;case u'E':case u'e':note=4;break;
+    case u'F':case u'f':note=5;break;case u'G':case u'g':note=7;break;case u'A':case u'a':note=9;break;case u'B':case u'b':note=11;break;default:return {};}
+    size_t pos=1;if(text[pos]==u'#'||text[pos]==u'♯'){++note;++pos;}else if(text[pos]==u'b'||text[pos]==u'♭'){--note;++pos;}
+    const int octave=text.mid(pos).toInt(&ok);pitch=(octave+1)*12+note;
+    return ok&&pitch>=0&&pitch<=127?std::optional<int>(pitch):std::nullopt;
+}
 constexpr const char16_t* settingOverrides[] { u"Auto", u"On", u"Off" };
 constexpr const char16_t* tabDurationModes[] { u"None", u"Symbols", u"Stems" };
 constexpr const char16_t* tabMinimStyles[] { u"None", u"Short stem", u"Slashed stem" };
@@ -165,7 +209,7 @@ String drumVariantTrigger(const mu::engraving::DrumInstrumentVariant& variant)
     return variant.tremolo == TremoloType::INVALID_TREMOLO ? name : name + u" + " + drumTremoloLabel(variant.tremolo);
 }
 
-enum class Control { Step, Toggle, Pick, Radio };
+enum class Control { Step, Toggle, Pick, Radio, Heading, StyleChoices, StylePoint, StyleTabPair, TextFontStyle, TextAlign };
 struct Row {
     String label;
     String value;
@@ -252,7 +296,7 @@ const char16_t* title(LayoutDialogKind kind)
     case LayoutDialogKind::Elements: return u"Element Properties";
     case LayoutDialogKind::Systems: return u"System Layout";
     case LayoutDialogKind::Transpose: return u"Transpose";
-    case LayoutDialogKind::Staff: return u"Staff Properties";
+    case LayoutDialogKind::Staff: return u"Staff/Part properties";
     case LayoutDialogKind::Harp: return u"Harp Pedals";
     case LayoutDialogKind::Strings: return u"String Tuning";
     case LayoutDialogKind::Drums: return u"Drumset";
@@ -262,6 +306,150 @@ const char16_t* title(LayoutDialogKind kind)
     case LayoutDialogKind::FretLegend: return u"Fretboard Diagram Legend";
     }
     return u"";
+}
+
+void groupRow(std::vector<Row>& rows, const String& label)
+{
+    rows.push_back({ label, {}, Action::BlockInput, 0, Control::Heading, false });
+}
+
+constexpr int styleChoiceBase = 10000;
+constexpr int styleOptionBase = 30000;
+constexpr int styleOptionStride = 16;
+constexpr int styleYBase = 1000;
+int styleOptionAction(StyleField field, int option)
+{
+    return -styleOptionBase - int(field) * styleOptionStride - option;
+}
+bool optionSelected(const StyleOption& option, const StyleSetting& setting)
+{
+    return option.text ? setting.text == option.text : setting.number == option.value;
+}
+String selectedStyleOption(StyleField field, const StyleSetting& setting)
+{
+    for (const auto& option : styleFieldOptions(field)) if (optionSelected(option, setting)) return option.label;
+    return setting.text.empty() ? String::number(setting.number, 2) : setting.text;
+}
+bool simpleTabField(StyleField field)
+{
+    const auto name = std::u16string_view(styleFieldSpec(field).label);
+    return name.ends_with(u" — Simple");
+}
+bool commonTabField(StyleField field)
+{
+    const auto name = std::u16string_view(styleFieldSpec(field).label);
+    return name.ends_with(u" — Common");
+}
+bool styleDashFieldVisible(StyleField field, const StyleSettings& values)
+{
+    const auto dashed = [&](StyleField style) { return values[size_t(style)].number == 1.; };
+    switch (field) {
+    case StyleField::Parity_ottavaDashLineLen:
+    case StyleField::Parity_ottavaDashGapLen: return dashed(StyleField::Parity_ottavaLineStyle);
+    case StyleField::Studio_pedalDashLineLen:
+    case StyleField::Studio_pedalDashGapLen: return dashed(StyleField::Parity_pedalLineStyle);
+    case StyleField::Parity_textLineDashLineLen:
+    case StyleField::Parity_textLineDashGapLen: return dashed(StyleField::Parity_textLineLineStyle);
+    case StyleField::Parity_systemTextLineDashLineLen:
+    case StyleField::Parity_systemTextLineDashGapLen: return dashed(StyleField::Parity_systemTextLineLineStyle);
+    default: return true;
+    }
+}
+// Preserve stable StyleField IDs while following the desktop's control group order.
+std::vector<StyleField> orderedStyleFields(std::u16string_view section)
+{
+    std::vector<StyleField> order;
+#define STYLE_PAGE_ORDER(page, ...) if (section == page) { order = { __VA_ARGS__ }; }
+#include "style_page_order.inc"
+#undef STYLE_PAGE_ORDER
+    for (size_t i = 0; i < size_t(StyleField::Count); ++i) {
+        const auto field = StyleField(i);
+        if (section == styleFieldSpec(field).section && std::find(order.begin(), order.end(), field) == order.end()) {
+            order.push_back(field);
+        }
+    }
+    return order;
+}
+
+const char16_t* desktopStyleGroup(StyleField field)
+{
+    switch (field) {
+    case StyleField::SmallStaffScale: return u"Cue sizes";
+    case StyleField::BracketWidth: return u"Brackets and braces";
+    case StyleField::Studio_dividerLeft: return u"Left system divider";
+    case StyleField::Studio_dividerRight: return u"Right system divider";
+    case StyleField::Visual_multiVoiceRestTwoSpaceOffset: return u"Rests (multiple voices)";
+    case StyleField::Extra_mmRestNumberPos: return u"Number layout";
+    case StyleField::Extra_mmRestHBarThickness: return u"H-bar";
+    case StyleField::Parity_tupletDirection: return u"Properties";
+    case StyleField::Parity_tupletBracketType: return u"Brackets";
+    case StyleField::Parity_tupletMaxSlope: return u"Vertical distance from notes";
+    case StyleField::Extra_tupletStemLeftDistance: return u"Horizontal distance from notes";
+    case StyleField::Parity_dynamicsHairpinVoiceBasedPlacement: return u"Default positions of dynamics and hairpins";
+    case StyleField::Parity_dynamicsOverrideFont: return u"Dynamics";
+    case StyleField::Parity_hairpinPosAbove: return u"Hairpins";
+    case StyleField::Extra_ottavaNumbersOnly: return u"Ottavas";
+    default: return nullptr;
+    }
+}
+
+bool styleFieldEnabled(StyleField field, const StyleSettings& values)
+{
+    const auto on = [&](StyleField style) { return values[size_t(style)].number != 0.; };
+    switch (field) {
+    case StyleField::Parity_dividerLeftSize:
+    case StyleField::Parity_dividerLeftAlignToSystemBarline:
+    case StyleField::Parity_dividerLeftSym:
+    case StyleField::Extra_dividerLeftX:
+    case StyleField::Extra_dividerLeftY: return on(StyleField::Studio_dividerLeft);
+    case StyleField::Parity_dividerRightSize:
+    case StyleField::Parity_dividerRightAlignToSystemBarline:
+    case StyleField::Parity_dividerRightSym:
+    case StyleField::Extra_dividerRightX:
+    case StyleField::Extra_dividerRightY: return on(StyleField::Studio_dividerRight);
+    case StyleField::Parity_minEmptyMeasures:
+    case StyleField::Parity_mmRestConstantWidth:
+    case StyleField::Extra_minMMRestWidth:
+    case StyleField::Extra_multiMeasureRestMargin:
+    case StyleField::Parity_oldStyleMultiMeasureRests:
+    case StyleField::Extra_mmRestBetweenStaves:
+    case StyleField::Extra_mmRestNumberPos:
+    case StyleField::Extra_mmRestNumberMaskHBar:
+    case StyleField::Studio_mmRestShowMeasureNumberRange: return on(StyleField::MultiMeasureRests);
+    case StyleField::Parity_mmRestReferenceWidth:
+        return on(StyleField::MultiMeasureRests) && on(StyleField::Parity_mmRestConstantWidth);
+    case StyleField::Parity_mmRestMaxWidthIncrease:
+        return on(StyleField::MultiMeasureRests);
+    case StyleField::Parity_singleMeasureMMRestUseNormalRest:
+        return on(StyleField::MultiMeasureRests) && values[size_t(StyleField::Parity_minEmptyMeasures)].number == 1.;
+    case StyleField::Extra_singleMeasureMMRestShowNumber:
+        return on(StyleField::MultiMeasureRests) && values[size_t(StyleField::Parity_minEmptyMeasures)].number == 1.
+               && on(StyleField::Parity_singleMeasureMMRestUseNormalRest);
+    case StyleField::Parity_mmRestOldStyleMaxMeasures:
+    case StyleField::Extra_mmRestOldStyleSpacing:
+        return on(StyleField::MultiMeasureRests) && on(StyleField::Parity_oldStyleMultiMeasureRests);
+    case StyleField::Extra_mmRestHBarThickness:
+    case StyleField::Extra_mmRestHBarVStrokeThickness:
+    case StyleField::Extra_mmRestHBarVStrokeHeight:
+        return on(StyleField::MultiMeasureRests);
+    case StyleField::Parity_lyricsMaxDashCount: return on(StyleField::Extra_lyricsLimitDashCount);
+    case StyleField::Extra_lyricsDashMaxDistance: return !on(StyleField::Extra_lyricsLimitDashCount)
+        || values[size_t(StyleField::Parity_lyricsMaxDashCount)].number > 1.;
+    case StyleField::Parity_dynamicsFont: return on(StyleField::Parity_dynamicsOverrideFont);
+    case StyleField::Parity_tabParenthesizeTiedFret:
+    case StyleField::Extra_parenthesizeTiedFretIfArticulation: return on(StyleField::Parity_tabShowTiedFret);
+    case StyleField::Parity_capoPosition: return on(StyleField::Parity_displayCapoChords);
+    default: return true;
+    }
+}
+constexpr int textAlignChoiceBase = 20000;
+const std::array<const char16_t*, 3> instrumentNameChoices { u"Long name", u"Short name", u"Hide" };
+const std::array<const char16_t*, 3> swingChoices { u"Off", u"Eighth", u"Sixteenth" };
+
+int swingChoice(const StyleSetting& setting)
+{
+    auto unit = TConv::fromXml(setting.text.toAscii().constChar(), mu::engraving::DurationType::V_INVALID);
+    return unit == mu::engraving::DurationType::V_EIGHTH ? 1 : unit == mu::engraving::DurationType::V_16TH ? 2 : 0;
 }
 
 void toggleRow(std::vector<Row>& rows, const String& label, bool state, Action action, int argument)
@@ -281,7 +469,7 @@ LayoutDialog::LayoutDialog(LayoutDialogKind kind, const ScoreSession& score)
         m_textStyle = score.textStyleSettings(scoreTextStyles().front().id);
         m_tab = m_textStyle ? 1 : 0;
     }
-    if (kind == LayoutDialogKind::Staff && score.canEditInstruments()) {
+    if (kind == LayoutDialogKind::Staff && score.canChangeLayout()) {
         size_t staff = 0;
         const auto parts = score.scoreInstruments();
         for (size_t i = 0; i < parts.size(); ++i) {
@@ -290,6 +478,7 @@ LayoutDialog::LayoutDialog(LayoutDialogKind kind, const ScoreSession& score)
                 m_partIndex = i;
                 m_longName = score.instrumentName(i, false);
                 m_shortName = score.instrumentName(i, true);
+                m_instrumentPart = score.instrumentPartSettings(i);
                 break;
             }
         }
@@ -334,7 +523,7 @@ SizeF LayoutDialog::preferredSize() const
     case LayoutDialogKind::Style: return { 956., 656. };
     case LayoutDialogKind::Systems: return { 466., 228. };
     case LayoutDialogKind::Measure: return { 702., 494. };
-    case LayoutDialogKind::Staff: return { 748., 544. };
+    case LayoutDialogKind::Staff: return { 788., 673. };
     case LayoutDialogKind::TextStyles: return { 798., 526. };
     default: return { 552., 394. };
     }
@@ -348,6 +537,30 @@ void LayoutDialog::setPageField(size_t field, double value)
     } else if (field == 3 || field == 4) {
         m_page.evenLeft = m_page.twoSided ? m_page.right : m_page.left;
     }
+}
+
+bool LayoutDialog::stageInstrumentReplacement(size_t catalog,const ScoreSession& score)
+{
+    if(m_kind!=LayoutDialogKind::Staff||!m_partIndex)return false;
+    auto preview=score.instrumentReplacementDraft(catalog,m_staff);
+    if(!preview)return false;
+    m_replacementCatalog=catalog;
+    m_staff=std::move(preview->staff);
+    m_staffPreset.reset();
+    m_instrumentPart=std::move(preview->instrument);
+    m_longName=std::move(preview->longName);m_shortName=std::move(preview->shortName);
+    m_tab=0;m_popup=-1;m_error.clear();
+    return true;
+}
+
+bool LayoutDialog::textMultiline(size_t field) const
+{
+    if(m_kind==LayoutDialogKind::Staff) return field==StaffLongName||field==StaffShortName;
+    if(m_kind==LayoutDialogKind::Elements && field<m_itemProperties.size()) {
+        const auto property=static_cast<ItemProperty>(field);
+        return property==ItemProperty::BeginText || property==ItemProperty::ContinueText || property==ItemProperty::EndText;
+    }
+    return false;
 }
 
 String LayoutDialog::textLabel(size_t field) const
@@ -383,6 +596,12 @@ String LayoutDialog::textLabel(size_t field) const
         case StaffShortName: return u"Short instrument name:";
         case StaffName: return u"Staff type name";
         case StaffColor: return u"Staff line color (hex)";
+        case StaffMinAmateur: return u"Amateur range: lowest pitch";
+        case StaffMaxAmateur: return u"Amateur range: highest pitch";
+        case StaffMinProfessional: return u"Professional range: lowest pitch";
+        case StaffMaxProfessional: return u"Professional range: highest pitch";
+        case StaffTransposeOctaves: return u"Octave(s)";
+        case StaffStringData: return u"String pitches (comma-separated notes or MIDI)";
         default: return {};
         }
     }
@@ -402,9 +621,14 @@ String LayoutDialog::textLabel(size_t field) const
     if (m_kind == LayoutDialogKind::Capo && !m_capo.automaticLabel && field == 0) {
         return u"Capo label";
     }
-    if (m_kind == LayoutDialogKind::Style && field < static_cast<size_t>(StyleField::Count)) {
-        const auto& spec = styleFieldSpec(static_cast<StyleField>(field));
-        return spec.kind == StyleKind::Text || spec.kind == StyleKind::Number ? String(spec.label) : String();
+    if (m_kind == LayoutDialogKind::Style) {
+        const bool second = field >= size_t(styleYBase);
+        const size_t index = second ? field - styleYBase : field;
+        if (index >= m_style.size()) return {};
+        const auto& spec = styleFieldSpec(StyleField(index));
+        if (second && spec.kind != StyleKind::Point) return {};
+        if (spec.kind == StyleKind::Point) return String(spec.label) + (second ? u" · Y" : u" · X");
+        return spec.kind == StyleKind::Text || isNumericStyle(spec.kind) ? String(spec.label) : String();
     }
     if (m_textStyle && field < m_textStyle->fields.size() && m_textStyle->fields[field]) {
         const auto& spec = textStyleFieldSpec(static_cast<TextStyleField>(field));
@@ -456,6 +680,21 @@ String LayoutDialog::textValue(size_t field) const
         case StaffBarlineTo: return String::number(m_staff.barlineTo);
         default: break;
         }
+        if (m_instrumentPart) {
+            switch(field) {
+            case StaffMinAmateur:return staffPitchName(m_instrumentPart->minAmateur);
+            case StaffMaxAmateur:return staffPitchName(m_instrumentPart->maxAmateur);
+            case StaffMinProfessional:return staffPitchName(m_instrumentPart->minProfessional);
+            case StaffMaxProfessional:return staffPitchName(m_instrumentPart->maxProfessional);
+            case StaffTransposeOctaves:return String::number(m_instrumentPart->octaves);
+            case StaffStringData:{
+                String result;
+                for(int pitch:m_instrumentPart->stringPitches){if(!result.empty())result+=u",";result+=staffPitchName(pitch);}
+                return result;
+            }
+            default:break;
+            }
+        }
         if (field == StaffLongName) { return m_longName; }
         if (field == StaffShortName) { return m_shortName; }
         return field == StaffName ? m_staff.typeName : m_staff.lineColor;
@@ -475,7 +714,12 @@ String LayoutDialog::textValue(size_t field) const
         return m_capo.label;
     }
     if (m_kind == LayoutDialogKind::Style) {
-        return styleFieldSpec(StyleField(field)).kind == StyleKind::Number ? number(m_style[field].number) : m_style[field].text;
+        const bool second = field >= size_t(styleYBase);
+        const size_t index = second ? field - styleYBase : field;
+        if (index >= m_style.size()) return {};
+        const auto& spec = styleFieldSpec(StyleField(index));
+        return isNumericStyle(spec.kind) ? number((second ? m_style[index].second : m_style[index].number) * spec.displayScale)
+                                         : m_style[index].text;
     }
     if (m_textStyle) {
         const auto& value = *m_textStyle->fields[field];
@@ -520,10 +764,14 @@ bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession&
         return n.has_value();
     }
     if (m_kind == LayoutDialogKind::Style) {
-        const auto& spec = styleFieldSpec(StyleField(field));
-        if (spec.kind == StyleKind::Number) {
-            auto n = numeric(spec.minimum, spec.maximum, field == size_t(StyleField::MeasureNumberInterval));
-            if (n) { m_style[field].number = *n; }
+        const bool second = field >= size_t(styleYBase);
+        const size_t index = second ? field - styleYBase : field;
+        if (index >= m_style.size()) return false;
+        const auto& spec = styleFieldSpec(StyleField(index));
+        if (isNumericStyle(spec.kind)) {
+            auto n = numeric(spec.minimum * spec.displayScale, spec.maximum * spec.displayScale,
+                             spec.kind == StyleKind::Integer || index == size_t(StyleField::MeasureNumberInterval));
+            if (n) (second ? m_style[index].second : m_style[index].number) = *n / spec.displayScale;
             return n.has_value();
         }
     }
@@ -578,18 +826,35 @@ bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession&
             return n.has_value();
         };
         switch (field) {
-        case StaffScale: return set(m_staff.scale, 25., 250.);
-        case StaffDistance: return set(m_staff.extraDistance, 0., 30.);
-        case StaffLines: return set(m_staff.lines, 1., 12.);
-        case StaffLineSpacing: return set(m_staff.lineDistance, .25, 4.);
+        case StaffScale: return set(m_staff.scale, 10., 1000.);
+        case StaffDistance: return set(m_staff.extraDistance, -50., 50.);
+        case StaffLines: return set(m_staff.lines, 1., 14.);
+        case StaffLineSpacing: return set(m_staff.lineDistance, .25, 20.);
         case StaffBarlineFrom: return set(m_staff.barlineFrom, -32., 32.);
         case StaffBarlineTo: return set(m_staff.barlineTo, -32., 32.);
         default: break;
         }
+        if(m_instrumentPart) {
+            if(field==StaffTransposeOctaves) return set(m_instrumentPart->octaves,0.,7.);
+            if(field==StaffStringData){
+                std::vector<int> pitches;
+                for(const auto& token:value.split(u',')){auto pitch=staffPitch(token);if(!pitch)return false;pitches.push_back(*pitch);}
+                if(pitches.size()!=m_instrumentPart->stringPitches.size())return false;
+                m_instrumentPart->stringPitches=std::move(pitches);return true;
+            }
+            if(field>=StaffMinAmateur&&field<=StaffMaxProfessional) {
+                const auto pitch=staffPitch(value);if(!pitch)return false;
+                if(field==StaffMinAmateur)m_instrumentPart->minAmateur=*pitch;
+                if(field==StaffMaxAmateur)m_instrumentPart->maxAmateur=*pitch;
+                if(field==StaffMinProfessional)m_instrumentPart->minProfessional=*pitch;
+                if(field==StaffMaxProfessional)m_instrumentPart->maxProfessional=*pitch;
+                return true;
+            }
+        }
         auto text = value.trimmed();
         if (field == StaffLongName || field == StaffShortName) {
-            if (!m_partIndex || text.size() > 256) { return false; }
-            (field == StaffLongName ? m_longName : m_shortName) = text;
+            if (!m_partIndex || value.size() > 256) { return false; }
+            (field == StaffLongName ? m_longName : m_shortName) = value;
             return true;
         }
         if (field == StaffName) {
@@ -619,7 +884,8 @@ bool LayoutDialog::setTextValue(size_t field, const String& value, ScoreSession&
     if ((m_kind == LayoutDialogKind::Drums && field == DrumSearch)
         || (m_kind == LayoutDialogKind::TextStyles && field == textStyleSearch)) {
         m_filter = value.trimmed();
-        m_sectionPage = 0;
+        m_sidebar.offset = 0.;
+        m_content.offset = 0.;
         m_firstPage = 0;
         return true;
     }
@@ -892,9 +1158,258 @@ void LayoutDialog::changeTablatureField(int field, int sign)
     }
 }
 
+LayoutDialog::ScrollArea LayoutDialog::scrollAreaAt(const PointF& point) const
+{
+    if (m_popup >= 0) return ScrollArea::None;
+    if (m_sidebar.scrollable() && m_sidebar.viewport.contains(point)) return ScrollArea::Sidebar;
+    if (m_content.scrollable() && m_content.viewport.contains(point)) return ScrollArea::Content;
+    return ScrollArea::None;
+}
+
+bool LayoutDialog::scrollbarAt(ScrollArea area, const PointF& point) const
+{
+    if (area == ScrollArea::None) return false;
+    const auto& view = pane(area);
+    return view.scrollable() && view.viewport.contains(point) && point.x() >= view.viewport.right() - 10.;
+}
+
+bool LayoutDialog::scroll(ScrollArea area, double distance)
+{
+    if (area == ScrollArea::None || !std::isfinite(distance)) return false;
+    auto& view = pane(area);
+    if (!view.scrollable()) return false;
+    const double old = view.offset;
+    view.offset = std::clamp(old + distance, 0., view.overflow());
+    return old != view.offset;
+}
+
+bool LayoutDialog::dragScrollbar(ScrollArea area, double distance)
+{
+    if (area == ScrollArea::None) return false;
+    const auto& view = pane(area);
+    if (!view.scrollable()) return false;
+    const double height = view.viewport.height();
+    const double thumb = std::min(height, std::max(8., height * height / view.content));
+    const double travel = height - thumb;
+    return travel > 0. && scroll(area, distance * view.overflow() / travel);
+}
+
+bool LayoutDialog::pageScroll(int direction)
+{
+    if (m_kind != LayoutDialogKind::Style && m_kind != LayoutDialogKind::TextStyles
+        && m_kind != LayoutDialogKind::Staff && m_kind != LayoutDialogKind::Measure
+        && m_kind != LayoutDialogKind::Page && m_kind != LayoutDialogKind::Systems) return false;
+    if (m_content.scrollable()) scroll(ScrollArea::Content, direction * m_content.viewport.height() * .9);
+    else if (m_sidebar.scrollable()) scroll(ScrollArea::Sidebar, direction * m_sidebar.viewport.height() * .9);
+    return true;
+}
+
+RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& buttons,const RectF& screen,const RectF& panel,const ScoreSession& score)
+{
+    const Color ink=windowTheme::title,muted("#9296A0"),border=windowTheme::stroke,fill("#DCE0E6"),selected("#99C6F1");
+    const double left=panel.left()+11., right=panel.right()-11., width=right-left;
+    const bool wide=width>=690.;
+    const bool namesBeside=width>=470.;
+    const double footer=panel.bottom()-44., top=panel.top()+36.;
+    const RectF view(left,top,width,std::max(1.,footer-top-4.));
+    const bool hasPart=m_instrumentPart.has_value();
+    const bool showPrefer=hasPart && m_instrumentPart->interval!=0&&m_instrumentPart->interval!=25;
+    const bool hasStrings=hasPart&&m_instrumentPart->strings>0;
+    // Desktop uses three columns above two large text boxes; on a small
+    // screen stack the same controls into one continuous, scrollable form.
+    const double staffH=wide?214.:444.;
+    const double nameH=wide?std::clamp(view.height()-staffH-214.-(showPrefer?32.:0.)-(hasStrings?36.:0.),92.,184.):85.;
+    const double partH=hasPart? (namesBeside?nameH+205.:2*nameH+238.)+(showPrefer?34.:0.)+(hasStrings?36.:0.)+(wide?0.:58.):0.;
+    const double height=staffH+partH+8.;
+    m_content.layout(view,height);m_sidebar.viewport={};
+    painter.fillRect(screen,Color(17,17,50,85));
+    buttons.clear();buttons.push_back({screen,Action::BlockInput});
+    windowTheme::frame(painter,panel);
+    label(painter,RectF(left+2.,panel.top()+3.,width-37.,30.),u"Staff/Part properties",16,ink);
+    textButton(painter,buttons,RectF(right-30.,panel.top()+3.,30.,30.),u"×",Action::LayoutCancel);
+    const double y0=view.top()-m_content.offset;
+    RectF dropdownAnchor;
+    painter.save();painter.setClipRect(view);
+    auto hit=[&](const RectF& r,Action a,int arg,const String& text={},bool enabled=true,bool active=false) {
+        const auto h=r.intersected(view);if(h.isValid()&&enabled)buttons.push_back({h,a,arg,text,active});
+    };
+    auto group=[&](double y,double h,const char16_t* title) {
+        label(painter,RectF(left+2.,y,width-4.,20.),title,12,ink);
+        const RectF r(left,y+22.,width,h-23.);
+        painter.setPen(Pen(border));painter.setBrush(Brush(Color("#F1F1F2")));
+        painter.drawRect(r);
+    };
+    auto button=[&](const RectF& r,const String& text,Action action,int id=0,bool enabled=true) {
+        painter.fillRect(r,fill);label(painter,r,text,12,enabled?ink:muted,AlignCenter);
+        hit(r,action,id,text,enabled);
+    };
+    auto spin=[&](const RectF& r,int id,String suffix={}) {
+        painter.fillRect(r,border);painter.fillRect(r.adjusted(1.,1.,-1.,-1.),windowTheme::secondary);
+        label(painter,r.adjusted(4.,0.,-18.,0.),textValue(id)+suffix,12,ink);
+        hit(r.adjusted(0.,0.,-18.,0.),Action::LayoutText,id,textLabel(id));
+        for(int sign:{1,-1}) {
+            const RectF arrow(r.right()-17.,r.top()+(sign<0?r.height()/2.:0.),16.,r.height()/2.);
+            label(painter,arrow,sign>0?u"▲":u"▼",8,ink,AlignCenter);
+            hit(arrow,Action::LayoutAdjust,sign*(id+1));
+        }
+    };
+    auto check=[&](const RectF& r,const String& text,int id,bool state,bool radio=false) {
+        const RectF mark(r.left(),r.center().y()-10.,20.,20.);
+        if(radio) {
+            painter.setPen(Pen(border));painter.setBrush(Brush(Color::WHITE));painter.drawEllipse(mark);
+            if(state){painter.setBrush(Brush(windowTheme::link));painter.drawEllipse(mark.adjusted(4.,4.,-4.,-4.));}
+        } else {
+            painter.fillRect(mark,fill);if(state)drawEditorIcon(painter,mark,ui::IconCode::Code::TICK,true);
+        }
+        multilineLabel(painter,r.adjusted(26.,0.,0.,0.),text,12,ink);
+        hit(r,Action::LayoutPick,id,text,true,state);
+    };
+    auto dropdown=[&](const RectF& r,const String& text,int id) {
+        painter.fillRect(r,fill);label(painter,r.adjusted(6.,0.,-22.,0.),text,12,ink);
+        drawEditorIcon(painter,RectF(r.right()-22.,r.top(),22.,r.height()),ui::IconCode::Code::SMALL_ARROW_DOWN,true);
+        hit(r,Action::LayoutPick,id,text);if(m_popup==id)dropdownAnchor=r;
+    };
+    group(y0,staffH,u"Staff properties");
+    const double inset=left+12., body=width-24.;
+    const double c1=wide?body*.38:body;
+    const double c2=wide?body*.30:body;
+    const double c3=wide?body-c1-c2:body;
+    const double fx=inset, fy=y0+34., sx=wide?fx+c1+3.:fx, sy=wide?fy:fy+166., tx=wide?sx+c2:fx, ty=wide?fy:sy+132.;
+    const double spinW=std::min(102.,c1*.36), stepX=fx+c1-spinW-12.;
+    label(painter,RectF(fx,fy,c1-spinW,26.),u"Style group:",12,ink);
+    label(painter,RectF(stepX,fy,spinW+5.,26.),m_staff.tablature?u"Tablature":m_staff.noteHeadScheme?u"Standard":u"Percussion",12,ink);
+    const int staffNums[]={StaffLines,StaffLineSpacing,StaffDistance,StaffScale};
+    const char16_t* labels[]={u"Lines:",u"Line distance:",u"Extra distance above staff:",u"Scale:"};
+    for(int i=0;i<4;++i) {
+        const double y=fy+33.+i*33.;
+        multilineLabel(painter,RectF(fx,y,stepX-fx-3.,29.),uiText(labels[i]),12,ink);
+        spin(RectF(stepX,y+2.,spinW,25.),staffNums[i],i==3?String(u"%"):i>0?String(u"sp"):String());
+    }
+    const int checks[]={StaffClef,StaffTime,StaffBarlines,StaffSystemBarline};
+    const bool states[]={m_staff.showClef,m_staff.showTime,m_staff.showBarlines,m_staff.hideInitialBarline};
+    const char16_t* captions[]={u"Show clef",u"Show time signature",u"Show barlines",u"Hide system barline"};
+    for(int i=0;i<4;++i) check(RectF(sx,sy+i*(wide?33.:24.),c2-8.,26.),uiText(captions[i]),checks[i],states[i]);
+    const double mergeY=sy+(wide?132.:100.);
+    label(painter,RectF(sx,mergeY,c2-60.,27.),u"Merge matching rests:",12,ink);
+    dropdown(RectF(sx+c2-65.,mergeY,57.,27.),uiText(settingOverrides[size_t(m_staff.mergeRests)]),StaffMergeRests);
+    check(RectF(tx,ty,c3-8.,26.),uiText(u"Invisible staff lines"),StaffInvisible,m_staff.invisible);
+    label(painter,RectF(tx,ty+32.,c3*.55,28.),u"Staff line color:",12,ink);
+    const RectF color(tx+c3*.55,ty+32.,c3*.4,28.);
+    literalStaffColor(painter,color,Color::fromString(m_staff.lineColor));
+    hit(color,Action::LayoutText,StaffColor,u"Staff line color");
+    button(RectF(tx,ty+66.,c3-8.,32.),uiText(u"Advanced style properties…"),Action::LayoutTab,1);
+    if(hasPart) {
+        const double py=y0+staffH+5.;
+        group(py,partH,u"Part properties");
+        double y=py+32.;
+        label(painter,RectF(inset,y,wide?c1:body*.56,30.),uiText(u"Instrument:")+u" "+uiMessage(m_instrumentPart->instrument),12,ink);
+        button(RectF(inset+(wide?c1:body*.56),y,wide?c2:body*.44-3.,30.),uiText(u"Replace instrument…"),Action::InstrumentReplace,0,score.canEditInstruments());
+        y+=39.;
+        const double nameW=namesBeside?(body-8.)/2.:body;
+        for(int i=0;i<2;++i) {
+            const double nx=inset+(namesBeside?i*(nameW+8.):0.);
+            label(painter,RectF(nx,y,nameW,21.),i?u"Short instrument name:":u"Long instrument name:",12,ink);
+            const RectF box(nx,y+23.,nameW,nameH);
+            painter.fillRect(box,border);
+            painter.fillRect(box.adjusted(1.,1.,-1.,-1.),fill);
+            multilineLabel(painter,box.adjusted(6.,5.,-6.,-5.),i?m_shortName:m_longName,13,ink,draw::AlignTop);
+            hit(box,Action::LayoutText,i?StaffShortName:StaffLongName,i?m_shortName:m_longName);
+            if(!namesBeside)y+=nameH+29.;
+        }
+        if(namesBeside)y+=nameH+29.;
+        label(painter,RectF(inset,y,body,20.),u"Usable pitch range:",12,ink);y+=23.;
+        const double rangeW=wide?body*.5:body;
+        const double rangeLabel=russianInterface()?85.:75.;
+        for(int i=0;i<2;++i) {
+            const double rx=inset+(wide?i*rangeW:0.);
+            label(painter,RectF(rx,y,rangeLabel-3.,29.),i?u"Professional:":u"Amateur:",12,ink);
+            const double fieldW=std::max(35.,(rangeW-rangeLabel-7.-16.-48.)/2.);
+            for(int j=0;j<2;++j) {
+                const int id=StaffMinAmateur+2*i+j;
+                const RectF field(rx+rangeLabel+j*(fieldW+34.),y+2.,fieldW,26.);
+                painter.fillRect(field,border);painter.fillRect(field.adjusted(1.,1.,-1.,-1.),Color::WHITE);
+                label(painter,field.adjusted(3.,0.,0.,0.),textValue(id),12,ink);
+                hit(field,Action::LayoutText,id,textLabel(id));
+                const RectF pencil(field.right()+3.,field.top(),24.,26.);
+                painter.fillRect(pencil,fill);drawEditorIcon(painter,pencil,ui::IconCode::Code::EDIT,true);
+                hit(pencil,Action::LayoutText,id,textLabel(id));
+            }
+            if(!wide)y+=34.;
+        }
+        if(wide)y+=34.;
+        painter.fillRect(RectF(inset,y,body,1.),border);y+=6.;
+        const double transpLabel=russianInterface()?112.:94.;
+        label(painter,RectF(inset,y,transpLabel-2.,28.),u"Transposition:",12,ink);
+        spin(RectF(inset+transpLabel,y+2.,53.,24.),StaffTransposeOctaves);
+        label(painter,RectF(inset+transpLabel+57.,y,76.,28.),u"Octave(s) +",12,ink);
+        if(wide) {
+            const double dropdownW=std::min(russianInterface()?222.:182.,body-transpLabel-300.);
+            dropdown(RectF(inset+transpLabel+133.,y,dropdownW,28.),uiText(staffIntervals[m_instrumentPart->interval]),StaffTransposeInterval);
+            const double rx=inset+transpLabel+133.+dropdownW+9.;
+            check(RectF(rx,y,76.,28.),uiText(u"Up"),StaffTransposeUp,m_instrumentPart->up,true);
+            check(RectF(rx+78.,y,76.,28.),uiText(u"Down"),StaffTransposeDown,!m_instrumentPart->up,true);
+            y+=33.;
+        } else {
+            y+=32.;dropdown(RectF(inset,y,body-151.,28.),uiText(staffIntervals[m_instrumentPart->interval]),StaffTransposeInterval);
+            check(RectF(inset+body-147.,y,72.,28.),uiText(u"Up"),StaffTransposeUp,m_instrumentPart->up,true);
+            check(RectF(inset+body-73.,y,72.,28.),uiText(u"Down"),StaffTransposeDown,!m_instrumentPart->up,true);y+=34.;
+        }
+        if(showPrefer) {
+            multilineLabel(painter,RectF(inset,y,body-102.,30.),uiText(u"Prefer sharps or flats for transposed key signatures:"),12,ink);
+            dropdown(RectF(inset+body-98.,y,98.,28.),uiText(staffPreferences[std::clamp(m_instrumentPart->preferSharpFlat,0,3)]),StaffPreferSharpFlat);y+=34.;
+        }
+        if(hasStrings) {
+            label(painter,RectF(inset,y,body*.42,29.),String(uiText(u"Number of strings:"))+u" "+String::number(m_instrumentPart->strings),12,ink);
+            button(RectF(inset+body*.43,y,body*.56,29.),uiText(u"Edit string data…"),Action::LayoutText,StaffStringData,true);
+        }
+    }
+    painter.restore();
+    drawListScrollBar(painter,view,height,m_content.offset);
+    painter.fillRect(RectF(panel.left(),footer,panel.width(),44.),windowTheme::background);
+    const auto parts=score.scoreInstruments();
+    size_t count=0;for(const auto& part:parts)count+=part.staffCount;
+    iconButton(painter,buttons,RectF(left,footer+6.,30.,30.),ui::IconCode::Code::ARROW_UP,Action::LayoutAdjust,-(StaffAdjacent+1),false,m_staff.number>1);
+    iconButton(painter,buttons,RectF(left+36.,footer+6.,30.,30.),ui::IconCode::Code::ARROW_DOWN,Action::LayoutAdjust,StaffAdjacent+1,false,size_t(m_staff.number)<count);
+    const double w=std::min(132.,(width-79.)/3.);
+    for(int i=0;i<3;++i) {
+        const RectF r(right-(3-i)*w-(2-i)*6.,footer+6.,w,30.);
+        painter.fillRect(r,i==2?selected:fill);
+        const auto text=uiText(i==0?u"Apply":i==1?u"Cancel":u"OK");
+        label(painter,r,text,12,ink,AlignCenter);
+        buttons.push_back({r,i==1?Action::LayoutCancel:Action::LayoutApply,i==0?1:0,text});
+    }
+    if(!m_error.empty()) label(painter,RectF(left+70.,footer,width-70.-3*w-12.,42.),uiMessage(m_error),11,Color("#9E3434"));
+    if(m_popup>=0 && dropdownAnchor.isValid()) {
+        const int n=m_popup==StaffTransposeInterval?int(std::size(staffIntervals)):m_popup==StaffMergeRests?3:4;
+        const int first=m_popup==StaffTransposeInterval?StaffIntervalFirst:m_popup==StaffMergeRests?StaffMergeFirst:StaffPreferFirst;
+        const double itemH=29.,popupW=std::min(std::max(dropdownAnchor.width(),220.),panel.width()-18.), popupH=std::min(itemH*n+8.,panel.height()-22.);
+        const double px=std::clamp(dropdownAnchor.left(),panel.left()+8.,panel.right()-popupW-8.);
+        const double py=std::clamp(dropdownAnchor.bottom()+3.,panel.top()+8.,panel.bottom()-popupH-8.);
+        const RectF popup(px,py,popupW,popupH);
+        windowTheme::frame(painter,popup,true);
+        buttons.clear();buttons.push_back({screen,Action::LayoutPick,StaffDropdownClose});
+        const RectF list=popup.adjusted(4.,4.,-4.,-4.);
+        m_sidebar.layout(list,itemH*n);painter.save();painter.setClipRect(list);
+        for(int i=0;i<n;++i) {
+            const RectF r(list.left(),list.top()+i*itemH-m_sidebar.offset,list.width()-8.,itemH);
+            const auto row=r.intersected(list);if(!row.isValid())continue;
+            const auto title=uiText(m_popup==StaffTransposeInterval?staffIntervals[i]:m_popup==StaffMergeRests?settingOverrides[i]:staffPreferences[i]);
+            const int current=m_popup==StaffTransposeInterval?m_instrumentPart->interval:m_popup==StaffMergeRests?int(m_staff.mergeRests):m_instrumentPart->preferSharpFlat;
+            if(i==current)painter.fillRect(r,selected);
+            label(painter,r.adjusted(5.,0.,-3.,0.),title,12,ink);
+            buttons.push_back({row,Action::LayoutPick,first+i,title,i==current});
+        }
+        painter.restore();drawListScrollBar(painter,list,itemH*n,m_sidebar.offset);
+    }
+    return panel;
+}
+
 RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                           const RectF& panel, const ScoreSession& score)
 {
+    m_sidebar.viewport = {};
+    m_content.viewport = {};
+    if(m_kind==LayoutDialogKind::Staff && m_tab==0) return paintStaffPart(painter,buttons,screen,panel,score);
     const bool spread = panel.width() >= 648. && panel.height() >= 400.;
     const bool inlineInterval = m_kind == LayoutDialogKind::Systems && m_tab == 0 && panel.width() >= 425.;
     const bool pageSpread = m_kind == LayoutDialogKind::Page && spread;
@@ -951,16 +1466,59 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         break;
     }
     case LayoutDialogKind::Style: {
-        for (size_t field = 0; field < m_style.size(); ++field) {
-            const auto& spec = styleFieldSpec(static_cast<StyleField>(field));
-            if (std::u16string_view(spec.section) != styleTabs[m_tab]) { continue; }
-            const auto& value = m_style[field];
-            const int id = static_cast<int>(field);
+        for (const auto key : orderedStyleFields(styleTabs[m_tab])) {
+            const auto& spec = styleFieldSpec(key);
+            if (!styleDashFieldVisible(key, m_style)) continue;
+            const auto& value = m_style[size_t(key)];
+            const int id = static_cast<int>(key);
+            if (const auto group = desktopStyleGroup(key)) groupRow(rows, group);
+            if (key == StyleField::Extra_hideInstrumentNameIfOneInstrument) groupRow(rows, u"Instrument names");
+            if (key == StyleField::Studio_swingUnit) groupRow(rows, u"Swing settings");
+            if (key == StyleField::Extra_minVerticalDistance) groupRow(rows, u"Autoplace");
+            const bool enabled = styleFieldEnabled(key, m_style)
+                                 && !(key == StyleField::Extra_firstSystemIndentationValue && !m_style[size_t(StyleField::Extra_enableIndentationOnFirstSystem)].number)
+                                 && !((key == StyleField::KeepFirstSystem || key == StyleField::SingleStaffBrackets) && !m_style[size_t(StyleField::EmptyStaves)].number)
+                                 && !(key == StyleField::Studio_swingRatio && !swingChoice(m_style[size_t(StyleField::Studio_swingUnit)]));
+            if (simpleTabField(key)) {
+                // The original Tablature page has a matrix: one row per mark and a checkbox for
+                // each staff preset. Keep independent engine styles for Simple and Common.
+                if (key == StyleField::Parity_slurShowTabSimple) groupRow(rows, u"Select the elements displayed in common and simple tablature staves");
+                const auto name = std::u16string_view(spec.label);
+                rows.push_back({ String(std::u16string(name.substr(0, name.size() - 9)).c_str()), {}, Action::LayoutPick, id, Control::StyleTabPair });
+                continue;
+            }
+            if (commonTabField(key)) continue;
             switch (spec.kind) {
-            case StyleKind::Number: rows.push_back({ spec.label, number(value.number), Action::LayoutAdjust, id + 1, Control::Step }); break;
-            case StyleKind::Toggle: toggleRow(rows, spec.label, value.number != 0., Action::LayoutPick, id); break;
-            case StyleKind::Text: rows.push_back({ spec.label, value.text.empty() ? String(u"Edit…") : value.text, Action::LayoutText, id }); break;
-            case StyleKind::MusicFont: rows.push_back({ spec.label, value.text, Action::LayoutPick, id }); break;
+            case StyleKind::Integer:
+            case StyleKind::PointY:
+            case StyleKind::Number: {
+                const double displayed = value.number * spec.displayScale;
+                const auto display = spec.displayScale == 100. ? String::number(std::lround(displayed)) + u"%"
+                                     : spec.kind == StyleKind::Integer ? String::number(std::lround(displayed)) : number(displayed);
+                rows.push_back({ spec.label, display, Action::LayoutAdjust, id + 1, Control::Step, enabled });
+                break;
+            }
+            case StyleKind::Point: rows.push_back({ spec.label, {}, Action::LayoutAdjust, id, Control::StylePoint, enabled }); break;
+            case StyleKind::Toggle: rows.push_back({ spec.label, onOff(value.number != 0.), Action::LayoutPick, id, Control::Toggle, enabled }); break;
+            case StyleKind::Text: rows.push_back({ spec.label, value.text.empty() ? String(u"Edit…") : value.text, Action::LayoutText, id, Control::Pick, enabled }); break;
+            case StyleKind::MusicFont: rows.push_back({ spec.label, value.text, Action::LayoutPick, id, Control::Pick, enabled }); break;
+            case StyleKind::Combo: rows.push_back({ spec.label, selectedStyleOption(key, value), Action::LayoutPick, id, Control::Pick, enabled }); break;
+            case StyleKind::Choice: {
+                const auto options = styleFieldOptions(key);
+                if (options.empty()) {
+                    rows.push_back({ spec.label, {}, Action::LayoutPick, id, Control::StyleChoices, enabled });
+                    break;
+                }
+                // Long desktop radio groups are vertical so labels and their targets fit on a phone.
+                rows.push_back({ spec.label, {}, Action::LayoutReset, id + 1, Control::Heading, enabled });
+                for (size_t i = 0; i < options.size(); ++i) {
+                    const bool permitted = key != StyleField::Parity_singleMeasureMMRestUseNormalRest
+                                           || options[i].value != 0 || !m_style[size_t(StyleField::Parity_oldStyleMultiMeasureRests)].number;
+                    rows.push_back({ options[i].label, onOff(optionSelected(options[i], value)), Action::LayoutPick,
+                                     styleOptionAction(key, int(i)), Control::Radio, enabled && permitted });
+                }
+                break;
+            }
             }
         }
         break;
@@ -1102,23 +1660,29 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         toggleRow(rows, u"Transpose entire score", m_transpose.wholeScore, Action::LayoutPick, 5);
         break;
     case LayoutDialogKind::Staff:
-        for (const auto& field : staffToggles) {
-            if (field.tab == m_tab && (!field.standardOnly || !m_staff.tablature)) {
-                toggleRow(rows, field.label, m_staff.*(field.member), Action::LayoutPick, field.field);
-            }
-        }
         if (m_tab == 0) {
+            groupRow(rows, u"Staff properties");
+            rows.push_back({ u"Staff type name", m_staff.typeName.empty() ? String(u"Edit…") : m_staff.typeName, Action::LayoutText, StaffName });
+            rows.push_back({ u"Staff lines", String::number(m_staff.lines), Action::LayoutAdjust, StaffLines + 1, Control::Step });
+            rows.push_back({ u"Line spacing (sp)", number(m_staff.lineDistance), Action::LayoutAdjust, StaffLineSpacing + 1, Control::Step });
+            rows.push_back({ u"Extra distance (sp)", number(m_staff.extraDistance), Action::LayoutAdjust, StaffDistance + 1, Control::Step });
+            rows.push_back({ u"Scale (%)", number(m_staff.scale), Action::LayoutAdjust, StaffScale + 1, Control::Step });
+            for (const auto& field : staffToggles) {
+                if (field.tab == 0 || field.field == StaffClef || field.field == StaffTime || field.field == StaffBarlines || field.field == StaffSystemBarline) {
+                    toggleRow(rows, field.label, m_staff.*(field.member), Action::LayoutPick, field.field);
+                }
+            }
+            rows.push_back({ u"Merge matching rests", settingOverrides[static_cast<size_t>(m_staff.mergeRests)], Action::LayoutPick, StaffMergeRests });
+            rows.push_back({ u"Staff line color", m_staff.lineColor, Action::LayoutText, StaffColor });
             if (m_partIndex) {
+                groupRow(rows, u"Part properties");
                 rows.push_back({ u"Long instrument name:", m_longName, Action::LayoutText, StaffLongName });
                 rows.push_back({ u"Short instrument name:", m_shortName, Action::LayoutText, StaffShortName });
             }
-            rows.push_back({ u"Staff type name", m_staff.typeName.empty() ? String(u"Edit…") : m_staff.typeName, Action::LayoutText, StaffName });
-            rows.push_back({ u"Staff line color", m_staff.lineColor, Action::LayoutText, StaffColor });
-            rows.push_back({ u"Scale (%)", number(m_staff.scale), Action::LayoutAdjust, StaffScale + 1, Control::Step });
-            rows.push_back({ u"Extra distance (sp)", number(m_staff.extraDistance), Action::LayoutAdjust, StaffDistance + 1, Control::Step });
-            rows.push_back({ u"Staff lines", String::number(m_staff.lines), Action::LayoutAdjust, StaffLines + 1, Control::Step });
-            rows.push_back({ u"Line spacing (sp)", number(m_staff.lineDistance), Action::LayoutAdjust, StaffLineSpacing + 1, Control::Step });
         } else if (m_tab == 1) {
+            for (const auto& field : staffToggles) {
+                if (field.tab == 1 && (!field.standardOnly || !m_staff.tablature)) toggleRow(rows, field.label, m_staff.*(field.member), Action::LayoutPick, field.field);
+            }
             rows.push_back({ u"Barline start (half spaces)", String::number(m_staff.barlineFrom), Action::LayoutAdjust,
                              StaffBarlineFrom + 1, Control::Step });
             rows.push_back({ u"Barline end (half spaces)", String::number(m_staff.barlineTo), Action::LayoutAdjust,
@@ -1354,20 +1918,36 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             }
         } else {
             const auto section = static_cast<TextStyleSection>(m_tab - 1);
+            const bool combined = panel.width() >= 610. && panel.height() >= 320.;
+            std::optional<TextStyleSection> previous;
             for (size_t i = 0; i < m_textStyle->fields.size(); ++i) {
                 const auto& setting = m_textStyle->fields[i];
                 const auto field = static_cast<TextStyleField>(i);
                 const auto& spec = textStyleFieldSpec(field);
-                if (!setting || spec.section != section) {
+                if (!setting || (!combined && spec.section != section)) {
                     continue;
                 }
+                if (combined && previous != spec.section) {
+                    groupRow(rows, textTabs[1 + size_t(spec.section)]);
+                    previous = spec.section;
+                }
                 const int id = static_cast<int>(i);
+                if (combined && field >= TextStyleField::Bold && field <= TextStyleField::Strike) {
+                    if (field == TextStyleField::Bold) rows.push_back({ u"Style", {}, Action::LayoutPick, id, Control::TextFontStyle });
+                    continue;
+                }
+                if (combined && (field == TextStyleField::HorizontalAlign || field == TextStyleField::VerticalAlign)) {
+                    rows.push_back({ spec.label, {}, Action::LayoutPick, id, Control::TextAlign });
+                    continue;
+                }
+                const auto& shape = m_textStyle->fields[size_t(TextStyleField::FrameShape)];
+                const bool enabled = field <= TextStyleField::FrameShape || (shape && shape->number != 0.);
                 switch (spec.control) {
                 case TextStyleControl::Toggle: toggleRow(rows, spec.label, setting->number != 0., Action::LayoutPick, id); break;
-                case TextStyleControl::Choice: rows.push_back({ spec.label, textStyleChoice(field, setting->number), Action::LayoutPick, id }); break;
-                case TextStyleControl::Text: rows.push_back({ spec.label, setting->text, Action::LayoutText, id }); break;
+                case TextStyleControl::Choice: rows.push_back({ spec.label, textStyleChoice(field, setting->number), Action::LayoutPick, id, Control::Pick, enabled }); break;
+                case TextStyleControl::Text: rows.push_back({ spec.label, setting->text, Action::LayoutText, id, Control::Pick, enabled }); break;
                 case TextStyleControl::Number:
-                    rows.push_back({ spec.label, number(setting->number), Action::LayoutAdjust, id + 1, Control::Step });
+                    rows.push_back({ spec.label, number(setting->number), Action::LayoutAdjust, id + 1, Control::Step, enabled });
                     break;
                 }
             }
@@ -1423,7 +2003,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         const auto ink = windowTheme::title;
         const auto border = windowTheme::stroke;
         const Color muted("#787E8D");
-        const Color selected("#BCD9F3");
+        const Color selected("#99C6F1");
+        const Color listBackground("#E3E6EA");
         const double width = right - left;
         const double footer = panel.bottom() - 44.;
         double top = panel.top() + 41.;
@@ -1528,10 +2109,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             label(painter, { mid, top + 8.9 * unit, half * .55, unit * .78 }, u"First page number:", 12, ink);
             spinBox(mid + half * .55, top + 8.9 * unit, half * .45, 10);
         }
-        const bool sidebar = (isStyle || isStaff || isText) && panel.width() >= 610. && panel.height() >= 320.;
+        const bool sidebar = (isStyle || isText) && panel.width() >= 610. && panel.height() >= 320.;
         if (isText && sidebar && m_textStyle && m_tab != 0) {
             const double side = std::min(260., width * .32);
-            box({ left, top, side, footer - top - 6. }, Color::WHITE);
+            box({ left, top, side, footer - top - 6. }, listBackground);
             textButton(painter, buttons, { left + 2., top + 1., side - 4., 30. },
                        m_filter.empty() ? uiText(u"Find text style") : m_filter, Action::LayoutText, int(textStyleSearch), false, true, true);
             painter.fillRect({ left, top + 32., side, 1. }, border);
@@ -1542,24 +2123,26 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     filtered.push_back(int(i));
                 }
             }
-            const int count = std::max(1, int((footer - top - 72.) / 29.));
-            m_sectionPage = std::clamp(m_sectionPage, 0, std::max(0, (int(filtered.size()) - 1) / count));
-            const int begin = m_sectionPage * count;
-            for (int i = 0; i < count && begin + i < int(filtered.size()); ++i) {
-                const int index = filtered[begin + i];
+            const RectF view(left + 1., top + 34., side - 2., footer - top - 41.);
+            const double listRow = panel.width() >= 900. ? 22. : 26.;
+            m_sidebar.layout(view, filtered.size() * listRow);
+            const double reserve = m_sidebar.scrollable() ? 10. : 0.;
+            const auto first = int(m_sidebar.offset / listRow);
+            painter.save();
+            painter.setClipRect(view);
+            for (int i = first; i < int(filtered.size()); ++i) {
+                const RectF area(view.left(), view.top() + listRow * i - m_sidebar.offset, view.width() - reserve, listRow);
+                if (area.top() >= view.bottom()) break;
+                const int index = filtered[i];
                 const auto& item = styles[index];
-                textButton(painter, buttons, { left + 1., top + 34. + 29. * i, side - 2., 29. },
-                           uiMessage(item.name), Action::LayoutPick, -index - 1, item.id == m_textStyle->id, true, true);
+                textButton(painter, buttons, area, uiMessage(item.name), Action::LayoutPick, -index - 1,
+                           item.id == m_textStyle->id, true, true, view);
             }
-            button({ left + 1., footer - 37., side * .5 - 2., 29. }, u"▲", Action::LayoutMore, -2, false, begin > 0);
-            button({ left + side * .5, footer - 37., side * .5 - 1., 29. }, u"▼", Action::LayoutMore, 2,
-                   false, begin + count < int(filtered.size()));
+            painter.restore();
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
             x += side + 12.;
-            const double w = (right - x) / 3.;
-            for (int i = 1; i <= 3; ++i) {
-                button({ x + w * (i - 1), top, w - 2., 29. }, textTabs[i], Action::LayoutTab, i, i == m_tab);
-            }
-            top += 34.;
+            label(painter, { x + 3., top, right - x - 6., 28. }, u"Edit text style", 13, ink);
+            top += 29.;
         } else if (isStyle && !sidebar) {
             button({ left, top, 34., 29. }, u"‹", Action::LayoutTab, m_tab - 1, false, m_tab > 0);
             button({ right - 34., top, 34., 29. }, u"›", Action::LayoutTab, m_tab + 1, false, m_tab + 1 < int(tabs.size()));
@@ -1567,27 +2150,29 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             top += 34.;
         } else if (sidebar && !tabs.empty()) {
             const double side = std::min(260., width * .29);
-            const double h = isStyle ? 29. : 33.;
+            const double h = isStyle ? (panel.width() >= 900. ? 24. : 29.) : 28.;
             const double available = footer - top - 8.;
-            const bool overflow = tabs.size() * h > available;
-            const int perPage = std::max(1, int((available - (overflow ? 32. : 0.)) / h));
-            m_sectionPage = std::clamp(m_sectionPage, 0, (int(tabs.size()) - 1) / perPage);
-            box({ left, top, side, available + 2. }, Color::WHITE);
-            const int begin = m_sectionPage * perPage;
-            for (int i = 0; i < perPage && i + begin < int(tabs.size()); ++i) {
-                const RectF area(left + 1., top + 1. + h * i, side - 2., h);
-                const auto name = uiText(tabs[i + begin]);
-                if (i + begin == m_tab) { painter.fillRect(area, selected); }
+            box({ left, top, side, available + 2. }, listBackground);
+            const RectF view(left + 1., top + 1., side - 2., available);
+            m_sidebar.layout(view, tabs.size() * h);
+            const double reserve = m_sidebar.scrollable() ? 10. : 0.;
+            const int first = int(m_sidebar.offset / h);
+            painter.save();
+            painter.setClipRect(view);
+            for (int i = first; i < int(tabs.size()); ++i) {
+                const RectF area(view.left(), view.top() + h * i - m_sidebar.offset, view.width() - reserve, h);
+                if (area.top() >= view.bottom()) break;
+                const auto hit = area.intersected(view);
+                if (!hit.isValid()) continue;
+                const auto name = uiText(tabs[i]);
+                if (i == m_tab) painter.fillRect(area, selected);
                 caption(area.adjusted(8., 0., -4., 0.), name, ink);
-                buttons.push_back({ area, Action::LayoutTab, i + begin, name, i + begin == m_tab });
+                buttons.push_back({ hit, Action::LayoutTab, i, name, i == m_tab });
             }
-            if (overflow) {
-                button({ left + 2., top + available - 29., side * .5 - 3., 28. }, u"▲", Action::LayoutMore, -2, false, begin > 0);
-                button({ left + side * .5, top + available - 29., side * .5 - 2., 28. }, u"▼", Action::LayoutMore, 2,
-                       false, begin + perPage < int(tabs.size()));
-            }
+            painter.restore();
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
             x += side + 14.;
-            label(painter, { x + 4., top, right - x - 8., 29. }, tabs[m_tab], 15, ink);
+            label(painter, { x + 4., top, right - x - 8., 29. }, tabs[m_tab], 13, ink);
             top += 32.;
         } else if (!tabs.empty()) {
             const double w = width / tabs.size();
@@ -1604,48 +2189,183 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const int count = int(m_measure.staves.size());
             const int visible = int(std::count_if(m_measure.staves.begin(), m_measure.staves.end(), [](auto& st) { return st.visible; }));
             const int shown = std::min(count, std::clamp(int((footer - top - 226.) / 27.), 2, 6));
-            const int first = std::clamp(int(m_measureStaff), 0, count - shown);
-            const double cell = (width - 64.) / 5.;
+            label(painter, { left + 2., top, width - 4., 19. }, u"Staves", 12, ink);
+            top += 19.;
+            const double cell = (width - 12.) / 5.;
             const char16_t* headers[] { u"Staff", u"Visible", u"Stemless", u"Hide staff if empty" };
             painter.fillRect({ left, top, width, 27. }, windowTheme::secondary);
             for (int j = 0; j < 4; ++j) {
                 label(painter, { left + cell * j, top, cell * (j == 3 ? 2 : 1), 27. }, headers[j], 12, ink, AlignCenter);
             }
-            button({ right - 62., top, 30., 27. }, u"▲", Action::LayoutAdjust, -(MeasureStaff + 1), false, first > 0);
-            button({ right - 30., top, 30., 27. }, u"▼", Action::LayoutAdjust, MeasureStaff + 1, false, first + shown < count);
             top += 27.;
-            for (int i = first; i < first + shown; ++i) {
+            const RectF view(left, top, width, shown * 27.);
+            m_sidebar.layout(view, count * 27.);
+            const int first = int(m_sidebar.offset / 27.);
+            painter.save();
+            painter.setClipRect(view);
+            for (int i = first; i < count; ++i) {
+                const double y = view.top() + i * 27. - m_sidebar.offset;
+                if (y >= view.bottom()) break;
                 const auto& st = m_measure.staves[i];
-                painter.fillRect({ left, top, width, 26. }, Color::WHITE);
-                label(painter, { left, top, cell, 26. }, String::number(i + 1), 12, ink, AlignCenter);
+                painter.fillRect({ left, y, width, 26. }, listBackground);
+                label(painter, { left, y, cell, 26. }, String::number(i + 1), 12, ink, AlignCenter);
                 for (int j = 0; j < 3; ++j) {
-                    RectF r(left + cell * (j + 1), top, cell * (j == 2 ? 2 : 1), 26.);
+                    RectF r(left + cell * (j + 1), y, cell * (j == 2 ? 2 : 1), 26.);
                     const bool enabled = j != 0 || !st.visible || visible > 1;
                     if (j == 2) {
                         label(painter, r, settingOverrides[size_t(st.hideWhenEmpty)], 12, ink, AlignCenter);
                     } else {
                         check(r.translated(cell * .5 - 15., 0.), j ? st.stemless : st.visible, false, enabled);
                     }
-                    if (enabled) { buttons.push_back({ r, Action::LayoutPick, 100 + i * 3 + j }); }
+                    const auto hit = r.intersected(view);
+                    if (enabled && hit.isValid()) buttons.push_back({ hit, Action::LayoutPick, 100 + i * 3 + j });
                 }
-                top += 27.;
             }
-            top += 8.;
+            painter.restore();
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
+            top = view.bottom() + 8.;
             rows.erase(rows.begin()); // Navigation lives in the footer.
         }
         const bool twin = measureTable;
-        const int split = 4;
-        const double col = twin ? (right - x - 12.) * .5 : right - x;
-        const double step = twin ? std::min(36., (footer - top - 4.) / 4.) : systems && m_tab == 0 ? 30. : 34.;
-        const int capacity = twin ? int(rows.size()) : std::max(1, int((footer - top - 3.) / step));
-        const int last = std::max(0, (int(rows.size()) - 1) / capacity);
+        const int split = 2;
+        if (twin) {
+            label(painter, { x + 4., top, (right - x) * .5 - 8., 19. }, u"Measure duration", 12, ink);
+            label(painter, { x + (right - x) * .5 + 8., top, (right - x) * .5 - 8., 19. }, u"Other", 12, ink);
+            top += 20.;
+        }
+        const bool continuous = !pageSpread;
+        const bool staffGrid = isStaff && m_tab == 0 && panel.width() >= 700.;
+        const bool compact = (isStyle || isText || isStaff || isMeasure) && panel.width() >= 610.;
+        const double step = twin ? 28. : compact ? 29. : systems && m_tab == 0 ? 30. : 34.;
+        const RectF contentView(x, top, right - x, std::max(0., footer - top - 3.));
+        size_t rowCount = twin ? std::max<size_t>(split, rows.size() > size_t(split) ? rows.size() - split : 0) : rows.size();
+        std::vector<std::pair<int, int>> staffCells;
+        if (staffGrid) {
+            staffCells.resize(rows.size());
+            int line = 0;
+            for (size_t i = 0; i < rows.size();) {
+                if (rows[i].control == Control::Heading) {
+                    staffCells[i++] = { line++, -1 };
+                }
+                const size_t begin = i;
+                while (i < rows.size() && rows[i].control != Control::Heading) ++i;
+                const size_t half = (i - begin + 1) / 2;
+                for (size_t j = begin; j < i; ++j) staffCells[j] = { line + int((j - begin) % half), int(j - begin >= half) };
+                line += int(half);
+            }
+            rowCount = size_t(line);
+        }
+        if (continuous) m_content.layout(contentView, rowCount * step);
+        if (compact && contentView.isValid()) box(contentView, windowTheme::background);
+        const double reserve = continuous && m_content.scrollable() ? 10. : 0.;
+        const double col = (twin || staffGrid) ? (right - x - 12. - reserve) * .5 : right - x - reserve;
+        const int capacity = continuous ? int(rows.size()) : twin ? int(rows.size()) : std::max(1, int((footer - top - 3.) / step));
+        const int last = continuous ? 0 : std::max(0, (int(rows.size()) - 1) / std::max(1, capacity));
         m_firstPage = std::clamp(m_firstPage, 0, last);
-        for (int n = 0; n < capacity && n + m_firstPage * capacity < int(rows.size()); ++n) {
-            const auto& row = rows[n + m_firstPage * capacity];
-            const bool second = twin && n >= split;
+        const int firstRow = continuous ? ((twin || staffGrid) ? 0 : int(m_content.offset / step)) : m_firstPage * capacity;
+        const size_t rowButtonStart = buttons.size();
+        if (continuous) {
+            painter.save();
+            painter.setClipRect(contentView);
+        }
+        for (int n = continuous ? firstRow : 0; n < capacity && (continuous ? n : n + firstRow) < int(rows.size()); ++n) {
+            const int index = continuous ? n : n + firstRow;
+            const auto& row = rows[index];
+            const bool second = staffGrid ? staffCells[index].second == 1 : twin && n >= split;
+            const bool full = staffGrid && staffCells[index].second == -1;
             const double resetSpace = isStyle && col > 430. ? 31. : 0.;
-            const RectF r(x + (second ? col + 12. : 0.), top + step * (second ? n - split : n), col - resetSpace, step - 2.);
-            if (resetSpace) {
+            const int line = staffGrid ? staffCells[index].first : twin && second ? n - split : n;
+            const double y = top + step * line - (continuous ? m_content.offset : 0.);
+            if (continuous && y >= contentView.bottom()) {
+                if (twin || staffGrid) continue;
+                break;
+            }
+            if (continuous && y + step <= contentView.top()) continue;
+            const RectF r(x + (second ? col + 12. : 0.), y, full ? right - x - reserve : col - resetSpace, step - 2.);
+            if (row.control == Control::Heading) {
+                label(painter, r.adjusted(4., 0., -4., 0.), uiMessage(row.label), 12, ink);
+                painter.fillRect({ r.left(), r.bottom() - 1., r.width(), 1. }, border);
+                if (isStyle && row.action == Action::LayoutReset && resetSpace && row.enabled)
+                    textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id);
+                continue;
+            }
+            if (row.control == Control::StyleTabPair) {
+                const double itemWidth = std::min(110., r.width() * .25);
+                caption(r.adjusted(5., 0., -2. * itemWidth, 0.), uiMessage(row.label), ink);
+                for (int side = 0; side < 2; ++side) {
+                    const int field = row.id + side;
+                    const RectF option(r.right() - (2 - side) * itemWidth, r.top(), itemWidth, r.height());
+                    check(option, m_style[field].number != 0., false, true);
+                    caption(option.adjusted(28., 0., -2., 0.), uiText(side ? u"Common" : u"Simple"), ink);
+                    buttons.push_back({ option, Action::LayoutPick, field, uiText(styleFieldSpec(StyleField(field)).label), m_style[field].number != 0. });
+                }
+                if (resetSpace) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
+                continue;
+            }
+            if (row.control == Control::StylePoint) {
+                const double itemWidth = std::min(130., r.width() * .32);
+                caption(r.adjusted(5., 0., -2. * (itemWidth + 2.), 0.), uiMessage(row.label), row.enabled ? ink : muted);
+                for (int axis = 0; axis < 2; ++axis) {
+                    const int field = row.id + (axis ? styleYBase : 0);
+                    const RectF input(r.right() - (2 - axis) * (itemWidth + 2.), r.top() + 1., itemWidth, r.height() - 2.);
+                    box(input, windowTheme::secondary);
+                    label(painter, { input.left() + 2., input.top(), 15., input.height() }, axis ? u"Y" : u"X", 11, row.enabled ? ink : muted);
+                    RectF value = input.adjusted(18., 0., -17., 0.);
+                    label(painter, value, textValue(field), 12, row.enabled ? ink : muted, AlignVCenter);
+                    if (row.enabled) {
+                        buttons.push_back({ value, Action::LayoutText, field, textLabel(field) });
+                        const double half = input.height() * .5;
+                        button({ input.right() - 17., input.top(), 17., half }, u"▲", Action::LayoutAdjust, field + 1);
+                        button({ input.right() - 17., input.top() + half, 17., half }, u"▼", Action::LayoutAdjust, -field - 1);
+                    }
+                }
+                if (resetSpace && row.enabled) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
+                continue;
+            }
+            if (row.control == Control::TextFontStyle || row.control == Control::TextAlign) {
+                using Icon = ui::IconCode::Code;
+                const bool fontStyle = row.control == Control::TextFontStyle;
+                const bool horizontal = row.id == int(TextStyleField::HorizontalAlign);
+                const std::array<Icon, 4> icons = fontStyle
+                    ? std::array { Icon::TEXT_BOLD, Icon::TEXT_ITALIC, Icon::TEXT_UNDERLINE, Icon::TEXT_STRIKE }
+                    : horizontal ? std::array { Icon::TEXT_ALIGN_LEFT, Icon::TEXT_ALIGN_RIGHT, Icon::TEXT_ALIGN_CENTER, Icon::TEXT_ALIGN_JUSTIFY }
+                                 : std::array { Icon::TEXT_ALIGN_TOP, Icon::TEXT_ALIGN_MIDDLE, Icon::TEXT_ALIGN_BOTTOM, Icon::TEXT_ALIGN_BASELINE };
+                caption(r.adjusted(5., 0., -140., 0.), uiMessage(row.label), ink);
+                const double itemWidth = 30.;
+                for (int i = 0; i < 4; ++i) {
+                    const int field = fontStyle ? row.id + i : row.id;
+                    const auto& value = m_textStyle->fields[size_t(field)];
+                    const bool active = value && (fontStyle ? value->number != 0. : int(value->number) == i);
+                    const RectF option(r.right() - (4 - i) * itemWidth, r.top(), itemWidth - 2., r.height());
+                    if (active) painter.fillRect(option, selected);
+                    drawEditorIcon(painter, option, icons[i], value.has_value());
+                    if (value) {
+                        const auto name = fontStyle ? uiText(textStyleFieldSpec(TextStyleField(field)).label)
+                                                   : uiText(horizontal ? horizontalTextAlignment[i] : verticalTextAlignment[i]);
+                        buttons.push_back({ option, Action::LayoutPick,
+                                            fontStyle ? field : textAlignChoiceBase + field * 4 + i, name, active });
+                    }
+                }
+                continue;
+            }
+            if (row.control == Control::StyleChoices) {
+                const auto key = static_cast<StyleField>(row.id);
+                const bool swing = key == StyleField::Studio_swingUnit;
+                const auto& choices = swing ? swingChoices : instrumentNameChoices;
+                const int choice = swing ? swingChoice(m_style[row.id]) : int(m_style[row.id].number);
+                const double labelWidth = std::min(175., r.width() * .40);
+                caption(r.adjusted(4., 0., labelWidth - r.width(), 0.), uiMessage(row.label), ink);
+                const double choiceWidth = (r.width() - labelWidth) / 3.;
+                for (int i = 0; i < 3; ++i) {
+                    const RectF option(r.left() + labelWidth + i * choiceWidth, r.top(), choiceWidth, r.height());
+                    check(option, choice == i, true, true);
+                    caption(option.adjusted(28., 0., -2., 0.), uiText(choices[i]), ink);
+                    buttons.push_back({ option, Action::LayoutPick, -styleChoiceBase - row.id * 3 - i, uiText(choices[i]), choice == i });
+                }
+                if (resetSpace) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
+                continue;
+            }
+            if (resetSpace && row.enabled && row.id >= 0) {
                 const int id = row.control == Control::Step ? row.id - 1 : row.id;
                 textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, id + 1);
             }
@@ -1674,31 +2394,53 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 continue;
             }
             const bool spin = row.control == Control::Step;
-            const double w = spin ? std::min(155., col * .44) : std::min(230., col * .48);
-            const RectF control(r.right() - w, r.top() + 1., w, r.height() - 2.);
-            caption(r.adjusted(5., 0., -w - 4., 0.), name, color);
-            box(control, row.enabled ? Color::WHITE : windowTheme::secondary);
+            const double w = spin ? std::min(compact ? 145. : 155., col * .44) : std::min(255., col * .48);
+            const double controlX = compact && isStyle ? std::min(r.right() - w, r.left() + std::max(170., r.width() * .40)) : r.right() - w;
+            const RectF control(controlX, r.top() + 1., w, r.height() - 2.);
+            caption(r.adjusted(5., 0., control.left() - r.right() - 4., 0.), name, color);
+            box(control, row.enabled ? (compact ? listBackground : Color::WHITE) : windowTheme::secondary);
             if (spin) {
                 const int field = row.id - 1;
                 const double scale = control.width() < 115. ? 22. : 28.;
                 const bool adjacent = isMeasure && field == AdjacentMeasure;
-                button({ control.left(), control.top(), scale, control.height() }, adjacent ? u"‹" : u"−", row.action, -row.id,
-                       false, row.enabled && (!adjacent || m_measure.hasPrevious));
-                button({ control.right() - scale, control.top(), scale, control.height() }, adjacent ? u"›" : u"+", row.action, row.id,
-                       false, row.enabled && (!adjacent || m_measure.hasNext));
-                RectF value = control.adjusted(scale, 0., -scale, 0.);
-                label(painter, value, row.value, 12, color, AlignCenter);
+                RectF value;
+                if (compact && !adjacent) {
+                    const double arrows = 17.;
+                    const double half = control.height() / 2.;
+                    button({ control.right() - arrows, control.top(), arrows, half }, u"▲", row.action, row.id, false, row.enabled);
+                    button({ control.right() - arrows, control.top() + half, arrows, half }, u"▼", row.action, -row.id, false, row.enabled);
+                    value = control.adjusted(4., 0., -arrows, 0.);
+                } else {
+                    button({ control.left(), control.top(), scale, control.height() }, adjacent ? u"‹" : u"−", row.action, -row.id,
+                           false, row.enabled && (!adjacent || m_measure.hasPrevious));
+                    button({ control.right() - scale, control.top(), scale, control.height() }, adjacent ? u"›" : u"+", row.action, row.id,
+                           false, row.enabled && (!adjacent || m_measure.hasNext));
+                    value = control.adjusted(scale, 0., -scale, 0.);
+                }
+                label(painter, value, row.value, 12, color, compact ? AlignVCenter : AlignCenter);
                 if (row.enabled && !textLabel(field).empty()) { buttons.push_back({ value, Action::LayoutText, field, name }); }
             } else {
                 const bool literal = row.action == Action::LayoutText && !textValue(row.id).empty();
                 const String value = literal ? row.value : uiMessage(row.value);
-                label(painter, control.adjusted(5., 0., -18., 0.), value, 13, color, AlignCenter);
+                const bool swatch = literal && value.startsWith(u"#") && (value.size() == 7 || value.size() == 9);
+                if (swatch) painter.fillRect(control.adjusted(2., 2., -20., -2.), Color::fromString(value));
+                else label(painter, control.adjusted(5., 0., -18., 0.), value, 12, color, compact ? AlignVCenter : AlignCenter);
                 if (row.enabled) {
                     label(painter, { control.right() - 21., control.top(), 20., control.height() },
                           row.action == Action::LayoutText ? u"…" : u"▾", 12, color, AlignCenter);
                     buttons.push_back({ r, row.action, row.id, name });
                 }
             }
+        }
+        if (continuous) {
+            painter.restore();
+            // Vertically clipped rows must not intercept taps on the header or footer.
+            for (size_t i = rowButtonStart; i < buttons.size(); ++i) {
+                buttons[i].bounds = buttons[i].bounds.intersected(contentView);
+            }
+            buttons.erase(std::remove_if(buttons.begin() + rowButtonStart, buttons.end(),
+                                         [](const EditorButton& button) { return !button.bounds.isValid(); }), buttons.end());
+            drawListScrollBar(painter, contentView, m_content.content, m_content.offset);
         }
         painter.fillRect(RectF(panel.left(), footer, panel.width(), 1.), border);
         double start = left;
@@ -1710,9 +2452,13 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             start += 112.;
         }
         if (measureTable) {
-            button({ start, footer + 6., 35., 30. }, u"‹", Action::LayoutAdjust, -(AdjacentMeasure + 1), false, m_measure.hasPrevious);
-            button({ start + 39., footer + 6., 35., 30. }, u"›", Action::LayoutAdjust, AdjacentMeasure + 1, false, m_measure.hasNext);
-            start += 80.;
+            // These actions navigate to a different measure, not a page of this dialog.
+            const double navWidth = std::min(140., (width - 162.) * .5);
+            button({ start, footer + 6., navWidth - 4., 30. }, u"Previous measure", Action::LayoutAdjust,
+                   -(AdjacentMeasure + 1), false, m_measure.hasPrevious);
+            button({ start + navWidth, footer + 6., navWidth - 4., 30. }, u"Next measure", Action::LayoutAdjust,
+                   AdjacentMeasure + 1, false, m_measure.hasNext);
+            start += navWidth * 2. + 4.;
         }
         const bool canApply = !isText || (m_textStyle && m_tab != 0);
         if (pageSpread) {
@@ -1742,6 +2488,24 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             for (int i = 0; i < int(std::size(engravingFonts)); ++i) {
                 button({ popup.left() + 6. + (i % 2) * 160., popup.top() + 6. + (i / 2) * h, 158., h - 2. },
                        engravingFonts[i], Action::LayoutPick, -i - 1, m_style[size_t(StyleField::MusicFont)].text == engravingFonts[i]);
+            }
+        }
+        if (m_popup == 2 && isStyle) {
+            const auto options = styleFieldOptions(m_styleChoiceField);
+            if (!options.empty()) {
+                buttons.clear();
+                buttons.push_back({ screen, Action::LayoutCancel });
+                const double h = std::min(34., (panel.height() - 18.) / options.size());
+                const double w = std::min(390., panel.width() - 18.);
+                const RectF popup(panel.center().x() - w * .5, panel.center().y() - h * options.size() * .5 - 6., w, h * options.size() + 12.);
+                windowTheme::frame(painter, popup, true);
+                for (size_t i = 0; i < options.size(); ++i) {
+                    const RectF r(popup.left() + 6., popup.top() + 6. + h * i, w - 12., h - 2.);
+                    const auto& option = options[i];
+                    const bool current = optionSelected(option, m_style[size_t(m_styleChoiceField)]);
+                    if (current) painter.fillRect(r, selected);
+                    textButton(painter, buttons, r, option.label, Action::LayoutPick, styleOptionAction(m_styleChoiceField, int(i)), current, true, true);
+                }
             }
         }
         if (m_popup == 0 && isPage) {
@@ -1843,14 +2607,12 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
             return;
         }
         m_tab = argument;
+        m_content.offset = 0.;
         m_firstPage = 0;
         return;
     }
     if (action == Action::LayoutMore) {
-        if (std::abs(argument) == 2 && (m_kind == LayoutDialogKind::Style || m_kind == LayoutDialogKind::TextStyles)) {
-            m_sectionPage += argument / 2;
-            return;
-        }
+        if (pageScroll(argument)) return;
         m_firstPage = std::max(0, m_firstPage + argument);
         return;
     }
@@ -1905,19 +2667,64 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         break;
     case LayoutDialogKind::Style: {
-        if (!adjust && id < 0 && size_t(-id) <= std::size(engravingFonts)) {
-            m_style[size_t(StyleField::MusicFont)].text = engravingFonts[-id - 1];
+        if (!adjust && id <= -styleOptionBase) {
+            const int encoded = -id - styleOptionBase;
+            const size_t field = size_t(encoded / styleOptionStride);
+            const size_t choice = size_t(encoded % styleOptionStride);
+            if (field < m_style.size()) {
+                const auto key = StyleField(field);
+                const auto options = styleFieldOptions(key);
+                if (choice < options.size() && styleFieldEnabled(key, m_style)
+                    && (key != StyleField::Parity_singleMeasureMMRestUseNormalRest || options[choice].value != 0 || !m_style[size_t(StyleField::Parity_oldStyleMultiMeasureRests)].number)) {
+                    if (options[choice].text) m_style[field].text = options[choice].text;
+                    else m_style[field].number = options[choice].value;
+                }
+            }
             m_popup = -1;
             break;
         }
-        const auto& spec = styleFieldSpec(static_cast<StyleField>(id));
+        if (!adjust && id <= -styleChoiceBase) {
+            const int encoded = -id - styleChoiceBase;
+            const size_t field = size_t(encoded / 3);
+            const int choice = encoded % 3;
+            if (field < m_style.size() && styleFieldSpec(StyleField(field)).kind == StyleKind::Choice) {
+                if (StyleField(field) == StyleField::Studio_swingUnit) {
+                    const auto unit = choice == 1 ? mu::engraving::DurationType::V_EIGHTH : choice == 2 ? mu::engraving::DurationType::V_16TH : mu::engraving::DurationType::V_ZERO;
+                    m_style[field].text = String::fromAscii(TConv::toXml(unit).ascii());
+                    auto& ratio = m_style[size_t(StyleField::Studio_swingRatio)].number;
+                    if (choice && (ratio < 50. || ratio > 100.)) ratio = 60.;
+                } else m_style[field].number = choice;
+            }
+            break;
+        }
+        if (!adjust && id < 0 && size_t(-id) <= std::size(engravingFonts)) {
+            m_style[size_t(StyleField::MusicFont)].text = engravingFonts[-id - 1];
+            if (!m_style[size_t(StyleField::Parity_dynamicsOverrideFont)].number)
+                m_style[size_t(StyleField::Parity_dynamicsFont)].text = m_style[size_t(StyleField::MusicFont)].text;
+            m_popup = -1;
+            break;
+        }
+        const bool second = adjust && id >= styleYBase;
+        if (second) id -= styleYBase;
+        if (id < 0 || size_t(id) >= m_style.size()) break;
+        const auto key = StyleField(id);
+        const auto& spec = styleFieldSpec(key);
         auto& setting = m_style[id];
-        if (adjust) {
-            setting.number = std::clamp(setting.number + sign * spec.step, spec.minimum, spec.maximum);
-        } else if (spec.kind == StyleKind::Toggle) {
+        if (!styleFieldEnabled(key, m_style)) break;
+        if (adjust && isNumericStyle(spec.kind)) {
+            auto& number = second ? setting.second : setting.number;
+            number = std::clamp(number + sign * spec.step, spec.minimum, spec.maximum);
+        } else if (spec.kind == StyleKind::Toggle && !adjust) {
             setting.number = setting.number == 0.;
+            if (key == StyleField::Parity_oldStyleMultiMeasureRests && setting.number)
+                m_style[size_t(StyleField::Parity_singleMeasureMMRestUseNormalRest)].number = 1.;
+            if (key == StyleField::Parity_dynamicsOverrideFont && !setting.number)
+                m_style[size_t(StyleField::Parity_dynamicsFont)].text = m_style[size_t(StyleField::MusicFont)].text;
         } else if (spec.kind == StyleKind::MusicFont) {
             m_popup = 1;
+        } else if (spec.kind == StyleKind::Combo) {
+            m_styleChoiceField = key;
+            m_popup = 2;
         }
         break;
     }
@@ -1938,6 +2745,8 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
                 if (auto measure = score.selectAdjacentMeasure(m_measure.startTick, sign)) {
                     m_measure = std::move(*measure);
                     m_measureStaff = 0;
+                    m_sidebar.offset = 0.;
+                    m_content.offset = 0.;
                     m_firstPage = 0;
                 }
             }
@@ -2035,6 +2844,30 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         }
         break;
     case LayoutDialogKind::Staff: {
+        if(m_tab==0 && id==StaffAdjacent && adjust) {
+            const int next=m_staff.number+sign;
+            const auto parts=score.scoreInstruments();
+            int count=0;
+            for(size_t p=0;p<parts.size();++p) {
+                if(next>count && next<=count+int(parts[p].staffCount)) {
+                    if(apply(score) && score.selectInstrumentStaff(p,size_t(next-count-1))) *this=LayoutDialog(LayoutDialogKind::Staff,score);
+                    break;
+                }
+                count+=int(parts[p].staffCount);
+            }
+            break;
+        }
+        if(m_tab==0 && !adjust) {
+            if(id==StaffDropdownClose){m_popup=-1;break;}
+            if(id==StaffTransposeInterval||id==StaffPreferSharpFlat||id==StaffMergeRests){m_popup=id;m_sidebar.offset=0.;break;}
+            if(id>=StaffIntervalFirst && id<StaffIntervalFirst+int(std::size(staffIntervals)) && m_instrumentPart){
+                m_instrumentPart->interval=id-StaffIntervalFirst;m_popup=-1;break;
+            }
+            if(id>=StaffMergeFirst&&id<StaffMergeFirst+3){m_staff.mergeRests=static_cast<SettingOverride>(id-StaffMergeFirst);m_popup=-1;break;}
+            if(id>=StaffPreferFirst&&id<StaffPreferFirst+4&&m_instrumentPart){m_instrumentPart->preferSharpFlat=id-StaffPreferFirst;m_popup=-1;break;}
+            if((id==StaffTransposeUp||id==StaffTransposeDown)&&m_instrumentPart){m_instrumentPart->up=id==StaffTransposeUp;break;}
+        }
+        if(m_instrumentPart && id==StaffTransposeOctaves && adjust){m_instrumentPart->octaves=std::clamp(m_instrumentPart->octaves+sign,0,7);break;}
         if (m_tab == 2) {
             const auto preset = id < 0 ? (m_staffPreset ? m_staffPreset : score.staffResetPreset()) : std::optional<int>(id);
             if (preset) {
@@ -2061,10 +2894,10 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
             break;
         }
         switch (id) {
-        case StaffScale: m_staff.scale = std::clamp(m_staff.scale + 5 * sign, 25., 250.); break;
-        case StaffDistance: m_staff.extraDistance = std::clamp(m_staff.extraDistance + .5 * sign, 0., 30.); break;
-        case StaffLines: m_staff.lines = std::clamp(m_staff.lines + sign, 1, 12); break;
-        case StaffLineSpacing: m_staff.lineDistance = std::clamp(m_staff.lineDistance + .1 * sign, .25, 4.); break;
+        case StaffScale: m_staff.scale = std::clamp(m_staff.scale + sign, 10., 1000.); break;
+        case StaffDistance: m_staff.extraDistance = std::clamp(m_staff.extraDistance + .25 * sign, -50., 50.); break;
+        case StaffLines: m_staff.lines = std::clamp(m_staff.lines + sign, 1, 14); break;
+        case StaffLineSpacing: m_staff.lineDistance = std::clamp(m_staff.lineDistance + .25 * sign, .25, 20.); break;
         case StaffBarlineFrom: m_staff.barlineFrom = std::clamp(m_staff.barlineFrom + sign, -32, 32); break;
         case StaffBarlineTo: m_staff.barlineTo = std::clamp(m_staff.barlineTo + sign, -32, 32); break;
         case StaffMergeRests: m_staff.mergeRests = static_cast<SettingOverride>((int(m_staff.mergeRests) + 1) % 3); break;
@@ -2116,7 +2949,12 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         changeDrumField(id, sign);
         break;
     case LayoutDialogKind::TextStyles:
-        if (!m_textStyle || m_tab == 0 || (!adjust && id < 0)) {
+        if (m_textStyle && !adjust && id >= textAlignChoiceBase) {
+            const int encoded = id - textAlignChoiceBase;
+            const size_t field = size_t(encoded / 4);
+            if ((field == size_t(TextStyleField::HorizontalAlign) || field == size_t(TextStyleField::VerticalAlign))
+                && m_textStyle->fields[field]) m_textStyle->fields[field]->number = encoded % 4;
+        } else if (!m_textStyle || m_tab == 0 || (!adjust && id < 0)) {
             if (id < 0) { id = -id - 1; }
             const auto& styles = scoreTextStyles();
             if (!adjust && static_cast<size_t>(id) < styles.size()) {
@@ -2131,6 +2969,7 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
                     }
                 }
                 if (m_tab == 0) { m_tab = 1; }
+                m_content.offset = 0.;
                 m_firstPage = 0;
             }
         } else if (static_cast<size_t>(id) < m_textStyle->fields.size() && m_textStyle->fields[id]) {
@@ -2179,7 +3018,22 @@ bool LayoutDialog::apply(ScoreSession& score)
             return !m_partIndex || name == score.instrumentName(*m_partIndex, abbreviated)
                    || score.setInstrumentName(*m_partIndex, abbreviated, name);
         };
-        if (score.applyStaffSettings(m_staff, m_staffPreset) && rename(false, m_longName) && rename(true, m_shortName)) {
+        if (m_instrumentPart && (m_instrumentPart->minAmateur>m_instrumentPart->maxAmateur || m_instrumentPart->minProfessional>m_instrumentPart->maxProfessional)) {
+            m_error=u"Check the usable pitch range";return false;
+        }
+        const auto index=score.historyIndex();
+        if(m_replacementCatalog&&m_partIndex){
+            const auto parts=score.scoreInstruments();
+            size_t first=0;for(size_t p=0;p<*m_partIndex;++p)first+=parts[p].staffCount;
+            const size_t staff=size_t(m_staff.number-1)-first;
+            if(!score.replaceInstrument(*m_partIndex,*m_replacementCatalog,false) || !score.selectInstrumentStaff(*m_partIndex,staff)){
+                m_error=u"Cannot replace the instrument";return false;
+            }
+            m_replacementCatalog.reset();
+        }
+        if (score.applyStaffSettings(m_staff, m_staffPreset) && rename(false, m_longName) && rename(true, m_shortName)
+            && (!m_instrumentPart || !m_partIndex || score.applyInstrumentPartSettings(*m_partIndex,*m_instrumentPart))) {
+            score.mergeHistoryFrom(index); // Original EditStaff applies one undo macro.
             return true;
         }
         m_error = u"Check the staff settings";

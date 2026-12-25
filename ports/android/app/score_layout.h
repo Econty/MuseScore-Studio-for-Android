@@ -26,7 +26,20 @@ enum class StyleField {
     Count
 };
 
-enum class StyleKind { Toggle, Number, Text, MusicFont };
+enum class StyleKind { Toggle, Number, Text, MusicFont, Choice, Integer, Combo, Point, PointY };
+// Native equivalents of the desktop QButtonGroup, QComboBox and OffsetSelect widgets.
+enum class StyleChoiceSet {
+    None, ArticulationAlign, LeftDividerAlign, RightDividerAlign, FiguredBassAlign, FiguredBassStyle,
+    CourtesyBarline, MMRestWidth, SingleMMRest, ParenthesizeFret, TiedFret, CapoDisplay, DividerSymbol,
+    EngravingFont, DynamicsPlacement, HarmonyDuration, HarmonyVoicing, LyricsDashPosition,
+    TupletBracket, TupletDirection, TupletNumber, LineStyle, Placement, RestOffset, TupletCenter
+};
+struct StyleOption {
+    const char16_t* label;
+    int value = 0;
+    const char16_t* text = nullptr; // String-valued choices use a real style string; others an enum ID.
+};
+
 struct StyleFieldSpec {
     const char16_t* section;
     const char16_t* label;
@@ -34,17 +47,22 @@ struct StyleFieldSpec {
     double step = 0.;
     double minimum = 0.;
     double maximum = 0.;
+    StyleChoiceSet choices = StyleChoiceSet::None;
+    double displayScale = 1.; // Store native style units; e.g. 0.7 is shown as 70 percent.
 };
 
 struct StyleSetting {
     double number = 0.;
     String text;
+    double second = 0.; // Y coordinate for a PointF; not used by scalar or text styles.
 
     bool operator==(const StyleSetting&) const = default;
 };
 
 using StyleSettings = std::array<StyleSetting, static_cast<size_t>(StyleField::Count)>;
 const StyleFieldSpec& styleFieldSpec(StyleField field);
+std::span<const StyleOption> styleFieldOptions(StyleField field);
+bool isNumericStyle(StyleKind kind);
 
 enum class LayoutCommand {
     LineBreak, PageBreak, SectionBreak, HorizontalFrame, VerticalFrame, TextFrame, FretFrame,
@@ -107,6 +125,19 @@ struct TablatureSettings {
     bool operator==(const TablatureSettings&) const = default;
 };
 
+// Values staged in the native Staff/Part dialog; intervals use the original
+// engraving engine's 26-entry Interval::allIntervals table.
+struct InstrumentPartSettings {
+    String instrument;
+    int minAmateur = 0, maxAmateur = 127, minProfessional = 0, maxProfessional = 127;
+    int octaves = 0, interval = 0;
+    bool up = true;
+    int preferSharpFlat = 3;
+    int strings = 0;
+    std::vector<int> stringPitches;
+    bool operator==(const InstrumentPartSettings&) const = default;
+};
+
 struct StaffSettings {
     int number = 1;
     double scale = 100.;
@@ -134,6 +165,12 @@ struct StaffSettings {
     std::optional<TablatureSettings> tablature;
 
     bool operator==(const StaffSettings&) const = default;
+};
+
+struct InstrumentReplacementDraft {
+    InstrumentPartSettings instrument;
+    StaffSettings staff;
+    String longName,shortName;
 };
 
 bool validMeasureLength(int numerator, int denominator);
@@ -189,7 +226,13 @@ enum class ItemProperty {
     NativePaddingToNotationBelow, NativeArpUserLen1, NativeArpUserLen2, NativeMinLength,
     NativeBeginFilledArrowHeight, NativeBeginFilledArrowWidth, NativeBeginLineArrowHeight, NativeBeginLineArrowWidth,
     NativeEndFilledArrowHeight, NativeEndFilledArrowWidth, NativeEndLineArrowHeight, NativeEndLineArrowWidth,
-    PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, Reset
+    NativeTempoEasing, NativeVoice, NativeAmbitusTopTpc, NativeAmbitusBottomTpc, NativeAmbitusTopPitch, NativeAmbitusBottomPitch, NativeAmbitusTopOctave, NativeAmbitusBottomOctave,
+    NativeArticulationAnchor, NativeBarlineType, NativePlayCountText, NativePlayCountTextSetting, NativeBendHoldLine, NativeDivePosition, NativeVibratoLineType, NativeLineStyle,
+    NativeBracketColumn, NativeBracketSpan, NativeHarmonyDuration, NativeHarmonyVoicing, NativeFretFrameAlign, NativeFretFingerings, NativeOrientation, NativeKeyMode,
+    NativeBracketHookPosition, NativeOttavaType, NativeBeginHookType, NativeEndHookType, NativeBeginTextOffsetX, NativeBeginTextOffsetY, NativeContinueTextOffsetX, NativeContinueTextOffsetY, NativeEndTextOffsetX, NativeEndTextOffsetY,
+    NativeVibratoType, NativeVoltaEnding, NativeMarkerType, NativeMarkerPosition, NativeBeamUserModified, NativeOrnamentAboveStep, NativeOrnamentAboveType, NativeOrnamentBelowStep, NativeOrnamentBelowType,
+    NativeOrnamentAccidental, NativeStaffColor, NativeSymbolFont, NativeSymbolName, NativeTimeScaleX, NativeTimeScaleY, NativeTremoloBarCurve, NativeTremoloBarType, NativeTremoloStyle, NativeTextScriptAlign,
+    PositionLinked, AppearanceLinked, TextLinked, ExcludeFromParts, MeasureWidth, AppearanceOffsetX, AppearanceOffsetY, Reset
 };
 enum class ItemPropertySection { General, Notation, Text, Playback, Count };
 enum class ItemPropertyControl { Toggle, Number, Choice, Color, Text };

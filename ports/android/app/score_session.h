@@ -116,6 +116,15 @@ struct FretDiagramState {
 };
 
 enum class StaffEdit { Append, AppendLinked, Remove, ToggleVisible, ToggleBarline, SetType, SetBracket };
+enum class StaffPopupOption { Small, Cutaway, HideEmpty, ShowWhenSystemEmpty, VoiceVisible };
+struct StaffPopupSettings {
+    bool small = false;
+    bool cutaway = false;
+    int hideEmpty = 0;
+    bool showWhenSystemEmpty = false;
+    std::array<bool, 4> voices {};
+    bool operator==(const StaffPopupSettings&) const = default;
+};
 
 struct StaffSummary {
     String name;
@@ -199,10 +208,17 @@ public:
     bool replaceInstrument(size_t part, size_t catalog, bool atSelection);
     String instrumentName(size_t part, bool shortName) const;
     bool setInstrumentName(size_t part, bool shortName, const String& name);
+    std::optional<InstrumentPartSettings> instrumentPartSettings(size_t part) const;
+    bool applyInstrumentPartSettings(size_t part, const InstrumentPartSettings& settings);
+    std::optional<InstrumentReplacementDraft> instrumentReplacementDraft(size_t catalog,const StaffSettings& staff) const;
     std::vector<StaffSummary> instrumentStaves(size_t part) const;
     std::vector<std::pair<int, String>> instrumentStaffTypes(size_t part) const;
     bool editInstrumentStaff(size_t part, size_t staff, StaffEdit action, int value = 0);
     bool selectInstrumentStaff(size_t part, size_t staff);
+    std::optional<StaffPopupSettings> instrumentStaffPopup(size_t part, size_t staff) const;
+    bool setInstrumentStaffPopup(size_t part, size_t staff, StaffPopupOption option, int value = 0);
+    bool addLinkedInstrumentStaff(size_t part, size_t staff);
+    bool resetInstrumentFormatting(size_t part);
     std::optional<String> instrumentTuning(size_t part) const;
     bool setInstrumentTuning(size_t part, const String& tuning);
     std::vector<String> partNames() const;
@@ -258,8 +274,11 @@ public:
     std::optional<double> selectionPlaybackSeconds() const;
     std::optional<PlaybackLoop> selectionPlaybackLoop() const;
     String playbackBeat(int tick) const;
+    int playbackBpm(int tick) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false,
                     SelectionMode mode = SelectionMode::Single);
+    // Preview the same item a single selection would hit, without changing score/selection state.
+    std::optional<RectF> itemBoundsAt(size_t page, const PointF& position, double radius) const;
     bool selectContextMeasure(size_t page, const PointF& position);
     bool selectSimilar(bool sameStaff);
     std::vector<SelectionFilterOption> selectionFilters() const;
@@ -306,6 +325,7 @@ public:
     void undoRedo(bool undo);
     size_t historySize() const;
     size_t historyIndex() const;
+    void mergeHistoryFrom(size_t index);
     String historyLabel(size_t index) const;
     void goToHistory(size_t index);
     bool canUndo() const;
@@ -330,6 +350,7 @@ public:
     bool pasteSelection(int durationPower = 0);
     bool swapWithClipboard();
     bool colorNotesByPitch();
+    bool addCourtesyAccidentals();
     void runUtility(ScoreUtility command);
     bool canExchangeVoices() const;
     void exchangeVoices(int first, int second);
@@ -416,6 +437,18 @@ public:
     String inspectorHeadGlyph(int group) const;
     void saveItemStyle(ItemProperty field);
     void resetItemProperty(ItemProperty property);
+    bool arrangeSelectedItems(int mode);
+    bool setBeamFeathering(int mode);
+    bool canFeatherBeam() const;
+    bool setBarlineSpanAsStaffDefault();
+    bool setBarlineSpanPreset(int preset);
+    bool matchAmbitusToStaff();
+    std::optional<std::vector<std::pair<int, int>>> inspectorTremoloPoints() const;
+    bool editInspectorTremoloPoint(int column, int row);
+    std::vector<int> inspectorFingerings() const;
+    bool editInspectorFingering(int string, int finger);
+    bool snapToGrid() const { return m_snapToGrid; }
+    void setSnapToGrid(bool enabled) { m_snapToGrid = enabled; }
     void changeItemProperty(ItemProperty property, double change = 0., std::optional<int> choice = {});
     bool changeItemPropertyText(ItemProperty property, const String& text);
     bool transposeScore(const TransposeSettings& settings);
@@ -454,6 +487,7 @@ private:
     struct InlineTextEdit;
     std::shared_ptr<InlineTextEdit> m_inlineText;
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
+    bool m_snapToGrid = false;
     struct SelectionDrag;
     std::shared_ptr<SelectionDrag> m_selectionDrag;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;

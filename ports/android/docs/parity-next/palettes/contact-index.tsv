@@ -1,0 +1,58 @@
+default-0.svg	Clefs	12	900	55
+default-1.svg	Key signatures	16	896	47
+default-2.svg	Time signatures	16	882	38
+default-3.svg	Tempo	34	846	120
+default-4.svg	Pitch	5	900	30
+default-5.svg	Accidentals	5	891	36
+default-6.svg	Dynamics	22	900	56
+default-7.svg	Articulations	20	882	25
+default-8.svg	Text	18	900	56
+default-9.svg	Keyboard	9	876	30
+default-10.svg	Repeats & jumps	19	900	84
+default-11.svg	Barlines	11	864	38
+default-12.svg	Layout	13	882	36
+default-13.svg	Brackets	4	880	60
+default-14.svg	Ornaments	9	876	27
+default-15.svg	Breaths & pauses	11	880	40
+default-16.svg	Grace notes	8	900	40
+default-17.svg	Noteheads	27	891	36
+default-18.svg	Arpeggios & glissandos	19	882	44
+default-19.svg	Tremolos	13	891	40
+default-20.svg	Harp	2	900	30
+default-21.svg	Guitar	48	858	132
+default-22.svg	Fingerings	25	896	30
+default-23.svg	Fretboard diagrams	22	882	90
+default-24.svg	Accordion	56	882	75
+default-25.svg	Bagpipe embellishments	214	880	1008
+default-26.svg	Handbells	19	882	25
+default-27.svg	Beam properties	8	875	33
+default-28.svg	Lines	30	900	84
+master-0.svg	Clefs	37	900	110
+master-1.svg	Key signatures	16	896	47
+master-2.svg	Time signatures	19	882	38
+master-3.svg	Tempo	41	846	150
+master-4.svg	Pitch	7	900	30
+master-5.svg	Accidentals	148	891	216
+master-6.svg	Dynamics	36	900	84
+master-7.svg	Articulations	33	882	50
+master-8.svg	Text	25	900	84
+master-9.svg	Keyboard	9	876	30
+master-10.svg	Repeats & jumps	33	864	140
+master-11.svg	Barlines	15	864	38
+master-12.svg	Layout	14	882	36
+master-13.svg	Brackets	4	880	60
+master-14.svg	Ornaments	27	876	81
+master-15.svg	Breaths & pauses	17	880	40
+master-16.svg	Grace notes	8	900	40
+master-17.svg	Noteheads	27	891	36
+master-18.svg	Arpeggios & glissandos	19	882	44
+master-19.svg	Tremolos	13	891	40
+master-20.svg	Harp	2	900	30
+master-21.svg	Guitar	52	858	132
+master-22.svg	Fingerings	33	896	60
+master-23.svg	Fretboard diagrams	23	882	90
+master-24.svg	Accordion	56	882	75
+master-25.svg	Bagpipe embellishments	214	880	1008
+master-26.svg	Handbells	23	882	50
+master-27.svg	Beam properties	8	875	33
+master-28.svg	Lines	42	900	112

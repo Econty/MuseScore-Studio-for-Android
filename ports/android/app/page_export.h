@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -9,6 +10,8 @@
 
 #include "draw/types/geometry.h"
 #include "global/types/bytearray.h"
+
+namespace muse::draw { class Painter; }
 
 namespace muse::android {
 class ScoreSession;
@@ -26,6 +29,7 @@ struct PdfPage {
 
 ByteArray encodePng(const RasterPage& image, unsigned dpi);
 ByteArray encodePngAtResolution(const RasterPage& image, unsigned dotsPerMeter);
+ByteArray renderSvgDrawing(const SizeF& size, bool transparent, const std::function<void(draw::Painter&)>& draw);
 ByteArray renderSvgPage(const ScoreSession& score, size_t page, bool transparent);
 PdfPage renderPdfPage(const ScoreSession& score, size_t page);
 

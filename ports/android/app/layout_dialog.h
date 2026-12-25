@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <map>
+#include <algorithm>
 
 #include "editor_controls.h"
 #include "score_drumset.h"
@@ -19,10 +20,19 @@ public:
     SizeF preferredSize() const;
     RectF paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                 const RectF& panel, const ScoreSession& score);
+    enum class ScrollArea { None, Sidebar, Content };
+    ScrollArea scrollAreaAt(const PointF& point) const;
+    bool scrollbarAt(ScrollArea area, const PointF& point) const;
+    bool scroll(ScrollArea area, double distance);
+    bool dragScrollbar(ScrollArea area, double distance);
+    bool pageScroll(int direction);
     void change(Action action, int argument, ScoreSession& score);
     bool apply(ScoreSession& score);
     bool goBack();
+    bool textMultiline(size_t field) const;
     String textLabel(size_t field) const;
+    bool stageInstrumentReplacement(size_t catalog,const ScoreSession& score);
+    std::optional<size_t> instrumentPartIndex() const { return m_kind==LayoutDialogKind::Staff ? m_partIndex : std::nullopt; }
     String textValue(size_t field) const;
     bool setTextValue(size_t field, const String& text, ScoreSession& score);
     bool importDrumset(const ByteArray& data);
@@ -31,6 +41,7 @@ public:
 private:
     enum class DrumPage { Main, Groups, Heads, Glyphs, Variant, VariantPitch, Articulation, Tremolo };
 
+    RectF paintStaffPart(draw::Painter&,std::vector<EditorButton>&,const RectF&,const RectF&,const ScoreSession&);
     void readElementProperties(const ScoreSession& score);
     void showDrumPage(DrumPage page);
     void changeDrumField(int field, int sign);
@@ -68,12 +79,30 @@ private:
     enum class LockMode { Interval, Each, Remove };
     LockMode m_lockMode = LockMode::Interval;
     std::optional<size_t> m_partIndex;
+    std::optional<InstrumentPartSettings> m_instrumentPart;
+    std::optional<size_t> m_replacementCatalog;
     String m_longName;
     String m_shortName;
     bool m_includeParts = false;
-    int m_sectionPage = 0;
+    struct ScrollPane {
+        RectF viewport;
+        double content = 0.;
+        double offset = 0.;
+        double overflow() const { return std::max(0., content - viewport.height()); }
+        bool scrollable() const { return viewport.isValid() && overflow() > 0.; }
+        void layout(const RectF& rect, double height) {
+            viewport = rect;
+            content = height;
+            offset = std::clamp(offset, 0., overflow());
+        }
+    };
+    ScrollPane& pane(ScrollArea area) { return area == ScrollArea::Sidebar ? m_sidebar : m_content; }
+    const ScrollPane& pane(ScrollArea area) const { return area == ScrollArea::Sidebar ? m_sidebar : m_content; }
+    ScrollPane m_sidebar;
+    ScrollPane m_content;
     bool m_inches = false;
     int m_popup = -1;
+    StyleField m_styleChoiceField = StyleField::MusicFont;
     void setPageField(size_t field, double value);
     int m_measuresPerSystem = 4;
     int m_tab = 0;

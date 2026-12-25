@@ -54,6 +54,17 @@ StyleSettings readStyleSettings(const MStyle& style)
         case P_TYPE::STRING: setting.text = value.value<String>(); break;
         case P_TYPE::SPATIUM: setting.number = value.value<Spatium>().val(); break;
         case P_TYPE::BOOL: setting.number = value.toBool(); break;
+        case P_TYPE::INT: setting.number = value.toInt(); break;
+        case P_TYPE::POINT: {
+            const auto point = value.value<PointF>();
+            const bool yOnly = styleBindings[index].control.kind == StyleKind::PointY;
+            setting.number = yOnly ? point.y() : point.x();
+            setting.second = yOnly ? 0. : point.y();
+            break;
+        }
+        case P_TYPE::PLACEMENT_V: setting.number = static_cast<int>(value.value<PlacementV>()); break;
+        case P_TYPE::DIRECTION_V: setting.number = static_cast<int>(value.value<DirectionV>()); break;
+        case P_TYPE::LINE_TYPE: setting.number = static_cast<int>(value.value<LineType>()); break;
         default: setting.number = value.toReal(); break;
         }
     }
@@ -153,6 +164,70 @@ const StyleFieldSpec& styleFieldSpec(StyleField field)
     return styleBindings[static_cast<size_t>(field)].control;
 }
 
+bool isNumericStyle(StyleKind kind)
+{
+    return kind == StyleKind::Number || kind == StyleKind::Integer || kind == StyleKind::Point || kind == StyleKind::PointY;
+}
+
+std::span<const StyleOption> styleFieldOptions(StyleField field)
+{
+    // Values are engine enum IDs in the same order as the desktop widget; localized names are UI only.
+    static constexpr StyleOption articulation[] {{ u"Align with stem", 0 }, { u"Align with notehead", 1 }, { u"Center between stem and notehead", 2 }};
+    static constexpr StyleOption leftDivider[] {{ u"Center on the leftmost system barline", 1 }, { u"Align to the left page margin", 0 }};
+    static constexpr StyleOption rightDivider[] {{ u"Center on the rightmost system barline", 1 }, { u"Align to the right page margin", 0 }};
+    static constexpr StyleOption fbAlign[] {{ u"Top", 0 }, { u"Bottom", 1 }};
+    static constexpr StyleOption fbStyle[] {{ u"Modern", 0 }, { u"Historic", 1 }};
+    static constexpr StyleOption courtesy[] {{ u"Always single", 0 }, { u"Always double", 1 }, { u"Double before courtesy", 2 }};
+    static constexpr StyleOption restWidth[] {{ u"Proportional to time signature", 0 }, { u"Fixed width", 1 }};
+    static constexpr StyleOption tupletCenter[] {{ u"Graphical center", 0 }, { u"Rhythmic center", 1 }};
+    static constexpr StyleOption restOffset[] {{ u"1 space", 0 }, { u"2 spaces", 1 }};
+    static constexpr StyleOption singleRest[] {{ u"Use normal rest", 1 }, { u"Use H-bar", 0 }};
+    static constexpr StyleOption parenFret[] {{ u"Only show at the start of a system", 0 }, { u"Always show at the start of a measure", 1 }, { u"Never show", 2 }};
+    static constexpr StyleOption tiedFret[] {{ u"Show ties and repeat fret marks", 0 }, { u"Show ties only", 1 }, { u"Show initial fret mark only", 2 }};
+    static constexpr StyleOption capo[] {{ u"Don’t show chord symbols transposed by capo", 0 }, { u"Show chord symbols & transposed symbols", 1 }, { u"Show transposed symbols only", 2 }};
+    static constexpr StyleOption divider[] {{ u"Normal", 0, u"systemDivider" }, { u"Long", 1, u"systemDividerLong" }, { u"Extra long", 2, u"systemDividerExtraLong" }};
+    static constexpr StyleOption fonts[] {{ u"Leland", 0, u"Leland" }, { u"Bravura", 1, u"Bravura" }, { u"Emmentaler", 2, u"Emmentaler" },
+                                          { u"Gonville", 3, u"Gonville" }, { u"MuseJazz", 4, u"MuseJazz" }, { u"Petaluma", 5, u"Petaluma" },
+                                          { u"Finale Maestro", 6, u"Finale Maestro" }, { u"Finale Broadway", 7, u"Finale Broadway" }};
+    static constexpr StyleOption dynamics[] {{ u"Based on voice", 0 }, { u"Above", 1 }, { u"Below", 2 }};
+    static constexpr StyleOption duration[] {{ u"Until next chord symbol", 0 }, { u"Until end of measure", 1 }, { u"Chord/rest duration", 2 }};
+    static constexpr StyleOption voicing[] {{ u"Automatic", 0 }, { u"Root only", 1 }, { u"Close", 2 }, { u"Drop two", 3 }, { u"Six note", 4 }, { u"Four note", 5 }, { u"Three note", 6 }};
+    static constexpr StyleOption lyricsDash[] {{ u"Standard", 0 }, { u"Inside the header", 1 }, { u"Under the first note", 2 }};
+    static constexpr StyleOption bracket[] {{ u"Automatic", 0 }, { u"Bracket", 1 }, { u"None", 2 }};
+    static constexpr StyleOption direction[] {{ u"Automatic", 0 }, { u"Up", 1 }, { u"Down", 2 }};
+    static constexpr StyleOption number[] {{ u"Number", 0 }, { u"Ratio", 1 }, { u"None", 2 }};
+    static constexpr StyleOption line[] {{ u"Continuous", 0 }, { u"Dashed", 1 }, { u"Dotted", 2 }};
+    static constexpr StyleOption placement[] {{ u"Above", 0 }, { u"Below", 1 }};
+    switch (styleFieldSpec(field).choices) {
+    case StyleChoiceSet::ArticulationAlign: return articulation;
+    case StyleChoiceSet::LeftDividerAlign: return leftDivider;
+    case StyleChoiceSet::RightDividerAlign: return rightDivider;
+    case StyleChoiceSet::FiguredBassAlign: return fbAlign;
+    case StyleChoiceSet::FiguredBassStyle: return fbStyle;
+    case StyleChoiceSet::CourtesyBarline: return courtesy;
+    case StyleChoiceSet::MMRestWidth: return restWidth;
+    case StyleChoiceSet::SingleMMRest: return singleRest;
+    case StyleChoiceSet::RestOffset: return restOffset;
+    case StyleChoiceSet::TupletCenter: return tupletCenter;
+    case StyleChoiceSet::ParenthesizeFret: return parenFret;
+    case StyleChoiceSet::TiedFret: return tiedFret;
+    case StyleChoiceSet::CapoDisplay: return capo;
+    case StyleChoiceSet::DividerSymbol: return divider;
+    case StyleChoiceSet::EngravingFont: return fonts;
+    case StyleChoiceSet::DynamicsPlacement: return dynamics;
+    case StyleChoiceSet::HarmonyDuration: return duration;
+    case StyleChoiceSet::HarmonyVoicing: return voicing;
+    case StyleChoiceSet::LyricsDashPosition: return lyricsDash;
+    case StyleChoiceSet::TupletBracket: return bracket;
+    case StyleChoiceSet::TupletDirection: return direction;
+    case StyleChoiceSet::TupletNumber: return number;
+    case StyleChoiceSet::LineStyle: return line;
+    case StyleChoiceSet::Placement: return placement;
+    case StyleChoiceSet::None: return {};
+    }
+    return {};
+}
+
 bool ScoreSession::canChangeLayout() const
 {
     return m_score && !m_score->readOnly();
@@ -229,15 +304,26 @@ bool ScoreSession::applyLayoutStyle(const StyleSettings& settings)
             continue;
         }
         const auto& [sid, control] = styleBindings[index];
-        const auto& [number, text] = settings[index];
-        if (control.kind == StyleKind::Number && (!std::isfinite(number) || number < control.minimum || number > control.maximum)) {
+        const auto& [number, text, second] = settings[index];
+        const auto inRange = [&](double value) { return std::isfinite(value) && value >= control.minimum && value <= control.maximum; };
+        if (isNumericStyle(control.kind) && (!inRange(number)
+            || (control.kind == StyleKind::Point && !inRange(second))
+            || (control.kind == StyleKind::Integer && number != std::trunc(number)))) {
             return false;
         }
+        const auto options = styleFieldOptions(StyleField(index));
+        if (!options.empty() && std::none_of(options.begin(), options.end(), [&](const StyleOption& option) {
+            return option.text ? text == option.text : number == option.value;
+        })) return false;
         switch (MStyle::valueType(sid)) {
         case P_TYPE::STRING: changes.emplace(sid, text); break;
         case P_TYPE::SPATIUM: changes.emplace(sid, Spatium(number)); break;
         case P_TYPE::BOOL: changes.emplace(sid, number != 0.); break;
         case P_TYPE::INT: changes.emplace(sid, static_cast<int>(number)); break;
+        case P_TYPE::POINT: changes.emplace(sid, control.kind == StyleKind::PointY ? PointF(0., number) : PointF(number, second)); break;
+        case P_TYPE::PLACEMENT_V: changes.emplace(sid, static_cast<PlacementV>(int(number))); break;
+        case P_TYPE::DIRECTION_V: changes.emplace(sid, static_cast<DirectionV>(int(number))); break;
+        case P_TYPE::LINE_TYPE: changes.emplace(sid, static_cast<LineType>(int(number))); break;
         default: changes.emplace(sid, number); break;
         }
     }
@@ -251,6 +337,9 @@ bool ScoreSession::applyLayoutStyle(const StyleSettings& settings)
         const auto name = font->second.value<String>();
         const String textFont = name == u"Emmentaler" ? u"MScore Text" : name == u"Gonville" ? u"Gootville Text" : name + u" Text";
         changes.emplace(Sid::musicalTextFont, textFont);
+        if (settings[size_t(StyleField::Parity_dynamicsOverrideFont)].number == 0.) {
+            changes.insert_or_assign(Sid::dynamicsFont, name);
+        }
         auto style = m_score->style();
         for (const auto& [id, value] : changes) {
             style.set(id, value);
@@ -663,8 +752,8 @@ bool ScoreSession::applyStaffSettings(const StaffSettings& settings, std::option
     const auto inRange = [](double current, double old, double min, double max) {
         return current == old || (std::isfinite(current) && current >= min && current <= max);
     };
-    if (!inRange(settings.scale, previous->scale, 25., 250.) || !inRange(settings.extraDistance, previous->extraDistance, 0., 30.)
-        || !inRange(settings.lines, previous->lines, 1, 12) || !inRange(settings.lineDistance, previous->lineDistance, .25, 4.)
+    if (!inRange(settings.scale, previous->scale, 10., 1000.) || !inRange(settings.extraDistance, previous->extraDistance, -50., 50.)
+        || !inRange(settings.lines, previous->lines, 1, 14) || !inRange(settings.lineDistance, previous->lineDistance, .25, 20.)
         || !inRange(settings.barlineFrom, previous->barlineFrom, -32, 32) || !inRange(settings.barlineTo, previous->barlineTo, -32, 32)
         || settings.mergeRests < SettingOverride::Auto || settings.mergeRests > SettingOverride::Off
         || settings.typeName.size() > 160 || settings.noteHeadScheme.has_value() != previous->noteHeadScheme.has_value()
