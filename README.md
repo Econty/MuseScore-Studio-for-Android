@@ -1,15 +1,41 @@
-# ![MuseScore Studio](share/icons/musescore_logo_full.png)
+# MuseScore Studio for Android – Free Sheet Music Editor
 
-Music notation and composition software
+![MuseScore Studio](share/icons/musescore_logo_full.png)
 
-**MuseScore Studio for Android and Linux** is a community port based on MuseScore Studio 4.7.7. [Build and feature documentation](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Russian documentation](ports/android/README.ru.md)
+An independent, open-source community port of **MuseScore Studio 4.7.7** for Android phones and tablets, with a Linux build for development and testing. Create, edit, play back and export sheet music directly on Android. The port uses the MuseScore engraving engine and a touch-oriented native C++20 / OpenGL ES interface, without Qt, Wine or a Linux container on Android.
 
+[![Download Android APK](https://img.shields.io/badge/Download-Android%20APK-green?logo=android)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
-[![Coverage](https://s3.us-east-1.amazonaws.com/extensions.musescore.org/test/code_coverage/coverage_badge.svg?)](https://github.com/musescore/MuseScore/actions/workflows/check_unit_tests.yml)
 
-MuseScore Studio is an open source and free music notation software. For support, contribution, and bug reports visit MuseScore.org. Fork and make pull requests!
+## Download MuseScore Studio for Android
 
-## Features
+- **[Latest Android APK and release notes](https://github.com/Econty/MuseScore-Studio-for-Android/releases/latest)** — Android 11 or later, 64-bit ARM (arm64-v8a).
+- [Screenshots and interface comparison](ports/android/INTERFACE_PARITY.md)
+- [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
+
+Download the APK from the release page and install it on a supported Android device. This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before trying new versions; Android hardware testing and desktop feature parity are still in progress.
+
+## What you can do on Android
+
+- Create and edit scores with touch note entry, multiple voices, articulations and dynamics.
+- Open and save MSCZ and MSCX files; import MusicXML, MIDI and other documented score formats.
+- Play back scores, adjust individual parts in the mixer and work with linked instrument parts.
+- Export scores to PDF and images, or to MIDI and supported audio formats.
+- Open locally stored scores offline and use a physical keyboard if desired.
+
+For the current limitations and tested workflows, see the [Android documentation](ports/android/README.md) and the release notes. To report an Android-port bug, use [this repository's issue tracker](https://github.com/Econty/MuseScore-Studio-for-Android/issues) and include your device model, Android version, app version and steps to reproduce.
+
+### MuseScore Studio для Android
+
+Неофициальный бесплатный порт редактора нот MuseScore Studio для Android. Позволяет создавать, редактировать, воспроизводить и экспортировать партитуры на телефоне или планшете. [Скачать APK](https://github.com/Econty/MuseScore-Studio-for-Android/releases/latest) · [Документация на русском](ports/android/README.ru.md).
+
+## About the upstream MuseScore Studio project
+
+MuseScore Studio is free and open-source music notation software. This independent community port is based on the [upstream MuseScore Studio project](https://github.com/musescore/MuseScore). The following upstream feature and build information is retained for reference; Android-specific support and build steps are documented above.
+
+[![Upstream test coverage](https://s3.us-east-1.amazonaws.com/extensions.musescore.org/test/code_coverage/coverage_badge.svg?)](https://github.com/musescore/MuseScore/actions/workflows/check_unit_tests.yml)
+
+### Upstream features
 
 - WYSIWYG design, notes are entered on a "virtual notepaper"
 - TrueType font(s) for printing & display allows for high quality scaling to all sizes
@@ -23,7 +49,7 @@ MuseScore Studio is an open source and free music notation software. For support
 - Integrated sequencer and software synthesizer to play the score
 - Print or create PDF files
 
-## More info
+### More upstream information
 
 - [MuseScore Homepage](https://musescore.org)
 - [MuseScore Git workflow instructions](https://musescore.org/en/developers-handbook/git-workflow)
@@ -37,7 +63,7 @@ MuseScore Studio is licensed under GPL version 3.0. See [license file](https://g
 
 See [Code Structure on Wiki](https://github.com/musescore/MuseScore/wiki/CodeStructure)
 
-## Building
+## Building upstream desktop MuseScore Studio
 
 **Read the [Compilation section](https://github.com/musescore/MuseScore/wiki/Set-up-developer-environment) of the [MuseScore Wiki](https://github.com/musescore/MuseScore/wiki) for a complete build walkthrough and a list of dependencies.**
 
