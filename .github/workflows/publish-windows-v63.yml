@@ -1,0 +1,83 @@
+name: Publish Windows preview v2026.12.63
+on:
+  push:
+    branches: ['release-publish/v2026.12.63-windows']
+    paths: ['.github/workflows/publish-windows-v63.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-windows-v2026.12.63
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Verify portable Windows ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/windows-release"
+          cd "$RUNNER_TEMP/windows-release"
+          curl --fail --location --retry 3 --max-time 180 'https://drive.usercontent.google.com/download?id=14DJ1--x16eNMugKiAoxgCS2BCnmauDh3&export=download&confirm=t' -o MuseScore-Windows-v2026.12.63-x86_64.zip
+          printf '%s  %s\n' '9df01938efdd9b97e3b4f26a2b7ea001c896336df94720c55e03ce4b63838378' 'MuseScore-Windows-v2026.12.63-x86_64.zip' > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('MuseScore-Windows-v2026.12.63-x86_64.zip') as z:
+              assert z.testzip() is None
+              names = set(z.namelist())
+              assert {'MuseScore.exe', 'BUILD-Windows.md', 'LICENSE.txt', 'licenses/openal-soft/COPYING'} <= names
+              assert not any(n.startswith('data/') for n in names)
+          PY
+      - name: Commit matching Windows source and create isolated release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag='v2026.12.63-windows'
+          cp release-input/windows-v2026.12.63.patch "$RUNNER_TEMP/windows-release.patch"
+          printf '%s  %s\n' '2c3837a14f2271ed299234776419e058336f08a9fa0e57aae9cc69c4278286e3' "$RUNNER_TEMP/windows-release.patch" | sha256sum -c -
+          git fetch --depth=1 origin e993b4345db3698eaa37e0ed7123edb876bd63ff
+          git switch --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = e993b4345db3698eaa37e0ed7123edb876bd63ff
+          git apply --index --whitespace=nowarn "$RUNNER_TEMP/windows-release.patch"
+          test "$(git write-tree)" = 5624d0d6ea34e47df87cf884eda9aae1b6c07e9e
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Windows native preview v2026.12.63 with HTTPS sound downloader'
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            git fetch --depth=1 origin "refs/tags/$tag"
+            test "$(git rev-parse 'FETCH_HEAD^{tree}')" = 5624d0d6ea34e47df87cf884eda9aae1b6c07e9e
+          else
+            git tag "$tag"
+            git push origin "refs/tags/$tag"
+          fi
+      - name: Publish Windows-only prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag='v2026.12.63-windows'
+          cd "$RUNNER_TEMP/windows-release"
+          cat > notes.md <<'EOF'
+          ## Native Windows x86-64 preview
+
+          A separate portable Windows build of the unofficial MuseScore Studio Android port, based on v2026.12.63. It uses the same native editing engine, SDL2 and ANGLE (Direct3D/OpenGL ES); no Android emulator is required.
+
+          - Native Windows executable, local score opening and saving.
+          - Native HTTPS MS Basic sound-pack downloader with asynchronous progress, retry/resume support and SHA-256 integrity checks.
+          - All 17 sound packs (56,689,852 bytes) downloaded and passed integrity verification on a Windows laptop.
+          - Startup and opening a two-page bundled example were checked on Windows. Complete Windows interactive and playback regression is still outstanding.
+
+          ### Installation
+          1. Download and extract the ZIP into its own folder.
+          2. Run MuseScore.exe from the extracted folder; keep the assets and DLLs alongside it.
+          3. Sound banks are downloaded on demand. Keep backups of your scores.
+
+          Windows 10/11 x86-64 preview. This is not the official MuseScore Studio desktop application; not every desktop feature is supported. Build instructions and dependency notices are included and the corresponding source is in this tag.
+
+          Android and Linux remain available in the separate [v2026.12.63 release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63).
+          EOF
+          gh release create "$tag" MuseScore-Windows-v2026.12.63-x86_64.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false --title 'MuseScore Studio Port v2026.12.63 — Windows x86-64 Preview' --notes-file notes.md
