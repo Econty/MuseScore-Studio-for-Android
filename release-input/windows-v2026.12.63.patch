@@ -1,0 +1,1124 @@
+diff --git a/ports/android/WINDOWS_BUILD.md b/ports/android/WINDOWS_BUILD.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa8d1871c5a8fe2348bc104a5e6a131c7927a733
+--- /dev/null
++++ b/ports/android/WINDOWS_BUILD.md
+@@ -0,0 +1,46 @@
++# Native Windows preview build (v2026.12.63)
++
++This is the shared native OpenGL ES editor adapted for Windows x86-64. It is not the official Qt desktop app. The Android and Linux release tag remains unchanged.
++
++## Build prerequisites
++
++- Windows 10/11 x86-64; LLVM-MinGW targeting x86_64-w64-windows-gnu (UCRT, POSIX threads; tested Clang 23.1.4, LLVM revision 7a941dfb2877a0b8cf30323fefa85ad019e0b0f5), CMake, Ninja and Python 3.
++- Android NDK r27c (27.2.12479018). Only host-safe API declarations are used. The Android libraries and Java runtime are not used.
++- SDL2 2.32.10 MinGW x86_64 SDK (https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10).
++- A native MSYS2 UCRT64 dependency prefix with ANGLE, EGL/GLES headers, OpenAL Soft, stb and zlib-ng-compat. Tested packages: angleproject 2.1.r25748.890b5d8f-6; egl-headers 1.5.r284.3ae2b7c-1; gles-headers 3.2.r1065.7fc154c-1; openal 1.25.2-1; stb r2216.f1c79c0-2; zlib-ng-compat 2.3.3-5; gcc-libs 16.2.0-8 and associated UCRT64 runtime libraries. Use matching x86-64 binaries, import libraries and headers. Sources and packaging recipes: https://github.com/msys2/MINGW-packages and https://repo.msys2.org/mingw/sources/. LLVM-MinGW distribution: https://github.com/mstorsjo/llvm-mingw. See the bundled notices and dependencies' licenses.
++
++Use short ASCII-only paths for toolchains and the checkout; some Windows Ninja versions misinterpret non-ASCII dependency paths and repeatedly rebuild unchanged objects.
++
++## Configure and build (PowerShell, from repository root)
++
++Set these paths to your installations:
++
++```powershell
++$llvm = 'C:/build-tools/llvm-mingw'
++$ndk = 'C:/Android/Sdk/ndk/27.2.12479018'
++$deps = 'C:/build-tools/ucrt64'
++$sdl = 'C:/build-tools/SDL2-2.32.10/x86_64-w64-mingw32'
++$headers = 'C:/build-tools/host-ndk-headers'
++$build = 'C:/build/musescore-windows'
++python ports/android/app/windows_ui/prepare_ndk_headers.py $ndk $headers
++cmake -S ports/android -B $build -G Ninja `
++  "-DCMAKE_C_COMPILER=$llvm/bin/clang.exe" "-DCMAKE_CXX_COMPILER=$llvm/bin/clang++.exe" `
++  -DCMAKE_BUILD_TYPE=MinSizeRel "-DCMAKE_C_FLAGS=-I$deps/include" `
++  "-DCMAKE_CXX_FLAGS=-I$deps/include -DNOMINMAX -D_WIN32_WINNT=0x0A00" `
++  "-DCMAKE_EXE_LINKER_FLAGS=-L$deps/lib" "-DCMAKE_CXX_FLAGS_MINSIZEREL=-O1 -DNDEBUG" `
++  "-DCMAKE_C_FLAGS_MINSIZEREL=-O1 -DNDEBUG" "-DCMAKE_PREFIX_PATH=$deps" `
++  -DMUSE_BUILD_WINDOWS_UI=ON "-DMUSE_WINDOWS_DEPS=$deps" "-DMUSE_WINDOWS_SDL=$sdl" "-DMUSE_HOST_NDK_HEADERS=$headers"
++cmake --build $build --target musescore_windows --parallel 8
++```
++
++The executable is at `$build/app/musescore_windows.exe`. Stage the application using the following layout:
++- Rename the built executable to `MuseScore.exe` in the portable directory.
++- Generate resources with `python ports/android/stage_assets.py <portable-directory>/assets`; copy corresponding project branding assets as in the Android build.
++- Copy SDL2.dll, libEGL.dll, libGLESv2.dll, libopenal-1.dll, libc++.dll, libunwind.dll, libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll, libz-1.dll and zlib1.dll from the matching SDKs/runtime prefixes (the two zlib names were identical bytes in this preview). Check dependent DLL resolution before distribution. Include the applicable licenses. The portable data directory is created on first run and must never be included in a public package.
++- Launch MuseScore.exe from the portable directory. Use the optional positional assets/data paths for isolated tests.
++
++## Verification
++
++The tested package starts on Windows with SDL2 / ANGLE (Intel UHD, D3D11) and opens a two-page example. The WinHTTP sound loader was tested on the same laptop against all 17 MS Basic pack files (56,689,852 bytes) on the project's public ms-basic-1 tag, using the built downloader and sound catalog. Every downloaded file passed SHA-256 verification. The source smoke harness is sound_download_smoke.cpp; link it with the objects compiled from windows_ui/sound_download.cpp and sound_packs.cpp using the same toolchain, -municode -lwinhttp -lbcrypt. Run the executable with a disposable cache path, followed optionally by pack indices. A zero exit status indicates all requested packs were installed.
++
++Full Windows interactive parity, device compatibility and playback regression have not been completed. No cloud login or full MuseScore plugins compatibility is claimed. The Windows package is a preview; Android and Linux builds use their separate release assets.
+diff --git a/ports/android/app/CMakeLists.txt b/ports/android/app/CMakeLists.txt
+index b155d67009c30a1de1d5bb14aa59737493e7825e..75c451c6e30f9f74e141e0e2e09703e4ba8df666 100644
+--- a/ports/android/app/CMakeLists.txt
++++ b/ports/android/app/CMakeLists.txt
+@@ -79,6 +79,10 @@ else()
+     target_compile_options(android_mixer_routing_test PRIVATE -UNDEBUG)
+     add_executable(android_score_smoke smoke.cpp inspector_panel.cpp editor_controls.cpp layout_dialog.cpp)
+     target_link_libraries(android_score_smoke PRIVATE android_score)
++    option(MUSE_BUILD_WINDOWS_UI "Build the native Windows runner" OFF)
++    if(MUSE_BUILD_WINDOWS_UI)
++        include(windows_ui/target.cmake)
++    endif()
+     option(MUSE_BUILD_LINUX_UI "Build the Android port's Linux UI runner" OFF)
+     if(MUSE_BUILD_LINUX_UI)
+         include(linux_ui/target.cmake)
+diff --git a/ports/android/app/home_screen.cpp b/ports/android/app/home_screen.cpp
+index daace887e83d600b2ceece12895ce70129366232..c903de82aa379964516635dc394af245a57cd0cb 100644
+--- a/ports/android/app/home_screen.cpp
++++ b/ports/android/app/home_screen.cpp
+@@ -122,10 +122,18 @@ String dateLabel(std::filesystem::file_time_type date)
+                          + std::chrono::duration_cast<std::chrono::system_clock::duration>(date - decltype(date)::clock::now());
+     const auto time = std::chrono::system_clock::to_time_t(instant);
+     std::tm local {};
++#ifdef _WIN32
++    localtime_s(&local, &time);
++#else
+     localtime_r(&time, &local);
++#endif
+     const auto now = std::time(nullptr);
+     std::tm today {};
++#ifdef _WIN32
++    localtime_s(&today, &now);
++#else
+     localtime_r(&now, &today);
++#endif
+     for (int i = 0; i < 2; ++i) {
+         if (local.tm_year == today.tm_year && local.tm_yday == today.tm_yday) {
+             return uiText(i ? u"Yesterday" : u"Today");
+diff --git a/ports/android/app/host_file_ops.h b/ports/android/app/host_file_ops.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d83e7a8093e7c32410b5ac427734bff33c57c47
+--- /dev/null
++++ b/ports/android/app/host_file_ops.h
+@@ -0,0 +1,33 @@
++#pragma once
++#include <filesystem>
++#include <cstdio>
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#include <io.h>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <cstring>
++inline int portMkstemp(char* path) {
++ if(_mktemp_s(path,std::strlen(path)+1)!=0)return -1;
++ return _open(path,_O_RDWR|_O_CREAT|_O_EXCL|_O_BINARY|_O_NOINHERIT,_S_IREAD|_S_IWRITE);
++}
++inline int portReplace(const std::filesystem::path& from,const std::filesystem::path& to){
++ return MoveFileExW(from.c_str(),to.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)?0:-1;
++}
++inline int portOpen(const std::filesystem::path& path,int flags,int mode){return _wopen(path.c_str(),flags|_O_NOINHERIT|_O_BINARY,mode);}
++inline int portUnlink(const std::filesystem::path& path){return _wunlink(path.c_str());}
++inline bool portLock(int fd){OVERLAPPED ov{};return LockFileEx(reinterpret_cast<HANDLE>(_get_osfhandle(fd)),LOCKFILE_EXCLUSIVE_LOCK,0,MAXDWORD,MAXDWORD,&ov)!=0;}
++#else
++#include <unistd.h>
++#include <fcntl.h>
++#include <sys/file.h>
++inline int portMkstemp(char* path){return mkstemp(path);}
++inline int portReplace(const std::filesystem::path& from,const std::filesystem::path& to){return std::rename(from.c_str(),to.c_str());}
++inline int portOpen(const std::filesystem::path& path,int flags,int mode){return open(path.c_str(),flags|O_CLOEXEC,mode);}
++inline int portUnlink(const std::filesystem::path& path){return unlink(path.c_str());}
++inline bool portLock(int fd){return flock(fd,LOCK_EX)==0;}
++#endif
+diff --git a/ports/android/app/interface_preferences.cpp b/ports/android/app/interface_preferences.cpp
+index fcd10b77856cdad92f50b24e287c3099d5459277..728775f481bd7c023a0b5a5da10a33615d05848b 100644
+--- a/ports/android/app/interface_preferences.cpp
++++ b/ports/android/app/interface_preferences.cpp
+@@ -8,6 +8,7 @@
+ #include <utility>
+ 
+ #include <unistd.h>
++#include "host_file_ops.h"
+ 
+ namespace muse::android {
+ namespace {
+@@ -113,7 +114,7 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
+ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePreferences preferences)
+ {
+     std::string temporary = path.string() + ".XXXXXX";
+-    const int fd = mkstemp(temporary.data());
++    const int fd = portMkstemp(temporary.data());
+     if (fd < 0) {
+         return false;
+     }
+@@ -147,7 +148,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
+     } else {
+         close(fd);
+     }
+-    const bool saved = written && std::rename(temporary.c_str(), path.c_str()) == 0;
++    const bool saved = written && portReplace(temporary, path) == 0;
+     if (!saved) {
+         unlink(temporary.c_str());
+     }
+diff --git a/ports/android/app/layout_dialog.cpp b/ports/android/app/layout_dialog.cpp
+index dce05f336e9e11c6b9d451e040184fd4395c2f54..0060ba13461fc66c23e21b8a570c996aa6a7ed5c 100644
+--- a/ports/android/app/layout_dialog.cpp
++++ b/ports/android/app/layout_dialog.cpp
+@@ -1493,8 +1493,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons,
+             case StyleKind::PointY:
+             case StyleKind::Number: {
+                 const double displayed = value.number * spec.displayScale;
+-                const auto display = spec.displayScale == 100. ? String::number(std::lround(displayed)) + u"%"
+-                                     : spec.kind == StyleKind::Integer ? String::number(std::lround(displayed)) : number(displayed);
++                const auto display = spec.displayScale == 100. ? String::number(static_cast<int64_t>(std::lround(displayed))) + u"%"
++                                     : spec.kind == StyleKind::Integer ? String::number(static_cast<int64_t>(std::lround(displayed))) : number(displayed);
+                 rows.push_back({ spec.label, display, Action::LayoutAdjust, id + 1, Control::Step, enabled });
+                 break;
+             }
+diff --git a/ports/android/app/linux_ui/platform.cpp b/ports/android/app/linux_ui/platform.cpp
+index 3f8481e4956d04b04f374c063a3e058c4b3f8334..acf444e8c6c17984de8534d287b4ac203e9d05d9 100644
+--- a/ports/android/app/linux_ui/platform.cpp
++++ b/ports/android/app/linux_ui/platform.cpp
+@@ -12,7 +12,11 @@
+ #include <iostream>
+ #include <limits>
+ #include <optional>
++#ifndef MUSE_WINDOWS_UI
+ #include <poll.h>
++#else
++#include "windows_ui/windows_compat.h"
++#endif
+ #include <string_view>
+ #include <utility>
+ #include <vector>
+@@ -410,6 +414,24 @@ float AMotionEvent_getAxisValue(const AInputEvent* event, int32_t axis, size_t)
+ 
+ int main(int argc, char** argv)
+ {
++#ifdef MUSE_WINDOWS_UI
++    // The portable Windows build can be launched without parameters.
++    std::string defaultAssets, defaultData, draggedScore;
++    char* defaults[5]{};
++    if(argc == 1 || argc == 2) {
++        wchar_t exePath[32768]{};
++        if(!GetModuleFileNameW(nullptr,exePath,32768)) return 2;
++        auto directory = std::filesystem::path(exePath).parent_path();
++        defaultAssets=(directory/"assets").string();
++        defaultData=(directory/"data").string();
++        defaults[0]=argv[0];
++        defaults[1]=defaultAssets.data();
++        defaults[2]=defaultData.data();
++        if(argc==2){draggedScore=argv[1]; defaults[3]=draggedScore.data();argc=4;}
++        else argc=3;
++        argv=defaults;
++    }
++#endif
+     if (argc < 3 || argc > 4) {
+         std::cerr << "Usage: musescore_linux ASSETS DATA_DIRECTORY [SCORE]\n";
+         return 2;
+@@ -429,7 +451,15 @@ int main(int argc, char** argv)
+     if (argc == 4) {
+         initialScore = std::filesystem::absolute(argv[3]).string();
+     }
++    #ifdef MUSE_WINDOWS_UI
++    _set_fmode(_O_BINARY);
++    SDL_SetMainReady();
++    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
++    SDL_setenv("SDL_VIDEO_GL_DRIVER","libGLESv2.dll",1);
++    SDL_setenv("SDL_VIDEO_EGL_DRIVER","libEGL.dll",1);
++#else
+     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
++#endif
+     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+         std::cerr << SDL_GetError() << '\n';
+         return 1;
+@@ -444,7 +474,13 @@ int main(int argc, char** argv)
+     for (int samples : { 4, 2, 0 }) {
+         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples ? 1 : 0);
+         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
+-        window.window = SDL_CreateWindow("MuseScore Studio Android port · Linux", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
++        window.window = SDL_CreateWindow(
++#ifdef MUSE_WINDOWS_UI
++                                             "MuseScore Studio Android port · Windows",
++#else
++                                             "MuseScore Studio Android port · Linux",
++#endif
++                                             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                             1280, 800, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+         if (window.window) {
+             break;
+@@ -495,8 +531,12 @@ int main(int argc, char** argv)
+             muse::android::linux_ui::deliverDocument(&activity, result->first, result->second);
+         }
+         for (const auto& fd : looper.inputs) {
++            #ifdef MUSE_WINDOWS_UI
++            if(host_event_ready(fd.fd)) {
++#else
+             pollfd probe { fd.fd, POLLIN, 0 };
+             if (poll(&probe, 1, 0) > 0 && (probe.revents & POLLIN)) {
++#endif
+                 fd.callback(fd.fd, ALOOPER_EVENT_INPUT, fd.user);
+             }
+         }
+diff --git a/ports/android/app/native_activity.cpp b/ports/android/app/native_activity.cpp
+index a27ab93ad41b181678ec256ed570babcddbb5391..3f3fe8357dee567ebf064e4af65cb006a93eb74e 100644
+--- a/ports/android/app/native_activity.cpp
++++ b/ports/android/app/native_activity.cpp
+@@ -29,7 +29,11 @@
+ #include <android/log.h>
+ #include <android/native_activity.h>
+ #include <android/native_window.h>
++#ifndef MUSE_WINDOWS_UI
+ #include <sys/eventfd.h>
++#else
++#include "windows_ui/windows_compat.h"
++#endif
+ #include <unistd.h>
+ #include <fcntl.h>
+ 
+@@ -52,6 +56,7 @@
+ #include "engraving/dom/mscore.h"
+ 
+ #include "editor_controls.h"
++#include "host_file_ops.h"
+ #include "desktop_header_layout.h"
+ #include "editor_text_entry.h"
+ #include "editor_navigation.h"
+@@ -534,8 +539,8 @@ public:
+         m_soundCache(std::filesystem::path(activity->internalDataPath) / "sounds" / soundPackRelease),
+         m_audio(m_soundCache),
+         m_audition(m_soundCache),
+-        m_recovery((std::filesystem::path(activity->internalDataPath) / "recovery").c_str(), RecentScores::Storage::Library),
+-        m_backups((std::filesystem::path(activity->internalDataPath) / "backups").c_str(), RecentScores::Storage::Backups),
++        m_recovery((std::filesystem::path(activity->internalDataPath) / "recovery").string().c_str(), RecentScores::Storage::Library),
++        m_backups((std::filesystem::path(activity->internalDataPath) / "backups").string().c_str(), RecentScores::Storage::Backups),
+         m_recentScores(activity->internalDataPath),
+         m_scoreLibrary(activity->internalDataPath, RecentScores::Storage::Library),
+         m_workspaces(std::filesystem::path(activity->internalDataPath) / "workspaces.cfg"),
+@@ -575,12 +580,21 @@ public:
+         m_density = interfaceDensity(m_systemDensity, m_preferences.scale);
+         m_looper = ALooper_forThread();
+         if (m_looper) {
+-            m_audioNotification = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
++            m_audioNotification =
++#ifdef MUSE_WINDOWS_UI
++                host_eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
++#else
++                eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
++#endif
+             if (m_audioNotification >= 0) {
+                 ALooper_addFd(m_looper, m_audioNotification, ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT,
+                               [](int fd, int, void* data) {
+                     uint64_t count = 0;
+-                    if (read(fd, &count, sizeof(count)) == sizeof(count)) {
++                    #ifdef MUSE_WINDOWS_UI
++                     if (host_read(fd, &count, sizeof(count)) == sizeof(count)) {
++#else
++                     if (read(fd, &count, sizeof(count)) == sizeof(count)) {
++#endif
+                         static_cast<ScoreActivity*>(data)->requestFrame();
+                     }
+                     return 1;
+@@ -659,7 +673,11 @@ public:
+         m_audio.shutdown();
+         if (m_audioNotification >= 0) {
+             ALooper_removeFd(m_looper, m_audioNotification);
++            #ifdef MUSE_WINDOWS_UI
++            host_close(m_audioNotification);
++#else
+             close(m_audioNotification);
++#endif
+         }
+         if (m_input) {
+             AInputQueue_detachLooper(m_input);
+@@ -3204,7 +3222,11 @@ private:
+             return;
+         }
+ #ifdef MUSE_LINUX_UI
+-        const int fd = open(uri.c_str(), O_RDONLY);
++        const int fd = open(uri.c_str(), O_RDONLY
++#ifdef MUSE_WINDOWS_UI
++                            | O_BINARY
++#endif
++                            );
+ #else
+         auto* env = m_activity->env;
+         const JniFrame frame(env);
+@@ -3307,7 +3329,11 @@ private:
+         m_audio.play(std::move(playback), std::move(plan), [fd = m_audioNotification] {
+             if (fd >= 0) {
+                 const uint64_t count = 1;
++                #ifdef MUSE_WINDOWS_UI
++                const auto written = host_write(fd, &count, sizeof(count));
++#else
+                 const auto written = ::write(fd, &count, sizeof(count));
++#endif
+                 (void)written;
+             }
+         }, start, paused, loop, m_countIn && !m_audio.active());
+@@ -3322,7 +3348,11 @@ private:
+         const auto notify = [fd = m_audioNotification] {
+             if (fd >= 0) {
+                 const uint64_t count = 1;
++                #ifdef MUSE_WINDOWS_UI
++                (void)host_write(fd, &count, sizeof(count));
++#else
+                 (void)::write(fd, &count, sizeof(count));
++#endif
+             }
+         };
+         try {
+@@ -5318,7 +5348,11 @@ private:
+         std::filesystem::create_directories(wallpaperDirectory(), ec);
+         if (ec) return false;
+         auto name = (wallpaperDirectory() / "wallpaper-XXXXXX").string();
++        #ifdef MUSE_WINDOWS_UI
++        const int fd = host_mkstemp(name.data());
++#else
+         const int fd = mkstemp(name.data());
++#endif
+         if (fd < 0) return false;
+         FILE* output = fdopen(fd, "wb");
+         if (!output) { close(fd); unlink(name.c_str()); return false; }
+@@ -6866,13 +6900,13 @@ private:
+     void toggleColorNotes()
+     {
+         if (m_colorNotesEnabled) {
+-            const int fd = open(m_colorNotesDisabledPath.c_str(), O_CREAT | O_CLOEXEC | O_WRONLY, 0600);
++            const int fd = portOpen(m_colorNotesDisabledPath, O_CREAT | O_WRONLY, 0600);
+             if (fd >= 0) {
+                 close(fd);
+                 m_colorNotesEnabled = false;
+                 return;
+             }
+-        } else if (unlink(m_colorNotesDisabledPath.c_str()) == 0 || errno == ENOENT) {
++        } else if (portUnlink(m_colorNotesDisabledPath) == 0 || errno == ENOENT) {
+             m_colorNotesEnabled = true;
+             return;
+         }
+@@ -7301,7 +7335,7 @@ private:
+             output << binding << '\n';
+         }
+         output.close();
+-        if (!output || ::rename(temporary.c_str(), m_midiRemotePath.c_str()) != 0) {
++        if (!output || portReplace(temporary, m_midiRemotePath) != 0) {
+             m_notice = u"Could not save MIDI bindings";
+             unlink(temporary.c_str());
+         }
+diff --git a/ports/android/app/panel_deck.cpp b/ports/android/app/panel_deck.cpp
+index c76e76161283021140f8a72a8d4208ac8f1a0ce8..7b516daa50551c20903161529094e47e2ed573f3 100644
+--- a/ports/android/app/panel_deck.cpp
++++ b/ports/android/app/panel_deck.cpp
+@@ -31,26 +31,26 @@ constexpr std::array<PaneSize, panelIndex(Panel::Count)> preferred {{
+     { 380., 168. }, { 430., 200. }, { 505., 117. }, { 720., 101. }, { 300., 137. },
+ }};
+ 
+-std::pair<double, double> resizeAxis(double start, double end, double near, double far,
++std::pair<double, double> resizeAxis(double start, double end, double nearDelta, double farDelta,
+                                      double minimum, double low, double high)
+ {
+     low = std::min(low, start);
+     high = std::max(high, end);
+-    if (!near) {
+-        return { start, std::clamp(end + far, start + minimum, high) };
++    if (!nearDelta) {
++        return { start, std::clamp(end + farDelta, start + minimum, high) };
+     }
+-    if (!far) {
+-        return { std::clamp(start + near, low, end - minimum), end };
++    if (!farDelta) {
++        return { std::clamp(start + nearDelta, low, end - minimum), end };
+     }
+-    if (near * far > 0.) {
+-        const double translation = common(near, far);
+-        const double s = std::clamp(start + near - translation, low, end - minimum);
+-        const double e = std::clamp(end + far - translation, start + minimum, high);
++    if (nearDelta * farDelta > 0.) {
++        const double translation = common(nearDelta, farDelta);
++        const double s = std::clamp(start + nearDelta - translation, low, end - minimum);
++        const double e = std::clamp(end + farDelta - translation, start + minimum, high);
+         const double moved = std::clamp(translation, low - s, high - e);
+         return { s + moved, e + moved };
+     }
+-    const double s = std::clamp(start + near, low, high - minimum);
+-    const double e = std::clamp(end + far, low + minimum, high);
++    const double s = std::clamp(start + nearDelta, low, high - minimum);
++    const double e = std::clamp(end + farDelta, low + minimum, high);
+     if (e - s >= minimum) {
+         return { s, e };
+     }
+diff --git a/ports/android/app/recent_scores.cpp b/ports/android/app/recent_scores.cpp
+index dc90d8c1d7a3c51ba0a9ae34fee9ae8af2925bd3..f81cd3e69937805fe94ea48a82254d6374bf4823 100644
+--- a/ports/android/app/recent_scores.cpp
++++ b/ports/android/app/recent_scores.cpp
+@@ -10,8 +10,9 @@
+ #include <fstream>
+ 
+ #include <fcntl.h>
+-#include <sys/file.h>
++
+ #include <unistd.h>
++#include "host_file_ops.h"
+ 
+ #include "gles_image_provider.h"
+ #include "global/io/buffer.h"
+@@ -147,10 +148,10 @@ class CacheLock
+ {
+ public:
+     explicit CacheLock(const fs::path& directory)
+-        : m_fd(::open((directory / ".lock").c_str(), O_CREAT | O_CLOEXEC | O_RDWR, 0600))
++        : m_fd(portOpen(directory / ".lock", O_CREAT | O_RDWR, 0600))
+     {
+         if (m_fd >= 0) {
+-            m_locked = flock(m_fd, LOCK_EX) == 0;
++            m_locked = portLock(m_fd);
+         }
+     }
+ 
+@@ -318,7 +319,7 @@ std::string RecentScores::rememberRecord(const ByteArray& contents, const String
+     }
+ 
+     std::string temporary = (m_directory / ".tmp-XXXXXX").string();
+-    const int fd = mkstemp(temporary.data());
++    const int fd = portMkstemp(temporary.data());
+     if (fd < 0) {
+         return {};
+     }
+@@ -337,7 +338,7 @@ std::string RecentScores::rememberRecord(const ByteArray& contents, const String
+     } else {
+         close(fd);
+     }
+-    if (!written || std::rename(temporary.c_str(), destination.c_str()) != 0) {
++    if (!written || portReplace(temporary, destination) != 0) {
+         ::unlink(temporary.c_str());
+         return {};
+     }
+diff --git a/ports/android/app/soundfont_synth.cpp b/ports/android/app/soundfont_synth.cpp
+index 6456cdcece8b280fc9fc2b033b819a7edf5afe3e..c9a1c4efd7958459433c1a95fd57bc00c8863348 100644
+--- a/ports/android/app/soundfont_synth.cpp
++++ b/ports/android/app/soundfont_synth.cpp
+@@ -171,7 +171,7 @@ bool SoundFontSynth::startBank(const ScorePlayback& playback, const SoundPlan& p
+ 
+     if (!plan.customBank.empty()) {
+         if (m_bankId == FLUID_FAILED) {
+-            m_bankId = fluid_synth_sfload(synth, m_bankFile.c_str(), false);
++            m_bankId = fluid_synth_sfload(synth, m_bankFile.string().c_str(), false);
+         }
+         if (m_bankId == FLUID_FAILED) {
+             return false;
+@@ -199,7 +199,7 @@ bool SoundFontSynth::startBank(const ScorePlayback& playback, const SoundPlan& p
+     for (size_t pack = 0; pack < soundPackCount; ++pack) {
+         auto& id = m_soundFonts[pack];
+         if (plan.packs[pack] && id == FLUID_FAILED) {
+-            id = fluid_synth_sfload(synth, soundPackPath(cache, pack).c_str(), false);
++            id = fluid_synth_sfload(synth, soundPackPath(cache, pack).string().c_str(), false);
+             if (id == FLUID_FAILED) {
+                 return false;
+             }
+diff --git a/ports/android/app/windows_ui/documents.cpp b/ports/android/app/windows_ui/documents.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..9332c84731822f40b195ab60b5334ff652e481c0
+--- /dev/null
++++ b/ports/android/app/windows_ui/documents.cpp
+@@ -0,0 +1,100 @@
++#include "android_documents.h"
++#include "linux_ui/platform.h"
++#include "windows_compat.h"
++#include "global/types/string.h"
++#include <shobjidl.h>
++#include <shlobj.h>
++#include <commdlg.h>
++#include <array>
++#include <fstream>
++#include <optional>
++#include <vector>
++#include <filesystem>
++namespace muse::android {
++namespace {
++std::optional<std::string> selectPath(DocumentPicker picker,std::u16string_view title) {
++ HRESULT co=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
++ if(FAILED(co)&&co!=RPC_E_CHANGED_MODE)return {};
++ IFileDialog* dialog=nullptr;
++ HRESULT hr=picker==DocumentPicker::Create?
++ CoCreateInstance(CLSID_FileSaveDialog,nullptr,CLSCTX_INPROC_SERVER,IID_IFileDialog,reinterpret_cast<void**>(&dialog)):
++ CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_IFileDialog,reinterpret_cast<void**>(&dialog));
++ std::optional<std::string> result;
++ if(SUCCEEDED(hr)){
++  DWORD options=0;dialog->GetOptions(&options);
++  options|=FOS_FORCEFILESYSTEM|FOS_NOCHANGEDIR;
++  if(picker==DocumentPicker::Folder)options|=FOS_PICKFOLDERS;else if(picker==DocumentPicker::Create)options|=FOS_OVERWRITEPROMPT;else options|=FOS_FILEMUSTEXIST;
++  dialog->SetOptions(options);
++  if(picker==DocumentPicker::Create&&!title.empty())dialog->SetFileName(std::wstring(title.begin(),title.end()).c_str());
++  hr=dialog->Show(GetActiveWindow());
++  if(hr==HRESULT_FROM_WIN32(ERROR_CANCELLED)) result=std::string();
++  else if(SUCCEEDED(hr)){
++   IShellItem* item=nullptr;
++   if(SUCCEEDED(dialog->GetResult(&item))){
++    PWSTR file=nullptr;
++    if(SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,&file))){
++     try {result=std::filesystem::path(file).string();}catch(...){}
++     CoTaskMemFree(file);
++    }
++    item->Release();
++   }
++  }
++  dialog->Release();
++ }
++ if(SUCCEEDED(co))CoUninitialize();
++ return result;
++}
++bool writeAll(int fd,const uint8_t* data,size_t n){
++ while(n){int got=_write(fd,data,unsigned(std::min<size_t>(n,65536)));if(got<=0)return false;data+=got;n-=got;}return true;
++}
++template<class Writer> bool writeDocument(const std::filesystem::path& path,Writer writer){
++ auto parent=path.parent_path();if(parent.empty())parent=L".";
++ wchar_t temp[MAX_PATH];
++ if(!GetTempFileNameW(parent.c_str(),L"mus",0,temp))return false;
++ int fd=_wopen(temp,_O_RDWR|_O_BINARY|_O_NOINHERIT);
++ if(fd<0){DeleteFileW(temp);return false;}
++ bool ok=writer(fd)&&_commit(fd)==0;
++ ok=_close(fd)==0&&ok;
++ if(ok&&MoveFileExW(temp,path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))return true;
++ DeleteFileW(temp);return false;
++}
++bool matches(const std::filesystem::path& path,const ByteArray& expected){
++ std::error_code ec;
++ if(!std::filesystem::is_regular_file(path,ec)||std::filesystem::file_size(path,ec)!=expected.size()||ec)return false;
++ std::ifstream file(path,std::ios::binary);
++ std::array<char,65536> buf{};
++ size_t offset=0;
++ while(offset<expected.size()){
++  auto n=std::min(buf.size(),expected.size()-offset);file.read(buf.data(),n);
++  if(size_t(file.gcount())!=n||std::memcmp(buf.data(),expected.constData()+offset,n)!=0)return false;
++  offset+=n;
++ }
++ return true;
++}
++}
++jobject contentResolver(JNIEnv*,jobject){return nullptr;}
++jobject parseDocumentUri(JNIEnv*,const std::string&){return nullptr;}
++int openDocumentFd(JNIEnv*,jobject,jobject,const char*){return -1;}
++bool showDocumentPicker(ANativeActivity*,DocumentPicker picker,int request,const char*,std::u16string_view title){
++ auto selected=selectPath(picker,title);if(!selected)return false;linux_ui::documentChosen(request,*selected);return true;
++}
++std::string documentResultUri(JNIEnv*,jobject data){return data?*reinterpret_cast<const std::string*>(data):std::string();}
++bool replaceDocument(ANativeActivity*,const std::string& uri,const ByteArray& bytes,const ByteArray& original){
++ std::filesystem::path path(uri);if(bytes.empty()||!matches(path,original))return false;
++ return writeDocument(path,[&](int fd){return writeAll(fd,bytes.constData(),bytes.size())&&matches(path,original);});
++}
++bool saveDocument(ANativeActivity*,const DocumentDestination& destination,const ByteArray& bytes,const char*,const char* filename){
++ if(bytes.empty()||destination.uri.empty()||(destination.folder&&!filename))return false;
++ auto path=destination.folder?std::filesystem::path(destination.uri)/filename:std::filesystem::path(destination.uri);
++ return writeDocument(path,[&](int fd){return writeAll(fd,bytes.constData(),bytes.size());});
++}
++bool copyDocument(JNIEnv*,jobject,const DocumentDestination& destination,int source,const std::atomic_bool* cancelled){
++ if(destination.folder||destination.uri.empty()||_lseeki64(source,0,SEEK_SET)<0)return false;
++ return writeDocument(destination.uri,[&](int fd){std::array<uint8_t,65536> bytes;while(!cancelled||!*cancelled){int n=_read(source,bytes.data(),unsigned(bytes.size()));if(n<=0)return n==0;if(!writeAll(fd,bytes.data(),n))return false;}return false;});
++}
++void discardDocument(JNIEnv*,jobject,const DocumentDestination&){}
++int createTemporaryDocument(const std::string& directory){
++ wchar_t temp[MAX_PATH];if(!GetTempFileNameW(std::filesystem::path(directory).c_str(),L"mus",0,temp))return -1;
++ int fd=_wopen(temp,_O_RDWR|_O_BINARY|_O_TEMPORARY|_O_NOINHERIT);if(fd<0)DeleteFileW(temp);return fd;
++}
++}
+diff --git a/ports/android/app/windows_ui/prepare_ndk_headers.py b/ports/android/app/windows_ui/prepare_ndk_headers.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..73bee7b54c73a2714db32fb97394252d4bed202f
+--- /dev/null
++++ b/ports/android/app/windows_ui/prepare_ndk_headers.py
+@@ -0,0 +1,21 @@
++#!/usr/bin/env python3
++"""Prepare the host-only declaration subset of Android NDK r27c for Windows."""
++import pathlib
++import sys
++
++ndk = pathlib.Path(sys.argv[1])
++dest = pathlib.Path(sys.argv[2])
++src = ndk / "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/include"
++if not (src / "android/native_activity.h").is_file():
++    raise SystemExit("Expected Android NDK r27c root")
++dest.mkdir(parents=True, exist_ok=True)
++(dest / "android").mkdir(exist_ok=True)
++(dest / "jni.h").write_bytes((src / "jni.h").read_bytes())
++for path in (src / "android").glob("*.h"):
++    data = path.read_bytes().replace(b"#include <sys/cdefs.h>", b"")
++    data = data.replace(b"AHARDWAREBUFFER_USAGE_FRONT_BUFFER = 1UL << 32", b"AHARDWAREBUFFER_USAGE_FRONT_BUFFER = 1ULL << 32")
++    (dest / "android" / path.name).write_bytes(data)
++(dest / "android/api-level.h").write_text(
++    '#pragma once\n#ifdef __cplusplus\nextern "C" {\n#endif\n'
++    'int android_get_device_api_level(void);\n#ifdef __cplusplus\n}\n#endif\n',
++    encoding="utf-8")
+diff --git a/ports/android/app/windows_ui/sound_download.cpp b/ports/android/app/windows_ui/sound_download.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..77fab83479bcca1975b1f2e8df93dcb34f1b784f
+--- /dev/null
++++ b/ports/android/app/windows_ui/sound_download.cpp
+@@ -0,0 +1,230 @@
++// SPDX-License-Identifier: GPL-3.0-only
++#include "sound_download.h"
++#include "windows_compat.h"
++
++#include <winhttp.h>
++#include <bcrypt.h>
++#include <array>
++#include <chrono>
++#include <fstream>
++#include <thread>
++
++namespace muse::android {
++namespace {
++using Status = SoundDownload::Status;
++using namespace std::chrono_literals;
++constexpr wchar_t host[] = L"raw.githubusercontent.com";
++constexpr wchar_t origin[] = L"/Econty/MuseScore-Studio-for-Android/refs/tags/";
++std::wstring widen(const char* text) { return std::wstring(text, text + std::strlen(text)); }
++struct Internet {
++    HINTERNET handle = nullptr;
++    ~Internet() { if (handle) WinHttpCloseHandle(handle); }
++    explicit operator bool() const { return handle != nullptr; }
++};
++struct FileLock {
++    HANDLE handle = INVALID_HANDLE_VALUE;
++    ~FileLock() { if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle); }
++};
++bool hashMatches(const std::filesystem::path& path, const char* expected)
++{
++    BCRYPT_ALG_HANDLE algorithm = nullptr;
++    BCRYPT_HASH_HANDLE hash = nullptr;
++    std::array<unsigned char, 32> digest{};
++    DWORD size = 0, bytes = 0;
++    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0) return false;
++    bool ok = BCryptGetProperty(algorithm, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&size), sizeof(size), &bytes, 0) >= 0;
++    std::vector<unsigned char> object(ok ? size : 0);
++    if (ok) ok = BCryptCreateHash(algorithm, &hash, object.data(), size, nullptr, 0, 0) >= 0;
++    std::ifstream input(path, std::ios::binary);
++    ok = ok && bool(input);
++    std::array<unsigned char, 128 * 1024> block{};
++    while (ok && input) {
++        input.read(reinterpret_cast<char*>(block.data()), block.size());
++        if (!input.gcount()) break;
++        ok = BCryptHashData(hash, block.data(), static_cast<ULONG>(input.gcount()), 0) >= 0;
++    }
++    ok = ok && input.eof() && !input.bad() && BCryptFinishHash(hash, digest.data(), digest.size(), 0) >= 0;
++    if (hash) BCryptDestroyHash(hash);
++    BCryptCloseAlgorithmProvider(algorithm, 0);
++    if (!ok) return false;
++    constexpr char digits[] = "0123456789abcdef";
++    for (size_t i = 0; i < digest.size(); ++i) {
++        if (expected[2*i] != digits[digest[i] >> 4] || expected[2*i+1] != digits[digest[i] & 15]) return false;
++    }
++    return true;
++}
++enum class Transfer { Complete, Retry, Restart, Unavailable, Storage, Cancelled };
++Transfer receive(const SoundPack& pack, const std::filesystem::path& part, uint64_t offset,
++                 const std::atomic<bool>& cancelled, std::atomic<uint64_t>& received, auto notify)
++{
++    Internet session{WinHttpOpen(L"MuseScore-Studio-Port/Windows", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
++                                 WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0)};
++    if (!session) return Transfer::Retry;
++    WinHttpSetTimeouts(session.handle, 8000, 8000, 8000, 8000);
++    Internet connection{WinHttpConnect(session.handle, host, INTERNET_DEFAULT_HTTPS_PORT, 0)};
++    if (!connection) return Transfer::Retry;
++    const std::wstring path = std::wstring(origin) + widen(soundPackRelease) + L"/" + widen(pack.filename);
++    Internet request{WinHttpOpenRequest(connection.handle, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
++                                        WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)};
++    if (!request) return Transfer::Retry;
++    DWORD redirect = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
++    if (!WinHttpSetOption(request.handle, WINHTTP_OPTION_REDIRECT_POLICY, &redirect, sizeof(redirect))) return Transfer::Unavailable;
++    std::wstring headers = L"Accept-Encoding: identity\r\n";
++    if (offset) headers += L"Range: bytes=" + std::to_wstring(offset) + L"-" + std::to_wstring(pack.bytes-1) + L"\r\n";
++    if (!WinHttpSendRequest(request.handle, headers.c_str(), static_cast<DWORD>(headers.size()), nullptr, 0, 0, 0)
++        || !WinHttpReceiveResponse(request.handle, nullptr)) return Transfer::Retry;
++    DWORD code = 0, length = sizeof(code);
++    if (!WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
++                             WINHTTP_HEADER_NAME_BY_INDEX, &code, &length, WINHTTP_NO_HEADER_INDEX)) return Transfer::Retry;
++    if (code == 403 || code == 408 || code == 429 || code >= 500) return Transfer::Retry;
++    if (offset && (code == 200 || code == 416)) return Transfer::Restart;
++    if (code == 206) {
++        wchar_t range[128]{};
++        length = sizeof(range);
++        const auto expected = L"bytes " + std::to_wstring(offset) + L"-" + std::to_wstring(pack.bytes-1) + L"/" + std::to_wstring(pack.bytes);
++        if (!WinHttpQueryHeaders(request.handle, WINHTTP_QUERY_CONTENT_RANGE, WINHTTP_HEADER_NAME_BY_INDEX,
++                                 range, &length, WINHTTP_NO_HEADER_INDEX) || expected != range) return Transfer::Unavailable;
++    } else if (code != 200) return Transfer::Unavailable;
++    std::ofstream output(part, std::ios::binary | std::ios::app);
++    if (!output) return Transfer::Storage;
++    std::array<char, 128 * 1024> block{};
++    notify();
++    while (offset < pack.bytes && !cancelled) {
++        DWORD count = 0;
++        if (!WinHttpReadData(request.handle, block.data(), static_cast<DWORD>(block.size()), &count) || !count) return Transfer::Retry;
++        if (count > pack.bytes-offset) return Transfer::Unavailable;
++        output.write(block.data(), count);
++        output.flush();
++        if (!output) return Transfer::Storage;
++        offset += count;
++        received += count;
++        notify();
++    }
++    if (cancelled) return Transfer::Cancelled;
++    DWORD extra = 0;
++    if (!WinHttpReadData(request.handle, block.data(), 1, &extra)) return Transfer::Retry;
++    return extra ? Transfer::Unavailable : Transfer::Complete;
++}
++}
++
++LessonCovers::Images LessonCovers::take()
++{
++    std::lock_guard lock(m_mutex);
++    Images out;
++    out.swap(m_images);
++    return out;
++}
++std::shared_ptr<LessonCovers> LessonCovers::start(JavaVM*, std::vector<std::string>, int)
++{
++    return std::make_shared<LessonCovers>();
++}
++SoundDownload::SoundDownload(int frameFd) : m_frameFd(frameFd) {}
++SoundDownload::~SoundDownload() = default;
++void SoundDownload::notifyFrame() const
++{
++    const uint64_t n = 1;
++    if (m_frameFd >= 0) host_write(m_frameFd, &n, sizeof(n));
++}
++std::shared_ptr<SoundDownload> SoundDownload::start(JavaVM*, std::filesystem::path cache, std::vector<size_t> packs, int fd)
++{
++    auto job = std::shared_ptr<SoundDownload>(new SoundDownload(fd));
++    try {
++        std::thread([job, cache = std::move(cache), packs = std::move(packs)]() mutable {
++            try { job->m_status = job->run(nullptr, cache, packs); }
++            catch (...) { job->m_status = Status::StorageError; }
++            job->notifyFrame();
++        }).detach();
++    } catch (...) { job->m_status = Status::StorageError; job->notifyFrame(); }
++    return job;
++}
++Status SoundDownload::run(JavaVM*, const std::filesystem::path& cache, std::vector<size_t>& packs)
++{
++    std::error_code error;
++    std::filesystem::create_directories(cache, error);
++    if (error) return Status::StorageError;
++    std::sort(packs.begin(), packs.end());
++    packs.erase(std::unique(packs.begin(), packs.end()), packs.end());
++    if (!packs.empty() && packs.back() >= soundPackCount) return Status::IntegrityError;
++    std::stable_sort(packs.begin(), packs.end(), [](size_t a, size_t b) { return soundPacks[a].bytes > soundPacks[b].bytes; });
++    std::atomic<size_t> next{0};
++    std::atomic<Status> result{Status::Ready};
++    auto worker = [&] {
++        while (!m_cancelled) {
++            size_t index = next.fetch_add(1);
++            if (index >= packs.size()) break;
++            Status status;
++            try { status = download(nullptr, cache, packs[index]); }
++            catch (...) { status = Status::StorageError; }
++            if (status != Status::Ready) {
++                if (status != Status::Cancelled) { auto expected = Status::Ready; result.compare_exchange_strong(expected, status); }
++                m_cancelled = true;
++                break;
++            }
++        }
++    };
++    std::vector<std::thread> workers;
++    try {
++        for (size_t i = 1; i < std::min<size_t>(4, packs.size()); ++i) workers.emplace_back(worker);
++        worker();
++    } catch (...) { result = Status::StorageError; m_cancelled = true; }
++    for (auto& thread : workers) thread.join();
++    return result != Status::Ready ? result.load() : m_cancelled ? Status::Cancelled : Status::Ready;
++}
++Status SoundDownload::download(JNIEnv*, const std::filesystem::path& cache, size_t index)
++{
++    const auto& pack = soundPacks[index];
++    auto path = soundPackPath(cache, index);
++    auto lockPath = path; lockPath += L".lock";
++    FileLock lock;
++    while (!m_cancelled) {
++        lock.handle = CreateFileW(lockPath.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
++        if (lock.handle != INVALID_HANDLE_VALUE) break;
++        if (GetLastError() != ERROR_SHARING_VIOLATION) return Status::StorageError;
++        std::this_thread::sleep_for(100ms);
++    }
++    if (m_cancelled) return Status::Cancelled;
++    if (soundPackInstalled(cache, index) && hashMatches(path, pack.sha256)) {
++        m_received += pack.bytes; notifyFrame(); return Status::Ready;
++    }
++    auto part = path; part += L"." + widen(pack.sha256) + L".part";
++    std::error_code error;
++    uint64_t offset = std::filesystem::file_size(part, error);
++    if (error || offset > pack.bytes) {
++        std::ofstream reset(part, std::ios::binary | std::ios::trunc);
++        if (!reset) return Status::StorageError;
++        offset = 0;
++    }
++    m_received += offset; notifyFrame();
++    for (int failures = 0; offset < pack.bytes && !m_cancelled;) {
++        const auto transfer = receive(pack, part, offset, m_cancelled, m_received, [this] { notifyFrame(); });
++        if (transfer == Transfer::Storage) return Status::StorageError;
++        if (transfer == Transfer::Cancelled) return Status::Cancelled;
++        if (transfer == Transfer::Unavailable) return Status::NetworkError;
++        auto previous = offset;
++        offset = std::filesystem::file_size(part, error);
++        if (error || offset > pack.bytes) return Status::StorageError;
++        if (transfer == Transfer::Restart) {
++            std::ofstream reset(part, std::ios::binary | std::ios::trunc);
++            if (!reset) return Status::StorageError;
++            m_received -= offset;
++            offset = 0;
++        }
++        if (transfer == Transfer::Complete || offset == pack.bytes) break;
++        failures = offset > previous ? 0 : failures+1;
++        if (failures >= 4) return Status::NetworkError;
++        ++m_waiting; notifyFrame();
++        for (int i = 0; i < 5 * (1 << failures) && !m_cancelled; ++i) std::this_thread::sleep_for(100ms);
++        --m_waiting; notifyFrame();
++    }
++    if (m_cancelled) return Status::Cancelled;
++    if (!hashMatches(part, pack.sha256)) {
++        std::filesystem::remove(part, error);
++        return Status::IntegrityError;
++    }
++    if (!MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return Status::StorageError;
++    notifyFrame();
++    return Status::Ready;
++}
++}
++
++
+diff --git a/ports/android/app/windows_ui/sound_download_smoke.cpp b/ports/android/app/windows_ui/sound_download_smoke.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce5de14efd53cc8cc8c830a0f62236c70b2852dc
+--- /dev/null
++++ b/ports/android/app/windows_ui/sound_download_smoke.cpp
+@@ -0,0 +1,21 @@
++#include "sound_download.h"
++#include <chrono>
++#include <thread>
++#include <iostream>
++using namespace muse::android;
++int wmain(int argc,wchar_t** argv) {
++    if(argc<2) return 10;
++    std::filesystem::path cache=argv[1];
++    std::vector<size_t> packs;
++    for(int i=2;i<argc;++i) packs.push_back(std::stoul(argv[i]));
++    if(packs.empty()) for(size_t i=0;i<soundPackCount;++i) packs.push_back(i);
++    auto job=SoundDownload::start(nullptr,cache,packs,-1);
++    while(job->status()==SoundDownload::Status::Running) {
++        std::cout<<"received "<<job->received()<<" reconnecting "<<job->reconnecting()<<std::endl;
++        std::this_thread::sleep_for(std::chrono::milliseconds(500));
++    }
++    std::cout<<"status "<<int(job->status())<<" bytes "<<job->received()<<std::endl;
++    if(job->status()!=SoundDownload::Status::Ready) return 1;
++    for(auto p:packs) if(!soundPackInstalled(cache,p)) return 2;
++    return 0;
++}
+diff --git a/ports/android/app/windows_ui/target.cmake b/ports/android/app/windows_ui/target.cmake
+new file mode 100644
+index 0000000000000000000000000000000000000000..da1e9239466f67a68ef25f54a50fca700f2cdc4c
+--- /dev/null
++++ b/ports/android/app/windows_ui/target.cmake
+@@ -0,0 +1,26 @@
++set(MUSE_WINDOWS_DEPS "" CACHE PATH "Local Windows dependency prefix")
++set(MUSE_WINDOWS_SDL "" CACHE PATH "SDL2 MinGW SDK")
++set(MUSE_HOST_NDK_HEADERS "" CACHE PATH "Host-safe Android declarations")
++if(NOT WIN32)
++  message(FATAL_ERROR "This target is for Windows")
++endif()
++add_executable(musescore_windows linux_ui/platform.cpp windows_ui/documents.cpp native_activity.cpp
++    editor_controls.cpp inspector_panel.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
++    gles_image_provider.cpp gles_raster.cpp openal_playback.cpp windows_ui/sound_download.cpp home_screen.cpp workspace_layout.cpp
++    window_controls.cpp panel_deck.cpp recent_scores.cpp)
++file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidManifest.xml" version_line REGEX "android:versionName")
++string(REGEX MATCH "v[0-9]+[.][0-9]+[.][0-9]+" port_version "${version_line}")
++target_compile_definitions(musescore_windows PRIVATE MUSE_LINUX_UI MUSE_WINDOWS_UI NOMINMAX _WIN32_WINNT=0x0A00)
++set_property(SOURCE native_activity.cpp APPEND PROPERTY COMPILE_DEFINITIONS ANDROID_PORT_VERSION="${port_version}")
++target_include_directories(musescore_windows PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
++    "${CMAKE_CURRENT_SOURCE_DIR}/windows_ui"
++    "${MUSE_WINDOWS_SDL}/include/SDL2" "${MUSE_WINDOWS_DEPS}/include" "${MUSE_WINDOWS_DEPS}/include/stb")
++target_compile_options(musescore_windows PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/windows_ui/windows_compat.h"
++    -idirafter "${MUSE_HOST_NDK_HEADERS}")
++target_link_libraries(musescore_windows PRIVATE android_score android_soundfont
++    "${MUSE_WINDOWS_SDL}/lib/libSDL2.dll.a"
++    "${MUSE_WINDOWS_DEPS}/lib/libEGL.dll.a"
++    "${MUSE_WINDOWS_DEPS}/lib/libGLESv2.dll.a"
++    "${MUSE_WINDOWS_DEPS}/lib/libopenal.dll.a"
++    ole32 uuid shell32 comdlg32 winmm winhttp bcrypt)
++
+diff --git a/ports/android/app/windows_ui/windows_compat.h b/ports/android/app/windows_ui/windows_compat.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c7437cd1da5a6ff0bee5b93691123417b514dfa5
+--- /dev/null
++++ b/ports/android/app/windows_ui/windows_compat.h
+@@ -0,0 +1,59 @@
++#pragma once
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#include <atomic>
++#include <cstdint>
++#include <cstring>
++#include <cstdio>
++#include <io.h>
++#include <fcntl.h>
++#include <sys/types.h>
++#include <sys/stat.h>
++#include <algorithm>
++#ifndef O_CLOEXEC
++#define O_CLOEXEC _O_NOINHERIT
++#endif
++#ifndef O_BINARY
++#define O_BINARY _O_BINARY
++#endif
++#ifndef __BEGIN_DECLS
++#define __BEGIN_DECLS extern "C" {
++#define __END_DECLS }
++#endif
++#ifndef __INTRODUCED_IN
++#define __INTRODUCED_IN(...)
++#define __INTRODUCED_IN_32(...)
++#define __INTRODUCED_IN_64(...)
++#define __DEPRECATED_IN(...)
++#define __REMOVED_IN(...)
++#endif
++#define __BIONIC_AVAILABILITY_GUARD(api) 1
++#define _Nullable
++#define _Nonnull
++#define _Null_unspecified
++#define SDL_MAIN_HANDLED
++#define EFD_CLOEXEC 0
++#define EFD_NONBLOCK 0
++inline constexpr int host_frame_fd=0x3f000001;
++inline std::atomic<uint64_t> host_frame_count{0};
++inline int host_eventfd(unsigned initial,int){host_frame_count=initial;return host_frame_fd;}
++inline bool host_event_ready(int fd){return fd==host_frame_fd && host_frame_count.load()!=0;}
++inline int host_read(int fd,void* data,unsigned size){
++ if(fd!=host_frame_fd)return _read(fd,data,size);
++ if(size!=8)return -1;
++ uint64_t n=host_frame_count.exchange(0); if(!n)return -1;
++ std::memcpy(data,&n,8);return 8;
++}
++inline int host_write(int fd,const void* data,unsigned size){
++ if(fd!=host_frame_fd)return _write(fd,data,size);
++ if(size!=8)return -1;
++ uint64_t n;std::memcpy(&n,data,8);host_frame_count.fetch_add(n);return 8;
++}
++inline int host_close(int fd){return fd==host_frame_fd?0:_close(fd);}
++inline int host_mkstemp(char* path){
++ if(_mktemp_s(path,std::strlen(path)+1)!=0)return -1;
++ return _open(path,_O_RDWR|_O_CREAT|_O_EXCL|_O_BINARY|_O_NOINHERIT,_S_IREAD|_S_IWRITE);
++}
+diff --git a/ports/android/app/workspace_layout.cpp b/ports/android/app/workspace_layout.cpp
+index 6932574442df9af2f6d6f03890c5a4d45bd3c1a5..ddd03aaa666e2840bcd5e7a67ca710398cd70acf 100644
+--- a/ports/android/app/workspace_layout.cpp
++++ b/ports/android/app/workspace_layout.cpp
+@@ -10,6 +10,7 @@
+ #include <locale>
+ #include <sstream>
+ #include <unistd.h>
++#include "host_file_ops.h"
+ #include <utility>
+ 
+ namespace muse::android {
+@@ -258,7 +259,7 @@ bool WorkspaceLayouts::save() const
+     }
+     const auto contents = output.str();
+     std::string temporary = m_file.string() + ".XXXXXX";
+-    const int fd = mkstemp(temporary.data());
++    const int fd = portMkstemp(temporary.data());
+     if (fd == -1) {
+         return false;
+     }
+@@ -270,7 +271,7 @@ bool WorkspaceLayouts::save() const
+     } else {
+         close(fd);
+     }
+-    const bool saved = written && std::rename(temporary.c_str(), m_file.c_str()) == 0;
++    const bool saved = written && portReplace(temporary, m_file) == 0;
+     if (!saved) {
+         unlink(temporary.c_str());
+     }
+diff --git a/src/framework/audio/engine/internal/fx/reverb/circularsamplebuffer.h b/src/framework/audio/engine/internal/fx/reverb/circularsamplebuffer.h
+index d74ad7c1dd5e9490ee60d77c128f6628ee61c951..c57aaffe95096747118e256852a0e7cac97efa64 100644
+--- a/src/framework/audio/engine/internal/fx/reverb/circularsamplebuffer.h
++++ b/src/framework/audio/engine/internal/fx/reverb/circularsamplebuffer.h
+@@ -24,6 +24,7 @@
+ #define MUSE_AUDIO_CIRCULARSAMPLEBUFFER_H
+ 
+ #include <cstring>
++#include <cstdlib>
+ #include <algorithm>
+ #include <cassert>
+ 
+diff --git a/src/framework/cmake/MuseFetchDependencies.cmake b/src/framework/cmake/MuseFetchDependencies.cmake
+index 28522cbaa59fe29f0c335e7d2929404a5008e049..70d64d384b29cfe84cf5471f553176a6b0e7a3a1 100644
+--- a/src/framework/cmake/MuseFetchDependencies.cmake
++++ b/src/framework/cmake/MuseFetchDependencies.cmake
+@@ -1,5 +1,5 @@
+ 
+-if (OS_IS_WIN)
++if (OS_IS_WIN AND NOT MUSE_BUILD_WINDOWS_UI)
+     include(FetchContent)
+     FetchContent_Declare(
+       musescore_prebuild_win_deps
+@@ -10,4 +10,4 @@ if (OS_IS_WIN)
+     set(DEPENDENCIES_DIR ${musescore_prebuild_win_deps_SOURCE_DIR})
+     set(DEPENDENCIES_LIB_DIR ${DEPENDENCIES_DIR}/libx64)
+     set(DEPENDENCIES_INC ${DEPENDENCIES_DIR}/include)
+-endif(OS_IS_WIN)
++endif()
+diff --git a/src/framework/global/thirdparty/kors_logger/src/logdefdest.cpp b/src/framework/global/thirdparty/kors_logger/src/logdefdest.cpp
+index 8774dca59a8e3c23d444c0d56af200266b04d55d..c86694530fa5cb7b8816b08f44aedae210eecfd0 100644
+--- a/src/framework/global/thirdparty/kors_logger/src/logdefdest.cpp
++++ b/src/framework/global/thirdparty/kors_logger/src/logdefdest.cpp
+@@ -100,14 +100,14 @@ void ConsoleLogDest::write(const LogMsg& logMsg)
+     for (size_t i = 0; i < str.size(); ++i) {
+         if (str.at(i) == L'\n') {
+             str[i] = L'\0';
+-            OutputDebugString(&str[preview]);
+-            OutputDebugString(L"\n");
++            OutputDebugStringW(&str[preview]);
++            OutputDebugStringW(L"\n");
+             preview = i + 1;
+         }
+     }
+ 
+-    OutputDebugString(&str[preview]);
+-    OutputDebugString(L"\n");
++    OutputDebugStringW(&str[preview]);
++    OutputDebugStringW(L"\n");
+ #else
+     auto colorCode = [](Color c){
+         switch (c) {
+diff --git a/src/framework/global/thirdparty/kors_logger/src/logger.h b/src/framework/global/thirdparty/kors_logger/src/logger.h
+index ac86d4d1854eae9bc98b2a4caacd85036a3e40a5..2babc50eb1f3db4ade285b01778d10b970057e44 100644
+--- a/src/framework/global/thirdparty/kors_logger/src/logger.h
++++ b/src/framework/global/thirdparty/kors_logger/src/logger.h
+@@ -25,6 +25,7 @@ SOFTWARE.
+ #define KORS_LOGGER_H
+ 
+ #include <string>
++#include <memory>
+ #include <string_view>
+ #include <thread>
+ #include <vector>
+diff --git a/src/framework/mpe/playbacksetupdata.h b/src/framework/mpe/playbacksetupdata.h
+index ebee18dfec691c5e9e6d9e6faba98763498fcc3b..84b24d0f3a4ad05ca989eaf8ac2ecd98be10c348 100644
+--- a/src/framework/mpe/playbacksetupdata.h
++++ b/src/framework/mpe/playbacksetupdata.h
+@@ -184,13 +184,15 @@ struct PlaybackSetupData
+     }
+ };
+ 
++ // Use the canonical string values directly: these constants are initialized before
++ // main, so they cannot depend on the order of inline unordered_map initialization.
+ static const PlaybackSetupData GENERIC_SETUP_DATA = {
+-    SoundId::Last,
++    String(u"last"),
+     SoundCategory::Last,
+-    { SoundSubCategory::Last }
++    { String(u"last") }
+ };
+ 
+-static const String GENERIC_SETUP_DATA_STRING = GENERIC_SETUP_DATA.toString();
++static const String GENERIC_SETUP_DATA_STRING(u"last.last.last");
+ }
+ 
+ #endif // MUSE_MPE_PLAYBACKSETUPDATA_H
