@@ -29,7 +29,11 @@
 #include <android/log.h>
 #include <android/native_activity.h>
 #include <android/native_window.h>
+#ifndef MUSE_WINDOWS_UI
 #include <sys/eventfd.h>
+#else
+#include "windows_ui/windows_compat.h"
+#endif
 #include <unistd.h>
 #include <fcntl.h>
 
@@ -52,6 +56,7 @@
 #include "engraving/dom/mscore.h"
 
 #include "editor_controls.h"
+#include "host_file_ops.h"
 #include "desktop_header_layout.h"
 #include "editor_text_entry.h"
 #include "editor_navigation.h"
@@ -534,8 +539,8 @@ public:
         m_soundCache(std::filesystem::path(activity->internalDataPath) / "sounds" / soundPackRelease),
         m_audio(m_soundCache),
         m_audition(m_soundCache),
-        m_recovery((std::filesystem::path(activity->internalDataPath) / "recovery").c_str(), RecentScores::Storage::Library),
-        m_backups((std::filesystem::path(activity->internalDataPath) / "backups").c_str(), RecentScores::Storage::Backups),
+        m_recovery((std::filesystem::path(activity->internalDataPath) / "recovery").string().c_str(), RecentScores::Storage::Library),
+        m_backups((std::filesystem::path(activity->internalDataPath) / "backups").string().c_str(), RecentScores::Storage::Backups),
         m_recentScores(activity->internalDataPath),
         m_scoreLibrary(activity->internalDataPath, RecentScores::Storage::Library),
         m_workspaces(std::filesystem::path(activity->internalDataPath) / "workspaces.cfg"),
@@ -575,12 +580,21 @@ public:
         m_density = interfaceDensity(m_systemDensity, m_preferences.scale);
         m_looper = ALooper_forThread();
         if (m_looper) {
-            m_audioNotification = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+            m_audioNotification =
+#ifdef MUSE_WINDOWS_UI
+                host_eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+#else
+                eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+#endif
             if (m_audioNotification >= 0) {
                 ALooper_addFd(m_looper, m_audioNotification, ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT,
                               [](int fd, int, void* data) {
                     uint64_t count = 0;
-                    if (read(fd, &count, sizeof(count)) == sizeof(count)) {
+                    #ifdef MUSE_WINDOWS_UI
+                     if (host_read(fd, &count, sizeof(count)) == sizeof(count)) {
+#else
+                     if (read(fd, &count, sizeof(count)) == sizeof(count)) {
+#endif
                         static_cast<ScoreActivity*>(data)->requestFrame();
                     }
                     return 1;
@@ -659,7 +673,11 @@ public:
         m_audio.shutdown();
         if (m_audioNotification >= 0) {
             ALooper_removeFd(m_looper, m_audioNotification);
+            #ifdef MUSE_WINDOWS_UI
+            host_close(m_audioNotification);
+#else
             close(m_audioNotification);
+#endif
         }
         if (m_input) {
             AInputQueue_detachLooper(m_input);
@@ -3204,7 +3222,11 @@ private:
             return;
         }
 #ifdef MUSE_LINUX_UI
-        const int fd = open(uri.c_str(), O_RDONLY);
+        const int fd = open(uri.c_str(), O_RDONLY
+#ifdef MUSE_WINDOWS_UI
+                            | O_BINARY
+#endif
+                            );
 #else
         auto* env = m_activity->env;
         const JniFrame frame(env);
@@ -3307,7 +3329,11 @@ private:
         m_audio.play(std::move(playback), std::move(plan), [fd = m_audioNotification] {
             if (fd >= 0) {
                 const uint64_t count = 1;
+                #ifdef MUSE_WINDOWS_UI
+                const auto written = host_write(fd, &count, sizeof(count));
+#else
                 const auto written = ::write(fd, &count, sizeof(count));
+#endif
                 (void)written;
             }
         }, start, paused, loop, m_countIn && !m_audio.active());
@@ -3322,7 +3348,11 @@ private:
         const auto notify = [fd = m_audioNotification] {
             if (fd >= 0) {
                 const uint64_t count = 1;
+                #ifdef MUSE_WINDOWS_UI
+                (void)host_write(fd, &count, sizeof(count));
+#else
                 (void)::write(fd, &count, sizeof(count));
+#endif
             }
         };
         try {
@@ -5318,7 +5348,11 @@ private:
         std::filesystem::create_directories(wallpaperDirectory(), ec);
         if (ec) return false;
         auto name = (wallpaperDirectory() / "wallpaper-XXXXXX").string();
+        #ifdef MUSE_WINDOWS_UI
+        const int fd = host_mkstemp(name.data());
+#else
         const int fd = mkstemp(name.data());
+#endif
         if (fd < 0) return false;
         FILE* output = fdopen(fd, "wb");
         if (!output) { close(fd); unlink(name.c_str()); return false; }
@@ -6866,13 +6900,13 @@ private:
     void toggleColorNotes()
     {
         if (m_colorNotesEnabled) {
-            const int fd = open(m_colorNotesDisabledPath.c_str(), O_CREAT | O_CLOEXEC | O_WRONLY, 0600);
+            const int fd = portOpen(m_colorNotesDisabledPath, O_CREAT | O_WRONLY, 0600);
             if (fd >= 0) {
                 close(fd);
                 m_colorNotesEnabled = false;
                 return;
             }
-        } else if (unlink(m_colorNotesDisabledPath.c_str()) == 0 || errno == ENOENT) {
+        } else if (portUnlink(m_colorNotesDisabledPath) == 0 || errno == ENOENT) {
             m_colorNotesEnabled = true;
             return;
         }
@@ -7301,7 +7335,7 @@ private:
             output << binding << '\n';
         }
         output.close();
-        if (!output || ::rename(temporary.c_str(), m_midiRemotePath.c_str()) != 0) {
+        if (!output || portReplace(temporary, m_midiRemotePath) != 0) {
             m_notice = u"Could not save MIDI bindings";
             unlink(temporary.c_str());
         }

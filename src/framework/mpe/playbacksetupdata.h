@@ -184,13 +184,15 @@ struct PlaybackSetupData
     }
 };
 
+ // Use the canonical string values directly: these constants are initialized before
+ // main, so they cannot depend on the order of inline unordered_map initialization.
 static const PlaybackSetupData GENERIC_SETUP_DATA = {
-    SoundId::Last,
+    String(u"last"),
     SoundCategory::Last,
-    { SoundSubCategory::Last }
+    { String(u"last") }
 };
 
-static const String GENERIC_SETUP_DATA_STRING = GENERIC_SETUP_DATA.toString();
+static const String GENERIC_SETUP_DATA_STRING(u"last.last.last");
 }
 
 #endif // MUSE_MPE_PLAYBACKSETUPDATA_H

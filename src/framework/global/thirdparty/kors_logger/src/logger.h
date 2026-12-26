@@ -25,6 +25,7 @@ SOFTWARE.
 #define KORS_LOGGER_H
 
 #include <string>
+#include <memory>
 #include <string_view>
 #include <thread>
 #include <vector>

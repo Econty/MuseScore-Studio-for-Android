@@ -24,6 +24,7 @@
 #define MUSE_AUDIO_CIRCULARSAMPLEBUFFER_H
 
 #include <cstring>
+#include <cstdlib>
 #include <algorithm>
 #include <cassert>
 

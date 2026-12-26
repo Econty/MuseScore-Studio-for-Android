@@ -1493,8 +1493,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             case StyleKind::PointY:
             case StyleKind::Number: {
                 const double displayed = value.number * spec.displayScale;
-                const auto display = spec.displayScale == 100. ? String::number(std::lround(displayed)) + u"%"
-                                     : spec.kind == StyleKind::Integer ? String::number(std::lround(displayed)) : number(displayed);
+                const auto display = spec.displayScale == 100. ? String::number(static_cast<int64_t>(std::lround(displayed))) + u"%"
+                                     : spec.kind == StyleKind::Integer ? String::number(static_cast<int64_t>(std::lround(displayed))) : number(displayed);
                 rows.push_back({ spec.label, display, Action::LayoutAdjust, id + 1, Control::Step, enabled });
                 break;
             }

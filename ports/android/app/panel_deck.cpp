@@ -31,26 +31,26 @@ constexpr std::array<PaneSize, panelIndex(Panel::Count)> preferred {{
     { 380., 168. }, { 430., 200. }, { 505., 117. }, { 720., 101. }, { 300., 137. },
 }};
 
-std::pair<double, double> resizeAxis(double start, double end, double near, double far,
+std::pair<double, double> resizeAxis(double start, double end, double nearDelta, double farDelta,
                                      double minimum, double low, double high)
 {
     low = std::min(low, start);
     high = std::max(high, end);
-    if (!near) {
-        return { start, std::clamp(end + far, start + minimum, high) };
+    if (!nearDelta) {
+        return { start, std::clamp(end + farDelta, start + minimum, high) };
     }
-    if (!far) {
-        return { std::clamp(start + near, low, end - minimum), end };
+    if (!farDelta) {
+        return { std::clamp(start + nearDelta, low, end - minimum), end };
     }
-    if (near * far > 0.) {
-        const double translation = common(near, far);
-        const double s = std::clamp(start + near - translation, low, end - minimum);
-        const double e = std::clamp(end + far - translation, start + minimum, high);
+    if (nearDelta * farDelta > 0.) {
+        const double translation = common(nearDelta, farDelta);
+        const double s = std::clamp(start + nearDelta - translation, low, end - minimum);
+        const double e = std::clamp(end + farDelta - translation, start + minimum, high);
         const double moved = std::clamp(translation, low - s, high - e);
         return { s + moved, e + moved };
     }
-    const double s = std::clamp(start + near, low, high - minimum);
-    const double e = std::clamp(end + far, low + minimum, high);
+    const double s = std::clamp(start + nearDelta, low, high - minimum);
+    const double e = std::clamp(end + farDelta, low + minimum, high);
     if (e - s >= minimum) {
         return { s, e };
     }

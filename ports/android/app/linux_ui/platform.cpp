@@ -12,7 +12,11 @@
 #include <iostream>
 #include <limits>
 #include <optional>
+#ifndef MUSE_WINDOWS_UI
 #include <poll.h>
+#else
+#include "windows_ui/windows_compat.h"
+#endif
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -410,6 +414,24 @@ float AMotionEvent_getAxisValue(const AInputEvent* event, int32_t axis, size_t)
 
 int main(int argc, char** argv)
 {
+#ifdef MUSE_WINDOWS_UI
+    // The portable Windows build can be launched without parameters.
+    std::string defaultAssets, defaultData, draggedScore;
+    char* defaults[5]{};
+    if(argc == 1 || argc == 2) {
+        wchar_t exePath[32768]{};
+        if(!GetModuleFileNameW(nullptr,exePath,32768)) return 2;
+        auto directory = std::filesystem::path(exePath).parent_path();
+        defaultAssets=(directory/"assets").string();
+        defaultData=(directory/"data").string();
+        defaults[0]=argv[0];
+        defaults[1]=defaultAssets.data();
+        defaults[2]=defaultData.data();
+        if(argc==2){draggedScore=argv[1]; defaults[3]=draggedScore.data();argc=4;}
+        else argc=3;
+        argv=defaults;
+    }
+#endif
     if (argc < 3 || argc > 4) {
         std::cerr << "Usage: musescore_linux ASSETS DATA_DIRECTORY [SCORE]\n";
         return 2;
@@ -429,7 +451,15 @@ int main(int argc, char** argv)
     if (argc == 4) {
         initialScore = std::filesystem::absolute(argv[3]).string();
     }
+    #ifdef MUSE_WINDOWS_UI
+    _set_fmode(_O_BINARY);
+    SDL_SetMainReady();
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+    SDL_setenv("SDL_VIDEO_GL_DRIVER","libGLESv2.dll",1);
+    SDL_setenv("SDL_VIDEO_EGL_DRIVER","libEGL.dll",1);
+#else
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
+#endif
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         std::cerr << SDL_GetError() << '\n';
         return 1;
@@ -444,7 +474,13 @@ int main(int argc, char** argv)
     for (int samples : { 4, 2, 0 }) {
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples ? 1 : 0);
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
-        window.window = SDL_CreateWindow("MuseScore Studio Android port · Linux", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        window.window = SDL_CreateWindow(
+#ifdef MUSE_WINDOWS_UI
+                                             "MuseScore Studio Android port · Windows",
+#else
+                                             "MuseScore Studio Android port · Linux",
+#endif
+                                             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                             1280, 800, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
         if (window.window) {
             break;
@@ -495,8 +531,12 @@ int main(int argc, char** argv)
             muse::android::linux_ui::deliverDocument(&activity, result->first, result->second);
         }
         for (const auto& fd : looper.inputs) {
+            #ifdef MUSE_WINDOWS_UI
+            if(host_event_ready(fd.fd)) {
+#else
             pollfd probe { fd.fd, POLLIN, 0 };
             if (poll(&probe, 1, 0) > 0 && (probe.revents & POLLIN)) {
+#endif
                 fd.callback(fd.fd, ALOOPER_EVENT_INPUT, fd.user);
             }
         }

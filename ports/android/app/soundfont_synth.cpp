@@ -171,7 +171,7 @@ bool SoundFontSynth::startBank(const ScorePlayback& playback, const SoundPlan& p
 
     if (!plan.customBank.empty()) {
         if (m_bankId == FLUID_FAILED) {
-            m_bankId = fluid_synth_sfload(synth, m_bankFile.c_str(), false);
+            m_bankId = fluid_synth_sfload(synth, m_bankFile.string().c_str(), false);
         }
         if (m_bankId == FLUID_FAILED) {
             return false;
@@ -199,7 +199,7 @@ bool SoundFontSynth::startBank(const ScorePlayback& playback, const SoundPlan& p
     for (size_t pack = 0; pack < soundPackCount; ++pack) {
         auto& id = m_soundFonts[pack];
         if (plan.packs[pack] && id == FLUID_FAILED) {
-            id = fluid_synth_sfload(synth, soundPackPath(cache, pack).c_str(), false);
+            id = fluid_synth_sfload(synth, soundPackPath(cache, pack).string().c_str(), false);
             if (id == FLUID_FAILED) {
                 return false;
             }

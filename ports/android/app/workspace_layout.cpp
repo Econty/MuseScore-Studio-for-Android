@@ -10,6 +10,7 @@
 #include <locale>
 #include <sstream>
 #include <unistd.h>
+#include "host_file_ops.h"
 #include <utility>
 
 namespace muse::android {
@@ -258,7 +259,7 @@ bool WorkspaceLayouts::save() const
     }
     const auto contents = output.str();
     std::string temporary = m_file.string() + ".XXXXXX";
-    const int fd = mkstemp(temporary.data());
+    const int fd = portMkstemp(temporary.data());
     if (fd == -1) {
         return false;
     }
@@ -270,7 +271,7 @@ bool WorkspaceLayouts::save() const
     } else {
         close(fd);
     }
-    const bool saved = written && std::rename(temporary.c_str(), m_file.c_str()) == 0;
+    const bool saved = written && portReplace(temporary, m_file) == 0;
     if (!saved) {
         unlink(temporary.c_str());
     }

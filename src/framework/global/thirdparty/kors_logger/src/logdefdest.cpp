@@ -100,14 +100,14 @@ void ConsoleLogDest::write(const LogMsg& logMsg)
     for (size_t i = 0; i < str.size(); ++i) {
         if (str.at(i) == L'\n') {
             str[i] = L'\0';
-            OutputDebugString(&str[preview]);
-            OutputDebugString(L"\n");
+            OutputDebugStringW(&str[preview]);
+            OutputDebugStringW(L"\n");
             preview = i + 1;
         }
     }
 
-    OutputDebugString(&str[preview]);
-    OutputDebugString(L"\n");
+    OutputDebugStringW(&str[preview]);
+    OutputDebugStringW(L"\n");
 #else
     auto colorCode = [](Color c){
         switch (c) {

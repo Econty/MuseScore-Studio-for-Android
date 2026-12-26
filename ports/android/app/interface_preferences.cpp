@@ -8,6 +8,7 @@
 #include <utility>
 
 #include <unistd.h>
+#include "host_file_ops.h"
 
 namespace muse::android {
 namespace {
@@ -113,7 +114,7 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePreferences preferences)
 {
     std::string temporary = path.string() + ".XXXXXX";
-    const int fd = mkstemp(temporary.data());
+    const int fd = portMkstemp(temporary.data());
     if (fd < 0) {
         return false;
     }
@@ -147,7 +148,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     } else {
         close(fd);
     }
-    const bool saved = written && std::rename(temporary.c_str(), path.c_str()) == 0;
+    const bool saved = written && portReplace(temporary, path) == 0;
     if (!saved) {
         unlink(temporary.c_str());
     }

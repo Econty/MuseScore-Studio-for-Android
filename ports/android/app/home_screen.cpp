@@ -122,10 +122,18 @@ String dateLabel(std::filesystem::file_time_type date)
                          + std::chrono::duration_cast<std::chrono::system_clock::duration>(date - decltype(date)::clock::now());
     const auto time = std::chrono::system_clock::to_time_t(instant);
     std::tm local {};
+#ifdef _WIN32
+    localtime_s(&local, &time);
+#else
     localtime_r(&time, &local);
+#endif
     const auto now = std::time(nullptr);
     std::tm today {};
+#ifdef _WIN32
+    localtime_s(&today, &now);
+#else
     localtime_r(&now, &today);
+#endif
     for (int i = 0; i < 2; ++i) {
         if (local.tm_year == today.tm_year && local.tm_yday == today.tm_yday) {
             return uiText(i ? u"Yesterday" : u"Today");

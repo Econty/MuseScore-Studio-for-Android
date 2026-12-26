@@ -10,8 +10,9 @@
 #include <fstream>
 
 #include <fcntl.h>
-#include <sys/file.h>
+
 #include <unistd.h>
+#include "host_file_ops.h"
 
 #include "gles_image_provider.h"
 #include "global/io/buffer.h"
@@ -147,10 +148,10 @@ class CacheLock
 {
 public:
     explicit CacheLock(const fs::path& directory)
-        : m_fd(::open((directory / ".lock").c_str(), O_CREAT | O_CLOEXEC | O_RDWR, 0600))
+        : m_fd(portOpen(directory / ".lock", O_CREAT | O_RDWR, 0600))
     {
         if (m_fd >= 0) {
-            m_locked = flock(m_fd, LOCK_EX) == 0;
+            m_locked = portLock(m_fd);
         }
     }
 
@@ -318,7 +319,7 @@ std::string RecentScores::rememberRecord(const ByteArray& contents, const String
     }
 
     std::string temporary = (m_directory / ".tmp-XXXXXX").string();
-    const int fd = mkstemp(temporary.data());
+    const int fd = portMkstemp(temporary.data());
     if (fd < 0) {
         return {};
     }
@@ -337,7 +338,7 @@ std::string RecentScores::rememberRecord(const ByteArray& contents, const String
     } else {
         close(fd);
     }
-    if (!written || std::rename(temporary.c_str(), destination.c_str()) != 0) {
+    if (!written || portReplace(temporary, destination) != 0) {
         ::unlink(temporary.c_str());
         return {};
     }

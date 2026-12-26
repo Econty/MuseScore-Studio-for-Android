@@ -1,5 +1,5 @@
 
-if (OS_IS_WIN)
+if (OS_IS_WIN AND NOT MUSE_BUILD_WINDOWS_UI)
     include(FetchContent)
     FetchContent_Declare(
       musescore_prebuild_win_deps
@@ -10,4 +10,4 @@ if (OS_IS_WIN)
     set(DEPENDENCIES_DIR ${musescore_prebuild_win_deps_SOURCE_DIR})
     set(DEPENDENCIES_LIB_DIR ${DEPENDENCIES_DIR}/libx64)
     set(DEPENDENCIES_INC ${DEPENDENCIES_DIR}/include)
-endif(OS_IS_WIN)
+endif()
