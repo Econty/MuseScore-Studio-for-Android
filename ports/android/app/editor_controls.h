@@ -68,6 +68,8 @@ struct EditorButton {
     int argument = 0;
     String title {};
     bool active = false;
+    // Non-zero only for a scroll rail. Content delta per logical pointer delta.
+    double scrollFactor = 0.;
 };
 
 void label(draw::Painter& painter, const RectF& bounds, const String& value, int fontSize,

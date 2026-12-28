@@ -2656,7 +2656,6 @@ private:
         m_provider->setOpacity(std::min(1., fraction * 1.6));
         const size_t first = m_buttons.size();
         drawEditorMenu(painter, m_buttons, box, layer.choices, popup.scroll, popup.focus);
-        drawListScrollBar(painter, box.adjusted(3., 4., -3., -4.), layer.choices.size() * editorMenuRowHeight + 2. * editorMenuPadding, popup.scroll);
         painter.restore();
         if (closing) {
             m_buttons.resize(first);
@@ -2727,8 +2726,8 @@ private:
         const bool context = m_menu == Menu::ScoreContext || m_menu >= Menu::OutputDevices;
         const double shieldTop = context ? 0. : menuHeight;
         m_buttons.push_back({ RectF(0., shieldTop, width, height - shieldTop), Action::Cancel });
-        const double menuWidth = std::min(editorMenuWidth(choices), width - 2.);
         const double available = std::max(0., height - menuHeight - 2.);
+        const double menuWidth = std::min(editorMenuWidth(choices) + (editorMenuMaxScroll(choices.size(), available) > 0. ? scrollRailInset : 0.), width - 2.);
         const double menuHeightActual = std::min(available, choices.size() * editorMenuRowHeight + 2. * editorMenuPadding);
         const double left = context ? m_contextMenuOrigin.x() : m_menuX;
         const double top = context ? std::clamp(m_contextMenuOrigin.y(), menuHeight, height - menuHeightActual - 2.) : menuHeight;
@@ -2741,7 +2740,7 @@ private:
         const double right = m_mainMenuPopup.bounds.right();
         const double adjacentWidth = std::max(m_mainMenuPopup.bounds.left(), width - right - 2.);
         const double maxWidth = m_submenu == Menu::FileRecent && adjacentWidth >= 130. ? adjacentWidth : width - 2.;
-        const double submenuWidth = std::min(editorMenuWidth(children), maxWidth);
+        const double submenuWidth = std::min(editorMenuWidth(children) + (editorMenuMaxScroll(children.size(), available) > 0. ? scrollRailInset : 0.), maxWidth);
         const double submenuHeight = std::min(available, children.size() * editorMenuRowHeight + 2. * editorMenuPadding);
         const double rowY = top + editorMenuPadding + *m_mainMenuPopup.focus * editorMenuRowHeight - m_mainMenuPopup.scroll;
         const double childX = right + submenuWidth <= width - 2. ? right : std::max(0., m_mainMenuPopup.bounds.left() - submenuWidth);
@@ -2910,34 +2909,36 @@ private:
             m_partScroll = std::clamp(m_partScroll, 0., std::max(0., total * rowHeight - m_partViewport.height()));
             windowTheme::fill(painter, m_partViewport, Color::WHITE);
             painter.save();
-            painter.setClipRect(m_partViewport);
+            const auto rows = listScrollContent(m_partViewport, total * rowHeight);
+            const auto rowRight = rows.right();
+            painter.setClipRect(rows);
             for (size_t row = static_cast<size_t>(m_partScroll / rowHeight); row < total; ++row) {
                 const double y = m_partViewport.top() + row * rowHeight - m_partScroll;
                 if (y >= m_partViewport.bottom()) {
                     break;
                 }
-                const RectF name(left, y, right - left - 64., rowHeight);
+                const RectF name(left, y, rowRight - left - 64., rowHeight);
                 if (row == 0) {
-                    button(painter, name, u"Full score", Action::PartOpen, !active && !m_selectingParts, -1, !m_selectingParts, true, m_partViewport);
+                    button(painter, name, u"Full score", Action::PartOpen, !active && !m_selectingParts, -1, !m_selectingParts, true, rows);
                 } else if (row <= parts.size()) {
                     const int index = static_cast<int>(row - 1);
                     const bool hasInstruments = !m_score.partInstrumentIds(row - 1).empty();
                     const bool checked = m_selectingParts ? m_selectedParts.contains(row - 1) : active == row - 1;
                     button(painter, name, parts[row - 1] + (hasInstruments ? u"" : u" (empty)"),
                            m_selectingParts ? Action::PartToggleSelection : Action::PartOpen,
-                           checked, index, hasInstruments, true, m_partViewport);
+                           checked, index, hasInstruments, true, rows);
                     if (!m_selectingParts) {
-                        button(painter, RectF(right - 62., y, 61., rowHeight), u"Setup…", Action::PartSetup, false, index,
-                               m_score.canChangeParts(), false, m_partViewport);
+                        button(painter, RectF(rowRight - 62., y, 61., rowHeight), u"Setup…", Action::PartSetup, false, index,
+                               m_score.canChangeParts(), false, rows);
                     }
                 } else {
                     const size_t index = row - parts.size() - 1;
                     label(painter, name.adjusted(9., 0., -4., 0.), m_partCandidates[index].name, 13, Color("#111132"));
-                    button(painter, RectF(right - 65., y, 64., rowHeight), u"Create", Action::PartCreate,
-                           false, static_cast<int>(index), !m_selectingParts, false, m_partViewport);
+                    button(painter, RectF(rowRight - 65., y, 64., rowHeight), u"Create", Action::PartCreate,
+                           false, static_cast<int>(index), !m_selectingParts, false, rows);
                 }
             }
-            drawListScrollBar(painter, m_partViewport, total * rowHeight, m_partScroll);
+            drawListScrollBar(painter, m_partViewport, total * rowHeight, m_partScroll, &m_buttons);
             painter.restore();
         }
         const double cell = (right - left) / 5.;
@@ -3721,11 +3722,11 @@ private:
                 if (top >= m_soundTrackViewport.bottom()) {
                     break;
                 }
-                const RectF line(m_soundTrackViewport.left(), top, m_soundTrackViewport.width() - 10., rowHeight);
+                const RectF line(m_soundTrackViewport.left(), top, listScrollContent(m_soundTrackViewport, trackHeight).width(), rowHeight);
                 const auto name = pending.playback ? pending.playback->trackNames[pending.tracks[row]] : soundPacks[pending.missing[row]].label;
                 label(painter, line, String::fromStdString(name), 13, ink);
             }
-            drawListScrollBar(painter, m_soundTrackViewport, trackHeight, pending.scroll);
+            drawListScrollBar(painter, m_soundTrackViewport, trackHeight, pending.scroll, &m_buttons);
             painter.restore();
         }
 
@@ -4895,33 +4896,34 @@ private:
         auto& offset = m_panelScroll[panelIndex(Panel::SelectionFilter)];
         const double height = 40. + 4. / voices * 32. + (filters[4].available ? 80. : 40.) + 28. * (count + 1);
         offset = std::clamp(offset, 0., std::max(0., height - view.height()));
+        const auto rows = listScrollContent(view, height);
         double y = view.top() - offset;
         const auto ink = Color("#111132");
         painter.save();
-        painter.setClipRect(view);
+        painter.setClipRect(rows);
         const auto section = [&](const char16_t* title) {
-            painter.fillRect(RectF(view.left(), y, view.width(), 1.), windowTheme::stroke);
+            painter.fillRect(RectF(view.left(), y, rows.width(), 1.), windowTheme::stroke);
             Font font(u"Studio UI", Font::Type::Text);
             font.setBold(true);
             font.setPointSizeF(13. * 72. / draw::DPI);
             painter.setFont(font);
             painter.setPen(Pen(ink));
-            painter.drawText(RectF(view.left(), y, view.width(), 37.), AlignVCenter, uiText(title));
+            painter.drawText(RectF(view.left(), y, rows.width(), 37.), AlignVCenter, uiText(title));
             y += 37.;
         };
         section(u"Voices");
-        const double w = (view.width() + 7.) / voices;
+        const double w = (rows.width() + 7.) / voices;
         for (int i = 0; i < 4; ++i) {
             const RectF button(view.left() + (i % int(voices)) * w, y, w - 7., 25.);
             windowTheme::fill(painter, button, filters[i].included ? Color("#99C6F1") : windowTheme::secondary);
             textButton(painter, m_buttons, button, uiMessage(filters[i].label), Action::SelectionFilterToggle, i,
-                       false, true, false, view);
+                       false, true, false, rows);
             if ((i + 1) % int(voices) == 0) {
                 y += 32.;
             }
         }
         const auto check = [&](int i, const String& title, bool checked, bool partial = false) {
-            const RectF row(view.left(), y, view.width(), 28.);
+            const RectF row(view.left(), y, rows.width(), 28.);
             y += 28.;
             if (!view.intersects(row)) {
                 return;
@@ -4934,7 +4936,7 @@ private:
                 drawEditorIcon(painter, box, Icon::TICK, true);
             }
             label(painter, row.adjusted(26., 0., 0., 0.), title, 13, ink);
-            m_buttons.push_back({ row.intersected(view), i < 0 ? Action::FilterAll : Action::SelectionFilterToggle,
+            m_buttons.push_back({ row.intersected(rows), i < 0 ? Action::FilterAll : Action::SelectionFilterToggle,
                                   i < 0 ? (checked ? 2 : 3) : i, title, checked });
         };
         if (filters[4].available) {
@@ -4954,7 +4956,7 @@ private:
             check(int(i), uiMessage(filters[i].label), filters[i].included);
         }
         painter.restore();
-        drawListScrollBar(painter, view, height, offset);
+        drawListScrollBar(painter, view, height, offset, &m_buttons);
     }
 
     void renderInstruments(Painter& painter, const RectF& panel)
@@ -4983,12 +4985,13 @@ private:
         if (!view.isValid()) {
             return;
         }
+        const double listWidth = std::max(1., width - scrollRailInset);
         constexpr double row = 34.;
         std::vector<double> heights;
         double totalHeight = 0.;
         const auto titleFor = [](const ScoreInstrument& part) { return part.name + (part.soloist ? u" (solo)" : u""); };
         for (const auto& part : parts) {
-            const double height = std::max(row, multilineTextHeight(titleFor(part), width - 88. - 14., 13) + 10.);
+            const double height = std::max(row, multilineTextHeight(titleFor(part), listWidth - 88. - 14., 13) + 10.);
             heights.push_back(height);
             totalHeight += height;
             if (m_expandedParts.contains(part.id)) totalHeight += (part.staffCount + (editable ? 1 : 0)) * row;
@@ -5002,17 +5005,17 @@ private:
             const bool expanded = m_expandedParts.contains(part.id);
             const double height = heights[i];
             if (i == m_instrumentIndex) {
-                windowTheme::fill(painter, RectF(2., y + 1., width - 4., height - 2.), Color("#BCD9F3"));
+                windowTheme::fill(painter, RectF(2., y + 1., listWidth - 4., height - 2.), Color("#BCD9F3"));
             }
             iconButton(painter, m_buttons, RectF(2., y, 23., height), expanded ? Icon::SMALL_ARROW_DOWN : Icon::SMALL_ARROW_RIGHT,
                        Action::InstrumentExpand, int(i), false, true, view, part.name);
             iconButton(painter, m_buttons, RectF(26., y, 27., height), part.visible ? Icon::EYE_OPEN : Icon::EYE_CLOSED,
                        Action::InstrumentShow, int(i + 1), false, editable, view, uiText(u"Show/hide"));
-            const RectF nameBounds(54., y, width - 88., height);
+            const RectF nameBounds(54., y, listWidth - 88., height);
             const auto title = titleFor(part);
             multilineLabel(painter, nameBounds.adjusted(9., 4., -5., -4.), title, 13, Color("#111132"));
             if (const auto hit = nameBounds.intersected(view); hit.isValid()) m_buttons.push_back({ hit, Action::InstrumentSelect, int(i), title });
-            iconButton(painter, m_buttons, RectF(width - 33., y, 31., height), Icon::SETTINGS_COG, Action::InstrumentSetup,
+            iconButton(painter, m_buttons, RectF(listWidth - 33., y, 31., height), Icon::SETTINGS_COG, Action::InstrumentSetup,
                        int(i + 1), false, layoutEditable, view, uiText(u"Instrument settings"));
             y += height;
             const auto staves = expanded ? m_score.instrumentStaves(i) : std::vector<StaffSummary>();
@@ -5021,21 +5024,21 @@ private:
                 const int argument = int(i * 65536 + staff);
                 if (staff < staves.size()) iconButton(painter, m_buttons, RectF(53., y, 27., row), staves[staff].visible ? Icon::EYE_OPEN : Icon::EYE_CLOSED,
                    Action::InstrumentStaffVisibility, argument, false, editable, view, uiText(u"Show/hide"));
-                textButton(painter, m_buttons, RectF(80., y, width - 114., row), title, Action::InstrumentStaffRow,
+                textButton(painter, m_buttons, RectF(80., y, listWidth - 114., row), title, Action::InstrumentStaffRow,
                            argument, false, layoutEditable, true, view);
-                iconButton(painter, m_buttons, RectF(width - 33., y, 31., row), Icon::SETTINGS_COG, Action::InstrumentStaffSettings,
+                iconButton(painter, m_buttons, RectF(listWidth - 33., y, 31., row), Icon::SETTINGS_COG, Action::InstrumentStaffSettings,
                            argument, false, layoutEditable, view, uiText(u"Staff settings"));
                 y += row;
             }
             if (expanded && editable && y < view.bottom()) {
                 iconButton(painter, m_buttons, RectF(53., y, 27., row), Icon::PLUS, Action::InstrumentAddStaff, int(i), false, true, view, uiText(u"Add staff"));
-                textButton(painter, m_buttons, RectF(80., y, width - 84., row), u"Add staff", Action::InstrumentAddStaff,
+                textButton(painter, m_buttons, RectF(80., y, listWidth - 84., row), u"Add staff", Action::InstrumentAddStaff,
                            int(i), false, true, true, view);
                 y += row;
             }
         }
         painter.restore();
-        drawListScrollBar(painter, view, totalHeight, m_instrumentScroll);
+        drawListScrollBar(painter, view, totalHeight, m_instrumentScroll, &m_buttons);
     }
 
     ScorePalettes& palettes()
@@ -5127,7 +5130,7 @@ private:
         const bool offerMore = !filtered && !m_masterPalette && expanded > 0 && expanded <= groups.size();
         const auto gridFor = [&](const auto& cells, SizeF size = SizeF(0., 0.)) {
             size = ScorePalettes::previewGrid(cells, size);
-            const double width = std::max(1., panel.width() - 10.);
+            const double width = std::max(1., panel.width() - 5. - scrollRailInset);
             const double nominalWidth = std::max(size.width(), m_paletteEditing ? 70. : 1.);
             const int columns = std::clamp(static_cast<int>(width / nominalWidth), 1, 20);
             // PaletteGridView.qml: a one-row palette with More does not
@@ -5202,14 +5205,14 @@ private:
         };
         if (filtered) {
             if (m_paletteMatches.empty()) {
-                label(painter, RectF(5., y, panel.width() - 10., groupHeight), u"No matching elements", 13, ink);
+                label(painter, RectF(5., y, panel.width() - 5. - scrollRailInset, groupHeight), u"No matching elements", 13, ink);
             } else {
                 renderCells(m_paletteMatches, false, true);
             }
         } else {
             for (size_t index = personalVisible ? 0 : 1; index <= groups.size() && y < m_paletteViewport.bottom(); ++index) {
                 const auto& group = index == 0 ? library.personal() : *groups[index - 1];
-                const RectF header(5., y, panel.width() - 10., groupHeight - 2.);
+                const RectF header(5., y, panel.width() - 5. - scrollRailInset, groupHeight - 2.);
                 if (header.bottom() >= m_paletteViewport.top()) {
                     drawEditorIcon(painter, RectF(4., y, 21., groupHeight), expanded == index ? Icon::SMALL_ARROW_DOWN : Icon::SMALL_ARROW_RIGHT, true);
                     const auto title = uiMessage(String(group.name));
@@ -5228,7 +5231,7 @@ private:
             }
         }
         painter.restore();
-        drawListScrollBar(painter, m_paletteViewport, total, m_paletteScroll);
+        drawListScrollBar(painter, m_paletteViewport, total, m_paletteScroll, &m_buttons);
     }
 
     void applyPaletteCell(const ScorePalettes::CellPtr& cell)
@@ -7866,7 +7869,7 @@ private:
         if (!view.isValid()) return;
         m_editOffset=std::clamp(m_editOffset,0.,std::max(0.,content-view.height()));
         double y=view.top()-m_editOffset;
-        const double x=view.left(), w=view.width();
+        const double x=view.left(), w=listScrollContent(view,content).width();
         painter.save(); painter.setClipRect(view);
         auto hit=[&](const RectF& r,Action action,int arg,const String& title,bool active=false,bool enabled=true) {
             const auto area=r.intersected(view);
@@ -7945,7 +7948,7 @@ private:
             multilineLabel(painter,RectF(x,y+2.,w,multilineTextHeight(linkedText,w,12)),linkedText,12,ink,AlignCenter);
         }
         painter.restore();
-        drawListScrollBar(painter,view,content,m_editOffset);
+        drawListScrollBar(painter,view,content,m_editOffset, &m_buttons);
     }
 
     void renderEditPanel(Painter& painter, const RectF& screen)
@@ -8186,11 +8189,11 @@ private:
         painter.setClipRect(m_editList);
         for (size_t index = first; index < std::min(count, first + perPage + 2); ++index) {
             const auto& row = rows[index];
-            const RectF bounds(panel.left() + 8., panel.top() + 40. + rowHeight * index - m_editOffset, width - 16., rowHeight);
+            const RectF bounds(panel.left() + 8., panel.top() + 40. + rowHeight * index - m_editOffset, listScrollContent(m_editList, rowHeight * count).width(), rowHeight);
             button(painter, bounds, uiMessage(row.title), row.action, row.checked, row.argument, row.enabled, true, m_editList);
         }
         painter.restore();
-        drawListScrollBar(painter, m_editList, rowHeight * count, m_editOffset);
+        drawListScrollBar(painter, m_editList, rowHeight * count, m_editOffset, &m_buttons);
         const double y = panel.bottom() - 34.;
         button(painter, RectF(panel.left() + 7., y, 53., 29.), u"Prev", Action::EditPanelPage, false, -1, m_editOffset > 0.);
         button(painter, RectF(panel.left() + 63., y, 53., 29.), u"Next", Action::EditPanelPage, false, 1, m_editOffset + m_editList.height() < count * rowHeight);
@@ -11074,6 +11077,37 @@ private:
                 return true;
             }
         }
+        // Scroll rails are real input targets, not decoration. Reuse the last
+        // rendered hit list so floating windows, clipping and modal stacking
+        // use the same coordinate system as their ordinary controls.
+        if (m_scrollRailDrag > 0.) {
+            if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
+                applyListScroll({ 0., (point.y() - m_last.y()) * m_scrollRailDrag });
+                m_last = point;
+                requestFrame();
+            } else if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL
+                       || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                m_scrollRailDrag = 0.;
+                m_list = {};
+                requestFrame();
+            }
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_DOWN && m_list.area != ListArea::None
+            && !(AMotionEvent_getButtonState(event) & (AMOTION_EVENT_BUTTON_SECONDARY | AMOTION_EVENT_BUTTON_TERTIARY))) {
+            const auto hit = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const EditorButton& entry) {
+                return entry.bounds.contains(point);
+            });
+            if (hit != m_buttons.rend() && hit->scrollFactor > 0.) {
+                m_scrollRailDrag = hit->scrollFactor;
+                m_scroll.stop();
+                m_scrollPanel.reset();
+                m_scrolling = false;
+                m_last = m_pressed = point;
+                requestFrame();
+                return true;
+            }
+        }
         if (mouse && (action == AMOTION_EVENT_ACTION_HOVER_ENTER || action == AMOTION_EVENT_ACTION_HOVER_MOVE
                       || action == AMOTION_EVENT_ACTION_HOVER_EXIT)) {
             if (action == AMOTION_EVENT_ACTION_HOVER_EXIT || !hoverMenu(point)) {
@@ -11591,6 +11625,7 @@ private:
     std::optional<Panel> m_scrollPanel;
     KineticScroll m_scroll;
     ScrollTarget m_list;
+    double m_scrollRailDrag = 0.;
     RectF m_instrumentViewport;
     int m_pianoOctave = 4;
     bool m_launchFinished = false;

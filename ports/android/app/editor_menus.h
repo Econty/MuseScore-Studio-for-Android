@@ -10,6 +10,7 @@
 #include "draw/types/fontstypes.h"
 #include "editor_controls.h"
 #include "window_theme.h"
+#include "list_scrollbar.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
 #include "workspace_layout.h"
@@ -522,12 +523,14 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
     windowTheme::menuFrame(painter, bounds);
     painter.save();
     const auto viewport = bounds.adjusted(3., 4., -3., -4.);
+    const double contentHeight = choices.size() * editorMenuRowHeight + 2. * editorMenuPadding;
+    const double reserve = editorMenuMaxScroll(choices.size(), bounds.height()) > 0. ? scrollRailInset : 0.;
     painter.setClipRect(viewport);
     const FontMetrics shortcutMetrics(editorMenuFont(12));
     const auto gutter = editorMenuGutter(choices);
     for (size_t i = 0; i < choices.size(); ++i) {
         const double y = bounds.top() + editorMenuPadding + i * editorMenuRowHeight - scroll;
-        const RectF row(bounds.left() + editorMenuPadding, y, bounds.width() - 2. * editorMenuPadding, editorMenuRowHeight);
+        const RectF row(bounds.left() + editorMenuPadding, y, bounds.width() - 2. * editorMenuPadding - reserve, editorMenuRowHeight);
         const RectF hit = row.intersected(viewport);
         if (!hit.isValid()) {
             continue;
@@ -573,5 +576,6 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         }
     }
     painter.restore();
+    drawListScrollBar(painter, bounds, contentHeight, scroll, &buttons);
 }
 }

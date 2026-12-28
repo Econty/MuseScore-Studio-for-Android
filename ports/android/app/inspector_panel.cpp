@@ -260,7 +260,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
     std::vector<Cell> cells;
     std::vector<Cell> popupCells;
     double popupAnchor = 0.;
-    const double x = panel.left() + 7., width = std::max(1., panel.width() - 14.);
+    const double x = panel.left() + 9., width = std::max(1., panel.width() - 9. - scrollRailInset - 4.);
     double y = panel.top() + 25.;
     RectF headGrid;
     double headContent = 0.;
@@ -454,7 +454,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
                                : field == Field::NativeBarlineType ? u"Type" : spec.label, true);
             }
             if (field == Field::NoteHead) {
-                const int columns = std::clamp(int((width - 24.) / 40.), 2, 6);
+                const int columns = std::clamp(int((width - 16. - scrollRailInset) / 40.), 2, 6);
                 const int total = int(spec.maximum) + 1;
                 headContent = 40. * ((total + columns - 1) / columns);
                 const double viewportHeight = std::min(120., headContent);
@@ -903,7 +903,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         if (m_headViewport.isValid()) {
             painter.save();
             painter.setClipRect(panel);
-            drawListScrollBar(painter, gridViewport, headContent, m_headScroll);
+            drawListScrollBar(painter, gridViewport, headContent, m_headScroll, &buttons);
             painter.restore();
         }
     }
@@ -932,7 +932,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             for (const auto& cell : popupCells) {
                 drawCell(painter, buttons, body, cell, m_popupScroll - body.top() - 8.);
             }
-            drawListScrollBar(painter, body, content, m_popupScroll);
+            drawListScrollBar(painter, body, content, m_popupScroll, &buttons);
             painter.restore();
         }
         // Paint the header above the controls and register its hit area last
@@ -956,7 +956,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         }
         painter.restore();
     } else {
-        drawListScrollBar(painter, panel, height, scroll);
+        drawListScrollBar(painter, panel, height, scroll, &buttons);
     }
 }
 

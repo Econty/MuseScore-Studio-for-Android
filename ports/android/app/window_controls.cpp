@@ -119,7 +119,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const double top = panel.top() + 32.;
     const double bottom = panel.bottom() - footer;
     const double height = std::max(1., bottom - top);
-    const double margin = panel.width() < 680. ? 12. : 30.;
+    const double margin = panel.width() < 680. ? 16. : 30.;
     const double left = panel.left() + sidebar + margin + 1.;
     const double width = panel.right() - margin - left;
     const double right = left + width;
@@ -156,7 +156,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     for (size_t i = 0; i < std::size(categories); ++i) {
         const auto& entry = categories[i];
         const bool selected = i == size_t(view.tab);
-        const RectF rect(view.sidebar.left(), top + inset + i * row - view.sidebarScroll, view.sidebar.width(), row);
+        const RectF rect(view.sidebar.left(), top + inset + i * row - view.sidebarScroll, listScrollContent(view.sidebar, listHeight).width(), row);
         const auto visible = rect.intersected(view.sidebar);
         if (!visible.isValid()) {
             continue;
@@ -172,7 +172,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         }
         hit(visible, Action::PreferencesPage, int(i), uiText(entry.title), selected);
     }
-    drawListScrollBar(painter, view.sidebar, listHeight, view.sidebarScroll);
+    drawListScrollBar(painter, view.sidebar, listHeight, view.sidebarScroll, &buttons);
     painter.restore();
 
     const auto button = [&](const RectF& rect, const String& title, Action action, int argument,
@@ -590,7 +590,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     painter.save();
     painter.setClipRect(view.body);
     layout(true);
-    drawListScrollBar(painter, view.body, view.maxScroll + height, view.scroll);
+    drawListScrollBar(painter, view.body, view.maxScroll + height, view.scroll, &buttons);
     painter.restore();
     if (view.languageCursor >= 0 && language.isValid()) {
         buttons.clear();
@@ -654,14 +654,14 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                 break;
             }
             const auto& part = parts[index];
-            const RectF row(left, rowTop, tabsWidth, rowHeight - 2.);
+            const RectF row(left, rowTop, listScrollContent(controls.scrollArea, parts.size() * rowHeight).width(), rowHeight - 2.);
             textButton(painter, buttons, row.adjusted(0., 0., -64., 0.), part.name, Action::WindowPartOpen,
                        static_cast<int>(index), part.active, true, true, controls.scrollArea);
             textButton(painter, buttons, RectF(row.right() - 62., row.top(), 62., row.height()), part.open ? u"Close" : u"Open",
                        part.open ? Action::PartTabClose : Action::WindowPartOpen, static_cast<int>(index),
                        false, true, false, controls.scrollArea);
         }
-        drawListScrollBar(painter, controls.scrollArea, parts.size() * rowHeight, scroll);
+        drawListScrollBar(painter, controls.scrollArea, parts.size() * rowHeight, scroll, &buttons);
         painter.restore();
     }
     controls.panelScrollArea = RectF(panelLeft, y, panelWidth, std::max(0., scrollBottom - y));
@@ -678,7 +678,7 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                 break;
             }
             const auto& entry = panels[index];
-            const RectF row(panelLeft, top, panelWidth, panelRowHeight);
+            const RectF row(panelLeft, top, listScrollContent(viewport, contentHeight).width(), panelRowHeight);
             textButton(painter, buttons, row, entry.title, entry.toggle, entry.argument, entry.visible, true, true, viewport);
             if (entry.visible) {
                 const PointF center(row.right() - 13., row.center().y());
@@ -689,7 +689,7 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                 painter.strokePath(tick, Pen(blue, 1.5));
             }
         }
-        drawListScrollBar(painter, viewport, contentHeight, panelScroll);
+        drawListScrollBar(painter, viewport, contentHeight, panelScroll, &buttons);
         painter.restore();
     }
     painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);

@@ -140,10 +140,14 @@ public:
     }
 
     bool containsField(const PointF& point) const { return m_field.isValid() && m_field.contains(point); }
-    bool scrollbarAt(const PointF& point) const { return containsField(point) && maxScroll() > 0. && point.x() >= m_field.right() - 10.; }
+    bool scrollbarAt(const PointF& point) const { const auto bar = scrollbarGeometry(); return bar.valid() && bar.hit.contains(point); }
+    ListScrollGeometry scrollbarGeometry() const
+    {
+        return listScrollGeometry(m_field.adjusted(0., 4., 0., -4.), m_lines.size() * m_lineHeight, m_scroll);
+    }
     void dragScrollbar(double delta)
     {
-        if (m_textBounds.height() > 0.) scroll(delta * m_lines.size() * m_lineHeight / m_textBounds.height());
+        scroll(scrollbarGeometry().contentDelta(delta));
     }
     bool scroll(double delta)
     {
@@ -193,7 +197,7 @@ public:
         m_textBounds = field.adjusted(6., 4., -6., -4.);
         refreshLines();
         if (maxScroll() > 0.) {
-            m_textBounds = m_textBounds.adjusted(0., 0., -7., 0.);
+            m_textBounds = m_textBounds.adjusted(0., 0., -scrollRailInset + 6., 0.);
             refreshLines();
         }
         m_textCenterOffset = std::max(0., (m_textBounds.height() - m_lines.size() * m_lineHeight) / 2.);

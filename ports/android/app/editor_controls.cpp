@@ -281,8 +281,9 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
         }
         scroll = std::clamp(scroll, 0., std::max(0., total - list.height()));
         painter.save();
-        painter.setClipRect(list);
-        const double colWidth = list.width() / columns;
+        const auto rows = listScrollContent(list, total);
+        painter.setClipRect(rows);
+        const double colWidth = rows.width() / columns;
         int row = 0;
         for (size_t index = 0; index < items.size(); ++index) {
             const auto& item = items[index];
@@ -292,14 +293,14 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
             const RectF bounds(list.left() + (row % columns) * colWidth, list.top() + (row / columns) * rowHeight - scroll,
                                colWidth - 2., rowHeight - 2.);
             textButton(painter, buttons, bounds, String(visible & toolbarBit(index) ? u"✓  " : u"     ") + uiText(item.name),
-                       Action::ToolbarToggle, static_cast<int>(index), (visible & toolbarBit(index)) != 0, true, true, list);
+                       Action::ToolbarToggle, static_cast<int>(index), (visible & toolbarBit(index)) != 0, true, true, rows);
             if (focused == static_cast<int>(index) && bounds.intersects(list)) {
                 painter.fillRect(RectF(bounds.left(), bounds.bottom() - 2., bounds.width(), 2.), Color("#0065BF"));
             }
             ++row;
         }
         painter.restore();
-        drawListScrollBar(painter, list, total, scroll);
+        drawListScrollBar(painter, list, total, scroll, &buttons);
     }
     textButton(painter, buttons, RectF(panel.left() + 8., panel.bottom() - 36., 95., 30.), u"Reset",
                Action::ToolbarDefaults);

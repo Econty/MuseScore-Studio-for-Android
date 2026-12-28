@@ -1161,7 +1161,11 @@ void LayoutDialog::changeTablatureField(int field, int sign)
 
 LayoutDialog::ScrollArea LayoutDialog::scrollAreaAt(const PointF& point) const
 {
-    if (m_popup >= 0) return ScrollArea::None;
+    if (m_popup >= 0) {
+        // The staff/part dropdown replaces the sidebar with its own list.
+        if (m_kind == LayoutDialogKind::Staff && m_tab == 0 && m_sidebar.scrollable() && m_sidebar.viewport.contains(point)) return ScrollArea::Sidebar;
+        return ScrollArea::None;
+    }
     if (m_sidebar.scrollable() && m_sidebar.viewport.contains(point)) return ScrollArea::Sidebar;
     if (m_content.scrollable() && m_content.viewport.contains(point)) return ScrollArea::Content;
     return ScrollArea::None;
@@ -1171,7 +1175,8 @@ bool LayoutDialog::scrollbarAt(ScrollArea area, const PointF& point) const
 {
     if (area == ScrollArea::None) return false;
     const auto& view = pane(area);
-    return view.scrollable() && view.viewport.contains(point) && point.x() >= view.viewport.right() - 10.;
+    const auto geometry = listScrollGeometry(view.viewport, view.content, view.offset);
+    return geometry.valid() && geometry.hit.contains(point);
 }
 
 bool LayoutDialog::scroll(ScrollArea area, double distance)
@@ -1189,10 +1194,8 @@ bool LayoutDialog::dragScrollbar(ScrollArea area, double distance)
     if (area == ScrollArea::None) return false;
     const auto& view = pane(area);
     if (!view.scrollable()) return false;
-    const double height = view.viewport.height();
-    const double thumb = std::min(height, std::max(8., height * height / view.content));
-    const double travel = height - thumb;
-    return travel > 0. && scroll(area, distance * view.overflow() / travel);
+    const auto geometry = listScrollGeometry(view.viewport, view.content, view.offset);
+    return geometry.valid() && scroll(area, geometry.contentDelta(distance));
 }
 
 bool LayoutDialog::pageScroll(int direction)
@@ -1208,11 +1211,11 @@ bool LayoutDialog::pageScroll(int direction)
 RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& buttons,const RectF& screen,const RectF& panel,const ScoreSession& score)
 {
     const Color ink=windowTheme::title,muted("#9296A0"),border=windowTheme::stroke,fill("#DCE0E6"),selected("#99C6F1");
-    const double left=panel.left()+11., right=panel.right()-11., width=right-left;
+    const double left=panel.left()+11., right=panel.right()-19., width=right-left;
     const bool wide=width>=690.;
     const bool namesBeside=width>=470.;
     const double footer=panel.bottom()-44., top=panel.top()+36.;
-    const RectF view(left,top,width,std::max(1.,footer-top-4.));
+    const RectF view(panel.left()+4.,top,panel.width()-8.,std::max(1.,footer-top-4.));
     const bool hasPart=m_instrumentPart.has_value();
     const bool showPrefer=hasPart && m_instrumentPart->interval!=0&&m_instrumentPart->interval!=25;
     const bool hasStrings=hasPart&&m_instrumentPart->strings>0;
@@ -1363,7 +1366,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         }
     }
     painter.restore();
-    drawListScrollBar(painter,view,height,m_content.offset);
+    drawListScrollBar(painter,view,height,m_content.offset, &buttons);
     windowTheme::fillRadius(painter,RectF(panel.left()+1.,footer,panel.width()-2.,std::max(0.,panel.bottom()-footer-1.)),windowTheme::background,windowTheme::windowRadius-1.,windowTheme::BottomCorners);
     const auto parts=score.scoreInstruments();
     size_t count=0;for(const auto& part:parts)count+=part.staffCount;
@@ -1390,7 +1393,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         const RectF list=popup.adjusted(4.,4.,-4.,-4.);
         m_sidebar.layout(list,itemH*n);painter.save();painter.setClipRect(list);
         for(int i=0;i<n;++i) {
-            const RectF r(list.left(),list.top()+i*itemH-m_sidebar.offset,list.width()-8.,itemH);
+            const RectF r(list.left(),list.top()+i*itemH-m_sidebar.offset,listScrollContent(list, itemH*n).width(),itemH);
             const auto row=r.intersected(list);if(!row.isValid())continue;
             const auto title=uiText(m_popup==StaffTransposeInterval?staffIntervals[i]:m_popup==StaffMergeRests?settingOverrides[i]:staffPreferences[i]);
             const int current=m_popup==StaffTransposeInterval?m_instrumentPart->interval:m_popup==StaffMergeRests?int(m_staff.mergeRests):m_instrumentPart->preferSharpFlat;
@@ -1398,7 +1401,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             label(painter,r.adjusted(5.,0.,-3.,0.),title,12,ink);
             buttons.push_back({row,Action::LayoutPick,first+i,title,i==current});
         }
-        painter.restore();drawListScrollBar(painter,list,itemH*n,m_sidebar.offset);
+        painter.restore();drawListScrollBar(painter,list,itemH*n,m_sidebar.offset, &buttons);
     }
     return panel;
 }
@@ -2124,7 +2127,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const RectF view(left + 1., top + 34., side - 2., footer - top - 41.);
             const double listRow = panel.width() >= 900. ? 22. : 26.;
             m_sidebar.layout(view, filtered.size() * listRow);
-            const double reserve = m_sidebar.scrollable() ? 10. : 0.;
+            const double reserve = listScrollReserve(view, m_sidebar.content);
             const auto first = int(m_sidebar.offset / listRow);
             painter.save();
             painter.setClipRect(view);
@@ -2137,7 +2140,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                            item.id == m_textStyle->id, true, true, view);
             }
             painter.restore();
-            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset, &buttons);
             x += side + 12.;
             label(painter, { x + 3., top, right - x - 6., 28. }, u"Edit text style", 13, ink);
             top += 29.;
@@ -2153,7 +2156,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             box({ left, top, side, available + 2. }, listBackground);
             const RectF view(left + 1., top + 1., side - 2., available);
             m_sidebar.layout(view, tabs.size() * h);
-            const double reserve = m_sidebar.scrollable() ? 10. : 0.;
+            const double reserve = listScrollReserve(view, m_sidebar.content);
             const int first = int(m_sidebar.offset / h);
             painter.save();
             painter.setClipRect(view);
@@ -2168,7 +2171,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 buttons.push_back({ hit, Action::LayoutTab, i, name, i == m_tab });
             }
             painter.restore();
-            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset, &buttons);
             x += side + 14.;
             label(painter, { x + 4., top, right - x - 8., 29. }, tabs[m_tab], 13, ink);
             top += 32.;
@@ -2189,9 +2192,9 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const int shown = std::min(count, std::clamp(int((footer - top - 226.) / 27.), 2, 6));
             label(painter, { left + 2., top, width - 4., 19. }, u"Staves", 12, ink);
             top += 19.;
-            const double cell = (width - 12.) / 5.;
+            const double cell = (width - (count > shown ? scrollRailInset : 0.) - 12.) / 5.;
             const char16_t* headers[] { u"Staff", u"Visible", u"Stemless", u"Hide staff if empty" };
-            painter.fillRect({ left, top, width, 27. }, windowTheme::secondary);
+            painter.fillRect({ left, top, width - (count > shown ? scrollRailInset : 0.), 27. }, windowTheme::secondary);
             for (int j = 0; j < 4; ++j) {
                 label(painter, { left + cell * j, top, cell * (j == 3 ? 2 : 1), 27. }, headers[j], 12, ink, AlignCenter);
             }
@@ -2205,7 +2208,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 const double y = view.top() + i * 27. - m_sidebar.offset;
                 if (y >= view.bottom()) break;
                 const auto& st = m_measure.staves[i];
-                painter.fillRect({ left, y, width, 26. }, listBackground);
+                painter.fillRect({ left, y, listScrollContent(view, m_sidebar.content).width(), 26. }, listBackground);
                 label(painter, { left, y, cell, 26. }, String::number(i + 1), 12, ink, AlignCenter);
                 for (int j = 0; j < 3; ++j) {
                     RectF r(left + cell * (j + 1), y, cell * (j == 2 ? 2 : 1), 26.);
@@ -2220,7 +2223,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 }
             }
             painter.restore();
-            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset);
+            drawListScrollBar(painter, view, m_sidebar.content, m_sidebar.offset, &buttons);
             top = view.bottom() + 8.;
             rows.erase(rows.begin()); // Navigation lives in the footer.
         }
@@ -2255,7 +2258,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         }
         if (continuous) m_content.layout(contentView, rowCount * step);
         if (compact && contentView.isValid()) box(contentView, windowTheme::background);
-        const double reserve = continuous && m_content.scrollable() ? 10. : 0.;
+        const double reserve = continuous ? listScrollReserve(contentView, m_content.content) : 0.;
         const double col = (twin || staffGrid) ? (right - x - 12. - reserve) * .5 : right - x - reserve;
         const int capacity = continuous ? int(rows.size()) : twin ? int(rows.size()) : std::max(1, int((footer - top - 3.) / step));
         const int last = continuous ? 0 : std::max(0, (int(rows.size()) - 1) / std::max(1, capacity));
@@ -2442,7 +2445,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             }
             buttons.erase(std::remove_if(buttons.begin() + rowButtonStart, buttons.end(),
                                          [](const EditorButton& button) { return !button.bounds.isValid(); }), buttons.end());
-            drawListScrollBar(painter, contentView, m_content.content, m_content.offset);
+            drawListScrollBar(painter, contentView, m_content.content, m_content.offset, &buttons);
         }
         painter.fillRect(RectF(panel.left(), footer, panel.width(), 1.), border);
         double start = left;

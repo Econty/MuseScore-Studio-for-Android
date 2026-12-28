@@ -669,14 +669,15 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         m_scrollMax[n] = std::max(0., rowHeight * count - area.height());
         m_scroll[n] = std::clamp(m_scroll[n], 0., m_scrollMax[n]);
         painter.save();
-        painter.setClipRect(area);
+        const auto rows = listScrollContent(area, count * rowHeight);
+        painter.setClipRect(rows);
         for (size_t i = size_t(m_scroll[n] / rowHeight); i < count; ++i) {
             const double y = area.top() + i * rowHeight - m_scroll[n];
             if (y >= area.bottom()) { break; }
-            paint(i, RectF(area.left(), y, area.width(), rowHeight), area);
+            paint(i, RectF(rows.left(), y, rows.width(), rowHeight), rows);
         }
         painter.restore();
-        drawListScrollBar(painter, area, count * rowHeight, m_scroll[n]);
+        drawListScrollBar(painter, area, count * rowHeight, m_scroll[n], &buttons);
     };
     if (!m_genreMenu) {
         list(0, families.size(), [&](size_t i, const RectF& row, const RectF& area) {
@@ -887,16 +888,17 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         m_scroll[column] = std::clamp(m_scroll[column], 0., m_scrollMax[column]);
         const size_t first = static_cast<size_t>(m_scroll[column] / rowHeight);
         painter.save();
-        painter.setClipRect(list);
+        const auto rows = listScrollContent(list, count * rowHeight);
+        painter.setClipRect(rows);
         for (size_t i = first; i < count; ++i) {
             const double y = list.top() + i * rowHeight - m_scroll[column];
             if (y >= list.bottom()) {
                 break;
             }
-            paintRow(i, RectF(list.left(), y, list.width(), rowHeight), list);
+            paintRow(i, RectF(rows.left(), y, rows.width(), rowHeight), rows);
         }
         painter.restore();
-        drawListScrollBar(painter, list, count * rowHeight, m_scroll[column]);
+        drawListScrollBar(painter, list, count * rowHeight, m_scroll[column], &buttons);
     };
 
     paintList(0, m_groups.size(), [&](size_t i, const RectF& row, const RectF& list) {

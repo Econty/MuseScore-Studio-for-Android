@@ -342,7 +342,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         paragraph(limitation);
         paragraph(status);
         painter.restore();
-        drawListScrollBar(painter, m_viewport, contentHeight, m_offset);
+        drawListScrollBar(painter, m_viewport, contentHeight, m_offset, &buttons);
         return;
     }
     const double toolbar = tabs + (stacked ? 32. : 0.);
@@ -410,7 +410,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     }
     const bool grid = m_grid || learn;
     const double gap = compact ? 14. : learn ? 52. : 60.;
-    const double available = std::max(1., width - 9.);
+    const double available = std::max(1., width - scrollRailInset);
     const int columns = grid ? std::max(1, int((available + gap) / ((learn ? 244. : compact ? 118. : 172.) + gap))) : 1;
     const double tile = std::min(learn ? 252. : 172., (available + gap) / columns - gap);
     const double cover = tile * (learn ? 9. / 16. : 1.30);
@@ -491,6 +491,6 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         }
     }
     painter.restore();
-    drawListScrollBar(painter, m_viewport, contentHeight, m_offset);
+    drawListScrollBar(painter, m_viewport, contentHeight, m_offset, &buttons);
 }
 }
