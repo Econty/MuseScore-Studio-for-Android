@@ -18,6 +18,7 @@ files = {
     'fonts/NotoSans-Bold.ttf': root / 'ports/android/fonts/NotoSans-Bold.ttf',
     'fonts/MusescoreIcon.ttf': root / 'src/framework/ui/data/MusescoreIcon.ttf',
     'branding/splash_brand.png': root / 'ports/android/branding/splash_brand.png',
+    'branding/splash_brand_light.png': root / 'ports/android/branding/splash_brand_light.png',
 }
 for wallpaper in (root / 'share/wallpapers').glob('*.png'):
     files[f'wallpapers/{wallpaper.name}'] = wallpaper

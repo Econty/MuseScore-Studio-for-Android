@@ -4,8 +4,23 @@
 #include <cassert>
 #include <iostream>
 #include <set>
+#include <string_view>
 using namespace muse::android::splash;
 int main(){
+    const auto luminance=[](unsigned hex) {
+        const auto c=rgb(hex);
+        const auto linear=[](float v){return v<=.04045f?v/12.92f:std::pow((v+.055f)/1.055f,2.4f);};
+        return .2126f*linear(c.r)+.7152f*linear(c.g)+.0722f*linear(c.b);
+    };
+    const auto contrast=[&](unsigned a,unsigned b){float A=luminance(a),B=luminance(b);return (std::max(A,B)+.05f)/(std::min(A,B)+.05f);};
+    const auto dark=paletteFor(Appearance::Dark),light=paletteFor(Appearance::Light),hc=paletteFor(Appearance::HighContrast);
+    assert(!dark.light&&light.light&&hc.light&&hc.highContrast);
+    assert(luminance(dark.background)<.03f&&luminance(light.background)>.85f);
+    for(auto p:{dark,light,hc}){
+        assert(contrast(p.credit,p.background)>4.5f&&contrast(p.meta,p.background)>4.5f);
+        assert(contrast(p.buttonText,p.buttonFill)>4.5f);
+    }
+    assert(std::string_view(dark.logoAsset)!=std::string_view(light.logoAsset));
     Scene s;s.resize(1280,800);s.reset(false,20261264);
     for(int n=0;n<180;++n)s.update(1.f/60);
     const auto idle=s.mesh();assert(!idle.empty()&&s.fan.size()==frontCount+backCount+wireCount);
@@ -106,5 +121,5 @@ int main(){
         assert(pcm!=stringPcm(n,931+unsigned(n)));
         if(n>=5)assert(std::abs(stringFrequency(n)/stringFrequency(n-5)-2.)<1e-9);
     }
-    std::cout<<"Splash geometry: 220 unique departures, continuous first frame, seeded distinct replays, smooth spline tangents and arc-length chain travel, layer widths, push-in camera, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
+    std::cout<<"Splash palette contrast and geometry: 220 unique departures, continuous first frame, seeded distinct replays, smooth spline tangents and arc-length chain travel, layer widths, push-in camera, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
 }

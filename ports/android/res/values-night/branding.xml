@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The OS-owned instant screen follows Android's day/night setting.
+         The interactive native scene reads MuseScore's saved preference. -->
+    <color name="musescore_startup_background">#16191F</color>
+</resources>

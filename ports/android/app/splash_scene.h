@@ -107,6 +107,27 @@ inline Vec departureRadius(Vec source,Vec tangent,float age,float orient,float w
 struct Rgb {float r=0,g=0,b=0;};
 inline Rgb mix(Rgb a,Rgb b,float t){return {mix(a.r,b.r,t),mix(a.g,b.g,t),mix(a.b,b.b,t)};}
 inline Rgb rgb(unsigned h){return {float(h>>16&255)/255,float(h>>8&255)/255,float(h&255)/255};}
+enum class Appearance { Dark, Light, HighContrast };
+struct AppearancePalette {
+    unsigned background,credit,meta,buttonFill,buttonText,webStroke,githubStroke;
+    const char* logoAsset;
+    bool light,highContrast;
+};
+inline constexpr AppearancePalette paletteFor(Appearance appearance) {
+    switch(appearance) {
+    case Appearance::Light:
+        return {0xF1F3F6,0x365B7B,0x5D5289,0xFFFFFF,0x111132,0xBACBDA,0xC4BFE0,
+                "branding/splash_brand_light.png",true,false};
+    case Appearance::HighContrast:
+        return {0xFFFFFF,0x163D65,0x33245B,0xFFFFFF,0x000000,0x42526A,0x42526A,
+                "branding/splash_brand_light.png",true,true};
+    case Appearance::Dark:
+    default:
+        return {0x16191F,0xA5DFFF,0xC4BAFF,0x152237,0xE7F3FF,0x33506E,0x53517D,
+                "branding/splash_brand.png",false,false};
+    }
+}
+
 struct Box {
     float x=0,y=0,w=0,h=0;
     bool contains(Vec p) const {return p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h;}
@@ -176,6 +197,8 @@ struct Point3 {float x,y,z;};
 class Scene {
 public:
     Layout layout;
+    Appearance appearance=Appearance::Dark;
+    Rgb accent=rgb(0x70AFEA);
     std::vector<Blade> fan;
     std::vector<Part> parts;
     std::vector<Vertex> vertices;

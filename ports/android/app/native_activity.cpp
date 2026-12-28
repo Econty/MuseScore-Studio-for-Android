@@ -1142,20 +1142,39 @@ public:
         m_splashLastInput=now;m_splashFrameAt=now;
     }
 
+    static Color splashColor(unsigned rgb)
+    {
+        return Color((rgb>>16)&255,(rgb>>8)&255,rgb&255);
+    }
+
+    void selectSplashAppearance()
+    {
+        const auto appearance=m_preferences.theme==InterfaceTheme::Dark?splash::Appearance::Dark:
+            m_preferences.theme==InterfaceTheme::HighContrast?splash::Appearance::HighContrast:splash::Appearance::Light;
+        if(m_splashScene.appearance!=appearance) {
+            m_splashScene.appearance=appearance;
+            m_splashBrand={};
+        }
+        const Color accent(accentColors[m_preferences.accent]);
+        m_splashScene.accent={accent.red()/255.f,accent.green()/255.f,accent.blue()/255.f};
+    }
+
     void drawSplashOverlay(const Size& size)
     {
         // The native GLES scene is composited directly over the current
         // framebuffer. During flight this framebuffer contains the real editor,
         // not an HTML simulation or a static screenshot.
+        const auto palette=splash::paletteFor(m_splashScene.appearance);
         m_splashRenderer.draw(m_splashScene,size.width(),size.height());
+        // Draw explicit theme colors verbatim; do not dark-remap them twice.
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
-        m_provider->startFrame(size.width(),size.height(),Color("#030716"),false);
+        m_provider->startFrame(size.width(),size.height(),splashColor(palette.background),false);
         Painter painter(m_provider,"MuseScore interactive native splash");
         const auto& l=m_splashScene.layout;
         painter.scale(l.scale,l.scale);
         const float front=m_splashScene.brandAlpha();
         const float logoFade=front*splash::smooth(.28f,1.15f,m_splashScene.t);
-        if(m_splashBrand.isNull())m_splashBrand=Pixmap(readAsset(m_activity->assetManager,"branding/splash_brand.png"),Size(936,164));
+        if(m_splashBrand.isNull())m_splashBrand=Pixmap(readAsset(m_activity->assetManager,palette.logoAsset),Size(936,164));
         if(!m_splashBrand.isNull()&&logoFade>0){
             painter.save();
             painter.translate(l.brand.x,l.brand.y+15*(1-logoFade));
@@ -1169,19 +1188,19 @@ public:
             m_provider->setOpacity(credits);
             const RectF credit(l.portrait?0:l.credit.x,l.credit.y-21*l.creditScale,
                                l.portrait?l.w:460*l.creditScale,25*l.creditScale);
-            label(painter,credit,u"Android port by Econty",int(18*l.creditScale),Color("#A5DFFF"),l.portrait?AlignCenter:AlignVCenter);
+            label(painter,credit,u"Android port by Econty",int(18*l.creditScale),splashColor(palette.credit),l.portrait?AlignCenter:AlignVCenter);
             const float lower=front*splash::smooth(1.06f,1.9f,m_splashScene.t);
             m_provider->setOpacity(lower);
             auto rect=[](splash::Box b){return RectF(b.x,b.y,b.w,b.h);};
             const auto links=[&](splash::Box box,const String& name,const Color& stroke){
-                const auto r=rect(box);windowTheme::field(painter,r,stroke,Color("#0C1C34"),windowTheme::Shape::Menu);
-                label(painter,r.adjusted(10,0,-10,0),name,int(16*l.linksScale),Color("#E7F3FF"),AlignCenter);
+                const auto r=rect(box);windowTheme::field(painter,r,stroke,splashColor(palette.buttonFill),windowTheme::Shape::Menu);
+                label(painter,r.adjusted(10,0,-10,0),name,int(16*l.linksScale),splashColor(palette.buttonText),AlignCenter);
             };
-            links(l.web,u"MuseScore.org ↗",Color("#33506E"));
-            links(l.github,u"GitHub ↗",Color("#53517D"));
+            links(l.web,u"MuseScore.org ↗",splashColor(palette.webStroke));
+            links(l.github,u"GitHub ↗",splashColor(palette.githubStroke));
             const auto version=u"VERSION 4.7.7   |   PORT "+String::fromUtf8(portVersion);
             label(painter,RectF(l.portrait?0:l.meta.x,l.meta.y,l.portrait?l.w:450*l.metaScale,28*l.metaScale),
-                  version,int(12.5*l.metaScale),Color("#C4BAFF"),l.portrait?AlignCenter:AlignVCenter);
+                  version,int(12.5*l.metaScale),splashColor(palette.meta),l.portrait?AlignCenter:AlignVCenter);
         }
         m_provider->setOpacity(1.);
         painter.endDraw();
@@ -1193,6 +1212,7 @@ public:
         if(m_preferences.splashSeconds==0){startEngraving();finishSplash();return false;}
         const bool visible=launchArtworkVisible();
         const double now=windowClock();
+        selectSplashAppearance();
         m_splashScene.resize(size.width(),size.height());
         if(!m_introStarted){
             m_splashScene.reset(m_deck.reducedMotion());m_splashLastInput=now;
@@ -1217,7 +1237,7 @@ public:
             if(m_engravingStarted){requestFrame();return false;}
         }
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
-        m_provider->startFrame(size.width(),size.height(),Color("#030716"));
+        m_provider->startFrame(size.width(),size.height(),splashColor(splash::paletteFor(m_splashScene.appearance).background));
         drawSplashOverlay(size);
         if(m_surface.swap()&&visible&&!m_introStarted){m_introStarted=now;m_splashLastInput=now;}
         requestFrame();

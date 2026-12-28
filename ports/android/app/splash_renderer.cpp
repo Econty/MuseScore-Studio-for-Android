@@ -28,7 +28,8 @@ precision mediump float;
 varying highp vec2 uv;
 uniform highp vec2 extent, center;
 uniform highp vec2 rotation;
-uniform float scale,opacity,phase,portrait,safety;
+uniform float scale,opacity,phase,portrait,safety,lightTheme,highContrast;
+uniform vec3 baseColor,accentColor;
 uniform vec2 safeStart;
 float glow(vec2 p,vec2 c,vec2 r){vec2 d=(p-c)/r;return max(0.,1.-length(d));}
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -37,19 +38,32 @@ void main(){
  if(safety>0.){
   float pos=mix(p.x,p.y,portrait);
   float mask=1.-smoothstep(safeStart.x,safeStart.y,pos);
-  gl_FragColor=vec4(.012,.027,.086,safety*mask);return;
+  gl_FragColor=vec4(baseColor,safety*mask);return;
  }
  vec2 d=(p-center)/scale;
  vec2 q=vec2(rotation.x*d.x+rotation.y*d.y,rotation.x*d.y-rotation.y*d.x)+vec2(850.,270.);
- vec3 c=vec3(.012,.027,.086);
- c+=vec3(.035,.18,.34)*glow(q,vec2(688.,342.),vec2(530.,321.))*.7;
- c+=vec3(.23,.105,.45)*glow(q,vec2(939.,22.),vec2(545.,370.))*.65;
- c+=vec3(.008,.26,.36)*glow(q,vec2(603.,638.),vec2(455.,260.))*.7;
+ vec3 c=baseColor;
+ float blue=glow(q,vec2(688.,342.),vec2(530.,321.));
+ float violet=glow(q,vec2(939.,22.),vec2(545.,370.));
+ float aqua=glow(q,vec2(603.,638.),vec2(455.,260.));
+ if(lightTheme>.5){
+  // Deliberately authored porcelain palette, not a negative of Dark.
+  float calm=1.-highContrast*.78;
+  c=mix(c,vec3(.75,.87,.97),blue*.42*calm);
+  c=mix(c,vec3(.84,.79,.96),violet*.46*calm);
+  c=mix(c,vec3(.76,.92,.95),aqua*.38*calm);
+  c=mix(c,accentColor,blue*.09*calm);
+ }else{
+  c+=vec3(.035,.18,.34)*blue*.60;
+  c+=vec3(.23,.105,.45)*violet*.56;
+  c+=vec3(.008,.26,.36)*aqua*.59;
+  c+=accentColor*blue*.028;
+ }
  vec2 cells=p/48.+vec2(sin(phase)*.2,cos(phase)*.2);
  vec2 tile=floor(cells),f=fract(cells);
  float h=hash(tile);vec2 s=vec2(h,hash(tile+vec2(19.,5.)));
  float star=(1.-smoothstep(.006,.056,length(f-s)))*step(.57,h);
- c+=vec3(.35,.65,.95)*star*.55;
+ c+=mix(vec3(.35,.65,.95)*.55,-vec3(.10,.12,.16)*.34,lightTheme)*star*(1.-highContrast*.7);
  gl_FragColor=vec4(c,opacity);
 }
 )";
@@ -82,6 +96,7 @@ precision mediump float;
 varying vec4 tint;
 varying vec3 rim;
 varying vec2 section;
+uniform float lightTheme,highContrast;
 void main(){
  float x=section.x,s=section.y;
  float mask=clamp((1.-abs(x))*s,0.,1.);
@@ -89,6 +104,9 @@ void main(){
  float edge=w+.30*(1.-smoothstep(.5,2.25,(x+1.)*s));
  float fresnel=.085+.17*(1.-smoothstep(0.,.7,abs(x-.58)));
  vec3 c=mix(tint.rgb*(.82+.19*x),rim,clamp(edge+fresnel,0.,1.));
+ // Satin and ice colors lift the deep shades on light porcelain. Keep
+ // dark hues and opaque rear bands distinguishable, not inverted.
+ c=mix(c,mix(c,vec3(.91,.95,1.),.31-highContrast*.16),lightTheme);
  float a=tint.a*mask;gl_FragColor=vec4(c*a,a);
 }
 )";
@@ -105,6 +123,8 @@ bool Renderer::draw(Scene& scene,int width,int height)
 {
     if(!initialize())return false;
     const auto& l=scene.layout;
+    const auto palette=paletteFor(scene.appearance);
+    const auto base=rgb(palette.background);
     glViewport(0,0,width,height);glDisable(GL_SCISSOR_TEST);glDisable(GL_STENCIL_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
     glBindBuffer(GL_ARRAY_BUFFER,m_buffer);
@@ -116,6 +136,10 @@ bool Renderer::draw(Scene& scene,int width,int height)
     glUniform1f(glGetUniformLocation(m_background,"phase"),scene.phase);
     glUniform1f(glGetUniformLocation(m_background,"opacity"),scene.backgroundAlpha());
     glUniform1f(glGetUniformLocation(m_background,"safety"),0);
+    glUniform3f(glGetUniformLocation(m_background,"baseColor"),base.r,base.g,base.b);
+    glUniform3f(glGetUniformLocation(m_background,"accentColor"),scene.accent.r,scene.accent.g,scene.accent.b);
+    glUniform1f(glGetUniformLocation(m_background,"lightTheme"),palette.light?1.f:0.f);
+    glUniform1f(glGetUniformLocation(m_background,"highContrast"),palette.highContrast?1.f:0.f);
     constexpr std::array<float,8> quad{-1,-1,1,-1,-1,1,1,1};
     glBufferData(GL_ARRAY_BUFFER,sizeof(quad),quad.data(),GL_STREAM_DRAW);
     glEnableVertexAttribArray(0);glDisableVertexAttribArray(1);glDisableVertexAttribArray(2);glDisableVertexAttribArray(3);
@@ -124,6 +148,8 @@ bool Renderer::draw(Scene& scene,int width,int height)
     glUseProgram(m_ribbons);glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
     glUniform2f(glGetUniformLocation(m_ribbons,"extent"),l.w,l.h);
     glUniform1f(glGetUniformLocation(m_ribbons,"density"),l.scale);
+    glUniform1f(glGetUniformLocation(m_ribbons,"lightTheme"),palette.light?1.f:0.f);
+    glUniform1f(glGetUniformLocation(m_ribbons,"highContrast"),palette.highContrast?1.f:0.f);
     glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_STREAM_DRAW);
     for(int i=0;i<3;++i){glEnableVertexAttribArray(i);glVertexAttribPointer(i,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(size_t(i)*4*sizeof(float)));}
     glDrawArrays(GL_TRIANGLE_STRIP,0,GLsizei(v.size()));

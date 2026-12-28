@@ -1,16 +1,20 @@
 # v2026.12.64 — English development screenshot gallery
 
-**Development preview, not a public release.** The latest public release remains v2026.12.63. All screenshots below are real captures of the native Linux SDL/OpenGL ES runner built from the same editor sources as the Android test APK v2026.12.64-test1. The layout and controls are shown in English using original synthetic demonstration scores; they are not photos or captures of physical Android hardware. Most frames are 1280 × 800, with portrait reading frames at 540 × 800. The two splash captures were refreshed from the subsequent cinematic chain-flight build (960 × 540) after maintainer feedback.
+**Development preview, not a public release.** The latest public release remains v2026.12.63. All screenshots below are real captures of the native Linux SDL/OpenGL ES runner built from the same editor sources as the Android test APK v2026.12.64-test1. The layout and controls are shown in English using original synthetic demonstration scores; they are not photos or captures of physical Android hardware. Most frames are 1280 × 800, with portrait reading frames at 540 × 800. The four splash captures were refreshed from the subsequent theme-aware cinematic chain-flight build (960 × 540) after maintainer feedback.
 
 [English draft changelog](../../releases/v2026.12.64.md) · [Russian draft changelog](../../releases/v2026.12.64.ru.md) · [Release checklist](../../RELEASE_CHECKLIST.md) · [Russian checklist](../../RELEASE_CHECKLIST.ru.md)
 
-**40 fresh English interface screenshots.** Click an image to view it at full resolution.
+**42 fresh English interface screenshots.** Click an image to view it at full resolution.
 
 ## New in v2026.12.64
 
-| Interactive native splash | Cinematic ribbon flight close-up |
+| Light native splash | Light cinematic ribbon close-up |
 | --- | --- |
-| ![Interactive native splash](splash.png) | ![Cinematic ribbon flight close-up](splash-release.png) |
+| ![Light native splash](splash.png) | ![Light cinematic ribbon close-up](splash-release.png) |
+
+| Dark native splash | Dark cinematic ribbon close-up |
+| --- | --- |
+| ![Dark native splash](splash-dark.png) | ![Dark cinematic ribbon close-up](splash-dark-release.png) |
 
 | Portrait sight-reading mode | Auto-hidden controls |
 | --- | --- |
