@@ -87,6 +87,47 @@ public final class FileActivity extends NativeActivity {
     private ScoreEditText textInput;
     private int previousSoftInputMode;
 
+    private boolean readerPresentation = false;
+    private boolean readerPreviouslyAwake = false;
+    private boolean readerStatusVisible = true, readerNavigationVisible = true;
+    private int readerPreviousBarsBehavior = WindowInsetsController.BEHAVIOR_DEFAULT;
+    private int readerPreviousOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+
+    private void setReaderPresentation(boolean enabled) {
+        runOnUiThread(() -> {
+            if (readerPresentation == enabled) return;
+            readerPresentation = enabled;
+            if (enabled) {
+                readerPreviousOrientation = getRequestedOrientation();
+                readerPreviouslyAwake = (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0;
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
+                WindowInsetsController controller = getWindow().getInsetsController();
+                if (insets != null) {
+                    readerStatusVisible = insets.isVisible(WindowInsets.Type.statusBars());
+                    readerNavigationVisible = insets.isVisible(WindowInsets.Type.navigationBars());
+                }
+                if (controller != null) {
+                    readerPreviousBarsBehavior = controller.getSystemBarsBehavior();
+                    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    controller.hide(WindowInsets.Type.systemBars());
+                }
+                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+            } else {
+                if (!readerPreviouslyAwake) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                WindowInsetsController controller = getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.setSystemBarsBehavior(readerPreviousBarsBehavior);
+                    if (readerStatusVisible) controller.show(WindowInsets.Type.statusBars());
+                    else controller.hide(WindowInsets.Type.statusBars());
+                    if (readerNavigationVisible) controller.show(WindowInsets.Type.navigationBars());
+                    else controller.hide(WindowInsets.Type.navigationBars());
+                }
+                setRequestedOrientation(readerPreviousOrientation);
+            }
+        });
+    }
+
     private boolean systemSplashExited = Build.VERSION.SDK_INT < 31;
     private long launchFocusSince = -1;
 

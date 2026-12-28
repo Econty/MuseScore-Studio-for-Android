@@ -288,6 +288,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         };
     case EditorMenu::View: {
         std::vector<EditorMenuChoice> choices {
+            { u"Sight-reading mode", Action::ReaderMode, state.scoreVisible, u"", false, 0, true },
             { u"Palettes", Action::Palettes, state.scoreVisible, u"F9", state.palettes },
             { u"Master palette…", Action::PaletteMaster, state.scoreVisible, u"Shift+F9" },
             { u"Layout", Action::PanelToggle, state.scoreVisible, u"F7", state.panels[panelIndex(Panel::Layout)].open, int(Panel::Layout) },
