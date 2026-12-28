@@ -102,7 +102,48 @@ dialog::backdrop{background:#131937b8}
 .splash-copy p:not(.eyebrow){color:#555b68;line-height:1.7;margin:0 0 1rem}
 .splash-copy .text-link{display:inline-flex;align-items:center;gap:7px;margin-top:8px}
 .splash-player{min-width:0;margin:0;background:#fff;border:1px solid #d4d6e0;border-radius:10px;overflow:hidden;box-shadow:0 12px 36px #1c257914}
-.splash-player video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#1c2579;object-fit:contain}
+
 .splash-player figcaption{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:13px 16px;color:#606579;font-size:13px}
 .splash-player figcaption .text-link{flex:none;white-space:nowrap}
 @media(max-width:760px){.splash-showcase{grid-template-columns:minmax(0,1fr);gap:24px}.splash-player figcaption{padding:10px 12px;font-size:12px}}
+
+/* Match the browser/OS appearance preference throughout the entire site. */
+:root{color-scheme:light dark}
+@media(prefers-color-scheme:dark){
+ :root{--ink:#e8eaf1;--muted:#bdc3d0;--blue:#86b4ff;--blue-deep:#669cff;--line:#393e4d;--white:#222630;--paper:#16191f;--navy:#a5c8ff;--shadow:0 5px 18px #0004;background:var(--paper);color:var(--ink)}
+ .top,footer{background:#1e2436;border-bottom:1px solid #343b51}
+ .top nav{color:#e7ebf6}.top nav a:hover{border-bottom-color:#89b7ff}
+ .brand small,.footer-brand p,footer nav a,.asset-notice{color:#bcc7e2}
+ .hero{background:linear-gradient(120deg,#1b202a,#202b40);border-color:var(--line)}
+ .staff-motif{opacity:.35}
+ .studio-logotype{filter:brightness(0) invert(.94)}
+ .hero h1,.section-head h2,.feature h3,.steps h3,.download-card h3,.gallery-label,.splash-copy h2{color:var(--ink)}
+ .hero h1 span,.eyebrow,.fact-number,.steps li>span,.faq summary span,.detail-link,.text-link,.lb-original{color:var(--blue)}
+ .micro,.visual-caption,.fact-grid>div,.gallery-note,.download-note,.splash-copy p:not(.eyebrow),.splash-player figcaption{color:var(--muted)}
+ .button{border-color:#5079bc;color:#c6ddff;background:#292f3d}
+ .primary{background:#386cbe;color:white;border-color:#5885d0}
+ .primary:hover{background:#477cce}
+ .secondary:hover{background:#343e52}
+ .chip{background:#252b37;border-color:var(--line);color:var(--ink)}
+ .screen-frame{background:#262b34;border-color:#4b5261;box-shadow:0 8px 26px #0005}
+ .screen-top{background:#2a303b;color:#e1e6ef;border-color:#4b5261}
+ .titlebar-actions{color:#ccd4e0}
+ .facts,.feature,.gallery-card,.download-card,.faq details,.splash-player{background:#222630;border-color:var(--line)}
+ .feature:hover,.gallery-card:hover{border-color:#729ae0}
+ .feature-icon{background:#29354a;border-color:#41526d;color:#9cc5ff}
+ .gallery-band,.install-band{background:#1c2029;border-color:var(--line)}
+ .gallery-image{background:#2f3644}.gallery-image img{background:#2f3644}
+ .gallery-label span{color:#b5bfd0}
+ .inspect{background:#283346;color:#aacdff;border-color:#46536a}
+ .download-card.recommended{background:#232e40;border-color:#6798e8}
+ .package-size{background:#303848;color:#d6e0f2}
+ .platform-badge{border-color:#222630}
+ .steps li{border-color:#608acb}
+ .download-note a{color:var(--blue)}
+ dialog:not([id="site-intro"]){background:#212630;color:var(--ink);border-color:#494f61}
+ .lb-prev,.lb-next{background:#323b4d;color:#b7d3ff;border-color:#4b566b}
+ .lb-stage button:hover{background:#41506a}
+ .lb-close{color:#b7d3ff}
+ .skip{background:#222630;color:var(--ink)}
+ @media(max-width:760px){.top nav{background:#1e2436}.top nav a:hover{border-bottom-color:transparent}.menu span{background:#d7e5ff}}
+}
