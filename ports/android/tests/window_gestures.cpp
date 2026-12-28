@@ -66,6 +66,65 @@ int main()
     assert(dialog.mode() == PanelDeck::Mode::Pinch);
     dialog.cancel();
 
+    // The renderer advances a completely stationary finger, with no MOVE
+    // event. The border only appears once the hold wins, then fades in.
+    DialogWindow stationary({ 250., 160. });
+    auto stationaryRect = stationary.layout(stage, { 500., 400. }, 0., false);
+    auto stationaryCorner = stationaryRect.bottomRight() - PointF(8., 8.);
+    stationary.begin(stationaryCorner, true, 10., true);
+    assert(stationary.animating(10.));
+    stationary.layout(stage, { 500., 400. }, 239., false);
+    assert(stationary.mode() == PanelDeck::Mode::Body && stationary.resizeHighlight(239.) == 0.);
+    stationary.layout(stage, { 500., 400. }, 240., false);
+    assert(stationary.mode() == PanelDeck::Mode::Resize);
+    const auto first = stationary.resizeHighlight(240.);
+    assert(first > 0. && first < 1. && stationary.bounds() == stationaryRect && stationary.animating(240.));
+    stationary.layout(stage, { 500., 400. }, 310., false);
+    assert(stationary.resizeHighlight(310.) > first && stationary.resizeHighlight(310.) < 1.);
+    stationary.layout(stage, { 500., 400. }, 400., false);
+    assert(stationary.resizeHighlight(400.) == 1. && !stationary.animating(400.));
+    stationary.move(stationaryCorner + PointF(22., 12.), 410.);
+    assert(stationary.bounds().width() == 522. && stationary.bounds().height() == 412.);
+    assert(stationary.resizeHighlight(410.) == 1.);
+    stationary.finish(stationaryCorner + PointF(22., 12.), 420., false);
+    assert(stationary.resizeHighlight(420.) == 0.);
+    stationaryRect = stationary.bounds();
+    stationaryCorner = stationaryRect.bottomRight() - PointF(8., 8.);
+    stationary.begin(stationaryCorner, true, 430., true);
+    stationary.layout(stage, { 500., 400. }, 680., true);
+    assert(stationary.resizeHighlight(680.) == 1.);
+    stationary.cancel();
+    assert(stationary.resizeHighlight(680.) == 0.);
+    // An early vertical swipe never turns into edge resizing on a later frame.
+    stationary.begin(stationaryCorner, true, 700., true);
+    stationary.move(stationaryCorner - PointF(0., 12.), 710.);
+    stationary.layout(stage, { 500., 400. }, 1000., false);
+    assert(stationary.mode() == PanelDeck::Mode::Body && stationary.resizeHighlight(1000.) == 0.);
+    stationary.finish(stationaryCorner - PointF(0., 12.), 1010., false);
+    // The top edge serves both quick double-tap close and long hold resize.
+    const auto stationaryTitle = stationary.bounds().topLeft() + PointF(120., 1.);
+    stationary.begin(stationaryTitle, true, 1100., true);
+    assert(!stationary.finish(stationaryTitle, 1150., false));
+    stationary.begin(stationaryTitle, true, 1280., true);
+    stationary.layout(stage, { 500., 400. }, 1510., true);
+    assert(stationary.mode() == PanelDeck::Mode::Resize && stationary.resizeHighlight(1510.) == 1.);
+    assert(!stationary.finish(stationaryTitle, 1520., false));
+    stationary.begin(stationaryTitle, true, 1600., true);
+    assert(!stationary.finish(stationaryTitle, 1650., false));
+    stationary.begin(stationaryTitle, true, 1720., true);
+    assert(stationary.finish(stationaryTitle, 1770., false));
+
+    // Mouse users still resize immediately and may also double-click the
+    // uppermost edge (which overlaps the resize hit band).
+    const auto mouseRect = stationary.layout(stage, { 500., 400. }, 1800., true);
+    const auto mouseTitle = mouseRect.topLeft() + PointF(100., 2.);
+    assert(stationary.begin(mouseTitle, false, 1810., true) == PanelDeck::Mode::Resize);
+    assert(stationary.resizeHighlight(1810.) == 1.);
+    assert(!stationary.finish(mouseTitle, 1850., false));
+    assert(stationary.resizeHighlight(1850.) == 0.);
+    stationary.begin(mouseTitle, false, 1900., true);
+    assert(stationary.finish(mouseTitle, 1940., false));
+
     PanelDeck deck;
     deck.setStage(stage);
     deck.setReducedMotion(true);
@@ -246,4 +305,28 @@ int main()
     assert(!gripDeck.dockedToolbar());
     gripDeck.finish(toolbarTouch + PointF(0., 16.), 130., false);
     verify(gripDeck, 140.);
+
+    // The docked title labels are normally body hits, not just the grip;
+    // a single tap leaves the panel open and two quick taps close it.
+    PanelDeck dockTitle;
+    dockTitle.setStage(stage);
+    dockTitle.setReducedMotion(true);
+    dockTitle.restore(pinned);
+    const auto point = dockTitle.bounds(palette).topLeft() + PointF(100., 9.);
+    assert(dockTitle.begin(palette, point, true, 0.) == PanelDeck::Mode::Body);
+    dockTitle.finish(point, 50., false);
+    assert(dockTitle.isOpen(palette));
+    dockTitle.begin(palette, point, true, 140.);
+    dockTitle.finish(point, 190., false);
+    assert(!dockTitle.isOpen(palette));
+
+    // Fixed outer edges are not resize handles; the inner boundary of a
+    // docked sidebar highlights on an actual hold, then clears on cancellation.
+    dockTitle.restore(pinned);
+    const auto innerEdge = dockTitle.bounds(palette).topRight() + PointF(-8., 60.);
+    dockTitle.begin(palette, innerEdge, true, 300.);
+    dockTitle.advance(530.);
+    assert(dockTitle.resizeHighlight(palette, 530.) == 1.);
+    dockTitle.cancel();
+    assert(dockTitle.resizeHighlight(palette, 531.) == 0.);
 }

@@ -45,6 +45,7 @@ public:
     const RectF& stage() const { return m_deck.stage(); }
     DockEdge candidate() const { return m_deck.candidate(); }
     bool animating(double now) const { return m_deck.animating(now); }
+    double resizeHighlight(double now) const { return m_deck.resizeHighlight(slot, now); }
     std::optional<PanelDeck::Mode> mode() const { return m_deck.mode(); }
 
     PanelDeck::Mode begin(const PointF& point, bool touch, double now, bool allowTitleDrag)

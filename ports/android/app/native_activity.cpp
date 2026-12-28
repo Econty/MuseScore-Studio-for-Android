@@ -75,6 +75,7 @@
 #include "native_extensions.h"
 #include "score_palettes.h"
 #include "palette_drag.h"
+#include "score_touch_drag.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
 #include "audio_export.h"
@@ -1200,6 +1201,13 @@ public:
         } else if (!m_home) {
             m_deck.setStage(m_canvas);
             m_deck.advance(now);
+            if (m_deck.mode() == PanelDeck::Mode::Resize) {
+                // A stationary hold may become a resize with no MOVE event.
+                // Relinquish any tentative list/palette gesture immediately.
+                m_palettePress.reset();
+                m_scrollPanel.reset();
+                m_scroll.stop();
+            }
 
             const auto left = m_deck.sidebar(DockEdge::Left);
             const auto right = m_deck.sidebar(DockEdge::Right);
@@ -1408,12 +1416,14 @@ public:
             m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
             if (const auto* window = activeDialog()) {
                 drawDockCue(painter, window->stage(), window->bounds(), window->candidate());
+                drawResizeCue(painter, window->bounds(), window->resizeHighlight(now));
             }
             painter.restore();
         }
         const auto* dialog = activeDialog();
         if (!m_preferencesOpen && dialog) {
             drawDockCue(painter, dialog->stage(), dialog->bounds(), dialog->candidate());
+            drawResizeCue(painter, dialog->bounds(), dialog->resizeHighlight(now));
         }
         if (const auto inlineText = m_score.scoreTextState()) {
             renderInlineToolbar(painter, screen, *inlineText);
@@ -1493,6 +1503,7 @@ private:
         int argument = 0;
         bool checked = false;
         bool enabled = true;
+        Icon icon = Icon::NONE;
     };
     struct DialogFrame {
         Action key = Action::Cancel;
@@ -2029,7 +2040,7 @@ private:
             return false;
         }
         auto [close, window] = *m_dialogInput;
-        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
+        if ((action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) && count == 1) {
             window->checkEdgeHold(point, windowClock());
         }
         const auto mode = window->mode();
@@ -2039,6 +2050,10 @@ private:
         }
         const double now = windowClock();
         const bool body = *mode == PanelDeck::Mode::Body;
+        if (*mode == PanelDeck::Mode::Resize) {
+            m_scroll.stop();
+            m_list = {};
+        }
         if (action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
             if (count == 2 && *mode != PanelDeck::Mode::Held) {
                 const PointF second(AMotionEvent_getX(event, 1) / density, AMotionEvent_getY(event, 1) / density);
@@ -4127,6 +4142,37 @@ private:
         return window.adjusted(5., PanelDeck::header, -5., -7.);
     }
 
+    void drawResizeCue(Painter& painter, const RectF& bounds, double strength)
+    {
+        if (strength <= 0. || !bounds.isValid()) {
+            return;
+        }
+        // Use the exact user-selected accent, not the UI surface tint
+        // (dark mode normally remaps the luminance of ordinary fills).
+        m_provider->setInterfaceTheme(InterfaceTheme::Light, defaultAccent);
+        const Color accent(accentColors[m_preferences.accent]);
+        const double thickness = std::min({ 2. + strength, bounds.width() * .5, bounds.height() * .5 });
+        auto fill = accent;
+        fill.setAlpha(int(255. * strength));
+        const auto stroke = [&](const RectF& rect, double w, const Color& color) {
+            painter.fillRect(RectF(rect.left(), rect.top(), rect.width(), w), color);
+            painter.fillRect(RectF(rect.left(), rect.bottom() - w, rect.width(), w), color);
+            const double sideHeight = std::max(0., rect.height() - 2. * w);
+            if (sideHeight > 0.) {
+                painter.fillRect(RectF(rect.left(), rect.top() + w, w, sideHeight), color);
+                painter.fillRect(RectF(rect.right() - w, rect.top() + w, w, sideHeight), color);
+            }
+        };
+        const auto inner = bounds.adjusted(thickness, thickness, -thickness, -thickness);
+        if (inner.isValid()) {
+            auto glow = accent;
+            glow.setAlpha(int(54. * strength));
+            stroke(inner, std::min({ 2., inner.width() * .5, inner.height() * .5 }), glow);
+        }
+        stroke(bounds, thickness, fill);
+        m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
+    }
+
     void drawDockCue(Painter& painter, const RectF& stage, const RectF& bounds, DockEdge edge)
     {
         if (edge == DockEdge::None) {
@@ -4329,6 +4375,9 @@ private:
                 paintPanelContent(painter, frame.panel, content, playback, position);
             }
             painter.restore();
+            if (frame.interactive) {
+                drawResizeCue(painter, panel, m_deck.resizeHighlight(frame.panel, windowClock()));
+            }
             painter.restore();
             if (!frame.interactive) {
                 m_buttons.resize(before);
@@ -4406,12 +4455,12 @@ private:
         }
         case Panel::Layout: {
             const EditPanelRow entries[] {
-                { uiText(u"Page Settings…"), Action::LayoutDialog, int(LayoutDialogKind::Page) },
-                { uiText(u"Style…"), Action::LayoutDialog, int(LayoutDialogKind::Style) },
-                { uiText(u"System Layout…"), Action::LayoutDialog, int(LayoutDialogKind::Systems) },
-                { uiText(u"Measure Properties…"), Action::LayoutDialog, int(LayoutDialogKind::Measure), false, m_score.measureSettings().has_value() },
-                { uiText(u"Staff Properties…"), Action::LayoutDialog, int(LayoutDialogKind::Staff), false, m_score.staffSettings().has_value() },
-                { uiText(u"Text Styles…"), Action::LayoutDialog, int(LayoutDialogKind::TextStyles) },
+                { uiText(u"Page Settings…"), Action::LayoutDialog, int(LayoutDialogKind::Page), false, true, Icon::PAGE },
+                { uiText(u"Style…"), Action::LayoutDialog, int(LayoutDialogKind::Style), false, true, Icon::BRUSH },
+                { uiText(u"System Layout…"), Action::LayoutDialog, int(LayoutDialogKind::Systems), false, true, Icon::CONTINUOUS_VIEW },
+                { uiText(u"Measure Properties…"), Action::LayoutDialog, int(LayoutDialogKind::Measure), false, m_score.measureSettings().has_value(), Icon::TIME_SIGNATURE },
+                { uiText(u"Staff Properties…"), Action::LayoutDialog, int(LayoutDialogKind::Staff), false, m_score.staffSettings().has_value(), Icon::CLEF_TREBLE },
+                { uiText(u"Text Styles…"), Action::LayoutDialog, int(LayoutDialogKind::TextStyles), false, true, Icon::TEXT_FRAME },
             };
             paintScrollablePanel(painter, panel, bounds, entries);
             break;
@@ -4483,9 +4532,25 @@ private:
         constexpr double height = 29.;
         for (size_t i = 0; i < rows.size(); ++i) {
             const auto& row = rows[i];
-            button(painter, RectF(bounds.left() + 2., bounds.top() + height * (i + first) - m_panelScroll[panelIndex(panel)],
-                                  bounds.width() - 5., height - 1.),
-                   row.title, row.action, row.checked, row.argument, row.enabled, true, bounds);
+            const RectF rect(bounds.left() + 2., bounds.top() + height * (i + first) - m_panelScroll[panelIndex(panel)],
+                             bounds.width() - 5., height - 1.);
+            if (row.icon == Icon::NONE) {
+                button(painter, rect, row.title, row.action, row.checked, row.argument, row.enabled, true, bounds);
+            } else {
+                // Keep the entire row, including its icon, a single hit target.
+                // The original MuseScore icon font participates in the same theme
+                // and disabled-state color mapping as the rest of the controls.
+                const auto hit = rect.intersected(bounds);
+                if (!hit.isValid()) continue;
+                painter.save();
+                painter.setClipRect(hit);
+                if (row.checked) painter.fillRect(rect.adjusted(1., 1., -1., -1.), Color("#BCD9F3"));
+                drawEditorIcon(painter, RectF(rect.left() + 3., rect.top(), 29., rect.height()), row.icon, row.enabled);
+                label(painter, rect.adjusted(37., 0., -5., 0.), row.title, 13,
+                      row.enabled ? windowTheme::title : Color("#A1A4B0"));
+                painter.restore();
+                if (row.enabled) m_buttons.push_back({ hit, row.action, row.argument, row.title, row.checked });
+            }
         }
     }
 
@@ -5474,10 +5539,10 @@ private:
         }
     }
 
-    void startScoreLens(size_t page, const PointF& point)
+    void startScoreLens(size_t page, const PointF& point, double delay = 220.)
     {
         const double now = windowClock();
-        m_scoreLens = ScoreLens { page, point, point, now + 220., now };
+        m_scoreLens = ScoreLens { page, point, point, now + delay, now };
         requestFrame();
     }
 
@@ -5495,6 +5560,7 @@ private:
     {
         m_score.finishSelectionDrag(false);
         m_scoreDrag.reset();
+        m_scoreTouchDrag.cancel();
         m_scoreLens.reset();
         m_inlineDrag = false;
         if (m_palettePress || m_paletteDrop) {
@@ -5505,7 +5571,7 @@ private:
         }
     }
 
-    void beginScoreDrag(const PointF& point, bool touch)
+    void beginScoreDrag(const PointF& point, bool touch, bool previewOnly = false)
     {
         const auto page = pageAt(point);
         if (!page) {
@@ -5525,7 +5591,16 @@ private:
             return hit != grips.end() && std::hypot(hit->x() - origin.x(), hit->y() - origin.y()) <= (touch ? 12. : 8.) / scale;
         };
         auto hit = nearestGrip(grips);
-        if (!atGrip(hit) && !(bounds.isValid() && bounds.padded(radius).contains(origin))) {
+        const bool hitsSelection = atGrip(hit) || (bounds.isValid() && bounds.padded(radius).contains(origin));
+        if (previewOnly) {
+            // Do not change selection/undo on finger-down: this may be a scroll.
+            // The lens appears when the hold delay expires as a readiness cue.
+            if (hitsSelection || m_score.canSelectDraggableItem(*page, origin, radius)) {
+                startScoreLens(*page, point, ScoreTouchDragGate::holdMilliseconds);
+            }
+            return;
+        }
+        if (!hitsSelection) {
             if (!m_score.selectDraggableItem(*page, origin, radius)) {
                 return;
             }
@@ -5540,8 +5615,12 @@ private:
         } else if (bounds.isValid()) {
             m_scoreDrag = ScoreDrag { *page, origin, {}, scale, std::nullopt };
         }
-        if (touch) {
-            startScoreLens(*page, point);
+        if (touch && m_scoreDrag) {
+            if (m_scoreLens) {
+                moveScoreLens(point, true);
+            } else {
+                startScoreLens(*page, point, 0.);
+            }
         }
     }
 
@@ -8218,7 +8297,7 @@ private:
             requestFrame();
             return;
         }
-        if (m_scoreDrag) {
+        if (m_scoreDrag || m_scoreTouchDrag.pending()) {
             cancelScoreGesture();
             m_scrolling = false;
             m_dragging = true;
@@ -10118,7 +10197,7 @@ private:
         if (action != AKEY_EVENT_ACTION_DOWN) {
             return key == AKEYCODE_BACK && action == AKEY_EVENT_ACTION_UP && std::exchange(m_consumedBack, false);
         }
-        if (m_scoreLens || m_scoreDrag || m_paletteDrop) {
+        if (m_scoreLens || m_scoreDrag || m_scoreTouchDrag.pending() || m_paletteDrop) {
             cancelScoreGesture();
             m_scrolling = false;
             m_dragging = true;
@@ -10650,8 +10729,9 @@ private:
 
     bool handleDeckMotion(AInputEvent* event, int action, const PointF& point, size_t count, double density)
     {
-        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && !m_activeFader && !m_draggingSeek && !m_paletteDrop) {
-            if (m_deck.checkTouchGrip(point)) {
+        if ((action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP)
+            && count == 1 && !m_activeFader && !m_draggingSeek && !m_paletteDrop) {
+            if (action == AMOTION_EVENT_ACTION_MOVE && m_deck.checkTouchGrip(point)) {
                 m_palettePress.reset();
                 m_scrollPanel.reset();
                 m_scroll.stop();
@@ -10660,6 +10740,7 @@ private:
             if (m_deck.mode() == PanelDeck::Mode::Resize) {
                 m_palettePress.reset();
                 m_scrollPanel.reset();
+                m_scroll.stop();
             }
         }
         const auto mode = m_deck.mode();
@@ -10778,7 +10859,7 @@ private:
                 saveWorkspace();
             }
             requestFrame();
-            return *mode != PanelDeck::Mode::Body || moved;
+            return *mode != PanelDeck::Mode::Body || moved || wasOpen != panelOpen(owner);
         }
         return false;
     }
@@ -11002,6 +11083,8 @@ private:
                 const bool allowTitleDrag = hit == m_buttons.rend() || hit->action == Action::BlockInput;
                 m_dialogInput.emplace(*dismiss, window);
                 const auto mode = window->begin(point, !mouse, windowClock(), allowTitleDrag);
+                // Wake the renderer even if the finger remains completely still.
+                requestFrame();
                 if (mode != PanelDeck::Mode::Body) {
                     return true;
                 }
@@ -11034,6 +11117,7 @@ private:
                         }
                         if (*panel == Panel::Playback && m_transportTrack.isValid() && m_transportTrack.contains(point)) {
                             m_draggingSeek = true;
+                            m_deck.cancelEdgeHold();
                             previewSeek(point);
                         } else if (*panel == Panel::Mixer) {
                             const auto fader = std::find_if(m_mixerFaders.begin(), m_mixerFaders.end(), [&](const MixerFader& entry) {
@@ -11041,6 +11125,7 @@ private:
                             });
                             if (fader != m_mixerFaders.end()) {
                                 m_activeFader = *fader;
+                                m_deck.cancelEdgeHold();
                                 setMixerControl(*fader, point);
                             }
                         }
@@ -11053,7 +11138,12 @@ private:
             const bool entering = m_score.inputState() && m_score.inputState()->noteEntryMode();
             if (m_scrolling && m_editEnabled && !m_secondaryPointer && !m_middlePointer && !entering && m_selectionMode == SelectionMode::Single
                 && !(AMotionEvent_getMetaState(event) & (AMETA_SHIFT_ON | AMETA_CTRL_ON))) {
-                beginScoreDrag(point, touch);
+                if (touch) {
+                    m_scoreTouchDrag.begin(AMotionEvent_getEventTime(event));
+                    beginScoreDrag(point, true, true);
+                } else {
+                    beginScoreDrag(point, false);
+                }
             }
             m_scrollingPartTabs = clear && m_partTabs.contains(point);
             if (m_scrollingPartTabs && m_preferences.windowGestures) {
@@ -11065,6 +11155,54 @@ private:
                 }
             }
             return true;
+        }
+        if (m_scoreTouchDrag.pending()) {
+            if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
+                using Decision = ScoreTouchDragGate::Decision;
+                auto decision = Decision::Waiting;
+                // Android may batch historical MOVE samples. Check these in
+                // order so an early swipe cannot be misclassified by a late
+                // sample/dispatch after the hold timeout.
+#ifndef MUSE_LINUX_UI
+                for (size_t i = 0; i < AMotionEvent_getHistorySize(event) && decision == Decision::Waiting; ++i) {
+                    const PointF sample(AMotionEvent_getHistoricalX(event, 0, i) / density,
+                                        AMotionEvent_getHistoricalY(event, 0, i) / density);
+                    const auto delta = sample - m_pressed;
+                    decision = m_scoreTouchDrag.move(std::hypot(delta.x(), delta.y()), AMotionEvent_getHistoricalEventTime(event, i));
+                }
+#endif
+                if (decision == Decision::Waiting) {
+                    const auto delta = point - m_pressed;
+                    decision = m_scoreTouchDrag.move(std::hypot(delta.x(), delta.y()), AMotionEvent_getEventTime(event));
+                }
+                if (decision == Decision::Waiting) {
+                    // A tiny jitter is not a swipe and should not shift the
+                    // pan origin or start an undo operation.
+                    return true;
+                }
+                m_scoreTouchDrag.cancel();
+                if (decision == Decision::Element) {
+                    beginScoreDrag(m_pressed, true);
+                }
+                if (!m_scoreDrag) {
+                    // Hand the entire gesture to ordinary score scrolling;
+                    // never arm another element drag during this swipe.
+                    m_scoreLens.reset();
+                    m_lastScoreTapTime = 0;
+                    m_dragging = true;
+                    m_last = m_pressed;
+                    requestFrame();
+                }
+            } else if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL
+                       || action == AMOTION_EVENT_ACTION_POINTER_DOWN || action == AMOTION_EVENT_ACTION_POINTER_UP) {
+                m_scoreTouchDrag.cancel();
+                const auto delta = point - m_pressed;
+                if (action != AMOTION_EVENT_ACTION_UP || std::hypot(delta.x(), delta.y()) >= ScoreTouchDragGate::slop) {
+                    // Do not turn an interrupted touch or release-only swipe into a tap.
+                    m_dragging = true;
+                    m_lastScoreTapTime = 0;
+                }
+            }
         }
         if (m_scoreDrag) {
             if (action == AMOTION_EVENT_ACTION_MOVE && count == 1) {
@@ -11101,7 +11239,7 @@ private:
             }
         }
         if (m_scoreLens && (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL
-                            || action == AMOTION_EVENT_ACTION_POINTER_DOWN)) {
+                            || action == AMOTION_EVENT_ACTION_POINTER_DOWN || action == AMOTION_EVENT_ACTION_POINTER_UP)) {
             m_scoreLens.reset();
             requestFrame();
         }
@@ -11389,6 +11527,7 @@ private:
     bool m_chordInput = false;
     SelectionMode m_selectionMode = SelectionMode::Single;
     std::optional<ScoreDrag> m_scoreDrag;
+    ScoreTouchDragGate m_scoreTouchDrag;
     std::optional<ScoreLens> m_scoreLens;
     bool m_secondaryPointer = false;
     bool m_middlePointer = false;

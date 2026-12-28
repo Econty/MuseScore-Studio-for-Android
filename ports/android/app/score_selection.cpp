@@ -409,6 +409,12 @@ RectF ScoreSession::draggableSelection(size_t page) const
     return item && (item->isMovable() || item->isNote()) ? item->pageBoundingRect() : RectF();
 }
 
+bool ScoreSession::canSelectDraggableItem(size_t page, const PointF& position, double radius) const
+{
+    return page < pageCount() && !m_score->readOnly() && !m_score->selection().isLocked()
+           && itemNear(page, position, radius, false, true);
+}
+
 bool ScoreSession::selectDraggableItem(size_t page, const PointF& position, double radius)
 {
     if (page >= pageCount() || m_score->readOnly() || m_score->selection().isLocked()) {

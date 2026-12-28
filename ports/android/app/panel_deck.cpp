@@ -579,30 +579,65 @@ PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, d
         window.animation = Animation::None;
         window.target = window.bounds;
     }
-    if (mode != Mode::Move) {
+    // The entire dock's title/tab strip can close on a double tap. A single
+    // tap on it still belongs to the ordinary tab-selection action.
+    const bool tabTitle = dockedSidebar(panel) && window.bounds.contains(point)
+                          && point.y() < window.bounds.top() + tabHeight;
+    const bool titleTap = allowTitleDrag && (handle || tabTitle);
+    if (!titleTap) {
         window.lastTap = -1000.;
     }
     m_input = Input { panel, mode, window.bounds, point, {}, {}, {}, {}, 0., now, touch };
     m_input->pendingGrip = pendingGrip;
+    m_input->titleTap = titleTap;
     m_input->resizeEdges = touch ? ((integrated && (handle || pendingGrip)) ? WindowEdges() : resizeEdges(panel, point, true)) : edges;
+    if (mode == Mode::Resize) {
+        m_input->resizeReadyAt = now;
+    }
     return mode;
 }
 
-// Resolve on the first motion after the hold, even if Android sends no
-// stationary events. An early drag permanently gives this contact to scrolling.
-void PanelDeck::checkEdgeHold(const PointF& point, double now)
+bool PanelDeck::pendingEdgeHold() const
 {
-    if (!m_input || !m_input->touch || !m_input->resizeEdges
-        || (m_input->mode != Mode::Body && m_input->mode != Mode::Move)) {
-        return;
-    }
-    if (now - m_input->startTime >= 230.) {
-        m_input->mode = Mode::Resize;
-        m_input->candidate = DockEdge::None;
-        m_windows[panelIndex(m_input->panel)].lastTap = -1000.;
-    } else if (length(point - m_input->start) >= 5.) {
+    return m_input && m_input->touch && m_input->resizeEdges
+           && (m_input->mode == Mode::Body || m_input->mode == Mode::Move || m_input->mode == Mode::Raise);
+}
+
+void PanelDeck::cancelEdgeHold()
+{
+    if (pendingEdgeHold()) {
         m_input->resizeEdges = {};
     }
+}
+
+// An early drag permanently gives this contact to scrolling/moving.
+// advance() also checks a stationary touch, so the highlight appears
+// before the first resize movement rather than only after the finger moves.
+void PanelDeck::checkEdgeHold(const PointF& point, double now)
+{
+    if (!pendingEdgeHold()) {
+        return;
+    }
+    if (now - m_input->startTime >= edgeHoldMs) {
+        m_input->mode = Mode::Resize;
+        m_input->resizeReadyAt = now;
+        m_input->candidate = DockEdge::None;
+        auto& window = m_windows[panelIndex(m_input->panel)];
+        window.lastTap = -1000.;
+        window.animation = Animation::None;
+        window.target = window.bounds;
+    } else if (length(point - m_input->start) >= 5.) {
+        cancelEdgeHold();
+    }
+}
+
+double PanelDeck::resizeHighlight(Panel panel, double now) const
+{
+    if (!m_input || m_input->panel != panel || m_input->mode != Mode::Resize) {
+        return 0.;
+    }
+    // Even with reduced motion, keep the visual state indicator.
+    return m_reducedMotion ? 1. : .4 + .6 * ease((now - m_input->resizeReadyAt) / resizeHighlightMs);
 }
 
 void PanelDeck::update(const PointF& point, double now)
@@ -837,11 +872,14 @@ void PanelDeck::finish(const PointF& point, double now, bool cancelled)
     if (!m_input) {
         return;
     }
-    const auto mode = m_input->mode;
-    if (!cancelled && (mode == Mode::Move || mode == Mode::Resize)) {
-        update(point, now);
+    if (!cancelled) {
+        checkEdgeHold(point, now);
+        if (m_input->mode == Mode::Move || m_input->mode == Mode::Resize) {
+            update(point, now);
+        }
     }
     const auto input = *m_input;
+    const auto mode = input.mode;
     m_input.reset();
     auto& window = m_windows[panelIndex(input.panel)];
     auto& layout = m_layout[panelIndex(input.panel)];
@@ -875,7 +913,10 @@ void PanelDeck::finish(const PointF& point, double now, bool cancelled)
         if (input.moved) {
             remember(input.panel);
         }
-    } else if (mode == Mode::Move && !cancelled && now - input.startTime < 260. && length(point - input.start) < 8.) {
+    }
+    if (input.titleTap && !input.moved && !cancelled && mode != Mode::Pinch && mode != Mode::Held
+        && !(input.touch && mode == Mode::Resize)
+        && now - input.startTime < edgeHoldMs && length(point - input.start) < 8.) {
         if (now - window.lastTap < 340. && input.touch == window.tapTouch && length(window.tapPoint - point) < 26.) {
             setOpen(input.panel, false, now);
         } else {
@@ -883,6 +924,8 @@ void PanelDeck::finish(const PointF& point, double now, bool cancelled)
             window.tapPoint = point;
             window.tapTouch = input.touch;
         }
+    } else {
+        window.lastTap = -1000.;
     }
 }
 
@@ -908,6 +951,9 @@ double PanelDeck::duration(Animation animation)
 
 void PanelDeck::advance(double now)
 {
+    if (pendingEdgeHold()) {
+        checkEdgeHold(m_input->start, now);
+    }
     for (const auto panel : dockTabs) {
         if (horizontalPanel(panel) && isOpen(panel) && dockedSidebar(panel)) {
             auto& window = m_windows[panelIndex(panel)];
@@ -1044,6 +1090,10 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
 
 bool PanelDeck::animating(double now) const
 {
+    if (pendingEdgeHold() || (m_input && m_input->mode == Mode::Resize && !m_reducedMotion
+                              && now - m_input->resizeReadyAt < resizeHighlightMs)) {
+        return true;
+    }
     for (const auto& window : m_windows) {
         if ((window.animation != Animation::None && now - window.start < duration(window.animation))
             || window.bounds != window.target) {

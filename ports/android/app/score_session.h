@@ -291,6 +291,7 @@ public:
     std::optional<PointF> chordAnchor(size_t page) const;
     std::vector<PointF> selectionGrips(size_t page) const;
     RectF draggableSelection(size_t page) const;
+    bool canSelectDraggableItem(size_t page, const PointF& position, double radius) const;
     bool selectDraggableItem(size_t page, const PointF& position, double radius);
     bool beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip);
     void updateSelectionDrag(const PointF& delta);

@@ -363,8 +363,12 @@ static bool testSelectionAndEditHistory()
     const size_t history = score.historyIndex();
     const auto selected = score.draggableSelection(firstBar->page);
     score.clearSelection();
-    if (!expect(selected.isValid() && score.selectDraggableItem(firstBar->page, selected.center(), 5.)
-                && score.hasSelectedNote(), "start a drag on an unselected note")
+    // Touch preview checks the hit without selecting or editing anything,
+    // so a fast swipe over an unselected note cannot leave an undo entry.
+    if (!expect(selected.isValid() && score.canSelectDraggableItem(firstBar->page, selected.center(), 5.)
+                && !score.hasSelectedNote() && score.historyIndex() == history, "non-mutating touch drag preview")
+        || !expect(score.selectDraggableItem(firstBar->page, selected.center(), 5.)
+                   && score.hasSelectedNote(), "start a drag on an unselected note")
         || !expect(score.beginSelectionDrag(firstBar->page, selected.center(), {}), "begin note drag")) {
         return false;
     }
@@ -2008,12 +2012,53 @@ static bool testElementInspector()
     }
     if (!click(Action::InspectorMore, u"Show more")) return false;
     if (!click(Action::InspectorMore, u"Show less")) return false;
+    // Regression: in a short panel the nested appearance form completely
+    // covers the inspector. Its Back control must not scroll out of sight,
+    // and returning must preserve the main inspector's scroll and selection.
+    {
+        constexpr double dockHeight = 140., dockWidth = 240.;
+        scroll = 40.;
+        auto controls = render(dockHeight, dockWidth);
+        const auto findPopup = [](const auto& buttons, const String& title) {
+            return std::find_if(buttons.begin(), buttons.end(), [&](const EditorButton& b) {
+                return b.action == Action::InspectorPopup && b.title == title;
+            });
+        };
+        for (int attempt = 0; attempt < 20 && findPopup(controls, u"Appearance") == controls.end(); ++attempt) {
+            scroll += 40.;
+            controls = render(dockHeight, dockWidth);
+        }
+        const auto open = findPopup(controls, u"Appearance");
+        if (open == controls.end() || scroll <= 0.) return false;
+        const double previousScroll = scroll;
+        const auto originalColor = selected(ItemProperty::Color);
+        inspector.activate(open->action, open->argument, score);
+        controls = render(dockHeight, dockWidth);
+        const auto initialBack = findPopup(controls, u"Back");
+        if (initialBack == controls.end() || initialBack->bounds.height() < 30.) return false;
+        const auto backBounds = initialBack->bounds;
+        scroll += 10000.;
+        controls = render(dockHeight, dockWidth);
+        const auto scrolledBack = findPopup(controls, u"Back");
+        if (scrolledBack == controls.end() || scrolledBack->bounds != backBounds || scroll != previousScroll) return false;
+        for (const auto& button : controls) {
+            if (button.action != Action::InspectorPopup && button.action != Action::BlockInput
+                && button.bounds.intersected(backBounds).isValid()) return false;
+        }
+        inspector.activate(scrolledBack->action, scrolledBack->argument, score);
+        controls = render(dockHeight, dockWidth);
+        if (scroll != previousScroll || findPopup(controls, u"Back") != controls.end()
+            || !equal(score, ItemProperty::Color, originalColor.number)) return false;
+        scroll = 0.;
+        render(2000.);
+        std::cout << "Verified fixed inspector Back control, popup scroll, parent scroll and selection\n";
+    }
     if (!click(Action::InspectorPopup, u"Appearance") || !click(Action::InspectorColor, selected(ItemProperty::Color).text)) {
         std::cerr << "Color popup did not open\n";
         return false;
     }
     inspector.activate(Action::InspectorColor, 0xff0000, score);
-    if (!equal(score, ItemProperty::Color, 0xff0000) || !click(Action::InspectorPopup, u"Close")) {
+    if (!equal(score, ItemProperty::Color, 0xff0000) || !click(Action::InspectorPopup, u"Back")) {
         return false;
     }
     score.undoRedo(true);
@@ -2039,7 +2084,7 @@ static bool testElementInspector()
     if (originalZ.supported) score.undoRedo(true);
     if (!click(Action::InspectorGridSnap, u"Snap to grid") || !score.snapToGrid()
         || !click(Action::InspectorGridSnap, u"Snap to grid") || score.snapToGrid()) return false;
-    if (!click(Action::InspectorPopup, u"Close") || !click(Action::InspectorTab, u"Stem")) return false;
+    if (!click(Action::InspectorPopup, u"Back") || !click(Action::InspectorTab, u"Stem")) return false;
     const auto oldFlags = score.layoutStyle()[size_t(StyleField::Studio_useStraightNoteFlags)].number;
     if (!click(Action::InspectorFlagStyle, oldFlags ? u"Traditional" : u"Straight")
         || score.layoutStyle()[size_t(StyleField::Studio_useStraightNoteFlags)].number == oldFlags) {
@@ -2092,7 +2137,7 @@ static bool testElementInspector()
         std::cerr << "Reset did not restore the note tuning\n";
         return false;
     }
-    if (!click(Action::InspectorPopup, u"Close")) {
+    if (!click(Action::InspectorPopup, u"Back")) {
         return false;
     }
     setInterfaceLanguage(InterfaceLanguage::Russian, false);
@@ -2138,7 +2183,7 @@ static bool testElementInspector()
         }
     }
     if (visibilityActions != 6 || !click(Action::InspectorPopup, u"Hide empty staves settings")
-        || !click(Action::InspectorPopup, u"Close")) return false;
+        || !click(Action::InspectorPopup, u"Back")) return false;
     if (scroll != 0. || std::none_of(display.begin(), display.end(), [](const auto& b) { return b.action == Action::ShowInvisible; })
         || !selectFirstNote(score)) {
         std::cerr << "Inspector did not switch between score and selection\n";

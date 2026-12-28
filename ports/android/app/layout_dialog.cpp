@@ -1225,8 +1225,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
     painter.fillRect(screen,Color(17,17,50,85));
     buttons.clear();buttons.push_back({screen,Action::BlockInput});
     windowTheme::frame(painter,panel);
-    label(painter,RectF(left+2.,panel.top()+3.,width-37.,30.),u"Staff/Part properties",16,ink);
-    textButton(painter,buttons,RectF(right-30.,panel.top()+3.,30.,30.),u"×",Action::LayoutCancel);
+    label(painter,RectF(left+2.,panel.top()+3.,width-4.,30.),u"Staff/Part properties",16,ink);
     const double y0=view.top()-m_content.offset;
     RectF dropdownAnchor;
     painter.save();painter.setClipRect(view);
@@ -2045,8 +2044,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 if (checked) { label(painter, mark, u"✓", 15, enabled ? ink : muted, AlignCenter); }
             }
         };
-        label(painter, RectF(left + 5., panel.top() + 4., width - 42., 30.), heading, 16, ink);
-        textButton(painter, buttons, RectF(right - 30., panel.top() + 3., 30., 30.), u"×", Action::LayoutCancel);
+        label(painter, RectF(left + 5., panel.top() + 4., width - 10., 30.), heading, 16, ink);
         painter.fillRect(RectF(panel.left(), top - 6., panel.width(), 1.), border);
         if (pageSpread) {
             // The desktop page form places the fields around each printable area.

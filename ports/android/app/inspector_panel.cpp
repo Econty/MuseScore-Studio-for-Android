@@ -909,22 +909,53 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         }
     }
     if (!popupCells.empty()) {
-        const double content = popupCells.back().bounds.bottom() + 16.;
-        const double h = std::min(content, panel.height() - 12.);
-        const double top = std::clamp(popupAnchor - scroll + 8., panel.top() + 6., panel.bottom() - h - 6.);
+        const double content = std::max_element(popupCells.begin(), popupCells.end(), [](const Cell& a, const Cell& b) {
+            return a.bounds.bottom() < b.bounds.bottom();
+        })->bounds.bottom() + 16.;
+        // A nested inspector has its own stationary navigation header and
+        // scrollable body. Even when the content fills the entire panel, the
+        // user can return without tapping outside or scrolling back to the top.
+        const double margin = std::min(6., panel.height() / 8.);
+        const double h = std::min(content + 38., panel.height() - 2. * margin);
+        const double top = std::clamp(popupAnchor - scroll + 8., panel.top() + margin, panel.bottom() - h - margin);
         const RectF popup(panel.left() + 4., top, panel.width() - 8., h);
+        const RectF header(popup.left() + 1., popup.top() + 1., popup.width() - 2., std::min(36., h - 2.));
+        const RectF body = popup.adjusted(1., header.height() + 2., -1., -1.);
         buttons.resize(firstButton);
         buttons.push_back({ panel, Action::InspectorPopup, m_popup, uiText(u"Close") });
         buttons.push_back({ popup, Action::BlockInput });
         painter.save();
         windowTheme::frame(painter, popup, true);
-        painter.setClipRect(popup);
-        m_popupScroll = std::clamp(m_popupScroll, 0., std::max(0., content - h));
-        for (const auto& cell : popupCells) {
-            drawCell(painter, buttons, popup, cell, m_popupScroll - top - 8.);
+        if (body.isValid()) {
+            painter.save();
+            painter.setClipRect(body);
+            m_popupScroll = std::clamp(m_popupScroll, 0., std::max(0., content - body.height()));
+            for (const auto& cell : popupCells) {
+                drawCell(painter, buttons, body, cell, m_popupScroll - body.top() - 8.);
+            }
+            drawListScrollBar(painter, body, content, m_popupScroll);
+            painter.restore();
+        }
+        // Paint the header above the controls and register its hit area last
+        // so it stays operable after any amount of touch or wheel scrolling.
+        if (header.isValid()) {
+            painter.setClipRect(header);
+            painter.fillRect(header, windowTheme::secondary);
+            drawEditorIcon(painter, RectF(header.left() + 2., header.top(), 30., header.height()), Icon::ARROW_LEFT, true);
+            label(painter, RectF(header.left() + 35., header.top(), std::max(1., header.width() - 39.), header.height()),
+                  u"Back", 12, windowTheme::title);
+            const auto title = uiText(m_popup == Appearance ? u"Appearance" : m_popup == Playback ? u"Playback" : u"Hide empty staves settings");
+            const RectF titleRect = header.adjusted(79., 0., -7., 0.);
+            if (titleRect.isValid()) {
+                painter.save();
+                painter.setClipRect(titleRect);
+                label(painter, titleRect, title, 12, windowTheme::title, AlignRight | AlignVCenter);
+                painter.restore();
+            }
+            painter.fillRect(RectF(header.left(), header.bottom() - 1., header.width(), 1.), windowTheme::stroke);
+            buttons.push_back({ header, Action::InspectorPopup, m_popup, uiText(u"Back") });
         }
         painter.restore();
-        drawListScrollBar(painter, popup, content, m_popupScroll);
     } else {
         drawListScrollBar(painter, panel, height, scroll);
     }

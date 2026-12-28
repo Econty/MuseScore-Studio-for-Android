@@ -60,7 +60,12 @@ public:
     RectF touchGrip(Panel panel) const;
     bool checkTouchGrip(const PointF& point);
     WindowEdges resizeEdges(Panel panel, const PointF& point, bool touch = false) const;
+    static constexpr double edgeHoldMs = 230.;
+    static constexpr double resizeHighlightMs = 150.;
     void checkEdgeHold(const PointF& point, double now);
+    void cancelEdgeHold();
+    // Zero until the hold wins the gesture; then ease in to a steady accent.
+    double resizeHighlight(Panel panel, double now) const;
     bool covered(Panel panel) const;
     bool animating(double now) const;
 
@@ -109,7 +114,10 @@ private:
         DockEdge detachedFrom = DockEdge::None;
         WindowEdges resizeEdges {};
         bool pendingGrip = false;
+        bool titleTap = false;
+        double resizeReadyAt = -1.;
     };
+    bool pendingEdgeHold() const;
     static double duration(Animation animation);
     void raise(Panel panel, double now);
     void reflowHeaderDependentWindows(std::optional<Panel> except = {});
