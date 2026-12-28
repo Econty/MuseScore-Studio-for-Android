@@ -33,6 +33,22 @@ int main(){
     const float sourceWidth=source.length(),D=570.f;
     assert(departureHalfWidth(sourceWidth,D,1,.2f,0,.5f)==sourceWidth);
     assert(departureRadius(source,tangent,0,1,sourceWidth).x==source.x);
+    for(int layer=0;layer<3;++layer){
+        assert(departureTipScale(layer,0,0)==1.f);
+        assert(departureTipScale(layer,0,.18f)==0.f&&departureTipScale(layer,1,.18f)==0.f);
+        assert(departureTipScale(layer,.5f,.18f)==1.f);
+        float previous=0;
+        for(int i=0;i<=50;++i){
+            const float u=i/100.f,v=departureTipScale(layer,u,.18f);
+            assert(v>=previous&&std::abs(v-departureTipScale(layer,1-u,.18f))<.0001f);previous=v;
+        }
+        assert(departureRadius(source,tangent,.5f,1,sourceWidth*departureTipScale(layer,0,.5f)).length()==0.f);
+    }
+    assert(departureOpacity(4.0f)==1.f&&departureOpacity(maxFlight)==0.f);
+    assert(std::abs(departureOpacity(5.4f)-.66f)<.0001f);
+    float opacity=1;
+    for(int i=0;i<=660;++i){float v=departureOpacity(i/100.f);assert(v<=opacity+.0001f&&v>=0);opacity=v;}
+
     float prevWidth=sourceWidth,prevTravel=0,prevZoom=1;
     for(int i=0;i<=600;++i){
         const float age=i/100.f;
@@ -121,5 +137,5 @@ int main(){
         assert(pcm!=stringPcm(n,931+unsigned(n)));
         if(n>=5)assert(std::abs(stringFrequency(n)/stringFrequency(n-5)-2.)<1e-9);
     }
-    std::cout<<"Splash palette contrast and geometry: 220 unique departures, continuous first frame, seeded distinct replays, smooth spline tangents and arc-length chain travel, layer widths, push-in camera, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
+    std::cout<<"Splash palette contrast and geometry: 220 unique departures, continuous first frame, seeded distinct replays, smooth spline tangents and arc-length chain travel, layer widths, zero-width tips, translucent finish, push-in camera, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
 }

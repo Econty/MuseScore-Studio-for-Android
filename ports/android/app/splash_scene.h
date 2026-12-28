@@ -83,6 +83,20 @@ inline float departureTravel(float age,float length,float lane) {
     return length*speed*(.47f*(age-.13f*(1.f-std::exp(-age/.13f)))+.16f*age*age+.20f*sq(std::max(0.f,age-1.6f)));
 }
 inline float departureZoom(float flight){return 1.f+2.5f*smooth(.40f,4.3f,flight);}
+// Keep the exact captured cross section on the departure frame. Over a short
+// easing interval, sculpt both physical ends to a genuine zero-width point;
+// the broad background bands need a longer taper than fine foreground lines.
+inline float departureTipScale(int layer,float u,float age) {
+    const float taper=layer==1?.15f:layer==2?.09f:.105f;
+    const float pointed=smooth(0.f,taper,u)*smooth(1.f,1.f-taper,u);
+    return mix(1.f,pointed,smooth(0.f,.18f,age));
+}
+// During the close-up the rear stays opaque. When the actual editor begins
+// coming through, the last bands gently become translucent, then vanish.
+inline float departureOpacity(float flight) {
+    return (1.f-.34f*smooth(4.10f,5.40f,flight))*(1.f-smooth(5.55f,maxFlight,flight));
+}
+
 inline float departureHalfWidth(float original,float depth,int layer,float lane,float age,float across)
 {
     const float last=1.f-smooth(.78f,1.f,lane);
@@ -495,14 +509,13 @@ private:
             const float u=float(k)/n;const auto d=moving?tangents[k]:flow[std::min(n,k+1)]-flow[std::max(0,k-1)];
             const auto e=sampleEdge(E,float(k)/subdivisions);
             const float orient=(d.x*e.radius.y-d.y*e.radius.x<0&&age>0)?-1.f:1.f;
-            const float tip=.18f+.82f*smooth(0,.075f,u)*smooth(1,.925f,u);
-            const float width=departureHalfWidth(e.radius.length()*p.half,D,b.layer,lane,age,u)*mix(1.f,tip,release);
+            const float width=departureHalfWidth(e.radius.length()*p.half,D,b.layer,lane,age,u)*departureTipScale(b.layer,u,age);
             const auto radius=departureRadius(e.radius*p.half,d,age,orient,width);
             const float f=u*3;const int z=std::min(2,int(f));const auto& palette=b.layer==1?back:front;
             const Rgb hue=mix(rgb(palette[z]),rgb(palette[z+1]),f-z);
             const Rgb face=mix(e.face,hue,shine),rim=mix(e.rim,Rgb{unit(face.r*1.22f+.15f),unit(face.g*1.22f+.16f),1},shine);
             const float naturalAlpha=p.wire?.48f:b.layer==1?mix(.88f,1.f,shine):mix(1.f,.94f,shine);
-            const float alpha=naturalAlpha*(1.f-smooth(5.55f,maxFlight,flight));
+            const float alpha=naturalAlpha*departureOpacity(flight);
             const float meta=p.wire?0:orient*(float(p.slice+1)+8*std::round(release*128));
             pair(flow[k],radius,face,rim,alpha,meta,k==0);
         }
