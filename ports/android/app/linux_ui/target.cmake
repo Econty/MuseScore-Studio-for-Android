@@ -34,7 +34,7 @@ target_compile_options(android_openal_seek_test PRIVATE -UNDEBUG
     -include "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui/ndk_compat.h" -idirafter "${MUSE_NDK_HEADERS}")
 target_link_libraries(android_openal_seek_test PRIVATE android_soundfont OpenAL::OpenAL)
 
-# Start, reuse and mute the real native OpenAL plucks on a null device.
+# Start, stop and reopen the real native OpenAL plucks on a null device.
 add_executable(android_splash_audio_test ../tests/splash_audio.cpp splash_audio.cpp)
 target_compile_options(android_splash_audio_test PRIVATE -UNDEBUG)
 target_link_libraries(android_splash_audio_test PRIVATE OpenAL::OpenAL)

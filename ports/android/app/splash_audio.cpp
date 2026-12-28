@@ -16,7 +16,7 @@ bool Audio::open()
 }
 void Audio::pluck(bool flight,int rank,float pan)
 {
-    if(m_muted||!open())return;
+    if(!open())return;
     if(!alcMakeContextCurrent(m_context))return;
     int note=0;
     // Accents stay near the root/fifth; intervening plucks are freely

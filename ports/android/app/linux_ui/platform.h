@@ -23,6 +23,7 @@ const std::string& launchScore();
 ByteArray readFile(const std::filesystem::path& path, size_t limit);
 void documentChosen(int request, std::string path);
 void deliverDocument(ANativeActivity* activity, int request, const std::string& path);
+bool verifyContextRecreation(ANativeActivity* activity, ANativeWindow* window);
 void setPointer(int shape);
 bool fullScreen();
 double displayDpi();

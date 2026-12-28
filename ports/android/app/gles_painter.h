@@ -17,12 +17,15 @@ class GlesPainter : public draw::IPaintProvider
 public:
     explicit GlesPainter(bool loadFonts = true);
     void loadFonts();
+    bool fontsLoaded() const { return bool(m_fonts); }
     ~GlesPainter() override;
     void setInterfaceTheme(InterfaceTheme theme, int accent = defaultAccent)
     {
         m_theme = theme;
         m_accent = accent;
     }
+    InterfaceTheme interfaceTheme() const { return m_theme; }
+    int interfaceAccent() const { return m_accent; }
     void setOpacity(double opacity) { m_state.opacity = opacity; }
     bool ready() const { return m_program != 0; }
     void startFrame(int width, int height, const draw::Color& background, bool clear = true);

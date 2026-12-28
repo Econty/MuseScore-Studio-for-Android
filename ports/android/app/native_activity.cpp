@@ -687,14 +687,17 @@ public:
             __android_log_print(ANDROID_LOG_ERROR, logTag, "EGL setup failed");
             return;
         }
-        m_provider = std::make_shared<GlesPainter>(m_launchFinished && bool(m_initError));
+        // Engraving/font initialization and the splash animation have different
+        // lifetimes. A browser or file picker can destroy the native surface
+        // after engraving has initialized, but before the splash has finished.
+        // Restore fonts on every new GL painter as soon as the engine is ready.
+        m_provider = std::make_shared<GlesPainter>(m_engravingStarted && bool(m_initError));
         render();
     }
 
     void releaseWindow()
     {
         cancelFrame();
-        m_introStarted.reset();
         m_splashFrameAt.reset();
         m_splashAudio.close();
         if (m_splashFocus) { mediaFocus(false); m_splashFocus=false; }
@@ -1071,7 +1074,7 @@ public:
 
     void requestFrame(uint32_t delay = 0)
     {
-        if (!m_provider || m_pendingFrame) {
+        if (m_paused || !m_provider || m_pendingFrame) {
             return;
         }
         if (AChoreographer* choreographer = AChoreographer_getInstance()) {
@@ -1106,15 +1109,17 @@ public:
         if (!m_engravingStarted) {
             m_engravingStarted = true;
             initializeScore();
-            if (m_initError) {
-                m_provider->loadFonts();
-            }
+        }
+        // Do this independently of the once-only initialization guard. Unlike
+        // the engraving runtime, the GL painter can be replaced on resume.
+        if (m_provider && m_initError && !m_provider->fontsLoaded()) {
+            m_provider->loadFonts();
         }
     }
 
     void splashPluck(bool flight, int rank, float pan)
     {
-        if (m_paused || m_splashAudio.muted()) return;
+        if (m_paused) return;
         if (!m_splashFocus) m_splashFocus=mediaFocus(true);
         if (m_splashFocus) m_splashAudio.pluck(flight,rank,pan);
     }
@@ -1177,18 +1182,6 @@ public:
             const auto version=u"VERSION 4.7.7   |   PORT "+String::fromUtf8(portVersion);
             label(painter,RectF(l.portrait?0:l.meta.x,l.meta.y,l.portrait?l.w:450*l.metaScale,28*l.metaScale),
                   version,int(12.5*l.metaScale),Color("#C4BAFF"),l.portrait?AlignCenter:AlignVCenter);
-            if(!m_splashScene.flying){
-                m_provider->setOpacity(1.);
-                const RectF sound=rect(l.mute);
-                windowTheme::field(painter,sound,Color("#33506E"),Color("#091C35"),windowTheme::Shape::Track);
-                // Hand-drawn speaker glyph stays legible before and after font loading.
-                const PointF c=sound.center();const double r=sound.width()*.22;
-                const PointF speaker[]={c+PointF(-r,-r*.42),c+PointF(-r*.45,-r*.42),c+PointF(r*.18,-r),c+PointF(r*.18,r),c+PointF(-r*.45,r*.42),c+PointF(-r,r*.42)};
-                painter.setBrush(Color("#A3DEFB"));painter.setNoPen();painter.drawConvexPolygon(speaker,std::size(speaker));
-                painter.setPen(Pen(Color(m_splashAudio.muted()?"#A3AABF":"#A3DEFB"),1.8));painter.setBrush(BrushStyle::NoBrush);
-                if(m_splashAudio.muted()){painter.drawLine(c+PointF(r*.36,-r*.45),c+PointF(r*.9,r*.45));painter.drawLine(c+PointF(r*.36,r*.45),c+PointF(r*.9,-r*.45));}
-                else{painter.drawLine(c+PointF(r*.48,-r*.55),c+PointF(r*.85,0));painter.drawLine(c+PointF(r*.85,0),c+PointF(r*.48,r*.55));}
-            }
         }
         m_provider->setOpacity(1.);
         painter.endDraw();
@@ -1241,7 +1234,7 @@ public:
         const bool mouse=AMotionEvent_getToolType(event,0)==AMOTION_EVENT_TOOL_TYPE_MOUSE;
         if(action==AMOTION_EVENT_ACTION_DOWN){
             m_splashLastInput=now;m_splashReplayAt.reset();
-            const int target=l.mute.contains(p)?1:l.web.contains(p)?2:l.github.contains(p)?3:l.logo.contains(p)?4:0;
+            const int target=l.web.contains(p)?2:l.github.contains(p)?3:l.logo.contains(p)?4:0;
             m_splashPress=SplashPress{p,now,target,false};
             if(target==0){m_splashScene.pointer(p,true);if(m_splashScene.hitRibbon(p)){splashPluck(false,0,(p.x/l.w-.5f)*1.4f);m_splashLastPluck=now;m_splashLastPluckPoint=p;}}
         }else if(action==AMOTION_EVENT_ACTION_MOVE||action==AMOTION_EVENT_ACTION_HOVER_MOVE){
@@ -1259,8 +1252,7 @@ public:
             m_splashLastInput=now;
             if(m_splashPress&&!m_splashPress->moved&&now-m_splashPress->at<320&&(p-m_splashPress->point).length()<15/l.scale){
                 const auto which=m_splashPress->target;
-                if(which==1){m_splashAudio.toggle();m_splashTaps.clear();if(m_splashAudio.muted()&&m_splashFocus){mediaFocus(false);m_splashFocus=false;}}
-                else if(which==2||which==3){m_splashTaps.clear();openWebPage(m_activity,which==2?"https://musescore.org/":"https://github.com/Econty/MuseScore-Studio-for-Android");}
+                if(which==2||which==3){m_splashTaps.clear();openWebPage(m_activity,which==2?"https://musescore.org/":"https://github.com/Econty/MuseScore-Studio-for-Android");}
                 else{
                     if(!m_splashTaps.empty()&&now-m_splashTaps.back()>345)m_splashTaps.clear();
                     std::erase_if(m_splashTaps,[&](double t){return now-t>650;});m_splashTaps.push_back(now);
@@ -1278,8 +1270,13 @@ public:
     void render()
     {
         const Size size = m_surface.size();
-        if (!m_provider || !m_provider->ready() || size.width() <= 0 || size.height() <= 0 || !m_surface.makeCurrent()) {
+        if (m_paused || !m_provider || !m_provider->ready() || size.width() <= 0 || size.height() <= 0 || !m_surface.makeCurrent()) {
             return;
+        }
+        // The CPU font engine outlives EGL; bind it to the painter before any
+        // text or glyph rendering even if a new context arrived mid-splash.
+        if (m_engravingStarted && m_initError && !m_provider->fontsLoaded()) {
+            m_provider->loadFonts();
         }
         if (paintStartup(size)) {
             return;
@@ -1596,6 +1593,93 @@ public:
             requestFrame();
         }
     }
+
+#ifdef MUSE_LINUX_UI
+    // The Linux native runner shares these exact Android activity callbacks.
+    // Exercise pause, surface destruction, creation and resume while the
+    // interactive splash is still visible (as when opening its browser link),
+    // then again after it has completed. Verify actual rendered UI font and
+    // icon glyph pixels, not just the presence of a font-engine pointer.
+    bool verifyContextRecreation(ANativeWindow* window)
+    {
+        render(); // initialize engraving while the startup artwork is visible
+        if (m_launchFinished || !m_engravingStarted || !m_initError || !m_provider) {
+            std::fprintf(stderr, "Lifecycle test did not reach initialized splash (finished=%d initialized=%d engine=%d painter=%d)\n",
+                         m_launchFinished, m_engravingStarted, bool(m_initError), bool(m_provider));
+            return false;
+        }
+        constexpr int width = 320, height = 64;
+        const auto raster = [&]() -> std::vector<uint8_t> {
+            if (!m_provider || !m_provider->ready() || !m_surface.makeCurrent()) {
+                return {};
+            }
+            m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
+            m_provider->startFrame(width, height, Color::WHITE);
+            Painter painter(m_provider, "lifecycle glyph probe");
+            label(painter, RectF(4., 0., 246., height), String(u"Партитура / Score"), 20, Color("#111132"), AlignCenter);
+            drawEditorIcon(painter, RectF(252., 0., 64., height), Icon::PLAY, true);
+            painter.endDraw();
+            std::vector<uint8_t> pixels(width * height * 4);
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            return pixels;
+        };
+        const auto initial = raster();
+        if (initial.empty()) {
+            std::fprintf(stderr, "Lifecycle test could not read initial GL raster\n");
+            return false;
+        }
+        size_t textPixels = 0, iconPixels = 0;
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const size_t p = (y * width + x) * 4;
+                if (std::abs(int(initial[p]) - int(initial[0])) > 24) {
+                    ++(x < 250 ? textPixels : iconPixels);
+                }
+            }
+        }
+        if (textPixels < 100 || iconPixels < 15) {
+            std::fprintf(stderr, "Lifecycle test glyph probe missing ink (%zu text, %zu icon pixels)\n", textPixels, iconPixels);
+            return false;
+        }
+        // Atlas coordinates and framebuffer dithering can change a few color
+        // channels by one 8-bit quantization step on a different context.
+        const auto equivalentRaster = [&](const std::vector<uint8_t>& pixels) {
+            return pixels.size() == initial.size() && std::equal(initial.begin(), initial.end(), pixels.begin(),
+                [](uint8_t a, uint8_t b) { return std::abs(int(a) - int(b)) <= 2; });
+        };
+        const auto recreate = [&]() {
+            auto* callbacks = m_activity->callbacks;
+            callbacks->onPause(m_activity);
+            callbacks->onNativeWindowDestroyed(m_activity, window);
+            callbacks->onNativeWindowCreated(m_activity, window);
+            callbacks->onResume(m_activity);
+        };
+        recreate();
+        if (m_launchFinished || !m_provider || !m_provider->fontsLoaded()) {
+            std::fprintf(stderr, "Lifecycle test did not restore the initialized splash/font engine\n");
+            return false;
+        }
+        if (!equivalentRaster(raster())) {
+            std::fprintf(stderr, "Lifecycle test glyph raster changed after splash context replacement\n");
+            return false;
+        }
+        startEngraving();
+        finishSplash();
+        render();
+        recreate();
+        if (!m_launchFinished || !m_provider || !m_provider->fontsLoaded()) {
+            std::fprintf(stderr, "Lifecycle test did not restore editor/font engine\n");
+            return false;
+        }
+        if (!equivalentRaster(raster())) {
+            std::fprintf(stderr, "Lifecycle test glyph raster changed after editor context replacement\n");
+            return false;
+        }
+        std::fprintf(stderr, "Lifecycle glyphs verified: %zu text pixels, %zu icon pixels, restored after both GL context replacements (within 2 RGB quantization steps)\n",
+                     textPixels, iconPixels);
+        return true;
+    }
+#endif
 
 private:
     // Choreographer owns the request until its callback runs. Detach when the window disappears.
@@ -2054,6 +2138,9 @@ private:
             requestFrame();
             ScoreSession preview;
             if (preview.openSharedScore(store.read(entry), entry.title) && preview.pageCount()) {
+                // Match desktop thumbnails: always depict page one, even if
+                // the score was last saved in continuous/system view.
+                preview.setLayoutMode(LayoutMode::PAGE);
                 const auto page = preview.pageSize(0);
                 const double longest = std::max(page.width(), page.height());
                 if (longest > 0.) {
@@ -12782,6 +12869,11 @@ void muse::android::linux_ui::deliverDocument(ANativeActivity* activity, int req
 {
     const auto data = reinterpret_cast<jobject>(const_cast<std::string*>(&path));
     scoreActivity(activity).onFileResult(request, path.empty() ? 0 : -1, data);
+}
+
+bool muse::android::linux_ui::verifyContextRecreation(ANativeActivity* activity, ANativeWindow* window)
+{
+    return scoreActivity(activity).verifyContextRecreation(window);
 }
 
 void muse::android::installSystemFontFallback(AAssetManager*) {}

@@ -22,6 +22,7 @@
 #include "draw/painter.h"
 #include "gles_painter.h"
 #include "gles_raster.h"
+#include "score_preview_paper.h"
 
 namespace muse::android {
 namespace {
@@ -301,6 +302,12 @@ RasterPage decodeRasterImage(const ByteArray& data, int dimensionLimit)
     const auto decoder = openImage(data);
     const auto size = imageSize(decoder);
     return validRasterSize(size, dimensionLimit) ? decodeImage(decoder, size) : RasterPage {};
+}
+
+bool hasPrintableScorePreview(const ByteArray& png, int dimensionLimit)
+{
+    const auto image = decodeRasterImage(png, dimensionLimit);
+    return hasPrintablePreviewPaper(image.size.width(), image.size.height(), image.rgba);
 }
 
 ByteArray encodeScorePreview(const ByteArray& png, int dimensionLimit)

@@ -1,6 +1,6 @@
 # v2026.12.64 — English development screenshot gallery
 
-**Development preview, not a public release.** The latest public release remains v2026.12.63. All screenshots below are real captures of the native Linux SDL/OpenGL ES runner built from the same editor sources as the Android test APK v2026.12.64-test1. The layout and controls are shown in English using original synthetic demonstration scores; they are not photos or captures of physical Android hardware. Most frames are 1280 × 800, with portrait reading frames at 540 × 800.
+**Development preview, not a public release.** The latest public release remains v2026.12.63. All screenshots below are real captures of the native Linux SDL/OpenGL ES runner built from the same editor sources as the Android test APK v2026.12.64-test1. The layout and controls are shown in English using original synthetic demonstration scores; they are not photos or captures of physical Android hardware. Most frames are 1280 × 800, with portrait reading frames at 540 × 800. The two splash captures were refreshed from the subsequent development build (960 × 540) after the test1 feedback.
 
 [English draft changelog](../../releases/v2026.12.64.md) · [Russian draft changelog](../../releases/v2026.12.64.ru.md) · [Release checklist](../../RELEASE_CHECKLIST.md) · [Russian checklist](../../RELEASE_CHECKLIST.ru.md)
 

@@ -10,8 +10,6 @@ namespace muse::android::splash {
 class Audio {
 public:
     ~Audio(){close();}
-    bool muted() const {return m_muted;}
-    void toggle(){m_muted=!m_muted;if(m_muted)stop();}
     void pluck(bool flight,int rank,float pan);
     unsigned played() const { return m_played; }
     void stop();
@@ -26,6 +24,6 @@ private:
     std::mt19937 m_rng{std::random_device{}()};
     unsigned m_next=0,m_played=0;
     int m_last=-1;
-    bool m_muted=false,m_failed=false;
+    bool m_failed=false;
 };
 }

@@ -27,6 +27,21 @@ struct Vec {
     float length() const {return std::hypot(x,y);}
 };
 inline Vec mix(Vec a,Vec b,float t){return a+(b-a)*t;}
+// At departure each slice retains its exact original width. Rotate its
+// cross-section into the flowing ribbon's normal and smoothly grow to 300%
+// of that captured width, then hold it there for the remainder of flight.
+inline float departureWidthScale(float age) {return mix(1.f,3.f,smooth(0.f,1.05f,age));}
+inline Vec departureRadius(Vec source,Vec tangent,float age,float orient)
+{
+    if(age<=0.f)return source;
+    const float width=source.length();
+    if(width<=.00001f)return {};
+    Vec direction=source*(orient/width);
+    const Vec normal{-tangent.y,tangent.x};
+    if(normal.length()>.00001f)direction=mix(direction,normal*(1/normal.length()),smooth(0,.34f,age));
+    return direction*(width*departureWidthScale(age)/std::max(.00001f,direction.length()));
+}
+
 struct Rgb {float r=0,g=0,b=0;};
 inline Rgb mix(Rgb a,Rgb b,float t){return {mix(a.r,b.r,t),mix(a.g,b.g,t),mix(a.b,b.b,t)};}
 inline Rgb rgb(unsigned h){return {float(h>>16&255)/255,float(h>>8&255)/255,float(h&255)/255};}
@@ -38,7 +53,7 @@ struct Layout {
     float w=1200,h=570,scale=1,rotation=0,k=1,brandScale=1,metaScale=1,creditScale=1,linksScale=1;
     bool portrait=false;
     Vec center{862,279}, brand{72,180}, credit,meta,links;
-    Box logo,web,github,mute;
+    Box logo,web,github;
     Vec design(float x,float y) const {return {x/scale,y/scale};}
 };
 inline Layout layoutFor(float width,float height) {
@@ -69,8 +84,6 @@ inline Layout layoutFor(float width,float height) {
     l.logo={l.brand.x-14*l.brandScale,l.brand.y-7*l.brandScale,498*l.brandScale,99*l.brandScale};
     l.web={l.links.x,l.links.y,202*l.linksScale,48*l.linksScale};
     l.github={l.links.x+215*l.linksScale,l.links.y,144*l.linksScale,48*l.linksScale};
-    const float buttonSize=std::clamp(42/l.scale,42.f,68.f);
-    l.mute={16/l.scale,16/l.scale,buttonSize,buttonSize};
     return l;
 }
 struct Sample {Vec center,radius;Rgb face,rim;};
@@ -277,7 +290,8 @@ private:
         const float arch=smooth(.1f,.94f,age)*smooth(2.6f,1.1f,age),flex=smooth(.105f,1.55f,age);
         std::array<Vec,65> flow{};bool onscreen=age<2.1f;int prev=0;
         const auto pivot=E[n/2].center;
-        const float pad=D*.052f;
+        float pad=D*.052f;
+        for(const auto& sample:E)pad=std::max(pad,sample.radius.length()*p.half*3.f+2.f);
         for(int k=0;k<=n;++k){
             const float u=float(k)/n;const auto base=E[k].center+E[k].radius*p.offset;const float arg=phase2+u*(b.layer?8.1f:6.4f);
             const float travel=-dist*p.along+L*(.151f*wave*std::sin(arg)+.38f*arch*(.5f+.5f*std::cos(6*u+1.8f*age-4.3f+(b.layer?2.5f:0))));
@@ -287,12 +301,10 @@ private:
         }
         if(!onscreen){p.exited=true;return;}
         constexpr std::array<unsigned,4> front={0x1154b8,0x21d5f9,0x9dfaff,0x4c8bff},back={0x391caf,0xbe80ff,0x7a5aff,0x48ceff};
-        const float target=p.wire?.73f*thickness:D*(.0067f+.0020f*std::cos(p.rank*pi*.4f))*thickness;
         for(int k=0;k<=n;++k){
             const float u=float(k)/n;const auto d=flow[std::min(n,k+1)]-flow[std::max(0,k-1)];const auto& e=E[k];
             const float orient=(d.x*e.radius.y-d.y*e.radius.x<0&&age>0)?-1.f:1.f;
-            const float width=target*(.94f+.06f*std::cos(u*7+(b.layer?2:1)))*smooth(0,.14f,u)*smooth(1,.86f,u);
-            const auto radius=e.radius*(orient*(1-release)*p.half)+Vec{-d.y,d.x}*(release*width/std::max(.003f,d.length()));
+            const auto radius=departureRadius(e.radius*p.half,d,age,orient);
             const float f=u*3;const int z=std::min(2,int(f));const auto& palette=b.layer?back:front;
             const Rgb hue=mix(rgb(palette[z]),rgb(palette[z+1]),f-z);
             const Rgb face=mix(e.face,hue,shine),rim=mix(e.rim,Rgb{unit(face.r*1.22f+.23f),unit(face.g*1.22f+.22f),1},shine);

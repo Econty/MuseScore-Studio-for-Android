@@ -102,6 +102,18 @@ RasterPage ScorePageCache::capturePrintedPage(const std::shared_ptr<GlesPainter>
         return {};
     }
     const int width = static_cast<int>(pixelWidth), height = static_cast<int>(pixelHeight);
+    // A printed/exported page must retain its paper and engraving colors,
+    // independent of the UI theme selected before an offscreen capture.
+    // Otherwise the dark UI turns WHITE paper and black notation into
+    // a negative image, including cached previews of imported MusicXML.
+    struct RestoreTheme {
+        GlesPainter& painter;
+        InterfaceTheme theme;
+        int accent;
+        ~RestoreTheme() { painter.setInterfaceTheme(theme, accent); }
+    } restoreTheme { *provider, provider->interfaceTheme(), provider->interfaceAccent() };
+    provider->setInterfaceTheme(InterfaceTheme::Light, defaultAccent);
+
     GLint previousFramebuffer = 0, maxTexture = 0, maxStencil = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);

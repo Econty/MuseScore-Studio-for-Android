@@ -75,7 +75,11 @@ ByteArray archivePreview(const ByteArray& contents)
                 return {};
             }
             const auto png = archive.fileData(archivePreviewPath);
-            return pngSize(png, 4096).width() ? encodeScorePreview(png, previewSide) : ByteArray();
+            if (!pngSize(png, 4096).width()) {
+                return {};
+            }
+            auto preview = encodeScorePreview(png, previewSide);
+            return hasPrintableScorePreview(preview, previewSide) ? preview : ByteArray();
         }
     }
     return {};
@@ -109,7 +113,7 @@ RecordHeader readHeader(std::ifstream& file, bool loadPreview)
         if (!file.read(reinterpret_cast<char*>(data.data()), previewSize)) {
             return {};
         }
-        if (const auto bounds = pngSize(data, previewSide); bounds.width() > 0) {
+        if (const auto bounds = pngSize(data, previewSide); bounds.width() > 0 && hasPrintableScorePreview(data, previewSide)) {
             header.preview = draw::Pixmap(data, bounds);
         }
     }
@@ -187,7 +191,7 @@ void RecentScores::cachePreview(const Entry& entry, const ByteArray& png)
 {
     if (m_directory.empty() || !validId(entry.id) || png.empty() || png.size() > maxPreviewBytes) { return; }
     const auto bounds = pngSize(png, previewSide);
-    if (!bounds.width()) { return; }
+    if (!bounds.width() || !hasPrintableScorePreview(png, previewSide)) { return; }
     const CacheLock lock(m_directory);
     std::error_code error;
     if (!lock || fs::last_write_time(m_directory / (entry.id + extension), error) != entry.modified || error) { return; }
@@ -222,7 +226,11 @@ void RecentScores::refresh()
                         std::ifstream in(path, std::ios::binary);
                         if (in.read(reinterpret_cast<char*>(data.data()), size)) {
                             const auto bounds = pngSize(data, previewSide);
-                            if (bounds.width()) { record.preview = draw::Pixmap(data, bounds); }
+                            // Reject old dark-theme cached images and regenerate from
+                            // the original record without changing the score or its date.
+                            if (bounds.width() && hasPrintableScorePreview(data, previewSide)) {
+                                record.preview = draw::Pixmap(data, bounds);
+                            }
                         }
                     }
                 }

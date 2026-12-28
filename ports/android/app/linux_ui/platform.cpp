@@ -469,7 +469,11 @@ int main(int argc, char** argv)
     callbacks.onResume(&activity);
 
     bool running = SDL_GL_GetCurrentContext() != nullptr;
-    const int exitCode = running ? 0 : 1;
+    int exitCode = running ? 0 : 1;
+    if (running && std::getenv("MUSE_LINUX_UI_VERIFY_RESUME")) {
+        exitCode = muse::android::linux_ui::verifyContextRecreation(&activity, &window) ? 0 : 1;
+        running = false;
+    }
     while (running) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, 8)) {

@@ -14,6 +14,16 @@ int main(){
     const auto before=s.mesh();
     s.beginFlight();const auto at=s.mesh();assert(before.size()==at.size());
     for(size_t j=0;j<before.size();++j){assert(before[j].x==at[j].x&&before[j].y==at[j].y&&before[j].dx==at[j].dx&&before[j].dy==at[j].dy);}
+    const Vec source{2,3},tangent{4,-1};
+    float last=source.length();
+    for(int i=0;i<=120;++i){
+        const float age=i/100.f;
+        const auto radius=departureRadius(source,tangent,age,1.f);
+        assert(std::abs(radius.length()-source.length()*departureWidthScale(age))<.0001f);
+        assert(radius.length()+.0001f>=last);last=radius.length();
+    }
+    assert(departureWidthScale(0)==1.f&&departureWidthScale(1.05f)==3.f);
+    assert(departureRadius(source,tangent,0,1).x==source.x);
     std::set<int> ranks,heard;
     for(auto& p:s.parts)if(!p.wire){assert(ranks.insert(p.rank).second);assert(p.half==.2f);assert(std::abs(p.start-p.rank*launchStep)<.00001f);}
     assert(ranks.size()==ribbonCount&&*ranks.begin()==0&&*ranks.rbegin()==ribbonCount-1);
@@ -25,7 +35,7 @@ int main(){
         const auto& v=s.mesh();for(auto& a:v)assert(std::isfinite(a.x)&&std::isfinite(a.y)&&std::isfinite(a.dx)&&std::isfinite(a.dy));
     }
     assert(s.finished()&&heard==ranks&&real<maxFlight);
-    s.resize(540,900);s.reset();assert(s.layout.portrait&&s.layout.logo.w>0&&s.layout.mute.w>0);
+    s.resize(540,900);s.reset();assert(s.layout.portrait&&s.layout.logo.w>0&&s.layout.github.w>0);
     s.beginFlight();for(int i=0;i<100;++i)s.update(.01);assert(!s.mesh().empty());
     s.reset(true);s.beginFlight();s.update(.1f);s.update(.1f);assert(s.finished());
     for(int n=0;n<15;++n){
