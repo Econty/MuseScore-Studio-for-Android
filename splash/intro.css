@@ -7,10 +7,13 @@ html.intro-open,html.intro-open body{overflow:hidden;overscroll-behavior:none}
 .intro-brand{position:absolute;top:40.5%;left:6%;width:min(39%,590px);transform:translateY(-35%);pointer-events:none;will-change:opacity}
 .intro-brand img{width:100%;height:auto;object-fit:contain}
 .intro-brand p{font-size:clamp(12px,1.25vw,18px);font-weight:600;margin:16px 0 0 15.4%;line-height:1.45}
-.intro-brand .intro-hint{font-size:clamp(11px,1vw,15px);font-weight:400;margin-top:6px;color:#5d5289}
-.intro-skip{position:absolute;right:max(19px,env(safe-area-inset-right));bottom:max(19px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;padding:12px 18px;border:1px solid #bacbda;border-radius:99px;background:#ffffffeb;color:#243654;font-size:14px;font-weight:650;box-shadow:0 4px 20px #0001}
-.intro-skip:hover{background:white}
-.intro-skip span{font-size:17px}
+.intro-brand .intro-hint,.intro-brand .intro-instruction{font-size:clamp(11px,1vw,15px);font-weight:400;margin-top:6px;color:#5d5289}
+.intro-brand .intro-instruction{font-weight:600;margin-top:13px}
+#intro-canvas:focus{outline:none}
+#intro-canvas:focus-visible{outline:2px solid #6190ff;outline-offset:-4px}
+
+
+
 .splash-replay-art{position:relative;overflow:hidden;aspect-ratio:16/9;background:#f1f3f6}
 .splash-replay-art img{width:100%;height:100%;object-fit:cover}
 .splash-replay-action{position:absolute;inset:0;display:grid;place-items:center;background:#0002}
@@ -18,13 +21,14 @@ html.intro-open,html.intro-open body{overflow:hidden;overscroll-behavior:none}
 @media(max-aspect-ratio:119/100){
  .intro-brand{top:14%;left:8%;width:84%;max-width:600px;transform:none;text-align:center}
  .intro-brand p{margin:12px 0 0;font-size:clamp(13px,3.1vw,18px)}
- .intro-brand .intro-hint{font-size:clamp(12px,2.6vw,16px);margin-top:7px}
+ .intro-brand .intro-hint,.intro-brand .intro-instruction{font-size:clamp(12px,2.6vw,16px);margin-top:7px}
+ .intro-brand .intro-instruction{margin-top:11px}
 }
 @media(prefers-color-scheme:dark){
  #site-intro{color:#a5dfff;background:#16191f}
- .intro-brand .intro-hint{color:#c4baff}
- .intro-skip{background:#152237ee;color:#e7f3ff;border-color:#33506e}
- .intro-skip:hover{background:#293c55}
+ .intro-brand .intro-hint,.intro-brand .intro-instruction{color:#c4baff}
+
+
  .splash-replay-art{background:#16191f}
 }
 @media(prefers-reduced-motion:reduce){[data-replay-intro]{display:none!important}.splash-replay-action{background:none}}
