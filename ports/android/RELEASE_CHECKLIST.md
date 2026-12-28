@@ -1,10 +1,10 @@
-# Release readiness · v2026.12.64 (testing draft)
+# Release checklist · v2026.12.64
 
-[Russian checklist and previous release evidence](RELEASE_CHECKLIST.ru.md) · [Draft changelog](releases/v2026.12.64.md) · [General porting checklist](PORTING_CHECKLIST.md) · [Latest public v2026.12.63](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63)
+[Russian checklist and previous release evidence](RELEASE_CHECKLIST.ru.md) · [Changelog](releases/v2026.12.64.md) · [General porting checklist](PORTING_CHECKLIST.md) · [Release v2026.12.64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64)
 
-**Do not mark this draft as released.** The signed ARM64 test APK v2026.12.64-test1 was structurally verified and sent privately to the maintainer. Maintainer testing of test1 revealed inverted recent-score thumbnails and missing interface text after returning from the splash browser link; fixes require device retesting. The Linux source build and native Linux testing have passed; a final v64 Linux archive and updated Windows preview have not been packaged as release artifacts.
+The maintainer authorized the main v2026.12.64 release of Android APK and Linux archive. Test1 device testing revealed inverted recent-score thumbnails and missing interface text when returning from a splash browser link; native Linux tests cover the fixes. Physical Android retesting of the final APK is outstanding. Windows Preview is not included in this release.
 
-## Verified work on the development branch
+## Verified native-interface work
 
 | Area | Completed | Still required |
 | --- | --- | --- |
@@ -45,16 +45,16 @@ Back up important scores separately before testing. **Do not uninstall an instal
 - [ ] Open via Android documents / Download folder, save and reopen MSCZ, PDF/image/MusicXML/MIDI export, backup and recovery. Verify MIDI, on-device sound pack download and playback/mixer, headphone/Bluetooth output, audio focus interruptions and app background/resume where supported.
 - [ ] Record reproducible failures and retest fixes against newly signed APK. Compare score metadata/notes after critical actions; no unverified workflows marked complete.
 
-## Release gates
+## Final release checks
 
-- [x] Draft bilingual changelog and README updates, no public v64 download claims.
-- [x] Capture the new English development gallery from the rebuilt native Linux runner and label it correctly: [42 screenshots](docs/release64/README.md).
-- [ ] Verify English screenshots against the final tested source/build and label Linux native screenshots as such, not Android hardware screenshots.
-- [ ] Await the maintainer's explicit release decision and device-test notes. Resolve blocking regressions.
-- [ ] Assign final manifest/source version and rebuild release APK (not the private test package); repeat package/ABI/API/debug/ZIP/ELF/signature and file checksum checks. Keep private signing material outside repository and public storage.
-- [ ] Package final v64 Linux x86-64 archive; test CRC, extraction, launch, sample-score load and libc compatibility. If Windows v64 is planned, build and run the separate preview including sound downloads and verify its archive/checksum.
-- [ ] Prepare public release notes, link to verified final artifact names/digests, update gallery and README download information; preserve known limitations and current device-test results.
-- [ ] Publish only after approval. Verify uploaded public APK/Linux archive checksums and GitHub release metadata. Mirror only final requested build artifacts into the version-specific public folder. Do not upload key/password.
-- [ ] Keep Google Play separate: the Android test APK is intended for sideloading. Store target-SDK/large-screen requirements and branding permission need separate verification/approval before any Google Play submission.
+- [x] Maintainer has explicitly authorized the main Android/Linux release.
+- [x] Bilingual README and changelog prepared; [42 English screenshots](docs/release64/README.md) captured from the native Linux runner.
+- [x] Verify gallery against the native build and check the 42 PNGs, 114-frame splash GIF and MP4.
+- [x] Build and verify final APK (version, ABI/API/debug, ZIP/ELF alignment, signature, SHA-256); keep the private signing material outside repository/public storage.
+- [x] Package and verify final Linux archive (integrity, extraction, launch, score load, glibc, SHA-256).
+- [x] Record exact final artifact verification in the [release notes](releases/v2026.12.64.md).
+- [ ] Verify uploaded APK, Linux archive, splash video and GitHub release metadata. Do not upload key/password.
+- [ ] Retest final APK on physical Android using the checklist above; document and resolve failures.
+- [ ] Google Play is separate: check current target-SDK/large-screen rules and branding approval before store submission.
 
-The v64 test replaces neither the public v63 APK nor its published Linux or Windows Preview. Service integration and desktop plugin parity are not implied by this update.
+Windows Preview remains the separate v2026.12.63 release. Service integration and complete desktop plugin parity are not implied by this release.

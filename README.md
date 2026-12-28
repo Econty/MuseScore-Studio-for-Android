@@ -9,31 +9,30 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 
 ## Download MuseScore Studio for Android
 
-**Latest public release: v2026.12.63.** The upcoming v2026.12.64 is being tested and is not published yet.
+**Release v2026.12.64 — Android and Linux**
 
-- **[v2026.12.63 – Android APK and Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63)** — Android 11 or later, arm64-v8a; Linux runs the same native editor.
-- **[Download Android APK v2026.12.63 (Google Drive)](https://drive.google.com/file/d/1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII/view?usp=drivesdk)** · **[Download Linux x86-64 archive (Google Drive)](https://drive.google.com/file/d/1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-/view?usp=drivesdk)**
-- [English release notes](ports/android/releases/v2026.12.63.md) · [Русское описание выпуска](ports/android/releases/v2026.12.63.ru.md)
-- [Screenshots and interface comparison](ports/android/INTERFACE_PARITY.md)
+- **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-Android-v2026.12.64-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-Linux-v2026.12.64-x86_64.tar.gz)**
+- [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64) · [English release notes](ports/android/releases/v2026.12.64.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.64.ru.md)
+- [42 English interface screenshots](ports/android/docs/release64/README.md) · [Splash animation video (MP4)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-v2026.12.64-Splash.mp4)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
 
-Both release assets are published on GitHub and mirrored on Google Drive; their SHA-256 checksums match the verified builds. See the release notes for exact artifact checksums and the Android signing certificate. Download the APK from the release page and install it on a supported Android device. This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before trying new versions; Android hardware testing and desktop feature parity are still in progress.
+This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before installing or updating. Linux native-interface testing and Android package checks do not establish complete physical Android device compatibility. Consult the release checklist and known limitations. The separate Windows preview remains on v2026.12.63.
 
-![MuseScore Studio for Android and Linux – SATB score, note input and palettes](ports/android/docs/release63/score.png)
+![MuseScore Studio for Android and Linux — interactive ribbon splash](ports/android/docs/release64/splash-animation.gif)
 
-*English-language editor screenshot captured using the Linux build of v2026.12.63, which shares the APK's native C++/OpenGL ES UI. It is not a photograph of an Android device.*
+## New in v2026.12.64
 
-**What changed in v2026.12.63:** 175 previously missing inspector/style property IDs accounted for; 1,716 palette cells tested; graphical palette dragging with a placement magnifier; multi-line instrument names; desktop-inspired staff/part properties; floating windows constrained to the editing workspace. See the [comparison and validation report](ports/android/INTERFACE_PARITY.md). This is an independent port, not complete desktop or service parity.
+- Interactive native 220-ribbon splash, following the selected light/dark/high-contrast theme, cinematic curved departures with seamless editor reveal, and synthesized pentatonic string sounds.
+- Portrait **Sight-reading mode** with vertical/horizontal scrolling, pinch zoom, note-to-playback seeking, 3.5-second auto-hiding controls and 25–200% live playback tempo.
+- Unified rounded surfaces, capsule scrollbars, floating-window resize highlighting, six-dot grips, dedicated **Score Controls Toolbar**, magnetic grid and touch gestures which prevent accidental score edits.
+- Live score-engine previews when dropping elements from the palette, including the real graphic and magnifier.
+- Fixes for theme-independent recent-score thumbnails and missing text after browser return, with physical Android retesting still open.
 
-## Next update: v2026.12.64 (development preview)
+![MuseScore Studio — score editor](ports/android/docs/release64/score.png)
 
-The development branch adds an interactive native ribbon splash with original synthesized string sounds, a portrait **Sight-reading mode** with floating auto-hiding playback controls and live listening tempo, more touch-friendly movable panels, a dedicated **Score Controls Toolbar**, and live score-engine previews of palette drops.
+*English-language native Linux interface capture, sharing its C++/OpenGL ES UI with the Android target; not a physical Android screenshot.*
 
-- [New English screenshot gallery](ports/android/docs/release64/README.md)
-- [English draft changelog](ports/android/releases/v2026.12.64.md) · [Проект списка изменений](ports/android/releases/v2026.12.64.ru.md)
-- [Release readiness and device-test checklist](ports/android/RELEASE_CHECKLIST.md) · [Чек-лист выпуска](ports/android/RELEASE_CHECKLIST.ru.md)
-
-The maintainer's signed Android test APK has been built and checked structurally. The Linux interface and regression suites have been exercised. Physical Android verification is in progress; final v2026.12.64 public downloads are not available yet.
+[Release and device-test checklist](ports/android/RELEASE_CHECKLIST.md) · [Чек-лист выпуска](ports/android/RELEASE_CHECKLIST.ru.md) · [Desktop comparison and earlier v63 verification](ports/android/INTERFACE_PARITY.md)
 
 ## What you can do on Android
 
@@ -47,7 +46,7 @@ For the current limitations and tested workflows, see the [Android documentation
 
 ### MuseScore Studio для Android
 
-Неофициальный бесплатный порт редактора нот MuseScore Studio для Android. Позволяет создавать, редактировать, воспроизводить и экспортировать партитуры на телефоне или планшете. [Скачать APK для Android и сборку Linux](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Документация на русском](ports/android/README.ru.md).
+Неофициальный бесплатный порт редактора нот MuseScore Studio для Android. Позволяет создавать, редактировать, воспроизводить и экспортировать партитуры на телефоне или планшете. [Скачать APK для Android и сборку Linux](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64) · [Документация на русском](ports/android/README.ru.md).
 
 ## About the upstream MuseScore Studio project
 

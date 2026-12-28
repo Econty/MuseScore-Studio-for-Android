@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**79.2% of checklist tasks complete** · 198 of 250 counted entries on the development branch (not a desktop parity score)
+**79.2% of checklist tasks complete** · 198 of 250 counted entries (not a desktop parity score)
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The latest public release is **v2026.12.63** (Android arm64-v8a and Linux x86-64). The **v2026.12.64** development branch is being tested; its signed ARM64 test APK is not a public release. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release readiness checklist](RELEASE_CHECKLIST.md) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
+Release **v2026.12.64** for Android arm64-v8a and Linux x86-64. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checklist](RELEASE_CHECKLIST.md) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, MEI, MIDI and KAR, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -236,7 +236,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Build the implemented changes in section 8 and run editing, clipboard, Color Notes, and navigation tests on Linux.
 - ✅ On Linux, verify hit targets on Home, menus, and navigation dialogs at several window sizes.
 - ✅ Build and run the port's interface on Linux and test all eight top-level menus, dialogs, tabs, and palette scrolling with an open score.
-- ❌ Match the desktop interface and behavior. Compare the remaining context menus, playback panel layout, inspector contents, and first-run wizard. The development branch now matches the main navigation, wide transport grouping, dock/status tab styling and a read-only Publish preview with local export. Full desktop publishing and Android device testing remain open.
+- ❌ Match the desktop interface and behavior. Compare the remaining context menus, playback panel layout, inspector contents, and first-run wizard. The port now matches the main navigation, wide transport grouping, dock/status tab styling and a read-only Publish preview with local export. Full desktop publishing and Android device testing remain open.
 
 On Linux, testing covered note and measure context menus, element, measure, and staff properties, and moving and resizing windows with a mouse. The system picker opened an MSCZ and saved a two-page PDF. These results apply to the Linux build.
 
@@ -332,9 +332,9 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
 - ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
-- ❌ Test clean installation and upgrade from v2026.12.63 to v2026.12.64-test1 on physical Android before public release. The signed test APK was verified for package/ABI/API, ZIP/ELF alignment, signature and matching upload checksum; retain score files and settings. Preserve the signing lineage; verify final artifacts separately. [Release verification](RELEASE_CHECKLIST.md).
+- ❌ Test clean installation and in-place upgrade from v2026.12.63 to final v2026.12.64 on physical Android. The earlier test1 package was structurally verified, and maintainer feedback led to fixes for thumbnails and browser-return rendering; retest these on hardware. Preserve scores and settings. [Release verification](RELEASE_CHECKLIST.md).
 
-- ❌ Prepare final v2026.12.64 release APK and Linux archive after device testing; sign/check each final artifact, test archive extraction/start and public download checksums. Prepare and validate a separate Windows preview only if intended for this release.
+- ❌ Verify final v2026.12.64 APK and Linux archive before and after upload; final signing, checksum, archive extraction/start and public download checks. Windows v63 preview remains separate.
 
 ## Proposed work order
 

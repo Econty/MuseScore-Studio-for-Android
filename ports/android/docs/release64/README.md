@@ -1,8 +1,12 @@
-# v2026.12.64 — English development screenshot gallery
+# v2026.12.64 — English screenshot gallery
 
-**Development preview, not a public release.** The latest public release remains v2026.12.63. All screenshots below are real captures of the native Linux SDL/OpenGL ES runner built from the same editor sources as the Android test APK v2026.12.64-test1. The layout and controls are shown in English using original synthetic demonstration scores; they are not photos or captures of physical Android hardware. Most frames are 1280 × 800, with portrait reading frames at 540 × 800. The four splash captures were refreshed from the subsequent theme-aware cinematic chain-flight build (960 × 540) after maintainer feedback.
+All screenshots below are real captures of the native Linux SDL/OpenGL ES runner using the port's shared C++ interface. The layout and controls are shown in English using original synthetic demonstration scores; they are not captures of physical Android hardware. Most frames are 1280 × 800, with portrait reading frames at 540 × 800. The four splash captures were refreshed from the theme-aware cinematic chain-flight build (960 × 540).
 
-[English draft changelog](../../releases/v2026.12.64.md) · [Russian draft changelog](../../releases/v2026.12.64.ru.md) · [Release checklist](../../RELEASE_CHECKLIST.md) · [Russian checklist](../../RELEASE_CHECKLIST.ru.md)
+[English changelog](../../releases/v2026.12.64.md) · [Russian changelog](../../releases/v2026.12.64.ru.md) · [Release checklist](../../RELEASE_CHECKLIST.md) · [Russian checklist](../../RELEASE_CHECKLIST.ru.md) · [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64)
+
+![Native splash animation](splash-animation.gif)
+
+[Full splash video (MP4)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-v2026.12.64-Splash.mp4)
 
 **42 fresh English interface screenshots.** Click an image to view it at full resolution.
 
