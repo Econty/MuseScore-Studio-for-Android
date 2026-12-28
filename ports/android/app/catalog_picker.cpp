@@ -849,10 +849,15 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
     const double tabs = top + 31.;
     double listTop = top + 58.;
     if (!addingInstruments() && !pickingInstrument()) {
-        textButton(painter, buttons, RectF(left, tabs, 133., 27.), u"Choose instruments",
-                   Action::CatalogInstruments, 0, !m_templates);
-        textButton(painter, buttons, RectF(left + 137., tabs, 127., 27.), u"Choose template",
-                   Action::CatalogTemplates, 0, m_templates);
+        const RectF instruments(left, tabs, 133., 27.), templates(left + 137., tabs, 127., 27.);
+        windowTheme::segmentedSurface(painter, instruments, !m_templates);
+        windowTheme::segmentedSurface(painter, templates, m_templates);
+        auto previous = buttons.size();
+        textButton(painter, buttons, instruments, u"Choose instruments", Action::CatalogInstruments);
+        if (buttons.size() > previous) buttons.back().active = !m_templates;
+        previous = buttons.size();
+        textButton(painter, buttons, templates, u"Choose template", Action::CatalogTemplates);
+        if (buttons.size() > previous) buttons.back().active = m_templates;
         listTop += 30.;
     }
     const double searchY = listTop - 27.;

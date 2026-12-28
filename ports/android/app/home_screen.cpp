@@ -230,7 +230,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         const RectF area(screen.left(), top + row * 44., rail, 44.);
         if (selected) {
             windowTheme::fill(painter, area.adjusted(3., 2., -3., -2.), Color("#E7EFF6"));
-            painter.fillRect(RectF(area.left(), area.top(), 2., area.height()), accent);
+            windowTheme::fill(painter, RectF(area.left() + 1., area.top() + 5., 3., area.height() - 10.), accent, windowTheme::Shape::Track);
         }
         drawEditorIcon(painter, area, icon, true);
         buttons.push_back({ area, action, 0, uiText(title), selected });
@@ -263,12 +263,8 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         const RectF tab(left + i * tabWidth, tabs, tabWidth - 3., 32.);
         painter.save();
         painter.setClipRect(tab);
-        if (selected) {
-            heading(painter, tab, title, tabWidth < 135. ? 12 : 14);
-            painter.fillRect(RectF(tab.left(), tab.bottom() - 2., std::min(tab.width(), title.size() * 8.), 2.), accent);
-        } else {
-            label(painter, tab, title, tabWidth < 135. ? 12 : 14, secondary);
-        }
+        windowTheme::segmentedSurface(painter, tab, selected);
+        label(painter, tab.adjusted(4., 0., -4., 0.), title, tabWidth < 135. ? 12 : 14, selected ? text : secondary, AlignCenter);
         painter.restore();
         const auto action = learn ? Action::LearnTab : i == 0 ? Action::HomeRecent : i == 1 ? Action::HomeCloud : Action::HomeLibrary;
         buttons.push_back({ tab, action, i, title, selected });
@@ -461,7 +457,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             if (coverIt != m_covers.end()) {
                 coverImage(painter, page, coverIt->second);
             } else {
-                painter.fillRect(page, Color("#D9DFE7"));
+                windowTheme::fill(painter, page, Color("#D9DFE7"));
                 drawEditorIcon(painter, page, Icon::PLAY_FILL, true);
             }
             double lineY = page.bottom() + 7.;
@@ -475,12 +471,15 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             label(painter, RectF(x, page.bottom() + 78., tile, 18.), String::fromUtf8(duration), 13, secondary);
             buttons.push_back({ card.intersected(m_viewport), Action::LearnVideo, index, String(video.title) });
         } else {
-            painter.fillRect(page.translated(1., 2.), Color("#DDE1E6"));
-            painter.fillRect(page, Color::WHITE);
             const String title = index < 0 ? uiText(u"New score") : entries[index].title;
             if (index < 0) {
+                windowTheme::fill(painter, page.translated(1., 2.), Color("#DDE1E6"), windowTheme::Shape::Window);
+                windowTheme::field(painter, page, windowTheme::stroke, Color::WHITE, windowTheme::Shape::Window);
                 label(painter, page, u"+", 64, text, AlignCenter);
             } else {
+                // A score thumbnail depicts actual rectangular sheet music.
+                painter.fillRect(page.translated(1., 2.), Color("#DDE1E6"));
+                painter.fillRect(page, Color::WHITE);
                 coverImage(painter, page.adjusted(3., 3., -3., -3.), entries[index].preview);
                 label(painter, RectF(x, page.bottom() + 38., tile, 18.), dateLabel(entries[index].modified), 12, secondary, AlignCenter);
             }

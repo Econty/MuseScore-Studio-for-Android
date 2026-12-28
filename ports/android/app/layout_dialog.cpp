@@ -2179,9 +2179,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const double w = width / tabs.size();
             for (size_t i = 0; i < tabs.size(); ++i) {
                 const RectF r(left + i * w, top, w - 1., 29.);
-                windowTheme::fill(painter, r.adjusted(1., 1., -1., -1.), int(i) == m_tab ? Color::WHITE : windowTheme::secondary);
+                windowTheme::segmentedSurface(painter, r, int(i) == m_tab);
                 textButton(painter, buttons, r, tabs[i], Action::LayoutTab, int(i));
-                if (int(i) == m_tab) { painter.fillRect({ r.left(), r.bottom() - 2., r.width(), 2. }, windowTheme::accent); }
             }
             top += 34.;
         }
@@ -2535,8 +2534,13 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
     if (!tabs.empty()) {
         const double tabWidth = (right - left) / tabs.size();
         for (size_t i = 0; i < tabs.size(); ++i) {
-            textButton(painter, buttons, RectF(left + i * tabWidth, body, tabWidth - 1., 27.), tabs[i], Action::LayoutTab,
-                       static_cast<int>(i), m_tab == static_cast<int>(i), m_kind != LayoutDialogKind::Elements || propertyTabsEnabled[i]);
+            const RectF tab(left + i * tabWidth, body, tabWidth - 1., 27.);
+            const bool active = m_tab == static_cast<int>(i);
+            const bool enabled = m_kind != LayoutDialogKind::Elements || propertyTabsEnabled[i];
+            windowTheme::segmentedSurface(painter, tab, active, enabled);
+            const auto before = buttons.size();
+            textButton(painter, buttons, tab, tabs[i], Action::LayoutTab, static_cast<int>(i), false, enabled);
+            if (buttons.size() > before) buttons.back().active = active;
         }
         body += 29.;
     }

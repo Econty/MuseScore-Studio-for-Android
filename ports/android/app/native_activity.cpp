@@ -2336,10 +2336,7 @@ private:
             font.setBold(selected);
             const double w = std::min(std::ceil(FontMetrics(font).width(title)) + 24., width / (m_score.pageCount() ? 3. : 2.));
             const RectF tab(left, menuHeight, w, toolbarBottom - menuHeight);
-            if (selected) {
-                windowTheme::fill(painter, tab.adjusted(2., 2., -2., -3.), windowTheme::secondary);
-                painter.fillRect(RectF(left, toolbarBottom - 2., w, 2.), windowTheme::accent);
-            }
+            windowTheme::segmentedSurface(painter, tab, selected, enabled);
             painter.save();
             painter.setClipRect(tab);
             painter.setFont(font);
@@ -2503,7 +2500,7 @@ private:
         const double left = m_scoreCanvas.left();
         const double tabsWidth = m_scoreCanvas.width();
         const double right = m_scoreCanvas.right();
-        painter.fillRect(RectF(left, top, tabsWidth, height), windowTheme::secondary);
+        painter.fillRect(RectF(left, top, tabsWidth, height), windowTheme::background);
         const auto names = m_score.partNames();
         const auto active = m_score.activePart();
         std::vector<size_t> visibleParts;
@@ -2538,8 +2535,7 @@ private:
             const RectF rect(left + starts[slot] - m_partTabScroll, top + offset, widths[slot], height);
             const auto clip = rect.intersected(m_partTabs);
             if (!clip.isValid()) return;
-            if (selected) windowTheme::fillRadius(painter, rect.adjusted(1., 1., -1., 0.), windowTheme::background, windowTheme::controlRadius, windowTheme::TopCorners);
-            painter.fillRect(RectF(rect.right() - 1., rect.top(), 1., rect.height()), windowTheme::stroke);
+            windowTheme::segmentedSurface(painter, rect, selected);
             const RectF body = rect.adjusted(0., 0., -25., 0.);
             button(painter, body, labelText, Action::PartOpen, false, index, true, true, clip);
             iconButton(painter, m_buttons, RectF(rect.right() - 24., rect.top() + 2., 22., height - 4.),
@@ -2551,7 +2547,11 @@ private:
             tab(slot + 1, names[index], static_cast<int>(index), active == index);
         }
         painter.restore();
-        if (partShortcut) button(painter, RectF(right - 61., top, 60., height), u"Parts…", Action::Parts, m_partsOpen, 0, m_score.pageCount());
+        if (partShortcut) {
+            const RectF shortcut(right - 61., top, 60., height);
+            windowTheme::segmentedSurface(painter, shortcut, m_partsOpen, m_score.pageCount());
+            button(painter, shortcut, u"Parts…", Action::Parts, false, 0, m_score.pageCount());
+        }
     }
 
     std::vector<EditorMenuChoice> currentMenuChoices(Menu menu) const
@@ -4072,47 +4072,75 @@ private:
         painter.fillRect(RectF(0, top, width, footerHeight), Color("#F5F5F6"));
         painter.fillRect(RectF(0, top, width, 1.), Color("#CED1D4"));
         const auto pageNumber = m_score.pageCount() ? String::number(m_page + 1) + u" / " + String::number(m_score.pageCount()) : String();
-        tool(painter, RectF(6, top + 4, 29, 25), Icon::CHEVRON_LEFT, Action::Previous, false, m_page > 0);
+        const auto footerIcon = [&](const RectF& rect, Icon icon, Action action, bool enabled = true, bool selected = false) {
+            windowTheme::segmentedSurface(painter, rect, selected, enabled);
+            const auto count = m_buttons.size();
+            iconButton(painter, m_buttons, rect, icon, action, 0, false, enabled);
+            if (m_buttons.size() > count) m_buttons.back().active = selected;
+        };
+        footerIcon(RectF(6, top + 3, 29, 27), Icon::CHEVRON_LEFT, Action::Previous, m_page > 0);
         label(painter, RectF(38, top, 67, footerHeight), pageNumber, 12, Color("#111132"), AlignCenter);
-        tool(painter, RectF(108, top + 4, 29, 25), Icon::CHEVRON_RIGHT, Action::Next, false, m_page + 1 < m_score.pageCount());
+        footerIcon(RectF(108, top + 3, 29, 27), Icon::CHEVRON_RIGHT, Action::Next, m_page + 1 < m_score.pageCount());
         const String status = m_audio.failed() ? uiText(u"Audio playback unavailable") : uiMessage(m_notice);
         const bool fullStatus = width >= 860.;
-        const double statusRight = width - (fullStatus ? 573. : width >= 385. ? 167. : 122.);
-        label(painter, RectF(145, top, std::max(0., statusRight - 145.), footerHeight), status, 12, Color("#111132"));
+        const auto current = std::find_if(std::begin(viewModes), std::end(viewModes),
+                                          [this](const auto& mode) { return mode.mode == m_score.layoutMode(); });
+        const auto& mode = current == std::end(viewModes) ? viewModes[0] : *current;
+        const auto workspaceName = String::fromUtf8(m_workspaces.entries()[m_workspaces.active()].name);
+        const String workspace = uiText(u"Workspace:") + u" " + (m_workspaces.active() < WorkspaceLayouts::builtInCount ? uiMessage(workspaceName) : workspaceName);
+        const auto concert = uiText(u"Concert pitch");
+        const auto viewTitle = uiText(mode.name);
+        const FontMetrics metrics(editorMenuFont(12));
+        const double workspaceWidth = std::clamp(std::ceil(metrics.width(workspace)) + 40., 154., 260.);
+        const double concertWidth = std::max(137., std::ceil(metrics.width(concert)) + 40.);
+        const double viewWidth = std::max(147., std::ceil(metrics.width(viewTitle)) + 56.);
+        const double total = workspaceWidth + concertWidth + viewWidth;
+        const double fit = std::min(1., std::max(0., width - 145. - 136.) / total);
+        const double groupLeft = width - 128. - (total * fit + 6.);
+        const double statusRight = fullStatus ? groupLeft - 4. : width - (width >= 385. ? 167. : 122.);
+        const RectF statusRect(145, top, std::max(0., statusRight - 145.), footerHeight);
+        if (statusRect.isValid()) {
+            painter.save(); painter.setClipRect(statusRect);
+            label(painter, statusRect, status, 12, Color("#111132"));
+            painter.restore();
+        }
         if (width >= 385.) {
-            const auto current = std::find_if(std::begin(viewModes), std::end(viewModes),
-                                              [this](const auto& mode) { return mode.mode == m_score.layoutMode(); });
-            const auto& mode = current == std::end(viewModes) ? viewModes[0] : *current;
             if (fullStatus) {
-                const String workspace = uiText(u"Workspace:") + u" "
-                                         + String::fromUtf8(m_workspaces.entries()[m_workspaces.active()].name);
                 const auto footerControl = [&](const RectF& rect, Icon icon, const String& title, Action action,
                                                bool enabled, int argument = 0, bool selected = false, bool dropdown = false) {
-                    painter.fillRect(RectF(rect.left(), top, 1., footerHeight), windowTheme::stroke);
-                    if (selected && enabled) windowTheme::fill(painter, rect.adjusted(2., 1., -1., -1.), windowTheme::secondary);
+                    windowTheme::segmentedSurface(painter, rect, selected, enabled);
                     drawEditorIcon(painter, RectF(rect.left() + 5., rect.top(), 22., rect.height()), icon, enabled);
                     painter.save();
                     painter.setClipRect(rect);
-                    label(painter, rect.adjusted(31., 0., dropdown ? -23. : -3., 0.), title, 12,
-                          enabled ? windowTheme::title : Color("#A1A4B0"), AlignVCenter);
+                    const auto textRect = rect.adjusted(31., 0., dropdown ? -24. : -6., 0.);
+                    auto display = title;
+                    auto chars = display.toStdU16String();
+                    if (metrics.width(display) > textRect.width()) {
+                        while (!chars.empty() && metrics.width(String(chars.c_str()) + u"…") > textRect.width()) chars.pop_back();
+                        display = chars.empty() ? String(u"…") : String(chars.c_str()) + u"…";
+                    }
+                    label(painter, textRect, display, 12, enabled ? windowTheme::title : Color("#A1A4B0"), AlignVCenter);
                     painter.restore();
                     if (dropdown) drawEditorIcon(painter, RectF(rect.right() - 22., rect.top(), 18., rect.height()), Icon::SMALL_ARROW_DOWN, enabled);
                     if (enabled) m_buttons.push_back({ rect, action, argument, title, selected });
                 };
-                footerControl(RectF(width - 569., top + 4., 154., 25.), Icon::WORKSPACE, workspace, Action::WorkspaceList, true);
-                footerControl(RectF(width - 412., top + 4., 137., 25.), Icon::TUNING_FORK, uiText(u"Concert pitch"), Action::ScoreUtility,
+                const double wx = groupLeft, cx = wx + workspaceWidth * fit + 3., vx = cx + concertWidth * fit + 3.;
+                footerControl(RectF(wx, top + 3., workspaceWidth * fit, 27.), Icon::WORKSPACE, workspace, Action::WorkspaceList, true);
+                footerControl(RectF(cx, top + 3., concertWidth * fit, 27.), Icon::TUNING_FORK, concert, Action::ScoreUtility,
                               m_score.canChangeLayout() && !m_publish, int(ScoreUtility::ToggleConcertPitch), m_score.concertPitch());
-                footerControl(RectF(width - 272., top + 4., 147., 25.), mode.icon, uiText(mode.name), Action::ViewModeMenu,
+                footerControl(RectF(vx, top + 3., viewWidth * fit, 27.), mode.icon, viewTitle, Action::ViewModeMenu,
                               m_score.pageCount() > 0, 0, m_viewModeMenu, true);
             } else {
-                tool(painter, RectF(width - 160., top + 4., 35., 25.), mode.icon, Action::ViewModeMenu,
-                     m_viewModeMenu, m_score.pageCount() > 0);
+                footerIcon(RectF(width - 160., top + 3., 35., 27.), mode.icon, Action::ViewModeMenu,
+                           m_score.pageCount() > 0, m_viewModeMenu);
             }
         }
         const String zoom = String::number(static_cast<int>(std::lround(100. * m_zoom))) + u"%";
-        tool(painter, RectF(width - 116., top + 4., 30., 25.), Icon::ZOOM_OUT, Action::Shrink);
-        button(painter, RectF(width - 84., top + 4., 50., 25.), zoom, Action::ZoomOptions);
-        tool(painter, RectF(width - 32., top + 4., 30., 25.), Icon::ZOOM_IN, Action::Enlarge);
+        footerIcon(RectF(width - 116., top + 3., 30., 27.), Icon::ZOOM_OUT, Action::Shrink);
+        const RectF zoomBox(width - 84., top + 3., 50., 27.);
+        windowTheme::segmentedSurface(painter, zoomBox);
+        button(painter, zoomBox, zoom, Action::ZoomOptions);
+        footerIcon(RectF(width - 32., top + 3., 30., 27.), Icon::ZOOM_IN, Action::Enlarge);
     }
 
     void renderMixer(Painter& painter, const RectF& panel)
@@ -4404,8 +4432,7 @@ private:
                         const bool active = caption.panel == frame.panel;
                         const double cell = caption.width * compression;
                         const RectF bounds(x, panel.top(), cell, partTabHeight);
-                        if (!active) painter.fillRect(bounds.adjusted(0., 0., -1., -1.), windowTheme::secondary);
-                        painter.fillRect(RectF(bounds.right() - 1., bounds.top(), 1., bounds.height()), windowTheme::stroke);
+                        windowTheme::segmentedSurface(painter, bounds, active);
                         const bool options = active && cell >= 62.;
                         const RectF textArea = bounds.adjusted(4., 0., options ? -22. : -4., 0.);
                         painter.save();
@@ -4432,7 +4459,7 @@ private:
                         }
                         x += cell;
                     }
-                    painter.fillRect(RectF(x, panel.top(), std::max(0., panel.right() - x - 1.), partTabHeight), windowTheme::secondary);
+                    painter.fillRect(RectF(x, panel.top(), std::max(0., panel.right() - x - 1.), partTabHeight), windowTheme::background);
                 }
             } else {
                 windowTheme::frame(painter, panel, frame.raised, windowTheme::Shape::Window, attached);
@@ -4904,7 +4931,7 @@ private:
                     const auto key = next();
                     textButton(painter, m_buttons, key, String::number(v + 1), Action::Voice, v,
                                input->voice() == size_t(v), true, false, bounds);
-                    painter.fillRect(RectF(key.left() + 4., key.bottom() - 3., key.width() - 8., 2.), colors[v]);
+                    windowTheme::fill(painter, RectF(key.left() + 4., key.bottom() - 3., key.width() - 8., 2.), colors[v], windowTheme::Shape::Track);
                 }
             }
             icon(Action::Delete, u"Delete", Icon::DELETE_TANK, false, m_score.hasSelection());
@@ -5716,7 +5743,7 @@ private:
         painter.setPen(Pen(color, 1.5 / scale));
         painter.setBrush(BrushStyle::NoBrush);
         if (target.item) {
-            painter.drawRoundedRect(target.item->padded(2. / scale), 2. / scale, 2. / scale);
+            windowTheme::outline(painter, target.item->padded(2. / scale), color, 1.5 / scale, 2. / scale);
         }
         if (crosshair) {
             // Four short strokes leave the exact point visible in the magnified staff.
@@ -5811,12 +5838,7 @@ private:
             return;
         }
         painter.save();
-        painter.setPen(Pen(PenStyle::NoPen));
-        painter.setBrush(Color(16, 25, 40, 64));
-        painter.drawRoundedRect(lensRect.padded(2.).translated(PointF(0., 3.)), windowTheme::windowRadius + 2., windowTheme::windowRadius + 2.);
-        painter.setPen(Pen(windowTheme::stroke, 1.));
-        painter.setBrush(windowTheme::background);
-        painter.drawRoundedRect(lensRect, windowTheme::windowRadius, windowTheme::windowRadius);
+        windowTheme::frame(painter, lensRect);
         painter.setClipRect(window);
 
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
@@ -5890,7 +5912,7 @@ private:
             if (!preview && m_editEnabled && m_selectionMode == SelectionMode::Single && !(m_score.inputState() && m_score.inputState()->noteEntryMode())) {
                 for (const auto& point : m_score.selectionGrips(page.index)) {
                     const double size = 7. / scale;
-                    painter.fillRect(RectF(point.x() - size / 2., point.y() - size / 2., size, size), Color("#0065BF"));
+                    windowTheme::fill(painter, RectF(point.x() - size / 2., point.y() - size / 2., size, size), Color("#0065BF"), windowTheme::Shape::Compact);
                 }
             }
             painter.restore();

@@ -30,6 +30,16 @@ int main()
         const auto b = rounded.points[(i + 2) % rounded.size] - rounded.points[(i + 1) % rounded.size];
         assert(a.x() * b.y() - a.y() * b.x() >= -1e-7);
     }
+    // Segmented surfaces retain independent full rectangular hit cells,
+    // but every visible tab/status item has four rounded corners and a gap.
+    const RectF cell(20., 7., 90., 27.);
+    const RectF visible = segmentedSurfaceBounds(cell);
+    assert(visible == RectF(22.,9.,86.,23.));
+    assert(roundedContour(visible, radius(visible, Shape::Control)).size == 36);
+    const auto next = segmentedSurfaceBounds(cell.translated(90.,0.));
+    assert(next.left() - visible.right() == 4.);
+    assert(segmentedSurfaceBounds(RectF(0.,0.,3.,2.)).isValid());
+    assert(!segmentedSurfaceBounds({}).isValid());
     // A floating title strip rounds only its top, retaining the straight
     // joint to its contents, unlike an entirely docked window.
     const auto cap = roundedContour(panel, windowRadius, TopCorners);

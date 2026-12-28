@@ -105,7 +105,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     case Cell::Paint:
         windowTheme::fill(painter, rect, Color((cell.argument >> 16) & 255, (cell.argument >> 8) & 255, cell.argument & 255));
         if (cell.active) {
-            painter.fillRect(rect.adjusted(0., rect.height() - 3., 0., 0.), accent);
+            windowTheme::outline(painter, rect, accent, 2., windowTheme::controlRadius);
         }
         return;
     case Cell::GridBox:
@@ -130,9 +130,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         return;
     }
     case Cell::TabLabel:
-        if (cell.active) {
-            painter.fillRect(rect.adjusted(0., rect.height() - 2., 0., 0.), accent);
-        }
+        windowTheme::segmentedSurface(painter, rect, cell.active, cell.enabled);
         centered = true;
         break;
     case Cell::Header:

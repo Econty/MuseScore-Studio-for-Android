@@ -45,3 +45,18 @@ keys = re.findall(r'^    \{ u"(.+?)", u".+" \},', translations, re.MULTILINE)
 assert keys == sorted(set(keys)), 'Russian translation keys must be unique and sorted for binary search'
 assert titles and not titles.difference(keys), titles.difference(keys)
 print(f'{len(titles)} toolbar labels and commands have Russian translations')
+
+# The tab/status surfaces are drawn with one primitive, not individually
+# filled or underlined rectangular tabs. Fixed strip backgrounds stay square.
+for start, stop in [('void renderPartTabs(', 'std::vector<EditorMenuChoice> currentMenuChoices('),
+                    ('void renderFooter(', 'void renderMixer('),
+                    ('void renderPanelDeck(', 'void paintPanelContent('),
+                    ('void renderHeader(', 'void renderPublishToolbar(')]:
+    assert 'windowTheme::segmentedSurface(' in source.split(start, 1)[1].split(stop, 1)[0], start
+for name in ['home_screen.cpp', 'inspector_panel.cpp', 'catalog_picker.cpp', 'layout_dialog.cpp']:
+    assert 'windowTheme::segmentedSurface(' in (app / name).read_text(), name
+print('Dock tabs, score tabs, status controls, navigation and inspector/dialog tabs share segmentedSurface')
+
+# Every remaining direct rectangle is an intentional non-widget exception.
+import runpy
+runpy.run_path(str(Path(__file__).with_name('ui_rect_audit.py')))

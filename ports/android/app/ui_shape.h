@@ -19,6 +19,16 @@ inline constexpr double controlRadius = 7.;
 inline constexpr double menuRadius = 11.;
 inline constexpr double windowRadius = 14.;
 
+// A tab/status cell remains a full rectangular touch target. Its visible
+// surface has breathing room on every side, including the bottom corners.
+inline RectF segmentedSurfaceBounds(const RectF& bounds)
+{
+    if (!bounds.isValid()) return {};
+    const double x = std::min(2., bounds.width() / 5.);
+    const double y = std::min(2., bounds.height() / 5.);
+    return bounds.adjusted(x, y, -x, -y);
+}
+
 inline double radius(const RectF& bounds, Shape shape)
 {
     const double limit = std::max(0., std::min(bounds.width(), bounds.height()) / 2.);

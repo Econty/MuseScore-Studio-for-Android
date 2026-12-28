@@ -12,6 +12,7 @@ inline const draw::Color stroke("#CED1D4");
 inline const draw::Color title("#111132");
 inline const draw::Color accent("#70AFEA");
 inline const draw::Color link("#0B69BF");
+inline const draw::Color selected("#BCD9F3");
 
 inline void fillRadius(draw::Painter& painter, const RectF& bounds, const draw::Color& color,
                        double cornerRadius, unsigned corners = AllCorners)
@@ -36,6 +37,15 @@ inline void fill(draw::Painter& painter, const RectF& bounds, const draw::Color&
                  Shape shape = Shape::Control, unsigned corners = AllCorners)
 {
     fillRadius(painter, bounds, color, radius(bounds, shape), corners);
+}
+
+// One surface for score tabs, dock tabs, status-bar controls, navigation
+// tabs and segmented inspectors. Fixed strip/window backgrounds stay square.
+inline void segmentedSurface(draw::Painter& painter, const RectF& bounds, bool active = false, bool enabled = true)
+{
+    auto color = active && enabled ? selected : draw::Color("#DDE1E7");
+    if (!enabled) color.setAlpha(112);
+    fill(painter, segmentedSurfaceBounds(bounds), color);
 }
 
 inline void field(draw::Painter& painter, const RectF& bounds, const draw::Color& border,

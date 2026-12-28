@@ -163,7 +163,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         }
         if (selected) {
             windowTheme::fill(painter, rect.adjusted(2., 1., -2., -1.), tint(11));
-            painter.fillRect(RectF(rect.left(), rect.top(), 2., row), accent);
+            windowTheme::fill(painter, RectF(rect.left() + 1., rect.top() + 5., 3., row - 10.), accent, windowTheme::Shape::Track);
         }
         const double gutter = narrow ? rect.width() : sidebar >= 218. ? 55. : 34.;
         prefIcon(painter, RectF(rect.left(), rect.top(), gutter, row), entry.icon, text);
@@ -240,7 +240,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             } else {
                 auto overlay = surface;
                 overlay.setAlpha(190);
-                painter.fillRect(rect, overlay);
+                windowTheme::fill(painter, rect, overlay);
             }
         };
         auto check = [&](const char16_t* title, Action action, bool active, int arg = 0) {

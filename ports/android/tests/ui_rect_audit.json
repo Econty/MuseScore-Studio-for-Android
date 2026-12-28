@@ -1,0 +1,668 @@
+[
+  {
+    "file": "catalog_picker.cpp",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 85));",
+    "reason": "modal-scrim",
+    "count": 3
+  },
+  {
+    "file": "catalog_picker.cpp",
+    "expression": "painter.fillRect(RectF(x, top, 1., listY + height - top), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "editor_controls.cpp",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 85));",
+    "reason": "modal-scrim",
+    "count": 1
+  },
+  {
+    "file": "editor_controls.cpp",
+    "expression": "painter.fillRect(bounds, Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "editor_controls.cpp",
+    "expression": "painter.fillRect(RectF(bounds.left(), bounds.bottom() - 1., bounds.width(), 1.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "editor_controls.cpp",
+    "expression": "painter.fillRect(RectF(x + (separatorWidth - 1.) / 2., bounds.top() + 8., 1., bounds.height() - 16.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "editor_menus.h",
+    "expression": "painter.fillRect(RectF(row.left(), row.top(), row.width(), 1.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "editor_navigation.h",
+    "expression": "painter.fillRect(panel, windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "editor_navigation.h",
+    "expression": "painter.fillRect(RectF(panel.right() - 1, panel.top(), 1, panel.height()), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "editor_navigation.h",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 85));",
+    "reason": "modal-scrim",
+    "count": 2
+  },
+  {
+    "file": "editor_text_entry.h",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 85));",
+    "reason": "modal-scrim",
+    "count": 1
+  },
+  {
+    "file": "editor_text_entry.h",
+    "expression": "painter.fillRect(RectF(row.left() + a, row.top(), b - a, row.height()), Color(\"#BCD9F3\"));",
+    "reason": "text-selection",
+    "count": 1
+  },
+  {
+    "file": "editor_text_entry.h",
+    "expression": "painter.fillRect(RectF(std::min(row.right() - 1., row.left() + x), row.top() + 2., 1.2, row.height() - 4.), Color(\"#0065BF\"));",
+    "reason": "text-selection",
+    "count": 1
+  },
+  {
+    "file": "home_screen.cpp",
+    "expression": "painter.fillRect(screen, Color(\"#E6E9ED\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "home_screen.cpp",
+    "expression": "painter.fillRect(RectF(screen.left(), screen.top(), rail, screen.height()), Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "home_screen.cpp",
+    "expression": "painter.fillRect(RectF(left, start - m_offset, width, contentHeight), Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "home_screen.cpp",
+    "expression": "painter.fillRect(RectF(left, body, available, contentHeight), Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "home_screen.cpp",
+    "expression": "painter.fillRect(page.translated(1., 2.), Color(\"#DDE1E6\"));",
+    "reason": "paper-thumbnail",
+    "count": 1
+  },
+  {
+    "file": "home_screen.cpp",
+    "expression": "painter.fillRect(page, Color::WHITE);",
+    "reason": "paper-thumbnail",
+    "count": 1
+  },
+  {
+    "file": "inspector_panel.cpp",
+    "expression": "painter.fillRect(RectF(panel.left(), rect.top() - 8., panel.width(), 1.), stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "inspector_panel.cpp",
+    "expression": "painter.fillRect(panel, windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "inspector_panel.cpp",
+    "expression": "painter.fillRect(RectF(header.left(), header.bottom() - 1., header.width(), 1.), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect(screen,Color(17,17,50,85));",
+    "reason": "modal-scrim",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect(RectF(inset,y,body,1.),border);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 85));",
+    "reason": "modal-scrim",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect(RectF(panel.left(), top - 6., panel.width(), 1.), border);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect({ left, top + 32., side, 1. }, border);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect({ left, top, width - (count > shown ? scrollRailInset : 0.), 27. }, windowTheme::secondary);",
+    "reason": "table-grid",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect({ left, y, listScrollContent(view, m_sidebar.content).width(), 26. }, listBackground);",
+    "reason": "table-grid",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect({ r.left(), r.bottom() - 1., r.width(), 1. }, border);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect(RectF(panel.left(), footer, panel.width(), 1.), border);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect({ left, footer + 2., width - 154., 40. }, windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "layout_dialog.cpp",
+    "expression": "painter.fillRect(RectF(left, y + rowHeight - 1., column, 1.), Color(\"#DDE1E8\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "mixer_panel.h",
+    "expression": "painter.fillRect(panel, bg);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "mixer_panel.h",
+    "expression": "painter.fillRect(RectF(left, view.top(), 1., view.height()), line);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "mixer_panel.h",
+    "expression": "painter.fillRect(RectF(left + (tick ? 34. : 38.), yTick, tick ? 10. : 6., 1.), Color(\"#9496AA\"));",
+    "reason": "meter-scale",
+    "count": 1
+  },
+  {
+    "file": "mixer_panel.h",
+    "expression": "painter.fillRect(RectF(left + 46., yGain, 1., travel), text);",
+    "reason": "meter-scale",
+    "count": 1
+  },
+  {
+    "file": "mixer_panel.h",
+    "expression": "painter.fillRect(RectF(thumb.left() + 2., thumb.center().y(), 11., 1.), text);",
+    "reason": "meter-scale",
+    "count": 1
+  },
+  {
+    "file": "mixer_panel.h",
+    "expression": "painter.fillRect(RectF(meter, yGain, 6., travel), Color(\"#505050\"));",
+    "reason": "meter-scale",
+    "count": 1
+  },
+  {
+    "file": "mixer_panel.h",
+    "expression": "painter.fillRect(RectF(meter, base - level * travel, 6., (level - start) * travel), Color(start == 0. ? \"#61CD85\" : start < .75 ? \"#FFD051\" : \"#F35A56\"));",
+    "reason": "meter-scale",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(rect.center().x() - 3. + 4. * column, rect.center().y() - 5. + 4. * row, 2., 2.), color);",
+    "reason": "icon-glyph",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(slot, windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(slot.left(), slot.bottom()-1., slot.width(), 1.), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0, 0, width, toolbarBottom), windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0, menuHeight - 1., width, 1.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(x + 2., y + 2., 1., h - 4.), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0, toolbarBottom - 1., width, 1.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(m_scoreCanvas.left(), m_headerHeight - 1., m_scoreCanvas.width(), 1.), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(strip, windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0., strip.bottom() - 1., width, 1.), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(left, top, tabsWidth, height), windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 85));",
+    "reason": "modal-scrim",
+    "count": 16
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 65));",
+    "reason": "modal-scrim",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(panel, Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 2
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(from, y - 8., 2., 16.), Color(\"#235C83\"));",
+    "reason": "meter-scale",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(to - 2., y - 8., 2., 16.), Color(\"#235C83\"));",
+    "reason": "meter-scale",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(bounds, Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0., y, width, 1.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0, top, width, footerHeight), Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0, top, width, 1.), Color(\"#CED1D4\"));",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(side == DockEdge::Left ? stage.left() : stage.right() - 3., y, 3., extent), windowTheme::accent);",
+    "reason": "dock-indicator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(x, end == DockEdge::Top ? stage.top() : stage.bottom() - 3., extent, 3.), windowTheme::accent);",
+    "reason": "dock-indicator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(panel, windowTheme::stroke);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(panel.adjusted(0., 0., -1., -1.), windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(x, panel.top(), std::max(0., panel.right() - x - 1.), partTabHeight), windowTheme::background);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(panel.left() + 1., titleBar.bottom() - 1., panel.width() - 2., 1.), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(view.left(), y, rows.width(), 1.), windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(box.adjusted(4., 9., -4., -9.), ink);",
+    "reason": "icon-glyph",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(rect.left(), rect.bottom() - 1., rect.width(), 1.), line);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(rect.right() - 1., rect.top(), 1., rect.height()), line);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(window, paper.color);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / zoom, caret.height()), Color(\"#0065BF\"));",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(page.origin, sheet * scale).padded(1.), Color(paper.invert ? \"#454545\" : \"#C0C9D6\"));",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(line.x(), line.y(), std::max(line.width(), 1.5 / scale), line.height()), Color(59, 132, 227, 178));",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(inputCursor->rect, color);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(rect.left(), rect.top(), 1.5 / scale, rect.height()), color);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / scale, caret.height()), Color(\"#0065BF\"));",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(0., 0., screen.width(), 35.), Color(\"#F5F5F6\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(gridX, y, gridWidth, fret == 0 && !state->offset ? 3. : 1.), foreground);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(x, gridY, 1., state->frets * dy), foreground);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(mark, foreground);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(stringX(first) - dotRadius, fretY(fret) - dotRadius, (last - first) * dx + 2. * dotRadius, 2. * dotRadius), foreground);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(x,y,w,1.),windowTheme::stroke);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "score_session.cpp",
+    "expression": "painter.fillRect(area, paper.color);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "score_session.cpp",
+    "expression": "painter.drawRect(margins);",
+    "reason": "score-geometry",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(panel, Color(\"#F5F5F6\"));",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(heading, Color(\"#E6E9ED\"));",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), separator);",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(line.left(), line.bottom() - 1., line.width(), 1.), separator);",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(left, panel.top() + 1., columnWidth, panel.height() - 1.), Color(\"#BCD9F3\"));",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(header, Color(\"#BCD9F3\"));",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(left, top, columnWidth, bottom - top), Color(\"#BCD9F3\"));",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(left, panel.top(), 1., panel.height()), separator);",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(header, Color(\"#0065BF\"));",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(left + 1., heading.bottom(), 2., m_rowsHeight), Color(\"#0065BF\"));",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(left + 3., top, columnWidth - 6., bottom - top), color);",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(gridLeft, y, m_gridWidth, 1.), separator);",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "timeline_pane.h",
+    "expression": "painter.fillRect(RectF(gridLeft, heading.bottom() - 1., m_gridWidth, 1.), separator);",
+    "reason": "timeline-data",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(screen, Color(17, 17, 50, 96));",
+    "reason": "modal-scrim",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(panel.left() + 1., panel.top() + 31., panel.width() - 2., 1.), rule);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(panel.left(), top - 1., panel.width(), 1.), edge);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(view.body, surface);",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(panel.left() + sidebar, top, 1., height), edge);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(panel.left(), bottom, panel.width(), 1.), edge);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(left, y + 16., width, 1.), edge);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(preview.adjusted(16., 12., -1., -1.), Color(i ? \"#1D1D1F\" : \"#E6E9ED\"));",
+    "reason": "fixed-surface",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(left, item.bottom() - 1., width, 1.), edge);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(split, panel.top() + 45., 1., footerTop - panel.top() - 45.), rule);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_controls.cpp",
+    "expression": "painter.fillRect(RectF(panel.left(), footerTop, panel.width(), 1.), rule);",
+    "reason": "separator",
+    "count": 1
+  },
+  {
+    "file": "window_theme.h",
+    "expression": "painter.fillRect(bounds, color);",
+    "reason": "theme-primitive",
+    "count": 1
+  }
+]
