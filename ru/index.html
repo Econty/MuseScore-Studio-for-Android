@@ -3,16 +3,37 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#1c2579"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16191f"><meta name="color-scheme" content="light dark">
+<!-- Set the first-paint gate before external CSS and module downloads. The HTML
+     remains a normal static page when scripts are disabled or WebGL fails. -->
+<style id="intro-first-paint">
+html.intro-pending,html.intro-open{background:#f1f3f6!important;color-scheme:light dark;overflow:hidden}
+html.intro-pending body,html.intro-open body{background:#f1f3f6!important;margin:0;overflow:hidden;overscroll-behavior:none}
+html.intro-pending body>:not(#site-intro):not(script),html.intro-open body>:not(#site-intro):not(script){visibility:hidden!important;pointer-events:none!important}
+html.intro-pending #site-intro[hidden]{display:block!important;position:fixed;inset:0;z-index:10000;background:#f1f3f6}
+@media(prefers-color-scheme:dark){
+ html.intro-pending,html.intro-open,html.intro-pending body,html.intro-open body,html.intro-pending #site-intro[hidden]{background:#16191f!important}
+}
+</style>
+<script>
+(()=>{if(location.hash||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const root=document.documentElement,boot=window.__museStartup={expired:false,claimed:false,timer:0};
+ root.classList.add('intro-pending');
+ // Never strand a visitor if the module itself cannot be fetched or parsed.
+ boot.timer=setTimeout(()=>{boot.expired=true;root.classList.remove('intro-pending')},20000);
+})();
+</script>
+
 <title>MuseScore Studio для Android — Бесплатный нотный редактор</title><meta name="description" content="Создавайте, редактируйте, воспроизводите и экспортируйте партитуры на Android. Независимый нативный порт MuseScore Studio с открытым исходным кодом, сборками Linux и Windows.">
 <link rel="canonical" href="https://econty.github.io/MuseScore-Studio-for-Android/ru/"><link rel="alternate" hreflang="en" href="https://econty.github.io/MuseScore-Studio-for-Android/"><link rel="alternate" hreflang="ru" href="https://econty.github.io/MuseScore-Studio-for-Android/ru/"><link rel="alternate" hreflang="x-default" href="https://econty.github.io/MuseScore-Studio-for-Android/">
 <meta property="og:type" content="website"><meta property="og:title" content="MuseScore Studio для Android — Бесплатный нотный редактор"><meta property="og:description" content="Создавайте, редактируйте, воспроизводите и экспортируйте партитуры на Android. Независимый нативный порт MuseScore Studio с открытым исходным кодом, сборками Linux и Windows."><meta property="og:image" content="https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/v2026.12.64/ports/android/docs/release64/score.png"><meta property="og:url" content="https://econty.github.io/MuseScore-Studio-for-Android/ru/"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/v2026.12.64/ports/android/branding/launcher_fallback.png"><link rel="stylesheet" href="../style.css?v=64-webgl"><link rel="stylesheet" href="../splash/intro.css?v=64-gesture3"><script type="module" src="../splash/intro.mjs?v=64-touch4"></script>
+<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/v2026.12.64/ports/android/branding/launcher_fallback.png"><link rel="stylesheet" href="../style.css?v=64-webgl"><link rel="stylesheet" href="../splash/intro.css?v=64-firstpaint5"><script type="module" src="../splash/intro.mjs?v=64-firstpaint5"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"MuseScore Studio for Android (unofficial community port)","description":"Создавайте, редактируйте, воспроизводите и экспортируйте партитуры на Android. Независимый нативный порт MuseScore Studio с открытым исходным кодом, сборками Linux и Windows.","operatingSystem":"Android 11+, Windows x86-64, Linux x86-64","applicationCategory":"MultimediaApplication","softwareVersion":"2026.12.64","url":"https://econty.github.io/MuseScore-Studio-for-Android/ru/","image":"https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/v2026.12.64/ports/android/docs/release64/score.png","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Арсений Кречетов","alternateName":"Econty","url":"https://github.com/Econty"}}</script>
 <script defer src="../site.js"></script>
 </head>
 <body>
 <div id="site-intro" role="dialog" aria-modal="true" aria-label="Вступительная анимация" hidden>
 <canvas id="intro-canvas" tabindex="0" role="button" aria-label="Коснитесь три раза для продолжения" aria-describedby="intro-instruction"></canvas>
+<p class="intro-loading" role="status">Загрузка…</p>
 <div class="intro-brand"><picture><source media="(prefers-color-scheme: light)" srcset="../splash/splash_brand_light.png"><img src="../splash/splash_brand.png" alt="MuseScore Studio" width="936" height="164"></picture><p>Независимый порт · v2026.12.64</p><p class="intro-hint">Коснитесь лент, чтобы услышать струны</p><p class="intro-instruction" id="intro-instruction">Для продолжения коснитесь три раза</p></div>
 </div>
 <a class="skip" href="#main">Перейти к содержанию</a>

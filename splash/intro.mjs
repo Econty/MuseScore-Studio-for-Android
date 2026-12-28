@@ -12,10 +12,20 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const nativeLight=()=>theme.matches?0:1;
 const content=[...document.querySelectorAll('body > header,body > main,body > footer,body > .skip')];
 let enginePromise, active=null;
+const boot=window.__museStartup;
+function clearStartupGate(){
+  if(boot)clearTimeout(boot.timer);
+  document.documentElement.classList.remove('intro-pending');
+}
 const seed=()=>globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] || (Math.random()*4294967295)>>>0;
 const smooth=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 const eventTime=e=>Number.isFinite(e.timeStamp)?e.timeStamp:performance.now();
 const safeClose=ctx=>{if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})};
+function flushPending(run){
+  if(active!==run||run.audio?.state!=='running'||!run.pendingPluck)return;
+  const pending=run.pendingPluck;run.pendingPluck=null;
+  pluck(run,false,0,pending.pan,pending.quiet);
+}
 function unlock(run){
   if(!run.audio){
     const AC=window.AudioContext||window.webkitAudioContext;
@@ -23,12 +33,22 @@ function unlock(run){
     try{
       run.audio=new AC();run.master=run.audio.createDynamicsCompressor();
       run.master.threshold.value=-18;run.master.ratio.value=4;run.master.connect(run.audio.destination);
+      run.audio.addEventListener?.('statechange',()=>flushPending(run));
     }catch{return}
   }
-  if(run.audio.state==='suspended')run.audio.resume().catch(()=>{});
+  // On mobile the activation may be granted at pointerup/touchend rather
+  // than pointerdown. Retry inside those trusted events, not from a timer.
+  if(run.audio.state==='running')flushPending(run);
+  else if(run.audio.state!=='closed')run.audio.resume().then(()=>flushPending(run)).catch(()=>{});
+
 }
-function pluck(run,flight,rank,pan){
-  if(!run.engine||run.audio?.state!=='running')return;
+function pluck(run,flight,rank,pan,quiet=false){
+  if(!run.engine)return;
+  if(run.audio?.state!=='running'){
+    // Keep just one note for a first gesture, never a queue of silent notes.
+    if(!flight)run.pendingPluck={pan,quiet};
+    return;
+  }
   const accent=[0,2,3,5,7,8,10,13];
   let note=flight&&rank%12===0?accent[Math.floor(Math.random()*accent.length)]:3+Math.floor(Math.random()*12);
   if(note===run.lastNote)note=3+(note-3+1+Math.floor(Math.random()*11)+12)%12;
@@ -43,7 +63,7 @@ function pluck(run,flight,rank,pan){
     run.buffers.set(key,buffer);
   }
   const source=run.audio.createBufferSource(), gain=run.audio.createGain();
-  source.buffer=buffer;gain.gain.value=(flight?(rank%12===0?.082:.032):.31)*(.8+Math.random()*.2);
+  source.buffer=buffer;gain.gain.value=(flight?(rank%12===0?.082:.032):(quiet?.14:.31))*(.8+Math.random()*.2);
   source.connect(gain);
   if(run.audio.createStereoPanner){const p=run.audio.createStereoPanner();p.pan.value=Math.max(-.85,Math.min(.85,pan));gain.connect(p);p.connect(run.master)}
   else gain.connect(run.master);
@@ -56,7 +76,9 @@ function finish(run,focus=false){
   safeClose(run.audio);run.buffers.clear();
   brand.style.opacity='';intro.classList.remove('rendering');intro.hidden=true;
   document.documentElement.classList.remove('intro-open');
+  clearStartupGate();
   content.forEach(el=>el.inert=false);
+  if(run.flying)document.documentElement.classList.add('intro-revealed');
   if(run.replay)replay?.focus({preventScroll:true});
   else if(focus)document.querySelector('main h1')?.focus({preventScroll:true});
 }
@@ -73,7 +95,7 @@ function dimensions(run){
 }
 function flight(run){
   if(!run.engine||run.flying)return;
-  run.flying=true;run.gesture.cancel();clearTimeout(run.logoTimer);brand.classList.add('departing');
+  run.flying=true;run.gesture.cancel();run.contact=null;clearTimeout(run.logoTimer);brand.classList.add('departing');
   run.engine._splash_fly();
   // A failsafe only after an explicit triple tap, never during idle play.
   run.timeout=setTimeout(()=>finish(run),15000);
@@ -91,6 +113,14 @@ function frame(now,run){
   const before=performance.now();
   let status;
   try{
+    // Recheck the live moving ribbons beneath a stationary held finger.
+    // No repeated notes when there is no contact or while flight is active.
+    if(!run.flying&&run.gesture.press&&!run.gesture.press.logo&&run.contact){
+      const c=run.contact,hit=run.engine._splash_pointer(c.x,c.y,1);
+      if(hit&&now-run.lastPluck>=240){
+        pluck(run,false,0,(c.x/canvas.width-.5)*1.4,true);run.lastPluck=now;
+      }
+    }
     status=run.engine._splash_draw(dt,canvas.width,canvas.height);
     const front=run.engine._splash_brand_alpha();
     brand.style.opacity=front*smooth(.28,1.15,run.sceneTime);
@@ -103,17 +133,19 @@ function frame(now,run){
   run.raf=requestAnimationFrame(t=>frame(t,run));
 }
 async function start(isReplay=false){
-  if(active||reduced.matches)return;
-  if(!isReplay&&(location.hash||document.hidden))return;
-  const run={replay:isReplay,engine:null,audio:null,buffers:new Map(),lastNote:-1,raf:0,prev:0,lastPluck:0,lastMove:null,sceneTime:0,gesture:new SplashGestures(),logoTimer:0,flying:false,slow:false};
+  if(active)return;
+  if(reduced.matches||(!isReplay&&(location.hash||boot?.expired))){clearStartupGate();return}
+  if(boot){boot.claimed=true;clearTimeout(boot.timer)}
+  document.documentElement.classList.remove('intro-revealed');
+  const run={replay:isReplay,engine:null,audio:null,buffers:new Map(),lastNote:-1,raf:0,prev:0,lastPluck:0,lastMove:null,pendingPluck:null,contact:null,sceneTime:0,gesture:new SplashGestures(),logoTimer:0,flying:false,slow:false};
   active=run;intro.hidden=false;
   brand.classList.remove('departing');brand.style.opacity='1';
-  document.documentElement.classList.add('intro-open');content.forEach(el=>el.inert=true);
+  document.documentElement.classList.add('intro-open');clearStartupGate();content.forEach(el=>el.inert=true);
   if(isReplay)unlock(run);
   canvas.focus({preventScroll:true});
   // The static landing page always stays available even if WASM loading,
   // hardware acceleration, shader compilation or graphics context fails.
-  run.timeout=setTimeout(()=>finish(run),2200);
+  run.timeout=setTimeout(()=>finish(run),15000);
   try{
     enginePromise??=import('./engine.mjs').then(m=>m.default());
     const engine=await enginePromise;
@@ -144,7 +176,7 @@ function emitPluck(run,x,force,e){
   const now=performance.now(),last=run.lastMove;
   if(force||((now-run.lastPluck)>65&&(!last||Math.hypot(e.clientX-last.x,e.clientY-last.y)>10))){
     pluck(run,false,0,(x/canvas.width-.5)*1.4);run.lastPluck=now;run.lastMove={x:e.clientX,y:e.clientY};
-    if(force&&run.audio?.state==='suspended')run.audio.resume().then(()=>{if(active===run)pluck(run,false,0,(x/canvas.width-.5)*1.4)}).catch(()=>{});
+
   }
 }
 function pointer(e,kind){
@@ -154,25 +186,32 @@ function pointer(e,kind){
   if(kind===0){
     clearTimeout(run.logoTimer);unlock(run);
     if(e.pointerType==="mouse"&&e.button!==0)return;
-    if(!e.isPrimary){g.cancel();run.engine._splash_pointer(x,y,2);return}
+    if(!e.isPrimary){g.cancel();run.contact=null;run.engine._splash_pointer(x,y,2);return}
     const b=logo.getBoundingClientRect(),onLogo=e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom&&run.sceneTime>.7;
-    if(g.down(e.pointerId,e.clientX,e.clientY,eventTime(e),onLogo,e.pointerType)&&!onLogo&&run.engine._splash_pointer(x,y,0))emitPluck(run,x,true,e);
+    if(g.down(e.pointerId,e.clientX,e.clientY,eventTime(e),onLogo,e.pointerType)&&!onLogo){
+      run.contact={x,y};
+      if(run.engine._splash_pointer(x,y,0))emitPluck(run,x,true,e);
+    }
   }else if(kind===1){
     if(g.press&&g.press.id!==e.pointerId)return;
     if(g.move(e.pointerId,e.clientX,e.clientY)&&g.press.logo)return;
     if(g.press||e.pointerType==='mouse'){
+      if(g.press)run.contact={x,y};
       const hit=run.engine._splash_pointer(x,y,1);
       if(hit)emitPluck(run,x,false,e);
       else if(!g.press)run.engine._splash_pointer(x,y,2);
     }
   }else if(kind===2){
+    // A trusted touch release unlocks WebAudio even after a long hold.
+    if(e.isPrimary)unlock(run);
     if(g.press?.id===e.pointerId){
+      run.contact=null;
       const {count,logo:onLogo}=g.up(e.pointerId,e.clientX,e.clientY,eventTime(e));
       run.engine._splash_pointer(x,y,2);
       registerTap(run,count,onLogo,e.pointerType);
     }
   }else{
-    g.cancel();clearTimeout(run.logoTimer);run.engine._splash_pointer(x,y,2);
+    g.cancel();run.contact=null;clearTimeout(run.logoTimer);run.engine._splash_pointer(x,y,2);
   }
 }
 canvas.addEventListener('pointerdown',e=>{
@@ -181,6 +220,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>pointer(e,1));
 canvas.addEventListener('pointerup',e=>pointer(e,2));
+canvas.addEventListener('touchend',()=>{if(active)unlock(active)},{passive:true});
 canvas.addEventListener('pointercancel',e=>pointer(e,3));
 canvas.addEventListener('pointerleave',e=>{if(active?.gesture.leave(e.pointerType))pointer(e,3)});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active)finish(active)});
