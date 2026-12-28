@@ -20,6 +20,18 @@ int main()
             }
         }
     }
+    // Main menu uses the same nominal font size as the navigation tabs.
+    // Compact screens uniformly scale measured translated labels and leave
+    // the settings button's area clear.
+    static_assert(desktopMenuFontSize == 14.);
+    for (const double nominal : {420., 585., 700.}) {
+        for (const double width : {260., 480., 650., 800., 1280.}) {
+            const double scale = desktopMenuScale(width, nominal);
+            assert(scale > 0. && scale <= 1.);
+            assert(nominal * scale <= width - desktopMenuSettingsReserve + .001);
+            if (width >= nominal + desktopMenuSettingsReserve) assert(scale == 1.);
+        }
+    }
     // The grip occupies the same 36-unit slot and 44-unit touch target as
     // the other toolbars. Its extra eight units fit the actual group gap.
     static_assert(panelDockGripWidth == 36. && panelTouchGripSize == 44.);

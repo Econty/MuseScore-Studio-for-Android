@@ -10,6 +10,12 @@ struct DesktopHeaderLayout {
     double playbackLeft = 0.;
     int compactCount = 0;
 };
+inline constexpr double desktopMenuFontSize = 14.;
+inline constexpr double desktopMenuSettingsReserve = 48.;
+inline double desktopMenuScale(double width, double nominalWidth)
+{
+    return nominalWidth > 0. ? std::clamp((width - desktopMenuSettingsReserve) / nominalWidth, 0., 1.) : 0.;
+}
 inline constexpr double desktopPlaybackWidth = 456. - 14. + panelDockGripWidth;
 // An inward finger swipe uses the same threshold as other docked grips.
 inline bool startsHeaderPlaybackDrag(double dx, double dy, bool touch)

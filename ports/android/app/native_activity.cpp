@@ -2290,7 +2290,8 @@ private:
         m_headerScoreControlsGrip = {};
         m_headerScoreControlsDockTarget = {};
         painter.fillRect(RectF(0, 0, width, toolbarBottom), windowTheme::background);
-        const FontMetrics metrics(editorMenuFont(13));
+        const auto menuFont = editorMenuFont(int(desktopMenuFontSize));
+        const FontMetrics metrics(menuFont);
         std::array<std::pair<String, double>, editorMenuTabs.size()> tabs;
         double nominalWidth = 0.;
         for (size_t i = 0; i < tabs.size(); ++i) {
@@ -2299,7 +2300,9 @@ private:
             tabs[i] = { std::move(title), tabWidth };
             nominalWidth += tabWidth;
         }
-        const double scale = std::clamp((width - 48.) / nominalWidth, 0., 1.);
+        const double scale = desktopMenuScale(width, nominalWidth);
+        auto scaledMenuFont = menuFont;
+        scaledMenuFont.setPointSizeF(std::max(1., desktopMenuFontSize * scale) * 72. / draw::DPI);
         double menuX = 0.;
         for (size_t i = 0; i < tabs.size(); ++i) {
             const auto& menu = editorMenuTabs[i];
@@ -2311,8 +2314,12 @@ private:
                 windowTheme::fill(painter, tab.adjusted(1., 1., -1., -1.), Color("#BCD9F3"));
                 m_menuX = menuX;
             }
-            label(painter, tab.adjusted(4. * scale, 0., -4. * scale, 0.), title,
-                  std::max(1, static_cast<int>(12. * scale)), Color("#111132"), AlignCenter);
+            painter.save();
+            painter.setClipRect(tab);
+            painter.setFont(scaledMenuFont);
+            painter.setPen(Pen(windowTheme::title));
+            painter.drawText(tab.adjusted(4. * scale, 0., -4. * scale, 0.), AlignCenter, title);
+            painter.restore();
             m_buttons.push_back({ tab, Action::Menu, static_cast<int>(menu.menu), title, active });
             menuX += tabWidth;
         }
