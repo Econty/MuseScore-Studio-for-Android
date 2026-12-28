@@ -27,19 +27,59 @@ struct Vec {
     float length() const {return std::hypot(x,y);}
 };
 inline Vec mix(Vec a,Vec b,float t){return a+(b-a)*t;}
-// At departure each slice retains its exact original width. Rotate its
-// cross-section into the flowing ribbon's normal and smoothly grow to 300%
-// of that captured width, then hold it there for the remainder of flight.
-inline float departureWidthScale(float age) {return mix(1.f,3.f,smooth(0.f,1.05f,age));}
-inline Vec departureRadius(Vec source,Vec tangent,float age,float orient)
+inline float dot(Vec a,Vec b){return a.x*b.x+a.y*b.y;}
+inline Vec normalized(Vec v){const float l=v.length();return l>.00001f?v*(1.f/l):Vec{};}
+// A material point travels by arc length along one fixed centreline.  No
+// independent time-dependent translation, bend or rotation of the whole strip.
+struct FlightPath {
+    std::vector<Vec> points;
+    std::vector<float> arc;
+    std::vector<float> material;
+    void add(Vec p) {
+        if(points.empty()){points.push_back(p);arc.push_back(0);return;}
+        const float d=(p-points.back()).length();
+        if(d<.00001f)return;
+        points.push_back(p);arc.push_back(arc.back()+d);
+    }
+    Vec at(float s) const {
+        if(points.empty())return {};
+        if(s<=0)return points.front();
+        if(s>=arc.back())return points.back();
+        const auto hi=std::upper_bound(arc.begin(),arc.end(),s);
+        const size_t j=size_t(hi-arc.begin()),i=j-1;
+        const float length=arc[j]-arc[i],t=(s-arc[i])/length;
+        const auto a=points[i],b=points[j];
+        const auto da=normalized(points[j]-points[i?i-1:i]);
+        const auto db=normalized(points[std::min(points.size()-1,j+1)]-points[i]);
+        const float t2=t*t,t3=t2*t;
+        return a*(2*t3-3*t2+1)+da*(length*(t3-2*t2+t))+b*(-2*t3+3*t2)+db*(length*(t3-t2));
+    }
+};
+inline float departureTravel(float age,float length,float lane) {
+    // Ease into motion, then accelerate the tail out along the same path.
+    const float speed=mix(.91f,1.08f,lane)*(1.f+.035f*std::sin(lane*35.f));
+    return length*speed*(.47f*(age-.13f*(1.f-std::exp(-age/.13f)))+.16f*age*age+.20f*sq(std::max(0.f,age-1.6f)));
+}
+inline float departureZoom(float flight){return 1.f+2.5f*smooth(.40f,4.3f,flight);}
+inline float departureHalfWidth(float original,float depth,int layer,float lane,float age,float across)
+{
+    const float last=1.f-smooth(.78f,1.f,lane);
+    // Rear ribbons become broad, opaque overlapping bands. Foreground
+    // ribbons remain slender so those bands can be seen between them.
+    const float target=layer==1?std::max(original*mix(2.5f,5.5f,last),depth*mix(.008f,.027f,last)):
+                       layer==2?std::max(original*1.35f,depth*.0012f):
+                       std::clamp(original*mix(.8f,1.2f,last),depth*.00085f,depth*mix(.0010f,.0018f,last));
+    return mix(original,target*(.92f+.08f*std::sin(pi*across)),smooth(0.f,.85f,age));
+}
+inline Vec departureRadius(Vec source,Vec tangent,float age,float orient,float width)
 {
     if(age<=0.f)return source;
-    const float width=source.length();
-    if(width<=.00001f)return {};
-    Vec direction=source*(orient/width);
-    const Vec normal{-tangent.y,tangent.x};
-    if(normal.length()>.00001f)direction=mix(direction,normal*(1/normal.length()),smooth(0,.34f,age));
-    return direction*(width*departureWidthScale(age)/std::max(.00001f,direction.length()));
+    const float start=source.length();
+    Vec direction=normalized(source)*orient;
+    const Vec normal=normalized(Vec{-tangent.y,tangent.x});
+    if(start<=.00001f)direction=normal;
+    else if(normal.length()>.00001f)direction=normalized(mix(direction,normal,smooth(0,.27f,age)));
+    return direction*width;
 }
 
 struct Rgb {float r=0,g=0,b=0;};
@@ -92,6 +132,7 @@ struct Blade {int layer=0,index=0; Edge edge;};
 struct Part {
     int blade=0,slice=0,rank=0;float start=0,offset=0,half=1,along=1,across=0;bool wire=false,exited=false;
     Edge captured; // exact live edges captured at this slice's departure, never respawned
+    FlightPath path;
 };
 struct Vertex {float x,y,dx,dy,r,g,b,alpha,er,eg,eb,meta;};
 struct Pulse {float u,age;};
@@ -106,8 +147,8 @@ public:
     float t=0,flight=0,phase=0,cam=1,hover=0,pressure=0,twist=0,ux=0,uy=0;
     Vec cursor,target,origin,drag,dragTarget,localCursor;
     bool flying=false,down=false,active=false,frozen=false,reduced=false;
-    bool finished() const {return flying&&(reduced?flight>=.22f:flight>=maxFlight||(!parts.empty()&&std::all_of(parts.begin(),parts.end(),[](const Part& p){return p.exited;})));}
-    float backgroundAlpha() const {return flying?1.f-smooth(reduced?0.f:3.68f,reduced?.22f:5.56f,flight):1.f;}
+    bool finished() const {return flying&&(reduced?flight>=.22f:flight>=maxFlight||(!parts.empty()&&flight>=5.56f&&std::all_of(parts.begin(),parts.end(),[](const Part& p){return p.exited;})));}
+    float backgroundAlpha() const {return flying?1.f-smooth(reduced?0.f:4.15f,reduced?.22f:5.56f,flight):1.f;}
     float brandAlpha() const {return flying?1.f-smooth(0,reduced?.2f:.84f,flight):1.f;}
     void resize(float w,float h) {
         auto next=layoutFor(w,h);
@@ -143,7 +184,7 @@ public:
                 const int rank=wire?std::min(ribbonCount-1,int(std::lround((blade.index+.5f)*ribbonCount/wireCount))):
                     blade.layer?int(std::ceil(float(n+1)*ribbonCount/(backCount*slices)))-1:n*ribbonCount/(frontCount*slices);
                 const float angle=(rank-(ribbonCount-1)*.5f)*angleStep;
-                Part p{index,h,rank,rank*launchStep,(2.f*h+1)/count-1,1.f/count,std::cos(angle),std::sin(angle),wire,false,{}};
+                Part p{index,h,rank,rank*launchStep,(2.f*h+1)/count-1,1.f/count,std::cos(angle),std::sin(angle),wire,false,{}, {}};
                 if(rank==0){p.captured=blade.edge;if(!wire)departures.push_back(rank);}
                 parts.push_back(std::move(p));
             }
@@ -187,6 +228,20 @@ public:
             else for(size_t n=i;n<end;++n)if(!parts[n].exited)emitPart(parts[n]);
             i=end;
         }
+        // One actual camera push-in, applied equally to both layers, their
+        // still-attached slices and every detached ribbon. No background
+        // screen translation of individual strips.
+        const float zoom=departureZoom(flight),pan=smooth(.40f,4.3f,flight);
+        const Vec screen{layout.w*.5f,layout.h*.5f};
+        // Move the camera into the passage of the ribbons, not just zoom
+        // around the original fan pivot. This creates the close-up of opaque
+        // bands before the last thin foreground tails uncover the editor.
+        const float track=smooth(1.0f,4.0f,flight);
+        const Vec aim=layout.portrait?Vec{layout.w*(.38f+.22f*track),layout.h*.53f}
+                                      :Vec{layout.w*.53f,layout.h*(.37f+.24f*track)};
+        const Vec focus=mix(layout.center,aim,pan);
+        const Vec cameraCenter=mix(layout.center,screen,pan);
+        if(zoom>1.f)for(auto& v:vertices){const auto p=cameraCenter+(Vec{v.x,v.y}-focus)*zoom;v.x=p.x;v.y=p.y;v.dx*=zoom;v.dy*=zoom;}
         return vertices;
     }
 private:
@@ -257,7 +312,7 @@ private:
                 for(int k=0;k<=n;++k){
                     const float u=float(k)/n;
                     const auto pa=point(u,2*(i+(layer==2?.5f:0.f))/total-1,layer),pb=layer==2?pa:point(u,2.f*(i+1)/total-1,layer);
-                    const auto a=project(pa),b=project(pb);Vec radius=(b-a)*(.5f*thickness);
+                    const auto a=project(pa),b=project(pb);Vec radius=(b-a)*(.5f*thickness*(layer==1?1.18f:1.f));
                     Rgb face,rim;
                     if(layer==2){const auto tangent=project(point(float(std::min(n,k+1))/n,2*(i+.5f)/total-1,layer))-project(point(float(std::max(0,k-1))/n,2*(i+.5f)/total-1,layer));
                         radius=Vec{-tangent.y,tangent.x}*(.43f*layout.k*thickness/std::max(.01f,tangent.length()));
@@ -277,38 +332,83 @@ private:
         vertices.push_back(a);vertices.push_back(b);
     }
     void emitBlade(const Blade& b,float alpha) {
-        const float a=alpha*(b.layer==1?.62f:b.layer==2?.48f:1.f);
+        const float a=alpha*(b.layer==1?.88f:b.layer==2?.48f:1.f);
         for(size_t i=0;i<b.edge.size();++i){const auto& e=b.edge[i];pair(e.center,e.radius,e.face,e.rim,a,0,i==0);}
+    }
+    void buildFlightPath(Part& p,const Edge& edge) {
+        auto& path=p.path;
+        const int n=int(edge.size())-1;
+        if(n<1)return;
+        const float L=std::max(layout.w,layout.h);
+        // Choose the end of the captured sheet that already faces the exit.
+        // Every point of the strip will follow its predecessors from tail
+        // to head, even while the head is curving towards its exit lane.
+        const Vec axis=layout.portrait?Vec{0,-1}:Vec{-1,0};
+        const bool leadZero=dot(edge.front().center-edge.back().center,axis)>=0;
+        path.material.resize(edge.size());
+        for(int i=0;i<=n;++i){
+            const int k=leadZero?n-i:i;
+            path.add(edge[k].center+edge[k].radius*p.offset);
+            path.material[k]=path.arc.back();
+        }
+        if(path.points.size()<2)return;
+        const Vec head=path.points.back(),before=path.points[path.points.size()-2];
+        const Vec tangent=normalized(head-before);
+        const float lane=float(p.rank)/(ribbonCount-1);
+        // Guide each head through the visible fan before exiting. This keeps
+        // the movement in view even when the captured tip starts outside
+        // the screen. Parallel passage lanes are broad in the rear and
+        // narrow in the foreground; the lane offsets preserve depth.
+        const float track=(.21f+.58f*lane)+.035f*std::sin(lane*8.4f);
+        const Vec gate=layout.portrait?Vec{layout.w*track,layout.h*.64f}:Vec{layout.w*.64f,layout.h*track};
+        const Vec axisOut=layout.portrait?Vec{0,-1}:Vec{-1,0};
+        const Vec across=layout.portrait?Vec{1,0}:Vec{0,1};
+        const float approach=std::min(.18f*L,std::max(.05f*L,(gate-head).length()*.34f));
+        const Vec guide=tangent.length()>.1f?tangent:axisOut;
+        const Vec laneDirection=normalized(axisOut+across*(p.across*.24f));
+        // Tangent-continuous cubic path from the original head, around an
+        // open sweep, into a long flowing exit lane. The curve is fixed at
+        // launch; arc-length motion makes the tail trace exactly this route.
+        const auto cubic=[&](Vec a,Vec b,Vec c,Vec d,int steps){
+            for(int i=1;i<=steps;++i){
+                const float u=float(i)/steps,v=1-u;
+                path.add(a*(v*v*v)+b*(3*v*v*u)+c*(3*v*u*u)+d*(u*u*u));
+            }
+        };
+        cubic(head,head+guide*approach,gate-laneDirection*(.16f*L),gate,96);
+        const float sweep=(lane-.5f)*.20f*L+.045f*L*std::sin(5.5f*lane);
+        const Vec out=gate+axisOut*(1.7f*L)+across*sweep;
+        cubic(gate,gate+laneDirection*(.50f*L),out-axisOut*(.58f*L)+across*(.14f*L*std::sin(lane*4.3f)),out,200);
+        const Vec end=out+axisOut*(2.3f*L)+across*(p.across*.32f*L);
+        cubic(out,out+axisOut*(.55f*L),end-axisOut*(.70f*L),end,200);
     }
     void emitPart(Part& p) {
         const auto& b=fan[p.blade];const auto& E=p.captured.empty()?b.edge:p.captured;
         const int n=int(E.size())-1;if(n<1)return;
         const float age=std::max(0.f,flight-p.start),lane=float(p.rank)/(ribbonCount-1);
-        const float shine=smooth(0,.68f,age),release=smooth(0,.34f,age),L=std::max(layout.w,layout.h),D=std::min(layout.w,layout.h);
-        const float dist=L*(.365f*age+.025f*age*age+.23f*sq(std::max(0.f,age-2.18f))+.38f*sq(std::max(0.f,age-2.78f)));
-        const float wave=smooth(.105f,1.21f,age),phase2=age*2.6f+lane*4.4f+(b.layer?2.4f:0);
-        const float arch=smooth(.1f,.94f,age)*smooth(2.6f,1.1f,age),flex=smooth(.105f,1.55f,age);
-        std::array<Vec,65> flow{};bool onscreen=age<2.1f;int prev=0;
-        const auto pivot=E[n/2].center;
-        float pad=D*.052f;
-        for(const auto& sample:E)pad=std::max(pad,sample.radius.length()*p.half*3.f+2.f);
+        const float shine=smooth(0,.65f,age),release=smooth(0,.27f,age),L=std::max(layout.w,layout.h),D=std::min(layout.w,layout.h);
+        if(age>0&&p.path.points.empty())buildFlightPath(p,E);
+        const float dist=departureTravel(age,L,lane);
+        std::array<Vec,65> flow{};
+        bool allPast=age>1.4f;
+        const float pad=D*.13f;
         for(int k=0;k<=n;++k){
-            const float u=float(k)/n;const auto base=E[k].center+E[k].radius*p.offset;const float arg=phase2+u*(b.layer?8.1f:6.4f);
-            const float travel=-dist*p.along+L*(.151f*wave*std::sin(arg)+.38f*arch*(.5f+.5f*std::cos(6*u+1.8f*age-4.3f+(b.layer?2.5f:0))));
-            const float bend=dist*p.across+D*.09f*wave*std::cos(arg*.86f);
-            auto x=base+Vec{layout.portrait?bend:travel,layout.portrait?travel:bend}+Vec{(base.x-pivot.x)*flex*(layout.portrait?.3f:.62f),(base.y-pivot.y)*flex*(layout.portrait?.62f:.3f)};
-            flow[k]=x;if(!onscreen){int mask=(x.x<-pad?1:x.x>layout.w+pad?2:0)|(x.y<-pad?4:x.y>layout.h+pad?8:0);if(!mask||(k&&!(mask&prev)))onscreen=true;prev=mask;}
+            flow[k]=age>0&&!p.path.material.empty()?p.path.at(p.path.material[k]+dist):E[k].center+E[k].radius*p.offset;
+            allPast=allPast&&(layout.portrait?flow[k].y<-pad:flow[k].x<-pad);
         }
-        if(!onscreen){p.exited=true;return;}
-        constexpr std::array<unsigned,4> front={0x1154b8,0x21d5f9,0x9dfaff,0x4c8bff},back={0x391caf,0xbe80ff,0x7a5aff,0x48ceff};
+        if(allPast){p.exited=true;return;}
+        constexpr std::array<unsigned,4> front={0x1154b8,0x21d5f9,0x9dfaff,0x4c8bff},back={0x211067,0x5551c6,0x8e52e4,0x238ad0};
         for(int k=0;k<=n;++k){
             const float u=float(k)/n;const auto d=flow[std::min(n,k+1)]-flow[std::max(0,k-1)];const auto& e=E[k];
             const float orient=(d.x*e.radius.y-d.y*e.radius.x<0&&age>0)?-1.f:1.f;
-            const auto radius=departureRadius(e.radius*p.half,d,age,orient);
-            const float f=u*3;const int z=std::min(2,int(f));const auto& palette=b.layer?back:front;
+            const float tip=.18f+.82f*smooth(0,.075f,u)*smooth(1,.925f,u);
+            const float width=departureHalfWidth(e.radius.length()*p.half,D,b.layer,lane,age,u)*mix(1.f,tip,release);
+            const auto radius=departureRadius(e.radius*p.half,d,age,orient,width);
+            const float f=u*3;const int z=std::min(2,int(f));const auto& palette=b.layer==1?back:front;
             const Rgb hue=mix(rgb(palette[z]),rgb(palette[z+1]),f-z);
-            const Rgb face=mix(e.face,hue,shine),rim=mix(e.rim,Rgb{unit(face.r*1.22f+.23f),unit(face.g*1.22f+.22f),1},shine);
-            const float alpha=p.wire?.48f:mix(b.layer?.62f:1.f,.91f,shine);
+            const Rgb face=mix(e.face,hue,shine),rim=mix(e.rim,Rgb{unit(face.r*1.22f+.15f),unit(face.g*1.22f+.16f),1},shine);
+            const float naturalAlpha=p.wire?.48f:b.layer==1?mix(.88f,1.f,shine):mix(1.f,.94f,shine);
+            const float alpha=naturalAlpha*(1.f-smooth(5.55f,maxFlight,flight));
             const float meta=p.wire?0:orient*(float(p.slice+1)+8*std::round(release*128));
             pair(flow[k],radius,face,rim,alpha,meta,k==0);
         }

@@ -15,28 +15,51 @@ int main(){
     s.beginFlight();const auto at=s.mesh();assert(before.size()==at.size());
     for(size_t j=0;j<before.size();++j){assert(before[j].x==at[j].x&&before[j].y==at[j].y&&before[j].dx==at[j].dx&&before[j].dy==at[j].dy);}
     const Vec source{2,3},tangent{4,-1};
-    float last=source.length();
-    for(int i=0;i<=120;++i){
+    const float sourceWidth=source.length(),D=570.f;
+    assert(departureHalfWidth(sourceWidth,D,1,.2f,0,.5f)==sourceWidth);
+    assert(departureRadius(source,tangent,0,1,sourceWidth).x==source.x);
+    float prevWidth=sourceWidth,prevTravel=0,prevZoom=1;
+    for(int i=0;i<=600;++i){
         const float age=i/100.f;
-        const auto radius=departureRadius(source,tangent,age,1.f);
-        assert(std::abs(radius.length()-source.length()*departureWidthScale(age))<.0001f);
-        assert(radius.length()+.0001f>=last);last=radius.length();
+        const float width=departureHalfWidth(sourceWidth,D,1,.2f,age,.5f);
+        const auto radius=departureRadius(source,tangent,age,1,width);
+        assert(std::abs(radius.length()-width)<.001f);
+        assert(width+.0001f>=prevWidth);prevWidth=width;
+        const float travel=departureTravel(age,1200,.2f);
+        assert(travel>=prevTravel);prevTravel=travel;
+        const float zoom=departureZoom(age);
+        assert(zoom>=prevZoom);prevZoom=zoom;
     }
-    assert(departureWidthScale(0)==1.f&&departureWidthScale(1.05f)==3.f);
-    assert(departureRadius(source,tangent,0,1).x==source.x);
+    assert(prevZoom>2.5f);
+    assert(departureHalfWidth(sourceWidth,D,1,.2f,1,.5f)>3*departureHalfWidth(sourceWidth,D,0,.2f,1,.5f));
+    assert(departureHalfWidth(sourceWidth,D,0,.99f,1,.5f)<departureHalfWidth(sourceWidth,D,0,.2f,1,.5f));
+    // A small curved test path: points are exactly preserved at each original
+    // arc knot, and equally advanced material coordinates sample the same
+    // trajectory instead of a translated, pre-bent strip.
+    FlightPath q;
+    q.add({0,0});q.add({3,4});q.add({8,4});q.add({8,9});q.add({8,14});
+    for(size_t i=0;i<q.arc.size();++i)assert((q.at(q.arc[i])-q.points[i]).length()<.0001f);
+    assert((q.at(q.arc[0]+10)-q.at(q.arc[2])).length()<.0001f);
     std::set<int> ranks,heard;
     for(auto& p:s.parts)if(!p.wire){assert(ranks.insert(p.rank).second);assert(p.half==.2f);assert(std::abs(p.start-p.rank*launchStep)<.00001f);}
     assert(ranks.size()==ribbonCount&&*ranks.begin()==0&&*ranks.rbegin()==ribbonCount-1);
-    float real=0;
+    float real=0;size_t pathsChecked=0;
     while(!s.finished()&&real<7){
         s.update(1.f/120);real+=1.f/120;
         for(int rank:s.departures)assert(heard.insert(rank).second);
         s.departures.clear();
         const auto& v=s.mesh();for(auto& a:v)assert(std::isfinite(a.x)&&std::isfinite(a.y)&&std::isfinite(a.dx)&&std::isfinite(a.dy));
+        for(const auto& p:s.parts)if(!p.path.points.empty()&&p.captured.size()==p.path.material.size()){
+            for(size_t i=0;i<p.captured.size();++i){
+                const auto& e=p.captured[i];assert((p.path.at(p.path.material[i])-(e.center+e.radius*p.offset)).length()<.003f);
+            }
+            ++pathsChecked;
+        }
     }
-    assert(s.finished()&&heard==ranks&&real<maxFlight);
+    assert(s.finished()&&heard==ranks&&real<maxFlight&&pathsChecked>220);
     s.resize(540,900);s.reset();assert(s.layout.portrait&&s.layout.logo.w>0&&s.layout.github.w>0);
     s.beginFlight();for(int i=0;i<100;++i)s.update(.01);assert(!s.mesh().empty());
+    while(!s.finished()){s.update(.016f);s.mesh();}assert(s.finished());
     s.reset(true);s.beginFlight();s.update(.1f);s.update(.1f);assert(s.finished());
     for(int n=0;n<15;++n){
         const auto pcm=stringPcm(n,33+unsigned(n));assert(pcm.size()>10000);
@@ -49,5 +72,5 @@ int main(){
         assert(pcm!=stringPcm(n,931+unsigned(n)));
         if(n>=5)assert(std::abs(stringFrequency(n)/stringFrequency(n-5)-2.)<1e-9);
     }
-    std::cout<<"Splash geometry: 220 unique departures, continuous first frame, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
+    std::cout<<"Splash geometry: 220 unique departures, continuous first frame, arc-length chain travel, layer widths, push-in camera, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
 }
