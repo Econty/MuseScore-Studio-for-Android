@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The actual native C++ v64 simulation and shaders are compiled to WASM/WebGL.
 // Web Audio plays the same native synthesized string PCM, only after a gesture.
-import {SplashGestures} from './gestures.mjs';
+import {SplashGestures} from './gestures.mjs?v=64-touch4';
 const intro=document.querySelector('#site-intro');
 const canvas=intro.querySelector('canvas'), brand=intro.querySelector('.intro-brand');
 const logo=brand.querySelector('img');
@@ -14,6 +14,7 @@ const content=[...document.querySelectorAll('body > header,body > main,body > fo
 let enginePromise, active=null;
 const seed=()=>globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] || (Math.random()*4294967295)>>>0;
 const smooth=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const eventTime=e=>Number.isFinite(e.timeStamp)?e.timeStamp:performance.now();
 const safeClose=ctx=>{if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})};
 function unlock(run){
   if(!run.audio){
@@ -135,9 +136,9 @@ function restart(run){
     run.sceneTime=0;run.prev=0;run.gesture.cancel();brand.style.opacity='0';
   }catch(e){finish(run)}
 }
-function registerTap(run,count,onLogo=false){
+function registerTap(run,count,onLogo=false,pointerType='mouse'){
   if(count>=3){flight(run);return}
-  if(onLogo&&count===1)run.logoTimer=setTimeout(()=>restart(run),360);
+  if(onLogo&&count===1)run.logoTimer=setTimeout(()=>restart(run),pointerType==='touch'?470:360);
 }
 function emitPluck(run,x,force,e){
   const now=performance.now(),last=run.lastMove;
@@ -152,9 +153,10 @@ function pointer(e,kind){
   const x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
   if(kind===0){
     clearTimeout(run.logoTimer);unlock(run);
+    if(e.pointerType==="mouse"&&e.button!==0)return;
     if(!e.isPrimary){g.cancel();run.engine._splash_pointer(x,y,2);return}
     const b=logo.getBoundingClientRect(),onLogo=e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom&&run.sceneTime>.7;
-    if(g.down(e.pointerId,e.clientX,e.clientY,performance.now(),onLogo)&&!onLogo&&run.engine._splash_pointer(x,y,0))emitPluck(run,x,true,e);
+    if(g.down(e.pointerId,e.clientX,e.clientY,eventTime(e),onLogo,e.pointerType)&&!onLogo&&run.engine._splash_pointer(x,y,0))emitPluck(run,x,true,e);
   }else if(kind===1){
     if(g.press&&g.press.id!==e.pointerId)return;
     if(g.move(e.pointerId,e.clientX,e.clientY)&&g.press.logo)return;
@@ -165,9 +167,9 @@ function pointer(e,kind){
     }
   }else if(kind===2){
     if(g.press?.id===e.pointerId){
-      const {count,logo:onLogo}=g.up(e.pointerId,e.clientX,e.clientY,performance.now());
+      const {count,logo:onLogo}=g.up(e.pointerId,e.clientX,e.clientY,eventTime(e));
       run.engine._splash_pointer(x,y,2);
-      registerTap(run,count,onLogo);
+      registerTap(run,count,onLogo,e.pointerType);
     }
   }else{
     g.cancel();clearTimeout(run.logoTimer);run.engine._splash_pointer(x,y,2);
@@ -180,7 +182,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>pointer(e,1));
 canvas.addEventListener('pointerup',e=>pointer(e,2));
 canvas.addEventListener('pointercancel',e=>pointer(e,3));
-canvas.addEventListener('pointerleave',e=>{if(!active?.gesture.press)pointer(e,3)});
+canvas.addEventListener('pointerleave',e=>{if(active?.gesture.leave(e.pointerType))pointer(e,3)});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(active)finish(active)});
 if(replay){replay.hidden=false;replay.addEventListener('click',()=>start(true))}
 document.addEventListener('keydown',e=>{
