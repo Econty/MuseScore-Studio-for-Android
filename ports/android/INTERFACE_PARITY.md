@@ -4,6 +4,10 @@
 
 Reference: MuseScore Studio 4.7.8 for Linux, Amazing Grace (two pages). The port uses the 4.7.7 engraving engine. At 100% scale, the original Preferences content measures 880 × 640. The new port uses the same space when available, plus a draggable title bar. The old port used 568 × 280.
 
+## v2026.12.64 — development preview
+
+See the [new English screenshot gallery](docs/release64/README.md) for 40 captures of the native ribbon splash, portrait reading mode, tempo overlay, floating toolbars, live palette drop and updated dialogs. The preview is captured on Linux, not physical Android. v2026.12.63 remains the latest public release.
+
 ## v2026.12.63 – current English screenshot gallery
 
 29 screenshots of the native Linux runner, in English, with a synthetic test score. These are real GUI captures of the shared editor used by the Android APK; they are not Android-device screenshots. Earlier captures further down are preserved as comparisons with the original desktop application or previous releases.

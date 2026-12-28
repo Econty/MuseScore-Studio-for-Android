@@ -2,13 +2,13 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**78.7% complete** · 181 of 230 tasks on the development branch
+**79.2% of checklist tasks complete** · 198 of 250 counted entries on the development branch (not a desktop parity score)
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-The current release target is **v2026.12.63** (Android arm64-v8a and Linux x86-64). Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
+The latest public release is **v2026.12.63** (Android arm64-v8a and Linux x86-64). The **v2026.12.64** development branch is being tested; its signed ARM64 test APK is not a public release. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release readiness checklist](RELEASE_CHECKLIST.md) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, MEI, MIDI and KAR, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -52,6 +52,10 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Add undo history with the ability to jump to a specific edit, mouse and keyboard navigation, and remappable editing shortcuts.
 - ❌ Test the system clipboard, touch, dragging, an external keyboard, and a mouse on physical Android devices.
 
+- ✅ Separate quick swipe scrolling from intentional notation drag by a 350 ms hold and a 5-logical-unit threshold. Keep immediate note input, mouse and palette gestures; test against score selection and Undo on Linux.
+- ✅ Share a magnetic position grid between Score Controls and Properties. Default to half a spatium in both axes for new profiles, preserve explicit existing settings, and test accumulated tiny movements, free positioning and undo.
+- ❌ Confirm intentional notation drag, touch scrolling, snapping and cancelling on physical Android devices.
+
 ## 4. Note input, rhythm, and score structure
 
 - ✅ Add **Repitch**, **Rhythm**, **Real-time (automatic/manual)**, and **Timewise**. Automatic input advances the cursor according to duration and tempo. Manual input advances it on command or Enter.
@@ -79,6 +83,9 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ✅ Port shared desktop palette scaling and per-category grids; verify rendering all 1,716 default/master cells and 71 original action glyphs, including equal 2/4 and 16/32 glyph scaling. Show a graphical drag preview and live 2× magnifier; apply, Escape, blank drop and Undo verified on Linux. [Details](PALETTE_PARITY.ru.md).
 - ❌ Port the remaining graphical bend editor (the tremolo-bar editor is implemented), full management of multiple custom palettes, and .mpal archives with embedded images.
 - ❌ Test rendering, touch, scrolling, and dragging palette items on a physical Android device.
+
+- ✅ Preview a palette drop with the actual glyph and a magnifier. On a valid target render the real placement command in an independent score copy, keep the original score/Undo untouched until release and test cancellation, drop and Undo.
+- ❌ Confirm live drop preview and responsiveness on physical Android, including large scores.
 
 ## 6. Text, harmony, and note tools
 
@@ -129,6 +136,9 @@ The Android port supports basic editing and engraving, 41 templates, an instrume
 - ❌ Continue visual comparison and complete remaining specialized editor/context/dialog differences (including the separate desktop time-signature properties dialog); direct binding counts do not establish pixel-perfect parity. [Model inventory](INSPECTOR_MODELS.md)
 - ❌ On physical devices, test paper settings, system picking of **.mss** and **.drm** files, context properties, and hardware percussion shortcuts. Compare engraving and custom styles with desktop MuseScore Studio.
 
+- ✅ Unify individual Properties and Style default-value reset arrows, including inheritance and mixed selections, and verify their enabled state and Undo; keep ordinary Undo distinct.
+- ✅ Add a persistent Back row to nested Properties subpages while retaining selection and scroll position.
+
 ## 8. Interface and navigation
 
 This section lists implemented features and remaining Android tests.
@@ -157,11 +167,17 @@ This section lists implemented features and remaining Android tests.
 - ✅ Add the Plugins menu, controls for enabling built-in extensions, and a native Color Notes port with undo.
 - ❌ Port third-party extension installation and a compatible JavaScript extension and QML form runtime without Qt. The port adds a 32-entry native macro library and Courtesy Accidentals Add with passing tests.
 
+- ✅ Increase the main menu text from 12 to 14 logical units; measure actual glyph widths and fit compact screens. Add desktop glyphs for the six Layout commands.
+
 ### View modes
 
 - ✅ Cache three or more visible pages within 8,388,608 pixels. Measure repeated menu redraws on a 120-page score on Linux.
 - ✅ Port page, continuous horizontal, continuous vertical, single-system, and floating layouts through the MuseScore engine. Verify rendering, playback cursor placement, and export after switching views on Linux.
 - ✅ Display adjacent pages and select notes on any visible page. Port zoom around the pointer, horizontal scrolling with Shift, screen and page navigation, and the **Two pages** preset. Repeat the workflows on Linux.
+
+- ✅ Add read-only Sight-reading mode with both scroll axes, pinch-to-zoom, fit/page number, tap-to-seek, play/pause and restoration of the editor state. Test native rendering and playback on Linux.
+- ✅ Float the reader controls above the sheet, hide after 3.5 seconds, prevent invisible-button taps, keep controls visible during finger hold and enable keyboard/accessibility interaction. Add live listening tempo from 25% to 200% in 5% steps, retaining position, pause and loop boundaries.
+- ❌ Confirm portrait request, fullscreen, wake lock, actual finger gestures, live tempo/audio, Android 16 tablet rotation/resizing and restoration of system/editor state on devices.
 
 ### Navigator and Timeline
 
@@ -179,7 +195,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Create and rename workspaces. Save the position, size, stacking order, visibility, and docking of each panel.
 - ✅ Resize panels with two fingers or by dragging any edge with a mouse. Corners resize both dimensions.
 - ✅ Allow mouse resizing from any edge for Windows & Tabs, Display Mode, Zoom, Workspaces, and Customize Note Input Toolbar.
-- ✅ Move 15 editor panels to the shared window system based on the HTML prototype. Panels open independently and support resizing, overlapping, and docking to any edge.
+- ✅ Move editor panels to a common native window system. The independent Score Controls Toolbar brings the workspace inventory to 16 panels, with independent visibility, position, resizing, docking and v5/v6→v7 profile migration. Test broad and narrow docking, floating and reopening on Linux.
 - ✅ Group Palettes, Layout, and Properties in a tabbed sidebar with adjustable width. Dock the note input toolbar at the top.
 - ✅ Constrain floating windows to the usable editing workspace during movement, resize, restore, rotation and animation; enlarge dock handles. Test compact landscape and simulated SDL touch swipe versus adjacent tap on Linux. [Window report](STAFF_WINDOWS_PARITY.ru.md).
 - ❌ Port the remaining desktop panel groups and layout import.
@@ -192,14 +208,16 @@ This section lists implemented features and remaining Android tests.
 - ✅ Add visibility controls for every editor panel in the **View** menu and **Windows & Tabs** overview.
 - ✅ Close the top dialog with the system Back button and close tabs with an upward swipe. Horizontal swipes scroll the tab strip. Closing a part tab keeps the part in the document and available from the window overview. Closing a changed score prompts to save.
 - ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs. Share the closing effect across dialogs and panels. Animate layer changes when switching docked tabs. Check window registration with window_inventory.py and share kinetic scrolling and scrollbar drawing across lists.
-- ✅ Use the MuseScore Studio light theme's border and title bar colors. Use square corners and remove the corner resize indicator.
-- ✅ Render the original desktop splash screen, site address, and version in OpenGL ES. Show it for five seconds by default after the Android system splash. Store a duration of 1 to 15 seconds or disable it in **Preferences → General**.
+- ✅ Apply common theme geometry and color: radii 4/7/11/14 for compact controls, fields/buttons, menus and floating windows; square docked outer edges and notation geometry. Unify tabs, status controls, focus markers and auxiliary surfaces; audit intentionally rectangular primitives.
+- ✅ Replace the static startup image with a native interactive C++/OpenGL ES scene: 220 sequential ribbon departures, 2× width, 1.2× speed, real editor reveal, local randomized string synthesis in just-intonation D major pentatonic, mute, replay, links, skip, reduced-motion fade and a configurable idle duration.
 - ✅ Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.
-- ✅ Hold an edge for 230 ms and drag with one finger. A floating corner changes both dimensions. Drag the inner boundary of a docked group. Early swipes remain available for scrolling.
-- ❌ Verify the splash screen on cold start on physical Android devices with API 30 and API 31 or later.
+- ✅ Hold an edge for 230 ms and drag with one finger. Show the selected accent-color resize outline growing over 150 ms and remove on release/cancel. Preserve square outer dock edges and rounded floating outlines, corner resizing, early swipes and normal mouse behavior. Unify six-point handling, including the playback grip.
+- ❌ Verify native splash cold/warm start on physical Android API 30 / recent Android, both orientations, interactive bending, audio/mute/focus, repeated replay/skip and reduced motion.
 - ✅ Add a larger adaptive MuseScore icon with a solid blue background for Android icon masks.
 - ✅ Add fallback fonts for UI text. Verify the checkmark, Shift, and Delete indicators in OpenGL ES.
 - ❌ Test corner docking, title bar gestures, resizing, the system Back button, and mouse operation on physical Android devices.
+
+- ✅ Use a common capsule scrollbar geometry and touch drag mapping for all long lists, preserving scroll-wheel/swipe and hiding the thumb when not needed.
 
 ### Home and help
 
@@ -232,7 +250,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Add **Follow Playback** to toggle automatic scrolling.
 - ❌ Test playback controls on Android while switching apps, pausing, seeking, and changing audio output.
 - ✅ Add **Play Repeats**. Recalculate playback duration and cursor position when repeats are toggled.
-- ✅ Adjust listening tempo from 25% to 200% with pitch preserved, and keep the cursor, selection, and seeking synchronized.
+- ✅ Adjust listening tempo from 25% to 200% with pitch preserved, and keep the cursor, selection, and seeking synchronized. In Sight-reading mode apply live updates after releasing the slider, preserving the score and the musical playhead.
 - ✅ Add **View → Play Chord Symbols** to play the score with or without sound for chord symbols.
 - ✅ Add A–B looping over the selected range with playback panel markers, pause, and seeking within the loop.
 - ✅ Add a metronome and count-in.
@@ -241,6 +259,8 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ❌ Add sound profiles, expressive playback, sound flags and online sounds. One local SF2/SF3 can now be installed and toggled against MS Basic.
 - ❌ Port Muse Sounds once an Android-compatible MuseSampler library and distribution terms are available.
 - ❌ Verify output switching, audio focus and wired and Bluetooth disconnection on devices. Output selection, focus change handling and pause on disconnect are implemented.
+
+- ✅ Seek to a touched note during playback using its actual performance time (including repeats and tempo); retain active part, selection and A–B loop. Keep swift scrolling distinct from seek and editing.
 
 ### APK size and on-demand sounds
 
@@ -312,7 +332,9 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
 - ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
-- ❌ Test v2026.12.63 clean installation and upgrade from v2026.12.62 on physical Android. Preserve the existing release signing lineage; artifact signing and checksums are verified per release, not inferred from prior packages. [Release verification](RELEASE_CHECKLIST.ru.md).
+- ❌ Test clean installation and upgrade from v2026.12.63 to v2026.12.64-test1 on physical Android before public release. The signed test APK was verified for package/ABI/API, ZIP/ELF alignment, signature and matching upload checksum; retain score files and settings. Preserve the signing lineage; verify final artifacts separately. [Release verification](RELEASE_CHECKLIST.md).
+
+- ❌ Prepare final v2026.12.64 release APK and Linux archive after device testing; sign/check each final artifact, test archive extraction/start and public download checksums. Prepare and validate a separate Windows preview only if intended for this release.
 
 ## Proposed work order
 

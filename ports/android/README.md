@@ -1,16 +1,28 @@
-# MuseScore Studio for Android and Linux · v2026.12.63
+# MuseScore Studio for Android and Linux · development toward v2026.12.64
 
-[Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md)
+[Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md) · [Release readiness checklist](RELEASE_CHECKLIST.md)
 
 This port is based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES. Manual device selection routes OpenAL output through AAudio.
 
-**v2026.12.63** · [Android 11+ APK (arm64-v8a) and Linux x86-64 packages](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Release notes](releases/v2026.12.63.md) · [Release checklist in Russian](RELEASE_CHECKLIST.ru.md) · [Screenshots](INTERFACE_PARITY.md)
+**Latest public release: v2026.12.63** · [Android 11+ APK (arm64-v8a) and Linux x86-64 packages](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63) · [Release notes](releases/v2026.12.63.md) · [Release checklist in Russian](RELEASE_CHECKLIST.ru.md) · [Screenshots](INTERFACE_PARITY.md)
 
 **Verified download mirrors (Google Drive):** [Android APK](https://drive.google.com/file/d/1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII/view?usp=drivesdk) · [Linux x86-64 archive](https://drive.google.com/file/d/1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-/view?usp=drivesdk). Both publicly downloadable files were re-downloaded and their SHA-256 checksums matched the release artifacts.
 
 Both Linux and Android release artifacts have been built and verified locally. The Android APK signature matches v62; the exact SHA-256 checksums and verification results are in the [release notes](releases/v2026.12.63.md). Both assets are published on GitHub Releases and independently verified on Google Drive; GitHub asset SHA-256 digests match the verified builds. Physical-device installation/upgrading still requires confirmation.
 
-## New in v2026.12.63
+## Upcoming v2026.12.64 · testing draft
+
+The **feature/touch-ui-next** branch contains the next update. The signed ARM64 test APK was built as v2026.12.64-test1; Android installation and physical-device verification are underway. Linux testing is complete for the documented native-interface workflows, but a final Linux release archive and an updated Windows preview are not available. v2026.12.63 remains the latest public download.
+
+- **Interactive startup:** a native C++20/OpenGL ES 2.0 scene with 220 independently departing ribbons. The ribbons are twice as thick and depart at 1.2× animation speed, with the real editor revealed behind them. Touch and drag pluck synthesized strings from a just-intonation D major pentatonic scale (D, E, F♯, A, B across three octaves). No WebView or recorded soundtrack.
+- **Sight-reading mode:** View → Sight-reading mode opens clean score pages without editing chrome; Android requests portrait/fullscreen and prevents screen sleep. Swipe horizontally or vertically, pinch to zoom, tap notes to seek, and exit without editing the score. The floating controls hide after 3.5 seconds of inactivity. Live 25–200% listening tempo in 5% increments preserves musical position, pause, loop boundaries and score tempo.
+- **Touch workspace:** 230 ms edge/corner hold with accent-color resize feedback; double-tap header to close; common six-dot grips; independent Score Controls Toolbar with v5/v6-to-v7 workspace migration. A 350 ms hold distinguishes moving notation from scrolling. A shared magnetic grid, nested Properties back row and larger top-menu text improve access.
+- **Visual consistency:** common rounded UI surfaces and draggable capsule scrollbars, with square docked outer edges. Style/Properties reset arrows indicate changed values and reset using one Undo-capable operation.
+- **Faithful palette previews:** free dragging shows the actual graphic and magnifier. On a valid target, a temporary independent score renders the result of the real engine command before release; the original score and Undo history are untouched until the drop.
+
+[New English screenshot gallery](docs/release64/README.md) · [Detailed draft changelog](releases/v2026.12.64.md) · [Release and Android test checklist](RELEASE_CHECKLIST.md) · [Development verification log (Russian)](NEXT_TOUCH_UPDATE.ru.md)
+
+## New in the public v2026.12.63 release
 
 - **175 requested inspector/style IDs accounted for:** 122/122 requested style IDs have native typed bindings; four related controls are also implemented. All 126 style controls were exercised via rendered UI controls, engine state, undo, and MSCZ/MSS round trips. Of 53 inspector IDs, 47 are direct bindings, three use existing native commands, and three are non-editable duration/image metadata. This is a coverage ledger, not a claim of pixel-perfect parity for every desktop widget. [Audit](PARITY_TARGET_STATUS.md) · [Inspector ledger](INSPECTOR_PARITY_53.md).
 - **Properties and notation:** restored notehead parentheses, formatting symbols and the irregular-measure visibility control; added barline presets, paired ornament intervals/time-signature scales, the 13×33 tremolo curve editor and per-string fingering fields. Scroll long lists normally instead of paging.
@@ -23,7 +35,7 @@ Both Linux and Android release artifacts have been built and verified locally. T
 
 ## Features
 
-- View scores in landscape orientation. Home opens with recent scores, the Amazing Grace example, and Learn (F1). Local copies of recent scores are available offline. Android can open MSCZ, MSCX, MusicXML, MXL, MEI, MIDI, KAR, Guitar Pro, Power Tab, and TablEdit files in the app through Open with. The format is detected from the file contents.
+- Edit and view scores in landscape orientation. The development branch also provides a non-editing portrait Sight-reading mode. Home opens with recent scores, the Amazing Grace example, and Learn (F1). Local copies of recent scores are available offline. Android can open MSCZ, MSCX, MusicXML, MXL, MEI, MIDI, KAR, Guitar Pro, Power Tab, and TablEdit files in the app through Open with. The format is detected from the file contents.
 - For MIDI and KAR, select tracks, a 1/8 to 1/64 grid and whether to import lyrics. Save the result as MSCZ. SMF types 0 and 1 with ticks per quarter note support up to four voices per track channel.
 - In **Parts**, create the parts, tap **Select parts**, mark the rows and choose separate MSCZ files, a ZIP archive or a combined PDF. PDF pages follow the order of the parts list.
 - Under **Preferences → Audio & MIDI**, install an SF2 or SF3 file. The app validates the new bank before replacing the old one. Clear **Use installed SoundFont** to return to MS Basic.
@@ -95,7 +107,7 @@ Work continues on exact desktop UI and unimplemented specialized contexts, full 
 - **File → Export** supports the current page, all pages, or individual numbers and ranges for PDF, PNG, and SVG. For example, **1, 3–5, 8** uses positions counted from the first page. PDF combines selected pages in one file. PNG and SVG prompt for a folder when multiple pages are selected.
 - Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.
 - Pinch a window with two fingers to resize it, or move both fingers in the same direction to reposition it. With a mouse, drag any edge or corner. Tap the visible part of a covered panel to bring it forward. With one score open, **Ctrl+Tab** cycles through panels, **Alt+arrow keys** moves the selected panel, and **Alt+Enter** closes it.
-- Workspaces save panel visibility, position, size, docking, and stacking order. In-app dialogs retain their position, size, and docking until the app restarts. By default, the original MuseScore Studio desktop splash screen appears for five seconds after the Android system splash. **Preferences → General** sets a duration of 1 to 15 seconds or disables it with **Turn off**. **OK** saves the setting for future launches, and **Reset preferences** restores five seconds. The launcher icon uses the original mark on a solid blue background and follows the launcher's chosen shape.
+- Workspaces save panel visibility, position, size, docking, and stacking order. In-app dialogs retain their position, size, and docking until the app restarts. In the v2026.12.64 development branch, the interactive native ribbon splash replaces the original static desktop image after the Android system splash. **Preferences → General** sets 1–15 seconds of inactivity before the animated departure, or disables it with **Turn off**. **OK** saves the setting for future launches, and **Reset preferences** restores five seconds. The launcher icon uses the original mark on a solid blue background and follows the launcher's chosen shape.
 - Menus support Alt mnemonics, arrow keys, and Enter. **Format** changes or resets the stretch of selected measures. **Tools** contains the available editing commands, and **Help** opens the built-in guide.
 
 ### Additional interface features
@@ -105,7 +117,7 @@ Work continues on exact desktop UI and unimplemented specialized contexts, full 
 - **View → Workspaces → Manage workspaces…** creates and renames layouts. **Detach Palettes** and **Detach Properties** in **Tools → Editor controls** undock their panels.
 - **File → Save to Library** saves an independent local copy. **Home → Library** supports searching by title and changing the sort order. **File → Open from Downloads** opens the app's scores from `Download/MuseScore`.
 - **Selection Actions** provides similar item and section selection. Select range mode and tap the first and last measures on the relevant staves. **Add or remove items** and Ctrl+click add or remove elements, and Shift+click extends the range.
-- Drag the selected item or its blue handle. The change applies when you release the finger or mouse button. Left and right arrows move between notes and rests, and holding Shift extends the selection. Page Up and Page Down scroll through the score.
+- On touch, hold a selected notation element or handle for 350 ms before dragging; a quick swipe scrolls the score. Mouse, note entry and palette drag keep their immediate behavior. The change applies when you release the finger or mouse button. Left and right arrows move between notes and rests, and holding Shift extends the selection. Page Up and Page Down scroll through the score.
 - **Edit** includes the selection filter, Go to Measure, rehearsal mark search, undo history, and shortcut settings. Copy and cut use the Android clipboard. Large passages are kept within MuseScore. **Copy Lyrics** copies lyrics for pasting into other apps.
 - **Plugins** enables the built-in **Color Notes**. **Help → MuseScore Studio Handbook** opens the full official handbook.
 
@@ -137,13 +149,25 @@ By default the script builds and debug-signs an APK for `arm64-v8a` and Android 
 
 For a release, set `ANDROID_RELEASE_SIGNING_DIR` to a private directory containing `studio.p12` with alias `studio`, `studio.lineage` and the `password` file. This disables debug mode and uses APK Signature Scheme v3. Preserve the existing signing lineage for updates. Keep the key and password outside the source tree.
 
+## Sight-reading mode (v2026.12.64 development branch)
+
+Open **View → Sight-reading mode**, or choose it from the display-mode picker, to enter a read-only sheet view. Android requests portrait orientation and fullscreen system bars and keeps the screen awake while reading. The bottom overlay contains **Exit**, playback/pause, horizontal/vertical scrolling, fit-to-page and page number. It hides after 3.5 seconds of inactivity without shifting or resizing the sheet. Touch, swipe, wheel or key input brings it back, and it stays visible while a finger is held down or keyboard/accessibility control is in use. A first touch where a hidden control used to be does not activate that invisible control.
+
+Use two fingers to zoom or swipe to move through pages. Tap a note during playback to seek without editing the score; at pause, change position without starting playback; while stopped, prepare playback from the tapped note. Manual scrolling temporarily suspends following the playhead. Tap the percentage to open a listening-tempo control (25–200%, step 5%, ± buttons or reset by tapping the displayed value). The selected value previews during slider movement and applies on release. Musical position, pause and A–B boundaries are retained; score tempo and exported audio are unchanged. Exit returns the original editing layout, zoom and Android system settings.
+
+System orientation, real multitouch and keeping the screen awake still need physical Android confirmation. The Linux runner has exercised the native reader geometry, both axes, playback, hiding controls and live tempo.
+
+## Interactive startup (v2026.12.64 development branch)
+
+Tap a ribbon or run a finger over it to bend the surface and pluck a synthesized string. Three fast taps start the ribbon departure, and tapping the logo replays the introduction. The top-left speaker control mutes the startup audio; the links open MuseScore.org and GitHub. **Escape**, **Back** or **Enter** skips to the editor; **Space** holds the pose and **R** restarts the introduction. When reduced-motion settings are enabled, startup uses a short fade. Sounds are generated locally and their audio context is released on entering the editor.
+
 ## Playback controls
 
 Starting playback opens a panel with pause, resume, stop, and a position slider. **Space** toggles playback and pause, **Ctrl+Space** stops, and **Shift+Space** starts from the selected note or the beginning of the selection. **View → Toolbars → Playback controls** shows the panel before playback begins. **Tools → Editor controls → Follow Playback** controls automatic scrolling in the score and Timeline.
 
 Seeking restarts sustained notes that span the target position using the current MIDI settings. **Tools → Editor controls → Play Repeats** and the corresponding button in the wide playback panel determine whether playback follows repeats. Changing the setting stops playback. The next run uses the selected setting. The timeline includes trailing rests.
 
-**Tools → Editor controls → Playback Tempo…** and the percentage button in the wide panel set listening tempo from 25% to 200%. The change applies on the next run and preserves pitch. Audio, MIDI, and LRC exports use the score tempo.
+**Tools → Editor controls → Playback Tempo…** and the percentage button in the wide panel set listening tempo from 25% to 200%. In the normal editor the change applies on the next run and preserves pitch. In Sight-reading mode (v2026.12.64 development branch), the listening-tempo overlay also applies changes live, preserving musical position and pause. Audio, MIDI, and LRC exports use the score tempo.
 
 **Tools → Editor controls → Play Chord Symbols** controls chord symbol sound during playback. Changes apply on the next run. Exports use the score's chord symbol settings.
 

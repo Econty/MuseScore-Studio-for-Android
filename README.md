@@ -9,6 +9,8 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 
 ## Download MuseScore Studio for Android
 
+**Latest public release: v2026.12.63.** The upcoming v2026.12.64 is being tested and is not published yet.
+
 - **[v2026.12.63 – Android APK and Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.63)** — Android 11 or later, arm64-v8a; Linux runs the same native editor.
 - **[Download Android APK v2026.12.63 (Google Drive)](https://drive.google.com/file/d/1F6wixsT9ABTB6UL7AkEmwmUFsGqZNFII/view?usp=drivesdk)** · **[Download Linux x86-64 archive (Google Drive)](https://drive.google.com/file/d/1rQWYXO-dZkWJEqphdQJ2Z9UQyLeAeV9-/view?usp=drivesdk)**
 - [English release notes](ports/android/releases/v2026.12.63.md) · [Русское описание выпуска](ports/android/releases/v2026.12.63.ru.md)
@@ -22,6 +24,16 @@ Both release assets are published on GitHub and mirrored on Google Drive; their 
 *English-language editor screenshot captured using the Linux build of v2026.12.63, which shares the APK's native C++/OpenGL ES UI. It is not a photograph of an Android device.*
 
 **What changed in v2026.12.63:** 175 previously missing inspector/style property IDs accounted for; 1,716 palette cells tested; graphical palette dragging with a placement magnifier; multi-line instrument names; desktop-inspired staff/part properties; floating windows constrained to the editing workspace. See the [comparison and validation report](ports/android/INTERFACE_PARITY.md). This is an independent port, not complete desktop or service parity.
+
+## Next update: v2026.12.64 (development preview)
+
+The development branch adds an interactive native ribbon splash with original synthesized string sounds, a portrait **Sight-reading mode** with floating auto-hiding playback controls and live listening tempo, more touch-friendly movable panels, a dedicated **Score Controls Toolbar**, and live score-engine previews of palette drops.
+
+- [New English screenshot gallery](ports/android/docs/release64/README.md)
+- [English draft changelog](ports/android/releases/v2026.12.64.md) · [Проект списка изменений](ports/android/releases/v2026.12.64.ru.md)
+- [Release readiness and device-test checklist](ports/android/RELEASE_CHECKLIST.md) · [Чек-лист выпуска](ports/android/RELEASE_CHECKLIST.ru.md)
+
+The maintainer's signed Android test APK has been built and checked structurally. The Linux interface and regression suites have been exercised. Physical Android verification is in progress; final v2026.12.64 public downloads are not available yet.
 
 ## What you can do on Android
 
