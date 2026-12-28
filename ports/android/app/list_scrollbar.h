@@ -2,7 +2,7 @@
 #pragma once
 
 #include <algorithm>
-#include "draw/painter.h"
+#include "window_theme.h"
 
 namespace muse::android {
 inline void drawListScrollBar(draw::Painter& painter, const RectF& viewport, double contentHeight, double scroll)
@@ -13,6 +13,6 @@ inline void drawListScrollBar(draw::Painter& painter, const RectF& viewport, dou
     }
     const double height = std::min(viewport.height(), std::max(8., viewport.height() * viewport.height() / contentHeight));
     const double top = viewport.top() + scroll / overflow * (viewport.height() - height);
-    painter.fillRect(RectF(viewport.right() - 3., top, 3., height), draw::Color("#939DB0"));
+    windowTheme::fill(painter, RectF(viewport.right() - 3., top, 3., height), draw::Color("#939DB0"), windowTheme::Shape::Track);
 }
 }

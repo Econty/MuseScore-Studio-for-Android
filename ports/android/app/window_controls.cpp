@@ -20,12 +20,6 @@ const auto& ink = windowTheme::title;
 const Color quiet("#536073");
 const auto& rule = windowTheme::stroke;
 const auto& blue = windowTheme::link;
-void rounded(Painter& painter, const RectF& rect, double radius, const Color& color)
-{
-    PainterPath path;
-    path.addRoundedRect(rect, radius, radius);
-    painter.fillPath(path, Brush(color));
-}
 
 void openDialog(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                const RectF& panel, const String& title, Action dismiss)
@@ -135,8 +129,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
 
     const auto& category = categories[static_cast<size_t>(view.tab)];
     openDialog(painter, buttons, screen, panel, {}, Action::PreferencesCancel);
-    painter.fillRect(panel, edge);
-    painter.fillRect(panel.adjusted(1., 1., -1., -1.), base);
+    windowTheme::field(painter, panel, edge, base, windowTheme::Shape::Window);
     prefText(painter, RectF(panel.left() + 15., panel.top(), panel.width() - 30., 31.),
              narrow ? uiText(category.title) : uiText(u"Preferences"), text, true);
     painter.fillRect(RectF(panel.left(), top - 1., panel.width(), 1.), edge);
@@ -169,7 +162,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             continue;
         }
         if (selected) {
-            painter.fillRect(rect, tint(11));
+            windowTheme::fill(painter, rect.adjusted(2., 1., -2., -1.), tint(11));
             painter.fillRect(RectF(rect.left(), rect.top(), 2., row), accent);
         }
         const double gutter = narrow ? rect.width() : sidebar >= 218. ? 55. : 34.;
@@ -188,7 +181,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         if (!visible.isValid()) {
             return;
         }
-        rounded(painter, rect, 3., primary ? tint(dark ? 39 : 76) : field);
+        windowTheme::fill(painter, rect, primary ? tint(dark ? 39 : 76) : field, windowTheme::Shape::Control);
         prefText(painter, rect, title, enabled ? text : Color("#868796"), false, AlignCenter);
         if (enabled) {
             hit(visible, action, argument, title);
@@ -229,14 +222,14 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             const RectF rect(x, y, w, 34.);
             const auto cy = rect.center().y();
             if (radio) {
-                rounded(painter, RectF(x, cy - 10., 20., 20.), 10., text);
-                rounded(painter, RectF(x + 1., cy - 9., 18., 18.), 9., base);
+                windowTheme::fill(painter, RectF(x, cy - 10., 20., 20.), text, windowTheme::Shape::Track);
+                windowTheme::fill(painter, RectF(x + 1., cy - 9., 18., 18.), base, windowTheme::Shape::Track);
                 if (active) {
-                    rounded(painter, RectF(x + 5., cy - 5., 10., 10.), 5., accent);
+                    windowTheme::fill(painter, RectF(x + 5., cy - 5., 10., 10.), accent, windowTheme::Shape::Track);
                 }
             } else {
                 const RectF box(x, cy - 10., 20., 20.);
-                rounded(painter, box, 2., field);
+                windowTheme::fill(painter, box, field, windowTheme::Shape::Compact);
                 if (active) {
                     prefIcon(painter, box, Icon::TICK, text, 15.);
                 }
@@ -270,7 +263,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             if (draw) {
                 const double x = left + (stacked ? 0. : 220.);
                 button(RectF(x, y, 32., 30.), u"−", action, -step, false, value > min, view.body);
-                painter.fillRect(RectF(x + 33., y, 88., 30.), base);
+                windowTheme::fill(painter, RectF(x + 33., y, 88., 30.), base);
                 prefText(painter, RectF(x + 33., y, 88., 30.), String::number(value) + suffix, text, false, AlignCenter);
                 button(RectF(x + 122., y, 32., 30.), u"+", action, step, false, value < max, view.body);
             }
@@ -281,7 +274,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             section(u"Language");
             if (draw) {
                 language = RectF(left, y, std::min(208., width), 30.);
-                rounded(painter, language, 3., field);
+                windowTheme::fill(painter, language, field, windowTheme::Shape::Control);
                 const auto selected = uiText(languages[size_t(prefs.language)]);
                 prefText(painter, language.adjusted(12., 0., -24., 0.), selected, text);
                 prefIcon(painter, RectF(language.right() - 28., y, 24., 30.), Icon::SMALL_ARROW_DOWN, text, 12.);
@@ -310,16 +303,16 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 const double w = std::min(112., column - 6.);
                 const RectF preview(x, y, w, 84.);
                 const Color sampleInk(i ? "#E8E8E8" : "#111132");
-                rounded(painter, preview, 4., edge);
-                rounded(painter, preview.adjusted(1., 1., -1., -1.), 3., Color(i ? "#2C2C2F" : "#F5F5F6"));
+                windowTheme::fill(painter, preview, edge, windowTheme::Shape::Compact);
+                windowTheme::fill(painter, preview.adjusted(1., 1., -1., -1.), Color(i ? "#2C2C2F" : "#F5F5F6"), windowTheme::Shape::Compact);
                 painter.fillRect(preview.adjusted(16., 12., -1., -1.), Color(i ? "#1D1D1F" : "#E6E9ED"));
-                rounded(painter, preview.adjusted(26., 18., -10., -28.), 2., Color(i ? "#29292C" : "#F5F5F6"));
+                windowTheme::fill(painter, preview.adjusted(26., 18., -10., -28.), Color(i ? "#29292C" : "#F5F5F6"), windowTheme::Shape::Compact);
                 for (int j = 0; j < 3; ++j) {
-                    rounded(painter, RectF(x + 33., y + 25. + j * 10., (w - 50.) * (j == 2 ? .5 : 1.), 4.), 2., sampleInk);
+                    windowTheme::fill(painter, RectF(x + 33., y + 25. + j * 10., (w - 50.) * (j == 2 ? .5 : 1.), 4.), sampleInk, windowTheme::Shape::Compact);
                 }
                 const double half = (w - 44.) / 2.;
-                rounded(painter, RectF(x + 26., y + 64., half, 12.), 2., accent);
-                rounded(painter, RectF(x + 32. + half, y + 64., half, 12.), 2., Color(i ? "#525256" : "#D7DCE4"));
+                windowTheme::fill(painter, RectF(x + 26., y + 64., half, 12.), accent, windowTheme::Shape::Compact);
+                windowTheme::fill(painter, RectF(x + 32. + half, y + 64., half, 12.), Color(i ? "#525256" : "#D7DCE4"), windowTheme::Shape::Compact);
                 hit(preview.intersected(view.body), Action::PreferencesTheme, i, uiText(i ? u"Dark" : u"Light"), dark == bool(i));
             }
             y += 93.;
@@ -342,10 +335,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     const double cx = x + cell * i + cell / 2.;
                     const RectF circle(cx - d / 2., y + 15. - d / 2., d, d);
                     if (int(i) == prefs.accent) {
-                        rounded(painter, circle.padded(4.), d / 2. + 4., text);
-                        rounded(painter, circle.padded(2.5), d / 2. + 2.5, surface);
+                        windowTheme::fill(painter, circle.padded(4.), text, windowTheme::Shape::Track);
+                        windowTheme::fill(painter, circle.padded(2.5), surface, windowTheme::Shape::Track);
                     }
-                    rounded(painter, circle, d / 2., Color(accentColors[i]));
+                    windowTheme::fill(painter, circle, Color(accentColors[i]), windowTheme::Shape::Track);
                     hit(RectF(x + cell * i, y - 3., cell, 36.).intersected(view.body), Action::PreferencesAccent, int(i),
                         uiText(u"Accent color") + u" " + String::number(int(i + 1)), int(i) == prefs.accent);
                 }
@@ -359,8 +352,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             if (draw) {
                 const RectF toggle(left, y, wrapToggle ? width : (russianInterface() ? 252. : 208.), 34.);
                 const double cy = toggle.center().y();
-                rounded(painter, RectF(left, cy - 10., 36., 20.), 10., prefs.invertScore ? accent : field);
-                rounded(painter, RectF(left + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), 8., Color::WHITE);
+                windowTheme::fill(painter, RectF(left, cy - 10., 36., 20.), prefs.invertScore ? accent : field, windowTheme::Shape::Track);
+                windowTheme::fill(painter, RectF(left + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), Color::WHITE, windowTheme::Shape::Track);
                 prefText(painter, toggle.adjusted(42., 0., 0., 0.), uiText(u"Invert score colors"), text);
                 hit(toggle.intersected(view.body), Action::PreferencesInvert, 0, uiText(u"Invert score colors"), prefs.invertScore);
             }
@@ -385,8 +378,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 const RectF chip(x, y + 2., std::min(112., w), 30.);
                 choice(left, x - left - 6., u"Color", Action::PreferencesColor, target, !fill.useImage, true, enabled);
                 if (draw) {
-                    rounded(painter, chip, 3., edge);
-                    rounded(painter, chip.padded(-1.), 2., enabled && !fill.useImage ? fill.color() : field);
+                    windowTheme::field(painter, chip, edge, enabled && !fill.useImage ? fill.color() : field);
                     if (enabled && !fill.useImage) {
                         hit(chip.intersected(view.body), Action::PreferencesColorEditor, target,
                             uiText(target ? u"Background color" : u"Page color"), view.colorEditor == target);
@@ -401,9 +393,9 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                             const RectF track(left + 68., y, width - 182., 30.);
                             const double dx = track.width() * value / 255.;
                             prefText(painter, RectF(left, y, 65., 30.), uiText(channels[i]), text);
-                            rounded(painter, RectF(track.left(), y + 13., track.width(), 4.), 2., field);
-                            rounded(painter, RectF(track.left(), y + 13., dx, 4.), 2., accent);
-                            rounded(painter, RectF(track.left() + dx - 7., y + 8., 14., 14.), 7., accent);
+                            windowTheme::fill(painter, RectF(track.left(), y + 13., track.width(), 4.), field, windowTheme::Shape::Track);
+                            windowTheme::fill(painter, RectF(track.left(), y + 13., dx, 4.), accent, windowTheme::Shape::Track);
+                            windowTheme::fill(painter, RectF(track.left() + dx - 7., y + 8., 14., 14.), accent, windowTheme::Shape::Track);
                             view.colorTracks[i] = track.intersected(view.body);
                             button(RectF(right - 100., y, 30., 30.), u"−", Action::PreferencesChannel, -i - 1, false, value > 0, view.body);
                             prefText(painter, RectF(right - 70., y, 40., 30.), String::number(value), text, false, AlignCenter);
@@ -425,8 +417,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     const bool active = enabled && fill.useImage;
                     const RectF browse(path.right() - 30., path.top(), 30., 30.);
                     const auto filename = path.adjusted(0., 0., -40., 0.);
-                    rounded(painter, filename, 3., active ? field : base);
-                    rounded(painter, browse, 3., active ? field : base);
+                    windowTheme::fill(painter, filename, active ? field : base, windowTheme::Shape::Control);
+                    windowTheme::fill(painter, browse, active ? field : base, windowTheme::Shape::Control);
                     prefIcon(painter, browse, Icon::OPEN_FILE, active ? text : edge);
                     if (active) {
                         const auto name = fill.customWallpaper.empty() ? String::fromAscii(wallpaperFiles[fill.wallpaper]) : uiText(u"Custom image");
@@ -443,7 +435,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                         for (int i = 0; i < int(wallpaperFiles.size()); ++i) {
                             const RectF tile(left + cell * (i % columns), y + (i / columns) * 74., cell - 6., 66.);
                             const auto name = String::fromAscii(wallpaperFiles[i]);
-                            rounded(painter, tile, 3., fill.customWallpaper.empty() && fill.wallpaper == i ? accent : field);
+                            windowTheme::fill(painter, tile, fill.customWallpaper.empty() && fill.wallpaper == i ? accent : field, windowTheme::Shape::Control);
                             if (const auto* image = view.previews[i]) {
                                 painter.drawTiledPixmap(tile.adjusted(2., 2., -2., -24.), *image);
                             }
@@ -464,11 +456,11 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 const RectF track(left + 8., y, width - 72., 30.);
                 const double f = double((prefs.scale ? prefs.scale : minInterfaceScale) - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
                 const double x = track.left() + track.width() * f;
-                rounded(painter, RectF(track.left(), y + 13., track.width(), 4.), 2., field);
+                windowTheme::fill(painter, RectF(track.left(), y + 13., track.width(), 4.), field, windowTheme::Shape::Track);
                 if (f > 0.) {
-                    rounded(painter, RectF(track.left(), y + 13., x - track.left(), 4.), 2., accent);
+                    windowTheme::fill(painter, RectF(track.left(), y + 13., x - track.left(), 4.), accent, windowTheme::Shape::Track);
                 }
-                rounded(painter, RectF(x - 8., y + 7., 16., 16.), 8., accent);
+                windowTheme::fill(painter, RectF(x - 8., y + 7., 16., 16.), accent, windowTheme::Shape::Track);
                 prefText(painter, RectF(right - 55., y, 55., 30.), prefs.scale ? String::number(prefs.scale) + u"%" : String(u"1:1"), text, false, AlignCenter);
                 slider = track.intersected(view.body);
             }
@@ -570,7 +562,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     const RectF item(left, y, width, stacked ? 56. : 36.);
                     const bool selected = view.capture == i;
                     if (selected) {
-                        painter.fillRect(item, tint(24));
+                        windowTheme::fill(painter, item.adjusted(1., 1., -1., -1.), tint(24));
                     }
                     const auto key = selected ? uiText(view.shortcutError ? u"Shortcut in use" : u"Press Ctrl + letter") : keyChordLabel(entry.chord);
                     prefText(painter, RectF(left + 4., y, width - (stacked ? 6. : 160.), stacked ? 28. : 36.), uiText(entry.name), text);
@@ -606,12 +598,12 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         constexpr double menuHeight = 108.;
         const double menuY = std::clamp(language.bottom(), top, std::max(top, bottom - menuHeight));
         const RectF menu(language.left(), menuY, language.width(), menuHeight);
-        painter.fillRect(menu.padded(1.), edge);
-        painter.fillRect(menu, base);
+        windowTheme::menuFrame(painter, menu.padded(1.));
+        windowTheme::field(painter, menu, edge, base, windowTheme::Shape::Menu);
         for (int i = 0; i < 3; ++i) {
             const RectF option(menu.left(), menuY + i * row, menu.width(), row);
             if (view.languageCursor == i) {
-                painter.fillRect(option, tint(35));
+                windowTheme::fill(painter, option.adjusted(4., 2., -4., -2.), tint(35));
             }
             if (int(prefs.language) == i) {
                 prefIcon(painter, RectF(option.left(), option.top(), 25., row), Icon::TICK, text);
@@ -621,7 +613,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         }
     }
     if (view.saveError) {
-        painter.fillRect(RectF(panel.left() + 1., panel.top() + 1., panel.width() - 2., 30.), base);
+        windowTheme::fillRadius(painter, RectF(panel.left() + 1., panel.top() + 1., panel.width() - 2., 30.), base, windowTheme::windowRadius - 1., windowTheme::TopCorners);
         label(painter, RectF(panel.left() + 8., panel.top(), panel.width() - 16., 31.), u"Could not save interface preferences", 12, text);
     }
     return slider;

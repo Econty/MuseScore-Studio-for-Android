@@ -2,6 +2,7 @@
 #pragma once
 
 #include "editor_menus.h"
+#include "window_theme.h"
 #include "openal_playback.h"
 #include "project_mixer.h"
 
@@ -164,7 +165,7 @@ public:
                 if (!rect.intersected(view).isValid()) {
                     return;
                 }
-                painter.fillRect(rect, active ? blue : off);
+                windowTheme::fill(painter, rect, active ? blue : off);
                 textButton(painter, buttons, rect, title, action, arg, false, true, false, view);
             };
             auto knob = [&](double y, int kind, float value) {
@@ -203,11 +204,11 @@ public:
                 const int index = int(i * mixerSlots + j);
                 if (used) {
                     const RectF toggle(left + 6., y, 23., 24.);
-                    painter.fillRect(toggle, off);
+                    windowTheme::fill(painter, toggle, off, windowTheme::Shape::Compact);
                     iconButton(painter, buttons, toggle, ui::IconCode::Code::BYPASS, Action::MixerSlot, -1 - index,
                                effect == MixerFx::Reverb, true, view, uiText(u"Bypass"));
                     const RectF title(left + 30., y, 72., 24.);
-                    painter.fillRect(title, effect == MixerFx::Reverb ? blue : off);
+                    windowTheme::fill(painter, title, effect == MixerFx::Reverb ? blue : off);
                     label(painter, title, u"Muse Reverb", 11, text, AlignCenter);
                     if (title.intersected(view).isValid()) {
                         buttons.push_back({ title.intersected(view), Action::MixerSlot, index, u"Muse Reverb" });
@@ -231,8 +232,7 @@ public:
             if (visible[Pan]) {
                 knob(y, 1, strip.balance);
                 const RectF field(left + 58., y, 36., 24.);
-                painter.fillRect(field, line);
-                painter.fillRect(field.adjusted(1., 1., -1., -1.), Color("#FFFFFF"));
+                windowTheme::field(painter, field, line, Color("#FFFFFF"));
                 label(painter, field, String::number(int(std::lround(strip.balance * 100))), 12, text, AlignCenter);
                 controls.push_back({ field.intersected(view), i, 1, strip.balance, {} });
             }
@@ -254,8 +254,7 @@ public:
                     const RectF rail(left + 27., yGain, 34., travel);
                     painter.fillRect(RectF(left + 46., yGain, 1., travel), text);
                     const RectF thumb(left + 39., base - position(strip.volume) * travel - 15., 15., 30.);
-                    painter.fillRect(thumb, Color("#505050"));
-                    painter.fillRect(thumb.adjusted(1., 1., -1., -1.), Color("#FFFFFF"));
+                    windowTheme::field(painter, thumb, Color("#505050"), Color("#FFFFFF"), windowTheme::Shape::Compact);
                     painter.fillRect(RectF(thumb.left() + 2., thumb.center().y(), 11., 1.), text);
                     controls.push_back({ rail.adjusted(0., -10., 0., 10.).intersected(view), i, 0, strip.volume, rail });
                 }
@@ -280,13 +279,13 @@ public:
             }
             if (drag && drag->track == i && drag->kind == 0) {
                 const RectF readout(left + 25., yGain - 17., 62., 18.);
-                painter.fillRect(readout, blue);
+                windowTheme::fill(painter, readout, blue);
                 label(painter, readout, strip.volume > 0.f ? String::number(20. * std::log10(strip.volume), 1) + u" dB" : String(u"−∞"),
                       12, text, AlignCenter);
             }
             if (visible[Name]) {
                 const RectF name(left + 1., bottom - 23., width - 2., 22.);
-                painter.fillRect(name, Color(master ? "#F4B9E8" : "#B5D7F7"));
+                windowTheme::fill(painter, name, Color(master ? "#F4B9E8" : "#B5D7F7"));
                 const auto title = part ? String::fromStdString(score.trackNames[i])
                     : uiText(master ? u"Master channel" : i == n ? u"Metronome" : i == n + 1 ? u"Reverb" : u"Aux 2");
                 label(painter, name, title, 13, text, AlignCenter);

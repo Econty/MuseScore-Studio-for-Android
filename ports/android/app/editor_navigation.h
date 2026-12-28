@@ -46,7 +46,7 @@ public:
                const RectF& panel, size_t currentPage) const
     {
         using namespace draw;
-        windowTheme::frame(painter, panel);
+        painter.fillRect(panel, windowTheme::background);
         painter.fillRect(RectF(panel.right() - 1, panel.top(), 1, panel.height()), Color("#CED1D4"));
         label(painter, RectF(panel.left() + 10, panel.top(), panel.width() - 15, 33), u"Navigator", 14, Color("#111132"));
         if (!m_list.isValid()) {
@@ -61,7 +61,7 @@ public:
             if (!target.isValid()) {
                 continue;
             }
-            painter.fillRect(row, Color(page == currentPage ? "#DAE6F4" : "#EBEDF0"));
+            windowTheme::fill(painter, row, Color(page == currentPage ? "#DAE6F4" : "#EBEDF0"));
             const auto& entry = m_pages.at(page);
             if (entry.ready) {
                 const PointF origin(row.left() + 6., row.center().y() - entry.size.height() * entry.scale * .5);

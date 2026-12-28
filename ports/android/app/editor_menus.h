@@ -9,6 +9,7 @@
 #include "draw/fontmetrics.h"
 #include "draw/types/fontstypes.h"
 #include "editor_controls.h"
+#include "window_theme.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
 #include "workspace_layout.h"
@@ -518,22 +519,22 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         return;
     }
     using namespace draw;
-    painter.fillRect(bounds.adjusted(0., 0., 1., 2.), Color("#CED1D4"));
-    painter.fillRect(bounds, Color("#F5F5F6"));
+    windowTheme::menuFrame(painter, bounds);
     painter.save();
-    painter.setClipRect(bounds);
+    const auto viewport = bounds.adjusted(3., 4., -3., -4.);
+    painter.setClipRect(viewport);
     const FontMetrics shortcutMetrics(editorMenuFont(12));
     const auto gutter = editorMenuGutter(choices);
     for (size_t i = 0; i < choices.size(); ++i) {
         const double y = bounds.top() + editorMenuPadding + i * editorMenuRowHeight - scroll;
         const RectF row(bounds.left() + editorMenuPadding, y, bounds.width() - 2. * editorMenuPadding, editorMenuRowHeight);
-        const RectF hit = row.intersected(bounds);
+        const RectF hit = row.intersected(viewport);
         if (!hit.isValid()) {
             continue;
         }
         const auto& choice = choices[i];
         if (focus == i) {
-            painter.fillRect(row, Color("#BCD9F3"));
+            windowTheme::fill(painter, row.adjusted(0., 1., 0., -1.), Color("#BCD9F3"));
         }
         if (choice.separator) {
             painter.fillRect(RectF(row.left(), row.top(), row.width(), 1.), Color("#CED1D4"));
@@ -570,12 +571,6 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         if (choice.enabled) {
             buttons.push_back({ hit, choice.action, choice.argument, title, choice.checked });
         }
-    }
-    const double listHeight = choices.size() * editorMenuRowHeight + 2. * editorMenuPadding;
-    if (listHeight > bounds.height()) {
-        const double thumbHeight = bounds.height() * bounds.height() / listHeight;
-        const double y = bounds.top() + scroll * bounds.height() / listHeight;
-        painter.fillRect(RectF(bounds.right() - 3., y, 2., thumbHeight), Color("#868796"));
     }
     painter.restore();
 }

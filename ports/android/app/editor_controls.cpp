@@ -25,7 +25,7 @@ void textButton(Painter& painter, std::vector<EditorButton>& buttons, const Rect
         return;
     }
     if (active) {
-        painter.fillRect(bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
+        windowTheme::fill(painter, bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
     }
     label(painter, leftAligned ? bounds.adjusted(9, 0, -5, 0) : bounds, title, 13,
           enabled ? Color("#111132") : Color("#A1A4B0"), leftAligned ? AlignVCenter : AlignCenter);
@@ -210,7 +210,7 @@ void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const Rect
                 Icon icon, Action action, int argument, bool active, bool enabled, const RectF& clip, const String& title)
 {
     if (active) {
-        painter.fillRect(bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
+        windowTheme::fill(painter, bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
     }
     drawEditorIcon(painter, bounds, icon, enabled);
     const RectF hitArea = clip.isValid() ? bounds.intersected(clip) : bounds;

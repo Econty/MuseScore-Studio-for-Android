@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "list_scrollbar.h"
 #include "home_screen.h"
+#include "window_theme.h"
 #include "draw/types/fontstypes.h"
 #include "interface_preferences.h"
 
@@ -35,10 +36,10 @@ String librarySortKey(String title)
 void scoreRow(Painter& painter, std::vector<EditorButton>& buttons, const RecentScores::Entry& entry,
               const RectF& row, const RectF& viewport, Action action, size_t index, bool enabled)
 {
-    painter.fillRect(row, Color::WHITE);
+    windowTheme::fill(painter, row, Color::WHITE);
     const RectF cover(row.left() + 5., row.top() + 3., 29., row.height() - 6.);
     if (entry.preview.isNull()) {
-        painter.fillRect(cover.adjusted(5., 0., -5., 0.), Color("#E6EBF3"));
+        windowTheme::fill(painter, cover.adjusted(5., 0., -5., 0.), Color("#E6EBF3"), windowTheme::Shape::Compact);
         label(painter, cover, u"♪", 14, Color("#5D6F8A"), AlignCenter);
     } else {
         const auto& preview = entry.preview;
@@ -228,7 +229,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const auto navigation = [&](int row, Icon icon, Action action, const char16_t* title, bool selected) {
         const RectF area(screen.left(), top + row * 44., rail, 44.);
         if (selected) {
-            painter.fillRect(area, Color("#E7EFF6"));
+            windowTheme::fill(painter, area.adjusted(3., 2., -3., -2.), Color("#E7EFF6"));
             painter.fillRect(RectF(area.left(), area.top(), 2., area.height()), accent);
         }
         drawEditorIcon(painter, area, icon, true);
@@ -241,8 +242,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     heading(painter, RectF(left, top, width - searchWidth - 4., 40.), uiText(learn ? u"Learn" : u"Scores"),
             width < 300. ? 17 : compact ? 22 : 30);
     if (!cloud) {
-        painter.fillRect(search, track);
-        painter.fillRect(search.adjusted(1., 1., -1., -1.), Color::WHITE);
+        windowTheme::field(painter, search, track, Color::WHITE);
         drawEditorIcon(painter, RectF(search.left(), search.top(), 30., 30.), Icon::SEARCH, true);
         label(painter, search.adjusted(30., 0., -4., 0.), m_libraryQuery.empty() ? uiText(u"Search") : m_libraryQuery, 13, secondary);
         buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
@@ -325,9 +325,8 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         const auto button = [&](const char16_t* title, Action action, bool enabled) {
             const RectF bounds(x, y, std::min(available, 300.), 36.);
             if (bounds.intersects(m_viewport)) {
-                painter.fillRect(bounds, enabled ? Color("#A9B8CF") : track);
-                painter.fillRect(bounds.adjusted(1., 1., -1., -1.), action == Action::CloudAccountWebsite
-                                 ? Color("#B9DDF9") : Color::WHITE);
+                windowTheme::field(painter, bounds, enabled ? Color("#A9B8CF") : track,
+                                   action == Action::CloudAccountWebsite ? Color("#B9DDF9") : Color::WHITE);
             }
             textButton(painter, buttons, bounds, String(title), action, 0, false, enabled, false, m_viewport);
             y += 44.;
@@ -359,7 +358,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const double buttonWidth = std::min(width / (learn ? 1. : 3.) - 4., 144.);
     auto footer = [&](double x, const char16_t* title, Action action, bool primary) {
         const RectF rect(x, bottom - 31., buttonWidth, 31.);
-        painter.fillRect(rect, primary ? Color("#91C4F1") : track);
+        windowTheme::fill(painter, rect, primary ? Color("#91C4F1") : track);
         textButton(painter, buttons, rect, title, action, 0, false, learn || scoreOperationsAvailable);
     };
     if (!learn) {

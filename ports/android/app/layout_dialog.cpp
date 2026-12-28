@@ -1237,14 +1237,14 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         label(painter,RectF(left+2.,y,width-4.,20.),title,12,ink);
         const RectF r(left,y+22.,width,h-23.);
         painter.setPen(Pen(border));painter.setBrush(Brush(Color("#F1F1F2")));
-        painter.drawRect(r);
+        windowTheme::outline(painter, r, border, 1., windowTheme::controlRadius);
     };
     auto button=[&](const RectF& r,const String& text,Action action,int id=0,bool enabled=true) {
-        painter.fillRect(r,fill);label(painter,r,text,12,enabled?ink:muted,AlignCenter);
+        windowTheme::fill(painter,r,fill);label(painter,r,text,12,enabled?ink:muted,AlignCenter);
         hit(r,action,id,text,enabled);
     };
     auto spin=[&](const RectF& r,int id,String suffix={}) {
-        painter.fillRect(r,border);painter.fillRect(r.adjusted(1.,1.,-1.,-1.),windowTheme::secondary);
+        windowTheme::field(painter,r,border,windowTheme::secondary);
         label(painter,r.adjusted(4.,0.,-18.,0.),textValue(id)+suffix,12,ink);
         hit(r.adjusted(0.,0.,-18.,0.),Action::LayoutText,id,textLabel(id));
         for(int sign:{1,-1}) {
@@ -1259,13 +1259,13 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             painter.setPen(Pen(border));painter.setBrush(Brush(Color::WHITE));painter.drawEllipse(mark);
             if(state){painter.setBrush(Brush(windowTheme::link));painter.drawEllipse(mark.adjusted(4.,4.,-4.,-4.));}
         } else {
-            painter.fillRect(mark,fill);if(state)drawEditorIcon(painter,mark,ui::IconCode::Code::TICK,true);
+            windowTheme::fill(painter,mark,fill,windowTheme::Shape::Compact);if(state)drawEditorIcon(painter,mark,ui::IconCode::Code::TICK,true);
         }
         multilineLabel(painter,r.adjusted(26.,0.,0.,0.),text,12,ink);
         hit(r,Action::LayoutPick,id,text,true,state);
     };
     auto dropdown=[&](const RectF& r,const String& text,int id) {
-        painter.fillRect(r,fill);label(painter,r.adjusted(6.,0.,-22.,0.),text,12,ink);
+        windowTheme::fill(painter,r,fill);label(painter,r.adjusted(6.,0.,-22.,0.),text,12,ink);
         drawEditorIcon(painter,RectF(r.right()-22.,r.top(),22.,r.height()),ui::IconCode::Code::SMALL_ARROW_DOWN,true);
         hit(r,Action::LayoutPick,id,text);if(m_popup==id)dropdownAnchor=r;
     };
@@ -1310,8 +1310,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             const double nx=inset+(namesBeside?i*(nameW+8.):0.);
             label(painter,RectF(nx,y,nameW,21.),i?u"Short instrument name:":u"Long instrument name:",12,ink);
             const RectF box(nx,y+23.,nameW,nameH);
-            painter.fillRect(box,border);
-            painter.fillRect(box.adjusted(1.,1.,-1.,-1.),fill);
+            windowTheme::field(painter,box,border,fill);
             multilineLabel(painter,box.adjusted(6.,5.,-6.,-5.),i?m_shortName:m_longName,13,ink,draw::AlignTop);
             hit(box,Action::LayoutText,i?StaffShortName:StaffLongName,i?m_shortName:m_longName);
             if(!namesBeside)y+=nameH+29.;
@@ -1327,11 +1326,11 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             for(int j=0;j<2;++j) {
                 const int id=StaffMinAmateur+2*i+j;
                 const RectF field(rx+rangeLabel+j*(fieldW+34.),y+2.,fieldW,26.);
-                painter.fillRect(field,border);painter.fillRect(field.adjusted(1.,1.,-1.,-1.),Color::WHITE);
+                windowTheme::field(painter,field,border,Color::WHITE);
                 label(painter,field.adjusted(3.,0.,0.,0.),textValue(id),12,ink);
                 hit(field,Action::LayoutText,id,textLabel(id));
                 const RectF pencil(field.right()+3.,field.top(),24.,26.);
-                painter.fillRect(pencil,fill);drawEditorIcon(painter,pencil,ui::IconCode::Code::EDIT,true);
+                windowTheme::fill(painter,pencil,fill);drawEditorIcon(painter,pencil,ui::IconCode::Code::EDIT,true);
                 hit(pencil,Action::LayoutText,id,textLabel(id));
             }
             if(!wide)y+=34.;
@@ -1365,7 +1364,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
     }
     painter.restore();
     drawListScrollBar(painter,view,height,m_content.offset);
-    painter.fillRect(RectF(panel.left(),footer,panel.width(),44.),windowTheme::background);
+    windowTheme::fillRadius(painter,RectF(panel.left()+1.,footer,panel.width()-2.,std::max(0.,panel.bottom()-footer-1.)),windowTheme::background,windowTheme::windowRadius-1.,windowTheme::BottomCorners);
     const auto parts=score.scoreInstruments();
     size_t count=0;for(const auto& part:parts)count+=part.staffCount;
     iconButton(painter,buttons,RectF(left,footer+6.,30.,30.),ui::IconCode::Code::ARROW_UP,Action::LayoutAdjust,-(StaffAdjacent+1),false,m_staff.number>1);
@@ -1373,7 +1372,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
     const double w=std::min(132.,(width-79.)/3.);
     for(int i=0;i<3;++i) {
         const RectF r(right-(3-i)*w-(2-i)*6.,footer+6.,w,30.);
-        painter.fillRect(r,i==2?selected:fill);
+        windowTheme::fill(painter,r,i==2?selected:fill);
         const auto text=uiText(i==0?u"Apply":i==1?u"Cancel":u"OK");
         label(painter,r,text,12,ink,AlignCenter);
         buttons.push_back({r,i==1?Action::LayoutCancel:Action::LayoutApply,i==0?1:0,text});
@@ -1386,7 +1385,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         const double px=std::clamp(dropdownAnchor.left(),panel.left()+8.,panel.right()-popupW-8.);
         const double py=std::clamp(dropdownAnchor.bottom()+3.,panel.top()+8.,panel.bottom()-popupH-8.);
         const RectF popup(px,py,popupW,popupH);
-        windowTheme::frame(painter,popup,true);
+        windowTheme::menuFrame(painter,popup);
         buttons.clear();buttons.push_back({screen,Action::LayoutPick,StaffDropdownClose});
         const RectF list=popup.adjusted(4.,4.,-4.,-4.);
         m_sidebar.layout(list,itemH*n);painter.save();painter.setClipRect(list);
@@ -1395,7 +1394,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             const auto row=r.intersected(list);if(!row.isValid())continue;
             const auto title=uiText(m_popup==StaffTransposeInterval?staffIntervals[i]:m_popup==StaffMergeRests?settingOverrides[i]:staffPreferences[i]);
             const int current=m_popup==StaffTransposeInterval?m_instrumentPart->interval:m_popup==StaffMergeRests?int(m_staff.mergeRests):m_instrumentPart->preferSharpFlat;
-            if(i==current)painter.fillRect(r,selected);
+            if(i==current)windowTheme::fill(painter,r.adjusted(3.,1.,-3.,-1.),selected);
             label(painter,r.adjusted(5.,0.,-3.,0.),title,12,ink);
             buttons.push_back({row,Action::LayoutPick,first+i,title,i==current});
         }
@@ -2011,11 +2010,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         double top = panel.top() + 41.;
         double x = left;
         const auto box = [&](const RectF& r, Color fill) {
-            painter.fillRect(r, border);
-            painter.fillRect(r.adjusted(1., 1., -1., -1.), fill);
+            windowTheme::field(painter, r, border, fill);
         };
         const auto button = [&](RectF r, const char16_t* caption, Action action, int id = 0, bool primary = false, bool enabled = true) {
-            painter.fillRect(r, primary && enabled ? selected : windowTheme::secondary);
+            windowTheme::fill(painter, r, primary && enabled ? selected : windowTheme::secondary);
             textButton(painter, buttons, r, caption, action, id, primary, enabled);
         };
         const auto caption = [&](RectF r, const String& text, Color color) {
@@ -2042,7 +2040,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     painter.drawEllipse(mark.adjusted(4., 4., -4., -4.));
                 }
             } else {
-                painter.fillRect(mark, Color("#DDE1E7"));
+                windowTheme::fill(painter, mark, Color("#DDE1E7"), windowTheme::Shape::Compact);
                 if (checked) { label(painter, mark, u"✓", 15, enabled ? ink : muted, AlignCenter); }
             }
         };
@@ -2080,7 +2078,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             };
             group(left, 0., 5.4, u"Page size");
             const RectF format(left + 10., top + unit, half - 20., unit * .9);
-            painter.fillRect(format, Color("#DDE1E7"));
+            windowTheme::fill(painter, format, Color("#DDE1E7"));
             const size_t index = paperIndex(m_page);
             textButton(painter, buttons, format, index < std::size(papers) ? papers[index].name : u"Custom",
                        Action::LayoutPick, 0, false, true, true);
@@ -2165,7 +2163,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 const auto hit = area.intersected(view);
                 if (!hit.isValid()) continue;
                 const auto name = uiText(tabs[i]);
-                if (i == m_tab) painter.fillRect(area, selected);
+                if (i == m_tab) windowTheme::fill(painter, area.adjusted(2., 1., -2., -1.), selected);
                 caption(area.adjusted(8., 0., -4., 0.), name, ink);
                 buttons.push_back({ hit, Action::LayoutTab, i, name, i == m_tab });
             }
@@ -2178,7 +2176,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const double w = width / tabs.size();
             for (size_t i = 0; i < tabs.size(); ++i) {
                 const RectF r(left + i * w, top, w - 1., 29.);
-                painter.fillRect(r, int(i) == m_tab ? Color::WHITE : windowTheme::secondary);
+                windowTheme::fill(painter, r.adjusted(1., 1., -1., -1.), int(i) == m_tab ? Color::WHITE : windowTheme::secondary);
                 textButton(painter, buttons, r, tabs[i], Action::LayoutTab, int(i));
                 if (int(i) == m_tab) { painter.fillRect({ r.left(), r.bottom() - 2., r.width(), 2. }, windowTheme::accent); }
             }
@@ -2346,7 +2344,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     const auto& value = m_textStyle->fields[size_t(field)];
                     const bool active = value && (fontStyle ? value->number != 0. : int(value->number) == i);
                     const RectF option(r.right() - (4 - i) * itemWidth, r.top(), itemWidth - 2., r.height());
-                    if (active) painter.fillRect(option, selected);
+                    if (active) windowTheme::fill(painter, option, selected);
                     drawEditorIcon(painter, option, icons[i], value.has_value());
                     if (value) {
                         const auto name = fontStyle ? uiText(textStyleFieldSpec(TextStyleField(field)).label)
@@ -2393,7 +2391,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 continue;
             }
             if (isText && m_tab == 0 && row.action == Action::LayoutPick) {
-                painter.fillRect(r, Color::WHITE);
+                windowTheme::fill(painter, r, Color::WHITE);
                 textButton(painter, buttons, r, name, row.action, row.id, m_textStyle && m_textStyle->id == scoreTextStyles()[row.id].id, true, true);
                 continue;
             }
@@ -2427,7 +2425,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 const bool literal = row.action == Action::LayoutText && !textValue(row.id).empty();
                 const String value = literal ? row.value : uiMessage(row.value);
                 const bool swatch = literal && value.startsWith(u"#") && (value.size() == 7 || value.size() == 9);
-                if (swatch) painter.fillRect(control.adjusted(2., 2., -20., -2.), Color::fromString(value));
+                if (swatch) windowTheme::fill(painter, control.adjusted(2., 2., -20., -2.), Color::fromString(value), windowTheme::Shape::Compact);
                 else label(painter, control.adjusted(5., 0., -18., 0.), value, 12, color, compact ? AlignVCenter : AlignCenter);
                 if (row.enabled) {
                     label(painter, { control.right() - 21., control.top(), 20., control.height() },
@@ -2488,7 +2486,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             buttons.push_back({ screen, Action::LayoutCancel });
             const double h = std::min(36., (panel.height() - 25.) / 4.);
             const RectF popup(panel.center().x() - 166., panel.center().y() - 2. * h - 6., 332., 4. * h + 12.);
-            windowTheme::frame(painter, popup, true);
+            windowTheme::menuFrame(painter, popup);
             for (int i = 0; i < int(std::size(engravingFonts)); ++i) {
                 button({ popup.left() + 6. + (i % 2) * 160., popup.top() + 6. + (i / 2) * h, 158., h - 2. },
                        engravingFonts[i], Action::LayoutPick, -i - 1, m_style[size_t(StyleField::MusicFont)].text == engravingFonts[i]);
@@ -2502,12 +2500,12 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 const double h = std::min(34., (panel.height() - 18.) / options.size());
                 const double w = std::min(390., panel.width() - 18.);
                 const RectF popup(panel.center().x() - w * .5, panel.center().y() - h * options.size() * .5 - 6., w, h * options.size() + 12.);
-                windowTheme::frame(painter, popup, true);
+                windowTheme::menuFrame(painter, popup);
                 for (size_t i = 0; i < options.size(); ++i) {
                     const RectF r(popup.left() + 6., popup.top() + 6. + h * i, w - 12., h - 2.);
                     const auto& option = options[i];
                     const bool current = optionSelected(option, m_style[size_t(m_styleChoiceField)]);
-                    if (current) painter.fillRect(r, selected);
+                    if (current) windowTheme::fill(painter, r.adjusted(3., 1., -3., -1.), selected);
                     textButton(painter, buttons, r, option.label, Action::LayoutPick, styleOptionAction(m_styleChoiceField, int(i)), current, true, true);
                 }
             }
@@ -2520,7 +2518,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const double w = std::min(125., (width - 14.) / columns);
             const double h = std::min(35., (panel.height() - 26.) / lines);
             RectF popup(panel.center().x() - 1.5 * w - 6., panel.center().y() - lines * h / 2. - 6., 3. * w + 12., lines * h + 12.);
-            windowTheme::frame(painter, popup, true);
+            windowTheme::menuFrame(painter, popup);
             for (int i = 0; i < int(std::size(papers)); ++i) {
                 button({ popup.left() + 6. + i % columns * w, popup.top() + 6. + i / columns * h, w - 2., h - 2. },
                        papers[i].name, Action::LayoutPick, i + 4, size_t(i) == paperIndex(m_page));

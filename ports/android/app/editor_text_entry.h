@@ -187,7 +187,7 @@ public:
         const double fieldHeight = std::min(preferredFieldHeight(width - 20.), std::max(26., height - reservedHeight));
         const RectF field(panel.left() + 10., panel.top() + 30., width - 20., fieldHeight);
         m_field = field;
-        painter.fillRect(field, Color::WHITE);
+        windowTheme::fill(painter, field, Color::WHITE);
         painter.save();
         painter.setClipRect(field);
         m_textBounds = field.adjusted(6., 4., -6., -4.);
@@ -261,14 +261,14 @@ public:
                     }
                 }
                 const RectF key(left + i * keyWidth, y(row), keyWidth - 2., keyHeight - 2.);
-                painter.fillRect(key, Color::WHITE);
+                windowTheme::fill(painter, key, Color::WHITE);
                 textButton(painter, buttons, key, String::fromUcs4(value), Action::TextCharacter, value);
             }
         }
         const double unit = (width - 16.) / 8.;
         auto control = [&](double start, double span, const String& name, Action action, int argument = 0, bool active = false) {
             const RectF key(panel.left() + 8. + start * unit, y(4), span * unit - 2., keyHeight - 2.);
-            painter.fillRect(key, Color::WHITE);
+            windowTheme::fill(painter, key, Color::WHITE);
             textButton(painter, buttons, key, name, action, argument, active);
         };
         control(0., 1., u"Cancel", Action::TextCancel);

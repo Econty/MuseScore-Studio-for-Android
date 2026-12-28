@@ -104,7 +104,7 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
         painter.setClipRect(captionRect);
         label(painter, captionRect, captionText, 11, Color("#435168"));
         painter.restore();
-        painter.fillRect(fieldRect, Color::WHITE);
+        windowTheme::fill(painter, fieldRect, Color::WHITE);
         painter.save();
         painter.setClipRect(fieldRect);
         label(painter, fieldRect.adjusted(6., 0., -4., 0.), value.empty() ? String(u"Edit…") : value, 13,
@@ -590,7 +590,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
             return;
         }
         if (selected) {
-            painter.fillRect(rect, Color("#B5D4F1"));
+            windowTheme::fill(painter, rect.adjusted(2.,1.,-2.,-1.), Color("#B5D4F1"));
         }
         Font font(u"Studio UI", Font::Type::Text);
         font.setPointSizeF(12. * 72. / draw::DPI);
@@ -608,13 +608,12 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
     heading(middle, column, u"Instruments");
     m_lists = { RectF(left, listY, family, height), RectF(middle, listY, column, height), RectF() };
     const RectF genre(left, fieldY, family, 30.);
-    painter.fillRect(genre, Color("#DCE0E6"));
+    windowTheme::fill(painter, genre, Color("#DCE0E6"));
     textButton(painter, buttons, genre.adjusted(0., 0., -18., 0.),
                m_genre ? translatedInstrument(m_genres[m_genre]) : uiText(u"All instruments"), Action::CatalogGenre, -1, false, true, true);
     iconButton(painter, buttons, RectF(genre.right() - 19., fieldY, 19., 30.), Icon::SMALL_ARROW_DOWN, Action::CatalogGenre, -1);
     const RectF search(middle, fieldY, column, 30.);
-    painter.fillRect(search, windowTheme::stroke);
-    painter.fillRect(search.adjusted(1., 1., -1., -1.), Color::WHITE);
+    windowTheme::field(painter, search, windowTheme::stroke, Color::WHITE);
     drawEditorIcon(painter, RectF(middle, fieldY, 29., 30.), Icon::SEARCH, true);
     label(painter, search.adjusted(30., 0., -4., 0.), m_query.empty() ? uiText(u"Search") : m_query, 13,
           m_query.empty() ? Color("#999AA9") : ink);
@@ -687,7 +686,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         });
     }
     if (m_traitMenu) {
-        painter.fillRect(m_lists[1], Color::WHITE);
+        windowTheme::fill(painter, m_lists[1], Color::WHITE);
     }
     list(1, matches.size(), [&](size_t i, const RectF& row, const RectF& area) {
         const auto& variants = matches[i];
@@ -705,7 +704,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         listButton(row.adjusted(0., 0., -w, 0.), translatedInstrument(name), Action::CatalogHighlight, int(index),
                    m_highlight == index, area);
         const RectF drop(row.right() - w, row.top() + 3., w, row.height() - 6.);
-        painter.fillRect(drop, Color("#DCE0E6"));
+        windowTheme::fill(painter, drop, Color("#DCE0E6"));
         textButton(painter, buttons, drop.adjusted(0., 0., -16., 0.), translatedInstrument(instrumentAt(index)->trait.name),
                    Action::CatalogFilter, int(index), false, true, false, area);
         iconButton(painter, buttons, RectF(drop.right() - 16., drop.top(), 16., drop.height()), Icon::SMALL_ARROW_DOWN,
@@ -720,7 +719,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         separator(chosen + column + pad);
         heading(chosen, column, u"Your score");
         const RectF order(chosen, fieldY, column - 32., 30.);
-        painter.fillRect(order, Color("#DCE0E6"));
+        windowTheme::fill(painter, order, Color("#DCE0E6"));
         const auto orderTitle = [](size_t index) {
             return index ? translatedInstrument(instrumentOrders[index - 1].name.translated()) : uiText(u"Custom");
         };
@@ -732,7 +731,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         const double center = (top + listY + height) / 2.;
         auto tool = [&](double x, double y, Icon icon, Action action, int arg, bool enabled, const char16_t* title) {
             const RectF rect(x, y, size, 30.);
-            painter.fillRect(rect, enabled ? Color("#DCE0E6") : Color("#EDEEF0"));
+            windowTheme::fill(painter, rect, enabled ? Color("#DCE0E6") : Color("#EDEEF0"));
             iconButton(painter, buttons, rect, icon, action, arg, false, enabled, {}, uiText(title));
         };
         tool(middle + column + pad + (gap - size) / 2., center - 15., Icon::ARROW_RIGHT, Action::CatalogAdd, 0,
@@ -743,7 +742,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
              m_selected && *m_selected + 1 < m_plan.size(), u"Move down");
         m_lists[2] = RectF(chosen, listY, column, height);
         if (m_orderMenu) {
-            painter.fillRect(m_lists[2], Color::WHITE);
+            windowTheme::fill(painter, m_lists[2], Color::WHITE);
             list(2, instrumentOrders.size() + 1, [&](size_t i, const RectF& row, const RectF& area) {
                 textButton(painter, buttons, row, orderTitle(i), Action::CatalogOrder, int(i), m_order == i, true, true, area);
             });
@@ -761,7 +760,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         }
     }
     if (m_genreMenu) {
-        painter.fillRect(m_lists[0], Color::WHITE);
+        windowTheme::fill(painter, m_lists[0], Color::WHITE);
         list(0, m_genres.size(), [&](size_t i, const RectF& row, const RectF& area) {
             textButton(painter, buttons, row, i ? translatedInstrument(m_genres[i]) : uiText(u"All instruments"),
                        Action::CatalogGenre, int(i), m_genre == i, true, true, area);
@@ -769,8 +768,8 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
     }
     const double w = std::min(132., (right - left - 12.) / 2.);
     const RectF cancel(right - 2. * w - 12., footer, w, 30.), ok(right - w, footer, w, 30.);
-    painter.fillRect(cancel, Color("#DCE0E6"));
-    painter.fillRect(ok, canFinish() ? Color("#93C3EF") : Color("#E3E6EB"));
+    windowTheme::fill(painter, cancel, Color("#DCE0E6"));
+    windowTheme::fill(painter, ok, canFinish() ? Color("#93C3EF") : Color("#E3E6EB"));
     textButton(painter, buttons, cancel, u"Cancel", Action::CatalogCancel);
     textButton(painter, buttons, ok, u"OK", Action::CatalogDone, 0, false, canFinish());
 }
@@ -883,7 +882,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         if (!list.isValid()) {
             return;
         }
-        painter.fillRect(list, Color::WHITE);
+        windowTheme::fill(painter, list, Color::WHITE);
         m_scrollMax[column] = std::max(0., count * rowHeight - list.height());
         m_scroll[column] = std::clamp(m_scroll[column], 0., m_scrollMax[column]);
         const size_t first = static_cast<size_t>(m_scroll[column] / rowHeight);

@@ -37,12 +37,6 @@ struct Cell {
     std::vector<std::pair<int, int>> points {};
 };
 
-void rounded(Painter& painter, const RectF& rect, double radius, const Color& color)
-{
-    PainterPath path;
-    path.addRoundedRect(rect, radius, radius);
-    painter.fillPath(path, Brush(color));
-}
 
 void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, const Cell& cell, double scroll)
 {
@@ -60,7 +54,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     if (cell.kind == Cell::TremoloCurve) {
         painter.save();
         painter.setClipRect(hit);
-        painter.fillRect(rect, Color::WHITE);
+        windowTheme::fill(painter, rect, Color::WHITE);
         const double dx = rect.width() / 13., dy = rect.height() / 33.;
         const double x0 = rect.left() + dx / 2, y0 = rect.top() + dy / 2;
         for (int col = 0; col < 13; ++col) {
@@ -99,7 +93,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     // Desktop Inspector dropdowns have the same gray field as other selection
     // buttons, left-aligned text and a right-side disclosure arrow.
     if (cell.action == Action::InspectorPick && cell.kind == Cell::Value && icon == Icon::SMALL_ARROW_DOWN) {
-        rounded(painter, rect, 3., cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
+        windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
         const RectF arrow(rect.right() - 24., rect.top(), 24., rect.height());
         drawEditorIcon(painter, arrow, icon, cell.enabled);
         label(painter, rect.adjusted(11., 0., -25., 0.), cell.text, 12, cell.enabled ? title : Color("#868995"), AlignVCenter);
@@ -109,25 +103,25 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     switch (cell.kind) {
     case Cell::TremoloCurve: return;
     case Cell::Paint:
-        painter.fillRect(rect, Color((cell.argument >> 16) & 255, (cell.argument >> 8) & 255, cell.argument & 255));
+        windowTheme::fill(painter, rect, Color((cell.argument >> 16) & 255, (cell.argument >> 8) & 255, cell.argument & 255));
         if (cell.active) {
             painter.fillRect(rect.adjusted(0., rect.height() - 3., 0., 0.), accent);
         }
         return;
     case Cell::GridBox:
-        rounded(painter, rect, 3., Color::WHITE);
+        windowTheme::fill(painter, rect, Color::WHITE);
         return;
     case Cell::Spinner:
-        rounded(painter, rect, 1., Color::WHITE);
+        windowTheme::fill(painter, rect, Color::WHITE, Shape::Compact);
         drawEditorIcon(painter, rect, icon, cell.enabled);
         return;
     case Cell::BigIcon:
-        rounded(painter, rect, 3., cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
+        windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
         drawEditorIcon(painter, RectF(rect.left(), rect.top() + 3., rect.width(), 39.), icon, cell.enabled);
         label(painter, rect.adjusted(0., 41., 0., 0.), cell.text, 12, cell.enabled ? title : stroke, AlignCenter);
         return;
     case Cell::Glyph: {
-        if (cell.active) rounded(painter, rect, 2., Color("#B5D9F7"));
+        if (cell.active) windowTheme::fill(painter, rect, Color("#B5D9F7"));
         Font music(u"Bravura", Font::Type::MusicSymbol);
         music.setPointSizeF(30. * 72. / draw::DPI);
         painter.setFont(music);
@@ -149,7 +143,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         break;
     case Cell::Check: {
         const RectF box(rect.left(), rect.center().y() - 10., 20., 20.);
-        rounded(painter, box, 2., Color("#DBE0E6"));
+        windowTheme::fill(painter, box, Color("#DBE0E6"), Shape::Compact);
         if (cell.mixed || cell.active) {
             drawEditorIcon(painter, box, cell.mixed ? Icon::MINUS : Icon::TICK, cell.enabled);
         }
@@ -160,7 +154,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         icon = cell.active ? Icon::EYE_OPEN : Icon::EYE_CLOSED;
         break;
     case Cell::RadioGlyph:
-        if (cell.active) rounded(painter, rect, 2., Color("#B5D9F7"));
+        if (cell.active) windowTheme::fill(painter, rect, Color("#B5D9F7"));
         drawEditorIcon(painter, rect, icon, cell.enabled);
         return;
     case Cell::Symbol:
@@ -168,10 +162,9 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     case Cell::Value:
     case Cell::Swatch:
         if (cell.kind == Cell::Value || cell.kind == Cell::Swatch) {
-            rounded(painter, rect, 3., stroke);
-            rounded(painter, rect.adjusted(1., 1., -1., -1.), 2., Color::WHITE);
+            windowTheme::field(painter, rect, stroke, Color::WHITE);
         } else if (cell.action != Action::InspectorReset && cell.action != Action::InspectorSaveStyle) {
-            rounded(painter, rect, 3., cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
+            windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
         }
         if (cell.action == Action::InspectorPopup && (icon == Icon::AUDIO || icon == Icon::POSITION_ARROWS)) {
             drawEditorIcon(painter, RectF(rect.left(), rect.top(), rect.width(), 25.), icon, cell.enabled);
@@ -185,7 +178,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         }
         centered = true;
         if (cell.kind == Cell::Swatch && !cell.mixed) {
-            rounded(painter, rect.adjusted(1., 1., -1., -1.), 2., Color::fromString(cell.text));
+            windowTheme::fillRadius(painter, rect.adjusted(1., 1., -1., -1.), Color::fromString(cell.text), controlRadius - 1.);
             return;
         }
         break;
@@ -931,7 +924,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         buttons.push_back({ panel, Action::InspectorPopup, m_popup, uiText(u"Close") });
         buttons.push_back({ popup, Action::BlockInput });
         painter.save();
-        windowTheme::frame(painter, popup, true);
+        windowTheme::menuFrame(painter, popup);
         if (body.isValid()) {
             painter.save();
             painter.setClipRect(body);
@@ -946,7 +939,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         // so it stays operable after any amount of touch or wheel scrolling.
         if (header.isValid()) {
             painter.setClipRect(header);
-            painter.fillRect(header, windowTheme::secondary);
+            windowTheme::fillRadius(painter, header, windowTheme::secondary, windowTheme::menuRadius - 1., windowTheme::TopCorners);
             drawEditorIcon(painter, RectF(header.left() + 2., header.top(), 30., header.height()), Icon::ARROW_LEFT, true);
             label(painter, RectF(header.left() + 35., header.top(), std::max(1., header.width() - 39.), header.height()),
                   u"Back", 12, windowTheme::title);
