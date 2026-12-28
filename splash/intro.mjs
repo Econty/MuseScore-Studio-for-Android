@@ -10,6 +10,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const content=[...document.querySelectorAll('body > header,body > main,body > footer,body > .skip')];
 let enginePromise, active=null;
 const seed=()=>globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] || (Math.random()*4294967295)>>>0;
+const smooth=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 const safeClose=ctx=>{if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})};
 function unlock(run){
   if(!run.audio){
@@ -80,13 +81,15 @@ function frame(now,run){
   if(now-run.prev<min){run.raf=requestAnimationFrame(t=>frame(t,run));return}
   dimensions(run);
   const dt=Math.min(.1,(now-run.prev)/1000);
-  run.prev=now;
-  if(!run.flying&&now-run.start>2600)flight(run);
+  run.prev=now;run.sceneTime+=dt;
+  if(!run.flying&&((now-run.start>2600&&now-run.lastInteraction>1700&&!run.pressed)||now-run.start>5700))flight(run);
   const before=performance.now();
   let status;
   try{
     status=run.engine._splash_draw(dt,canvas.width,canvas.height);
-    brand.style.opacity=run.engine._splash_brand_alpha();
+    const front=run.engine._splash_brand_alpha();
+    brand.style.opacity=front*smooth(.28,1.15,run.sceneTime);
+    brand.querySelectorAll("p").forEach(p=>p.style.opacity=smooth(.89,1.68,run.sceneTime));
     let rank;
     while((rank=run.engine._splash_departure())>=0)pluck(run,true,rank,.68*Math.sin(rank*.47));
   }catch(e){console.warn('Splash animation unavailable',e);finish(run);return}
@@ -97,7 +100,7 @@ function frame(now,run){
 async function start(isReplay=false){
   if(active||reduced.matches)return;
   if(!isReplay&&(location.hash||document.hidden))return;
-  const run={replay:isReplay,engine:null,audio:null,buffers:new Map(),lastNote:-1,raf:0,start:0,prev:0,lastPluck:0,lastMove:null,flying:false,slow:false};
+  const run={replay:isReplay,engine:null,audio:null,buffers:new Map(),lastNote:-1,raf:0,start:0,prev:0,lastPluck:0,lastMove:null,sceneTime:0,lastInteraction:0,pressed:false,flying:false,slow:false};
   active=run;intro.hidden=false;
   brand.classList.remove('departing');brand.style.opacity='1';
   document.documentElement.classList.add('intro-open');content.forEach(el=>el.inert=true);
@@ -114,15 +117,17 @@ async function start(isReplay=false){
     if(!engine._splash_init(canvas.width,canvas.height,theme.matches?1:0,seed())){finish(run);return}
     run.engine=engine;
     if(engine._splash_draw(0,canvas.width,canvas.height)<0){finish(run);return}
-    intro.classList.add('rendering');
-    clearTimeout(run.timeout);run.timeout=setTimeout(()=>finish(run),11500);
+    intro.classList.add('rendering');brand.style.opacity='0';
+    clearTimeout(run.timeout);run.timeout=setTimeout(()=>finish(run),15000);
     run.raf=requestAnimationFrame(t=>frame(t,run));
   }catch(e){console.warn('WebGL startup unavailable',e);enginePromise=null;finish(run)}
 }
 function pointer(e,kind){
   const run=active;if(!run||run.flying)return;
   const r=canvas.getBoundingClientRect();
-  if(kind===0)unlock(run);
+  if(kind===0){run.pressed=true;run.lastInteraction=performance.now();unlock(run)}
+  else if(kind===2){run.pressed=false;run.lastInteraction=performance.now()}
+  else if(e.buttons)run.lastInteraction=performance.now();
   if(!run.engine)return;
   const x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;
   const hit=run.engine._splash_pointer(x,y,kind);
