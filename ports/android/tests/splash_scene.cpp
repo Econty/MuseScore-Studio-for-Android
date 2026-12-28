@@ -6,7 +6,7 @@
 #include <set>
 using namespace muse::android::splash;
 int main(){
-    Scene s;s.resize(1280,800);s.reset();
+    Scene s;s.resize(1280,800);s.reset(false,20261264);
     for(int n=0;n<180;++n)s.update(1.f/60);
     const auto idle=s.mesh();assert(!idle.empty()&&s.fan.size()==frontCount+backCount+wireCount);
     const auto hit=s.fan.back().edge[28].center;assert(s.hitRibbon(hit));
@@ -40,8 +40,17 @@ int main(){
     q.add({0,0});q.add({3,4});q.add({8,4});q.add({8,9});q.add({8,14});
     for(size_t i=0;i<q.arc.size();++i)assert((q.at(q.arc[i])-q.points[i]).length()<.0001f);
     assert((q.at(q.arc[0]+10)-q.at(q.arc[2])).length()<.0001f);
-    std::set<int> ranks,heard;
-    for(auto& p:s.parts)if(!p.wire){assert(ranks.insert(p.rank).second);assert(p.half==.2f);assert(std::abs(p.start-p.rank*launchStep)<.00001f);}
+    for(size_t i=1;i+1<q.arc.size();++i) {
+        const auto a=q.sample(q.arc[i]-.0001f),b=q.sample(q.arc[i]+.0001f);
+        assert((a.tangent-b.tangent).length()<.001f);
+        assert(std::abs(a.tangent.length()-1.f)<.0001f);
+    }
+    // Test the live strip interpolation independently at all original knots.
+    const auto& testEdge=s.fan.front().edge;
+    for(size_t i=0;i<testEdge.size();++i)assert((sampleEdge(testEdge,float(i)).center-testEdge[i].center).length()<.0001f);
+    std::set<int> ranks,slots,heard;
+    for(auto& p:s.parts)if(!p.wire){assert(ranks.insert(p.rank).second);assert(slots.insert(p.launchRank).second);assert(p.half==.2f);assert(std::abs(p.start-p.launchRank*launchStep)<.00001f);assert(std::abs(p.rank-p.launchRank)<=4);}
+    assert(slots==ranks);
     assert(ranks.size()==ribbonCount&&*ranks.begin()==0&&*ranks.rbegin()==ribbonCount-1);
     float real=0;size_t pathsChecked=0;
     while(!s.finished()&&real<7){
@@ -57,7 +66,32 @@ int main(){
         }
     }
     assert(s.finished()&&heard==ranks&&real<maxFlight&&pathsChecked>220);
-    s.resize(540,900);s.reset();assert(s.layout.portrait&&s.layout.logo.w>0&&s.layout.github.w>0);
+    // Distinct automatic seeds for ordinary replays; deterministic injected
+    // seeds make the regression independent of the current system clock.
+    Scene a,b,c;
+    a.resize(960,540);b.resize(960,540);c.resize(960,540);
+    a.reset();const auto seed=a.seed();a.reset();assert(a.seed()!=seed);
+    a.reset(false,1234);b.reset(false,1234);c.reset(false,5678);
+    assert(a.seed()==b.seed()&&a.seed()!=c.seed());
+    for(int i=0;i<180;++i){a.update(1.f/60);b.update(1.f/60);c.update(1.f/60);}
+    assert((a.fan.back().edge[20].center-b.fan.back().edge[20].center).length()<.0001f);
+    assert((a.fan.back().edge[20].center-c.fan.back().edge[20].center).length()>1.f);
+    a.beginFlight();b.beginFlight();c.beginFlight();
+    int different=0;for(size_t i=0;i<a.parts.size();++i){
+        assert(a.parts[i].launchRank==b.parts[i].launchRank);
+        different+=a.parts[i].launchRank!=c.parts[i].launchRank;
+    }
+    assert(different>100);
+    for(int i=0;i<110;++i){a.update(1.f/60);b.update(1.f/60);c.update(1.f/60);}
+    auto av=a.mesh(),bv=b.mesh(),cv=c.mesh();
+    assert(av.size()==bv.size()&&!av.empty()&&!cv.empty());
+    for(size_t i=0;i<av.size();++i){assert(av[i].x==bv[i].x&&av[i].y==bv[i].y&&av[i].dx==bv[i].dx&&av[i].dy==bv[i].dy);}
+    bool differentPath=false;for(size_t i=0;i<a.parts.size();++i)if(!a.parts[i].path.points.empty()&&!c.parts[i].path.points.empty()){
+        const auto& x=a.parts[i].path;const auto& y=c.parts[i].path;
+        differentPath|=(x.at(x.arc.back()*.5f)-y.at(y.arc.back()*.5f)).length()>5.f;
+    }
+    assert(differentPath);
+    s.resize(540,900);s.reset(false,42);assert(s.layout.portrait&&s.layout.logo.w>0&&s.layout.github.w>0);
     s.beginFlight();for(int i=0;i<100;++i)s.update(.01);assert(!s.mesh().empty());
     while(!s.finished()){s.update(.016f);s.mesh();}assert(s.finished());
     s.reset(true);s.beginFlight();s.update(.1f);s.update(.1f);assert(s.finished());
@@ -72,5 +106,5 @@ int main(){
         assert(pcm!=stringPcm(n,931+unsigned(n)));
         if(n>=5)assert(std::abs(stringFrequency(n)/stringFrequency(n-5)-2.)<1e-9);
     }
-    std::cout<<"Splash geometry: 220 unique departures, continuous first frame, arc-length chain travel, layer widths, push-in camera, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
+    std::cout<<"Splash geometry: 220 unique departures, continuous first frame, seeded distinct replays, smooth spline tangents and arc-length chain travel, layer widths, push-in camera, both orientations and reduced motion; original 15 tuned plucked strings passed\n";
 }

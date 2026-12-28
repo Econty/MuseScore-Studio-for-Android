@@ -2,6 +2,10 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
+#include <numeric>
+#include <random>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -29,6 +33,19 @@ struct Vec {
 inline Vec mix(Vec a,Vec b,float t){return a+(b-a)*t;}
 inline float dot(Vec a,Vec b){return a.x*b.x+a.y*b.y;}
 inline Vec normalized(Vec v){const float l=v.length();return l>.00001f?v*(1.f/l):Vec{};}
+inline Vec hermite(Vec a,Vec da,Vec b,Vec db,float t) {
+    const float t2=t*t,t3=t2*t;
+    return a*(2*t3-3*t2+1)+da*(t3-2*t2+t)+b*(-2*t3+3*t2)+db*(t3-t2);
+}
+inline uint64_t newSceneSeed() {
+    // The sequence component makes fast replays distinct, even if the clock
+    // or platform entropy source is coarse. No per-frame random jitter.
+    static std::atomic<uint64_t> replay{0};
+    uint64_t value=uint64_t(std::chrono::steady_clock::now().time_since_epoch().count())
+                   ^ (++replay*0x9e3779b97f4a7c15ULL);
+    try { std::random_device rd;value^=(uint64_t(rd())<<32)^uint64_t(rd()); } catch(...) {}
+    return value?value:1;
+}
 // A material point travels by arc length along one fixed centreline.  No
 // independent time-dependent translation, bend or rotation of the whole strip.
 struct FlightPath {
@@ -41,19 +58,24 @@ struct FlightPath {
         if(d<.00001f)return;
         points.push_back(p);arc.push_back(arc.back()+d);
     }
-    Vec at(float s) const {
-        if(points.empty())return {};
-        if(s<=0)return points.front();
-        if(s>=arc.back())return points.back();
+    struct Location {Vec position,tangent;};
+    Location sample(float s) const {
+        if(points.size()<2)return {points.empty()?Vec{}:points.front(),{}};
+        s=std::clamp(s,0.f,arc.back());
         const auto hi=std::upper_bound(arc.begin(),arc.end(),s);
-        const size_t j=size_t(hi-arc.begin()),i=j-1;
+        const size_t j=std::min(points.size()-1,size_t(hi-arc.begin())),i=j-1;
         const float length=arc[j]-arc[i],t=(s-arc[i])/length;
         const auto a=points[i],b=points[j];
-        const auto da=normalized(points[j]-points[i?i-1:i]);
-        const auto db=normalized(points[std::min(points.size()-1,j+1)]-points[i]);
-        const float t2=t*t,t3=t2*t;
-        return a*(2*t3-3*t2+1)+da*(length*(t3-2*t2+t))+b*(-2*t3+3*t2)+db*(length*(t3-t2));
+        const auto da=normalized(points[j]-points[i?i-1:i])*length;
+        const auto db=normalized(points[std::min(points.size()-1,j+1)]-points[i])*length;
+        const float t2=t*t;
+        // Derivative of the same Hermite spline: the strip's cross section
+        // rotates with the continuous tangent, rather than adjacent chords.
+        const auto tangent=normalized((b-a)*(6*t-6*t2)+da*(3*t2-4*t+1)+db*(3*t2-2*t));
+        return {hermite(a,da,b,db,t),tangent};
     }
+    Vec at(float s) const {return sample(s).position;}
+
 };
 inline float departureTravel(float age,float length,float lane) {
     // Ease into motion, then accelerate the tail out along the same path.
@@ -128,9 +150,23 @@ inline Layout layoutFor(float width,float height) {
 }
 struct Sample {Vec center,radius;Rgb face,rim;};
 using Edge=std::vector<Sample>;
+inline Sample sampleEdge(const Edge& edge,float index) {
+    const int n=int(edge.size())-1;
+    const int i=std::min(n-1,std::max(0,int(index))),j=i+1;
+    const float t=unit(index-i);
+    const auto& a=edge[i];const auto& b=edge[j];
+    if(t<=0)return a;
+    if(t>=1)return b;
+    const auto& prev=edge[std::max(0,i-1)];const auto& next=edge[std::min(n,j+1)];
+    const auto smoothVec=[&](Vec Sample::*member) {
+        return hermite(a.*member,(b.*member-prev.*member)*.5f,
+                       b.*member,(next.*member-a.*member)*.5f,t);
+    };
+    return {smoothVec(&Sample::center),smoothVec(&Sample::radius),mix(a.face,b.face,t),mix(a.rim,b.rim,t)};
+}
 struct Blade {int layer=0,index=0; Edge edge;};
 struct Part {
-    int blade=0,slice=0,rank=0;float start=0,offset=0,half=1,along=1,across=0;bool wire=false,exited=false;
+    int blade=0,slice=0,rank=0,launchRank=0;float start=0,offset=0,half=1,along=1,across=0;bool wire=false,exited=false;
     Edge captured; // exact live edges captured at this slice's departure, never respawned
     FlightPath path;
 };
@@ -147,6 +183,7 @@ public:
     float t=0,flight=0,phase=0,cam=1,hover=0,pressure=0,twist=0,ux=0,uy=0;
     Vec cursor,target,origin,drag,dragTarget,localCursor;
     bool flying=false,down=false,active=false,frozen=false,reduced=false;
+    uint64_t seed() const{return m_seed;}
     bool finished() const {return flying&&(reduced?flight>=.22f:flight>=maxFlight||(!parts.empty()&&flight>=5.56f&&std::all_of(parts.begin(),parts.end(),[](const Part& p){return p.exited;})));}
     float backgroundAlpha() const {return flying?1.f-smooth(reduced?0.f:4.15f,reduced?.22f:5.56f,flight):1.f;}
     float brandAlpha() const {return flying?1.f-smooth(0,reduced?.2f:.84f,flight):1.f;}
@@ -158,7 +195,19 @@ public:
         }
         layout=next;
     }
-    void reset(bool reduce=false) {
+    void reset(bool reduce=false,uint64_t replaySeed=0) {
+        m_seed=replaySeed?replaySeed:newSceneSeed();
+        std::mt19937_64 rng(m_seed);
+        const auto vary=[&](float a,float b){return std::uniform_real_distribution<float>(a,b)(rng);};
+        m_phaseOffset=vary(-.65f,.65f);m_idleRate=vary(.88f,1.12f);
+        m_gateBias=vary(-.025f,.025f);m_laneWarp=vary(.025f,.037f);
+        m_wavePhase=vary(-pi,pi);m_speedBias=vary(.94f,1.06f);
+        m_approach=vary(.88f,1.12f);m_sweepBias=vary(-.055f,.055f);
+        std::iota(m_launchSlots.begin(),m_launchSlots.end(),0);
+        // Shuffle only neighboring launch slots: preserves the ordered
+        // sweep and occlusion, while changing the sequence in every run.
+        for(size_t i=0;i<m_launchSlots.size();i+=5)
+            std::shuffle(m_launchSlots.begin()+i,m_launchSlots.begin()+std::min(i+5,m_launchSlots.size()),rng);
         reduced=reduce;flying=false;frozen=reduce;t=reduce?3.8f:0.f;flight=0;
         hover=pressure=twist=ux=uy=0;active=down=false;drag=dragTarget={};cursor=target=layout.center;
         pulses.clear();parts.clear();departures.clear();fan.clear();vertices.clear();update(0);
@@ -184,8 +233,9 @@ public:
                 const int rank=wire?std::min(ribbonCount-1,int(std::lround((blade.index+.5f)*ribbonCount/wireCount))):
                     blade.layer?int(std::ceil(float(n+1)*ribbonCount/(backCount*slices)))-1:n*ribbonCount/(frontCount*slices);
                 const float angle=(rank-(ribbonCount-1)*.5f)*angleStep;
-                Part p{index,h,rank,rank*launchStep,(2.f*h+1)/count-1,1.f/count,std::cos(angle),std::sin(angle),wire,false,{}, {}};
-                if(rank==0){p.captured=blade.edge;if(!wire)departures.push_back(rank);}
+                const int launchRank=m_launchSlots[rank];
+                Part p{index,h,rank,launchRank,launchRank*launchStep,(2.f*h+1)/count-1,1.f/count,std::cos(angle),std::sin(angle),wire,false,{}, {}};
+                if(launchRank==0){p.captured=blade.edge;if(!wire)departures.push_back(launchRank);}
                 parts.push_back(std::move(p));
             }
         }
@@ -198,7 +248,7 @@ public:
         cursor=mix(cursor,target,f);pressure=mix(pressure,down?1.f:0.f,f);hover=mix(hover,active?1.f:0.f,f);drag=mix(drag,dragTarget,f);
         for(auto& p:pulses)p.age+=dt;
         std::erase_if(pulses,[](auto p){return p.age>1.97f;});
-        phase=(t-2)*pi/3;cam=sq(1-smooth(-.3f,2.05f,t));localCursor=local(cursor);
+        phase=(t-2)*pi/3*m_idleRate+m_phaseOffset;cam=sq(1-smooth(-.3f,2.05f,t));localCursor=local(cursor);
         ux=hover*(cursor.x/layout.w-.5f)*2;uy=hover*(cursor.y/layout.h-.5f)*2;
         twist=.14f*ux-.16f*uy+drag.x*.0026f+drag.y*.00175f;
         if(!flying){buildFan();return;}
@@ -210,12 +260,12 @@ public:
                 const float a=unit((p.start-prior)/std::max(.00001f,flight-prior));
                 auto& A=old[p.blade].edge;auto& B=fan[p.blade].edge;p.captured.resize(B.size());
                 for(size_t i=0;i<B.size();++i)p.captured[i]={mix(A[i].center,B[i].center,a),mix(A[i].radius,B[i].radius,a),mix(A[i].face,B[i].face,a),mix(A[i].rim,B[i].rim,a)};
-                if(!p.wire)departures.push_back(p.rank);
+                if(!p.wire)departures.push_back(p.launchRank);
             }
         }
     }
     const std::vector<Vertex>& mesh() {
-        vertices.clear();if(vertices.capacity()<32000)vertices.reserve(32000);
+        vertices.clear();if(vertices.capacity()<84000)vertices.reserve(84000);
         if(reduced&&flying){for(const auto& blade:fan)emitBlade(blade,backgroundAlpha());return vertices;}
         if(!flying){for(const auto& blade:fan)emitBlade(blade,1);return vertices;}
         // Before the first child departs draw the original blade exactly,
@@ -245,6 +295,9 @@ public:
         return vertices;
     }
 private:
+    uint64_t m_seed=1;
+    float m_phaseOffset=0,m_idleRate=1,m_gateBias=0,m_laneWarp=.035f,m_wavePhase=0,m_speedBias=1,m_approach=1,m_sweepBias=0;
+    std::array<int,ribbonCount> m_launchSlots=[] {std::array<int,ribbonCount> slots{};std::iota(slots.begin(),slots.end(),0);return slots;}();
     std::vector<Pulse> pulses;
     Vec local(Vec p) const {
         const auto d=(p-layout.center)*(1/layout.k);
@@ -333,7 +386,9 @@ private:
     }
     void emitBlade(const Blade& b,float alpha) {
         const float a=alpha*(b.layer==1?.88f:b.layer==2?.48f:1.f);
-        for(size_t i=0;i<b.edge.size();++i){const auto& e=b.edge[i];pair(e.center,e.radius,e.face,e.rim,a,0,i==0);}
+        if(b.edge.size()<2)return;
+        const int n=int(b.edge.size()-1)*2;
+        for(int i=0;i<=n;++i){const auto e=sampleEdge(b.edge,float(i)*.5f);pair(e.center,e.radius,e.face,e.rim,a,0,i==0);}
     }
     void buildFlightPath(Part& p,const Edge& edge) {
         auto& path=p.path;
@@ -359,13 +414,14 @@ private:
         // the movement in view even when the captured tip starts outside
         // the screen. Parallel passage lanes are broad in the rear and
         // narrow in the foreground; the lane offsets preserve depth.
-        const float track=(.21f+.58f*lane)+.035f*std::sin(lane*8.4f);
-        const Vec gate=layout.portrait?Vec{layout.w*track,layout.h*.64f}:Vec{layout.w*.64f,layout.h*track};
+        const float track=(.21f+.58f*lane)+m_gateBias+m_laneWarp*std::sin(lane*8.4f+m_wavePhase);
+        const float passage=.64f+.022f*std::sin(lane*4.6f+m_wavePhase);
+        const Vec gate=layout.portrait?Vec{layout.w*track,layout.h*passage}:Vec{layout.w*passage,layout.h*track};
         const Vec axisOut=layout.portrait?Vec{0,-1}:Vec{-1,0};
         const Vec across=layout.portrait?Vec{1,0}:Vec{0,1};
-        const float approach=std::min(.18f*L,std::max(.05f*L,(gate-head).length()*.34f));
+        const float approach=std::min(.18f*L,std::max(.05f*L,(gate-head).length()*.34f))*m_approach;
         const Vec guide=tangent.length()>.1f?tangent:axisOut;
-        const Vec laneDirection=normalized(axisOut+across*(p.across*.24f));
+        const Vec laneDirection=normalized(axisOut+across*(p.across*.24f+m_sweepBias));
         // Tangent-continuous cubic path from the original head, around an
         // open sweep, into a long flowing exit lane. The curve is fixed at
         // launch; arc-length motion makes the tail trace exactly this route.
@@ -375,31 +431,46 @@ private:
                 path.add(a*(v*v*v)+b*(3*v*v*u)+c*(3*v*u*u)+d*(u*u*u));
             }
         };
-        cubic(head,head+guide*approach,gate-laneDirection*(.16f*L),gate,96);
-        const float sweep=(lane-.5f)*.20f*L+.045f*L*std::sin(5.5f*lane);
+        cubic(head,head+guide*approach,gate-laneDirection*(.22f*L),gate,128);
+        const float sweep=((lane-.5f)*.20f+.045f*std::sin(5.5f*lane+m_wavePhase)+m_sweepBias)*L;
         const Vec out=gate+axisOut*(1.7f*L)+across*sweep;
-        cubic(gate,gate+laneDirection*(.50f*L),out-axisOut*(.58f*L)+across*(.14f*L*std::sin(lane*4.3f)),out,200);
+        const Vec outDirection=normalized(axisOut+across*(.14f*std::sin(lane*4.3f+m_wavePhase)));
+        cubic(gate,gate+laneDirection*(.50f*L),out-outDirection*(.58f*L),out,224);
         const Vec end=out+axisOut*(2.3f*L)+across*(p.across*.32f*L);
-        cubic(out,out+axisOut*(.55f*L),end-axisOut*(.70f*L),end,200);
+        cubic(out,out+outDirection*(.55f*L),end-axisOut*(.70f*L),end,224);
     }
     void emitPart(Part& p) {
         const auto& b=fan[p.blade];const auto& E=p.captured.empty()?b.edge:p.captured;
-        const int n=int(E.size())-1;if(n<1)return;
+        const int knots=int(E.size())-1;if(knots<1)return;
         const float age=std::max(0.f,flight-p.start),lane=float(p.rank)/(ribbonCount-1);
         const float shine=smooth(0,.65f,age),release=smooth(0,.27f,age),L=std::max(layout.w,layout.h),D=std::min(layout.w,layout.h);
         if(age>0&&p.path.points.empty())buildFlightPath(p,E);
-        const float dist=departureTravel(age,L,lane);
-        std::array<Vec,65> flow{};
+        const bool moving=age>0&&!p.path.material.empty();
+        const float dist=departureTravel(age,L,lane)*(m_speedBias+.022f*std::sin(lane*12.f+m_wavePhase));
+        // Double the tessellation of the live fan; triple it for the moving
+        // strips, so even the 3.5x close-up has rounded edges and bends.
+        const int subdivisions=moving?3:2,n=knots*subdivisions;
+        std::array<Vec,257> flow{},tangents{};
         bool allPast=age>1.4f;
         const float pad=D*.13f;
         for(int k=0;k<=n;++k){
-            flow[k]=age>0&&!p.path.material.empty()?p.path.at(p.path.material[k]+dist):E[k].center+E[k].radius*p.offset;
+            const float index=float(k)/subdivisions;
+            if(moving){
+                const int i=std::min(knots-1,int(index));
+                const float s=mix(p.path.material[i],p.path.material[i+1],index-i)+dist;
+                auto location=p.path.sample(s);
+                flow[k]=location.position;
+                tangents[k]=location.tangent*(p.path.material.back()>p.path.material.front()?1.f:-1.f);
+            }else{
+                const auto e=sampleEdge(E,index);flow[k]=e.center+e.radius*p.offset;
+            }
             allPast=allPast&&(layout.portrait?flow[k].y<-pad:flow[k].x<-pad);
         }
         if(allPast){p.exited=true;return;}
         constexpr std::array<unsigned,4> front={0x1154b8,0x21d5f9,0x9dfaff,0x4c8bff},back={0x211067,0x5551c6,0x8e52e4,0x238ad0};
         for(int k=0;k<=n;++k){
-            const float u=float(k)/n;const auto d=flow[std::min(n,k+1)]-flow[std::max(0,k-1)];const auto& e=E[k];
+            const float u=float(k)/n;const auto d=moving?tangents[k]:flow[std::min(n,k+1)]-flow[std::max(0,k-1)];
+            const auto e=sampleEdge(E,float(k)/subdivisions);
             const float orient=(d.x*e.radius.y-d.y*e.radius.x<0&&age>0)?-1.f:1.f;
             const float tip=.18f+.82f*smooth(0,.075f,u)*smooth(1,.925f,u);
             const float width=departureHalfWidth(e.radius.length()*p.half,D,b.layer,lane,age,u)*mix(1.f,tip,release);
