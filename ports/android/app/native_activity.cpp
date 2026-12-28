@@ -119,7 +119,7 @@ constexpr auto midiRemoteCommands = std::to_array<MidiRemoteCommand>({
 
 constexpr std::array<const char16_t*, panelIndex(Panel::Count)> panelTitles {
     u"Palettes", u"Instruments", u"Navigator", u"Properties", u"Layout", u"Selection Filter", u"History",
-    u"Mixer", u"Timeline", u"Piano Keyboard", u"Drumset Tools", u"Percussion", u"Playback Controls", u"Note Input Toolbar", u"Extensions Toolbar",
+    u"Mixer", u"Timeline", u"Piano Keyboard", u"Drumset Tools", u"Percussion", u"Playback Controls", u"Note Input Toolbar", u"Extensions Toolbar", u"Score Controls Toolbar",
 };
 
 double windowClock()
@@ -1176,6 +1176,12 @@ public:
         advancePageExport();
         const double width = size.width() / m_density;
         const double height = size.height() / m_density;
+        // On narrow phones/tablets reserve a complete, touch-sized second
+        // header row instead of overlapping the fixed desktop transport.
+        if (!m_headerScoreControlsGesture || !m_headerScoreControlsGesture->active) {
+            m_controlsExtraHeight = !m_home && !m_publish && m_deck.dockedScoreControls()
+                                    && !scoreControlsHeaderSlot(width).isValid() ? 36. : 0.;
+        }
         m_headerHeight = m_home ? toolbarBottom : partTabTop() + partTabHeight;
         advanceListScroll(windowClock());
         m_drawnDialog.reset();
@@ -1197,8 +1203,8 @@ public:
         if (m_scoreDrag && m_dragging) {
             m_score.updateSelectionDrag(m_scoreDrag->delta);
         }
-        m_canvas = m_home ? RectF() : RectF(0., toolbarBottom, width,
-                                           std::max(0., height - toolbarBottom - statusBarHeight() - (m_brailleOpen && !m_publish ? brailleHeight : 0.)));
+        m_canvas = m_home ? RectF() : RectF(0., toolbarBottom + m_controlsExtraHeight, width,
+                                           std::max(0., height - toolbarBottom - m_controlsExtraHeight - statusBarHeight() - (m_brailleOpen && !m_publish ? brailleHeight : 0.)));
         m_scoreCanvas = {};
         if (m_publish) {
             m_scoreCanvas = RectF(0., m_headerHeight, width, std::max(0., height - m_headerHeight - statusBarHeight()));
@@ -1219,7 +1225,7 @@ public:
             const double rightWidth = right ? m_deck.bounds(*right).width() : 0.;
             const auto top = m_deck.sidebar(DockEdge::Top);
             const auto bottom = m_deck.sidebar(DockEdge::Bottom);
-            m_scoreCanvas = m_canvas.adjusted(leftWidth, m_headerHeight - toolbarBottom + (top ? m_deck.bounds(*top).height() : 0.),
+            m_scoreCanvas = m_canvas.adjusted(leftWidth, m_headerHeight - m_canvas.top() + (top ? m_deck.bounds(*top).height() : 0.),
                                               -rightWidth, bottom ? -m_deck.bounds(*bottom).height() : 0.);
         }
         const auto playback = !m_home && (panelOpen(Panel::Playback) || panelOpen(Panel::Mixer)) ? m_score.playbackEvents() : nullptr;
@@ -1857,7 +1863,7 @@ private:
         return true;
     }
 
-    double partTabTop() const { return toolbarBottom + (m_publish ? publishToolbarHeight : m_deck.dockedToolbar() ? PanelDeck::toolbarHeight : 0.); }
+    double partTabTop() const { return toolbarBottom + m_controlsExtraHeight + (m_publish ? publishToolbarHeight : m_deck.dockedToolbar() ? PanelDeck::toolbarHeight : 0.); }
 
     void setColorChannel(int channel, int delta, std::optional<double> x = {})
     {
@@ -2232,10 +2238,57 @@ private:
         }
     }
 
+    RectF scoreControlsHeaderSlot(double width) const
+    {
+        double left = 0.;
+        auto add = [&](const char16_t* key, bool selected) {
+            auto font = editorMenuFont(14);
+            font.setBold(selected);
+            left += std::min(std::ceil(FontMetrics(font).width(uiText(key))) + 24.,
+                             width / (m_score.pageCount() ? 3. : 2.));
+        };
+        add(u"Home", m_home);
+        add(u"Score", !m_home && !m_publish);
+        if (m_score.pageCount()) add(u"Publish", m_publish);
+        left += 8.;
+        const double groupWidth = std::ceil(FontMetrics(editorMenuFont(13)).width(uiText(u"Parts"))) + 40.
+                                  + std::ceil(FontMetrics(editorMenuFont(13)).width(uiText(u"Mixer"))) + 40.;
+        const auto layout = desktopHeaderLayout(width, left, groupWidth);
+        const double available = layout.groupLeft - left - 4.;
+        if (available < 296.) return {};
+        const double w = std::min(346., available);
+        return { left + (available - w) / 2., menuHeight, w, toolbarBottom - menuHeight };
+    }
+
+    void renderDockedScoreControls(Painter& painter, double width)
+    {
+        m_headerScoreControlsGrip = {};
+        m_headerScoreControlsDockTarget = {};
+        if (m_home || m_publish || !m_score.pageCount()) return;
+        auto slot = scoreControlsHeaderSlot(width);
+        if (!slot.isValid()) slot = m_controlsExtraHeight > 0.
+                ? RectF(0., toolbarBottom, width, m_controlsExtraHeight)
+                : RectF(0., menuHeight, width, toolbarBottom - menuHeight);
+        m_headerScoreControlsDockTarget = slot;
+        if (!m_deck.dockedScoreControls()) return;
+        if (m_controlsExtraHeight > 0.) {
+            painter.fillRect(slot, windowTheme::background);
+            painter.fillRect(RectF(slot.left(), slot.bottom()-1., slot.width(), 1.), windowTheme::stroke);
+        }
+        const RectF grip(slot.left(), slot.top(), panelDockGripWidth, slot.height());
+        // Same glyph and 44-unit target as the other docked toolbars.
+        m_headerScoreControlsGrip = grip.adjusted(0., 0., 8., 0.);
+        drawDockGrip(painter, grip);
+        m_buttons.push_back({ m_headerScoreControlsGrip, Action::BlockInput, 0, uiText(u"Undock score controls toolbar") });
+        renderScoreControls(painter, slot.adjusted(panelTouchGripSize, 1., -2., -1.), true);
+    }
+
     void renderHeader(Painter& painter, double width, double position)
     {
         m_headerPlaybackGrip = {};
         m_headerPlaybackDockTarget = {};
+        m_headerScoreControlsGrip = {};
+        m_headerScoreControlsDockTarget = {};
         painter.fillRect(RectF(0, 0, width, toolbarBottom), windowTheme::background);
         const FontMetrics metrics(editorMenuFont(13));
         std::array<std::pair<String, double>, editorMenuTabs.size()> tabs;
@@ -2397,6 +2450,7 @@ private:
         painter.fillRect(RectF(0, toolbarBottom - 1., width, 1.), Color("#CED1D4"));
 
         if (m_publish) renderPublishToolbar(painter, width);
+        else renderDockedScoreControls(painter, width);
         renderPartTabs(painter);
         painter.fillRect(RectF(m_scoreCanvas.left(), m_headerHeight - 1., m_scoreCanvas.width(), 1.), windowTheme::stroke);
     }
@@ -4462,6 +4516,9 @@ private:
             renderTransport(painter, bounds, events, position);
             break;
         }
+        case Panel::ScoreControls:
+            renderScoreControls(painter, bounds.adjusted(6., 4., -6., -4.));
+            break;
         case Panel::NoteInput: {
             const double barHeight = std::min(40., bounds.height());
             m_noteToolbar = RectF(bounds.left(), bounds.center().y() - barHeight / 2., bounds.width(), barHeight);
@@ -4796,83 +4853,61 @@ private:
         applyListScroll(m_scroll.advance(now));
     }
 
-    void renderNoteToolbar(Painter& painter, const RectF& bounds)
+    void renderScoreControls(Painter& painter, const RectF& bounds, bool docked = false)
     {
-        // Icon-sized touch controls on typical tablets leave room for the four
-        // standard voice buttons and durations in the desktop-style strip.
-        // Use full labels only on wide layouts; their accessibility titles remain.
-        const bool compact = bounds.width() < 1450.;
-        const double control = compact ? 30. : 36.;
-        const double left = bounds.left() + 2.;
-        const double y = bounds.top() + 3.;
-        const double height = bounds.height() - 6.;
-        double x = left;
-        auto toggle = [&](Action action, const char16_t* title, Icon icon, bool enabled) {
-            const double width = compact ? control : action == Action::ToggleEditing ? 82. : 83.;
-            const RectF rect(x, y, width, height);
-            if (compact) {
-                iconButton(painter, m_buttons, rect, icon, action, 0, enabled, true, bounds, uiText(title));
-            } else {
-                textButton(painter, m_buttons, rect, title, action, 0, enabled, true, false, bounds);
-            }
-            x += width + 2.;
-        };
-        toggle(Action::ToggleSelection, u"Select", Icon::FIT_SELECTION, m_selectEnabled);
-        toggle(Action::ToggleEditing, u"Edit score", Icon::POSITION_ARROWS, m_editEnabled);
-        // Always visible, rather than hidden at the end of the scrolling note strip.
-        // Use the same action and state as the Properties > Appearance checkbox.
-        drawGridSnapButton(painter, m_buttons, m_score, RectF(x, y, control, height), bounds);
-        x += control + 2.;
+        if (!bounds.isValid()) return;
         const auto* input = m_score.inputState();
         const bool entering = input && input->noteEntryMode();
+        const int count = 3 + (m_selectEnabled && !entering ? 3 : 0)
+                          + (m_editEnabled ? 3 + (entering ? 4 : 0) : 0);
+        const int columns = docked ? count : std::max(1, std::min(count, int(bounds.width() / 32.)));
+        const int rows = (count + columns - 1) / columns;
+        const double w = std::min(34., bounds.width() / columns);
+        const double h = std::min(34., bounds.height() / rows);
+        const double y = bounds.top() + std::max(0., (bounds.height() - rows * h) / 2.);
+        int index = 0;
+        const auto next = [&] {
+            const int i = index++;
+            return RectF(bounds.left() + (i % columns) * w, y + (i / columns) * h, w - 1., h - 1.);
+        };
+        auto icon = [&](Action action, const char16_t* title, Icon glyph, bool selected, bool enabled = true) {
+            iconButton(painter, m_buttons, next(), glyph, action, 0, selected, enabled, bounds, uiText(title));
+        };
+        auto verb = [&](Action action, int arg, const char16_t* caption, const char16_t* title, bool selected) {
+            const auto first = m_buttons.size();
+            textButton(painter, m_buttons, next(), caption, action, arg, selected, true, false, bounds);
+            if (m_buttons.size() > first) m_buttons.back().title = uiText(title);
+        };
+        icon(Action::ToggleSelection, u"Select", Icon::FIT_SELECTION, m_selectEnabled);
+        icon(Action::ToggleEditing, u"Edit score", Icon::POSITION_ARROWS, m_editEnabled);
+        drawGridSnapButton(painter, m_buttons, m_score, next(), bounds);
         if (m_selectEnabled && !entering) {
-            auto mode = [&](const char16_t* symbol, const char16_t* name, SelectionMode value) {
-                const RectF rect(x, y, control, height);
-                const auto first = m_buttons.size();
-                textButton(painter, m_buttons, rect, symbol, Action::SelectMode, int(value), m_selectionMode == value,
-                           true, false, bounds);
-                if (m_buttons.size() > first) {
-                    m_buttons.back().title = uiText(name);
-                }
-                x += control;
-            };
-            mode(u"1", u"Single selection", SelectionMode::Single);
-            mode(u"+", u"Add or remove items", SelectionMode::Add);
-            mode(m_rangeAnchored ? u"→2" : u"1–2", u"Range of measures and staves", SelectionMode::Range);
+            verb(Action::SelectMode, int(SelectionMode::Single), u"1", u"Single selection", m_selectionMode == SelectionMode::Single);
+            verb(Action::SelectMode, int(SelectionMode::Add), u"+", u"Add or remove items", m_selectionMode == SelectionMode::Add);
+            verb(Action::SelectMode, int(SelectionMode::Range), m_rangeAnchored ? u"→2" : u"1–2",
+                 u"Range of measures and staves", m_selectionMode == SelectionMode::Range);
         }
         if (m_editEnabled) {
-            for (int chord : { 0, 1 }) {
-                const double w = compact ? control : chord ? 74. : 54.;
-                const auto* title = chord ? u"Chord" : u"Note";
-                const auto before = m_buttons.size();
-                textButton(painter, m_buttons, RectF(x, y, w, height), compact ? (chord ? u"N+" : u"N") : title,
-                           Action::TouchChord, chord, entering && m_chordInput == bool(chord), true, false, bounds);
-                if (m_buttons.size() > before) {
-                    m_buttons.back().title = uiText(title);
-                }
-                x += w;
-            }
+            verb(Action::TouchChord, 0, u"N", u"Note", entering && !m_chordInput);
+            verb(Action::TouchChord, 1, u"N+", u"Chord", entering && m_chordInput);
             if (entering) {
                 constexpr Color colors[] { Color(0, 101, 191), Color(0, 127, 0), Color(197, 63, 0), Color(195, 25, 137) };
-                const double w = bounds.width() < 360. ? 23. : control;
                 for (int v = 0; v < 4; ++v) {
-                    const RectF key(x, y, w, height);
+                    const auto key = next();
                     textButton(painter, m_buttons, key, String::number(v + 1), Action::Voice, v,
                                input->voice() == size_t(v), true, false, bounds);
-                    painter.fillRect(RectF(x + 5., key.bottom() - 3., w - 10., 2.), colors[v]);
-                    x += w;
+                    painter.fillRect(RectF(key.left() + 4., key.bottom() - 3., key.width() - 8., 2.), colors[v]);
                 }
             }
-            iconButton(painter, m_buttons, RectF(x, y, control, height), Icon::DELETE_TANK, Action::Delete, 0, false,
-                       m_score.hasSelection(), bounds, uiText(u"Delete"));
-            x += control;
+            icon(Action::Delete, u"Delete", Icon::DELETE_TANK, false, m_score.hasSelection());
         }
-        painter.fillRect(RectF(x + 3., y + 4., 1., height - 8.), windowTheme::stroke);
-        const RectF strip = bounds.adjusted(x + 7. - bounds.left(), 0., 0., 0.);
-        if (strip.isValid()) {
-            m_toolbarScroll = std::clamp(m_toolbarScroll, 0., std::max(0., noteInputToolbarWidth(m_toolbarItems) - strip.width()));
-            drawNoteInputToolbar(painter, m_buttons, m_score, strip, m_toolbarScroll, m_toolbarItems, m_editEnabled);
-        }
+    }
+
+    void renderNoteToolbar(Painter& painter, const RectF& bounds)
+    {
+        if (!bounds.isValid()) return;
+        m_toolbarScroll = std::clamp(m_toolbarScroll, 0., std::max(0., noteInputToolbarWidth(m_toolbarItems) - bounds.width()));
+        drawNoteInputToolbar(painter, m_buttons, m_score, bounds, m_toolbarScroll, m_toolbarItems, m_editEnabled);
     }
 
     void renderSelectionFilter(Painter& painter, const RectF& bounds)
@@ -10749,6 +10784,55 @@ private:
 
     // A fixed header grip launches the existing, fully functional expanded
     // transport window into the same drag model used by every other panel.
+    bool handleHeaderScoreControlsMotion(AInputEvent* event, int action, const PointF& point, size_t count, bool mouse)
+    {
+        const double now = windowClock();
+        if (action == AMOTION_EVENT_ACTION_DOWN) {
+            if (!m_headerScoreControlsGrip.isValid() || !m_headerScoreControlsGrip.contains(point)
+                || m_home || m_publish || dismissAction() || m_menu != Menu::None || m_deck.mode()
+                || (AMotionEvent_getButtonState(event) & (AMOTION_EVENT_BUTTON_SECONDARY | AMOTION_EVENT_BUTTON_TERTIARY))) return false;
+            cancelScoreGesture();
+            m_scroll.stop(); m_list = {}; m_scrollPanel.reset();
+            m_scrolling = m_scrollingPartTabs = false;
+            m_headerScoreControlsGesture = HeaderPlaybackGesture { point, !mouse, true };
+            requestFrame();
+            return true;
+        }
+        if (!m_headerScoreControlsGesture) return false;
+        auto& state = *m_headerScoreControlsGesture;
+        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && !state.cancelled) {
+            if (!state.active) {
+                const auto delta = point - state.origin;
+                if (startsHeaderPlaybackDrag(delta.x(), delta.y(), state.touch)) {
+                    state.active = m_deck.beginExternalDrag(Panel::ScoreControls, point, state.touch, now);
+                    m_controlsLastTap = -1000.;
+                } else if (state.touch && (std::abs(delta.x()) > 8. || delta.y() < -5.)) state.cancelled = true;
+            } else if (m_deck.inputPanel() == Panel::ScoreControls) m_deck.update(point, now);
+            requestFrame();
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL
+            || action == AMOTION_EVENT_ACTION_POINTER_DOWN || action == AMOTION_EVENT_ACTION_POINTER_UP) {
+            const bool cancelled = state.cancelled || action != AMOTION_EVENT_ACTION_UP;
+            if (state.active) {
+                if (m_deck.inputPanel() == Panel::ScoreControls) m_deck.finish(point, now, cancelled);
+                if (cancelled || m_headerScoreControlsDockTarget.contains(point)) m_deck.dockScoreControls(now);
+                state.active = false;
+                saveWorkspace();
+            } else if (!cancelled && std::hypot(point.x()-state.origin.x(), point.y()-state.origin.y()) < 6.) {
+                if (now - m_controlsLastTap < 350.) {
+                    setPanelOpen(Panel::ScoreControls, false);
+                    saveWorkspace();
+                    m_controlsLastTap = -1000.;
+                } else m_controlsLastTap = now;
+            } else m_controlsLastTap = -1000.;
+            if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) m_headerScoreControlsGesture.reset();
+            else state.cancelled = true;
+            requestFrame();
+        }
+        return true;
+    }
+
     bool handleHeaderPlaybackMotion(AInputEvent* event, int action, const PointF& point, size_t count, bool mouse)
     {
         const double now = windowClock();
@@ -10934,6 +11018,10 @@ private:
             }
             m_scrollPanel.reset();
             m_deck.finish(point, now, cancelled);
+            if (!cancelled && owner == Panel::ScoreControls && *mode == PanelDeck::Mode::Move && moved
+                && m_headerScoreControlsDockTarget.contains(point)) {
+                m_deck.dockScoreControls(now);
+            }
             if (!cancelled && owner == Panel::Playback && *mode == PanelDeck::Mode::Move && moved
                 && m_headerPlaybackDockTarget.isValid() && m_headerPlaybackDockTarget.contains(point)) {
                 setPanelOpen(Panel::Playback, false);
@@ -11134,7 +11222,8 @@ private:
             }
             return true;
         }
-        if (handleHeaderPlaybackMotion(event, action, point, count, mouse)
+        if (handleHeaderScoreControlsMotion(event, action, point, count, mouse)
+            || handleHeaderPlaybackMotion(event, action, point, count, mouse)
             || handleDialogMotion(event, action, point, count, density) || handleDeckMotion(event, action, point, count, density)) {
             return true;
         }
@@ -11902,7 +11991,9 @@ private:
         bool active = false;
         bool cancelled = false;
     };
-    std::optional<HeaderPlaybackGesture> m_headerPlaybackGesture;
+    std::optional<HeaderPlaybackGesture> m_headerPlaybackGesture, m_headerScoreControlsGesture;
+    double m_controlsExtraHeight = 0., m_controlsLastTap = -1000.;
+    RectF m_headerScoreControlsGrip, m_headerScoreControlsDockTarget;
     RectF m_headerPlaybackGrip;
     RectF m_headerPlaybackDockTarget;
     PointF m_publishEditorPan;

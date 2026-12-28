@@ -10,7 +10,7 @@ inline constexpr double panelDockGripWidth = 36.;
 inline constexpr double panelTouchGripSize = 44.;
 enum class Panel : size_t {
     Palettes, Instruments, Navigator, Properties, Layout, SelectionFilter, History,
-    Mixer, Timeline, Piano, Drumset, Percussion, Playback, NoteInput, Extensions, Count
+    Mixer, Timeline, Piano, Drumset, Percussion, Playback, NoteInput, Extensions, ScoreControls, Count
 };
 
 enum class DockEdge { None, Left, Right, Top, Bottom, TopLeft, TopRight, BottomLeft, BottomRight };
@@ -72,7 +72,7 @@ constexpr DockEdge panelDestination(Panel p, DockEdge edge)
     if (horizontalPanel(p) || p == Panel::Playback || p == Panel::Extensions) {
         return verticalDock(edge);
     }
-    if (p == Panel::NoteInput) {
+    if (p == Panel::NoteInput || p == Panel::ScoreControls) {
         return verticalDock(edge) == DockEdge::Top ? DockEdge::Top : DockEdge::None;
     }
     return edge; // Navigator retains the port's edge and corner snaps.

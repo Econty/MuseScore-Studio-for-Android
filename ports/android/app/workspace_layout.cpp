@@ -18,6 +18,7 @@ constexpr char formatV1[] = "musescore-android-layouts-v1";
 constexpr char formatV2[] = "musescore-android-layouts-v2";
 constexpr char formatV3[] = "musescore-android-layouts-v3";
 constexpr char formatV5[] = "musescore-android-layouts-v5";
+constexpr char formatV7[] = "musescore-android-layouts-v7";
 constexpr char formatV6[] = "musescore-android-layouts-v6";
 constexpr char formatV4[] = "musescore-android-layouts-v4";
 constexpr std::array builtInNames { "Editing", "Review" };
@@ -69,7 +70,8 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
     }
     if (version >= 5) {
         PanelPlacements panels {};
-        for (auto& panel : panels) {
+        for (size_t index = 0; index < (version >= 7 ? panels.size() : panelIndex(Panel::ScoreControls)); ++index) {
+            auto& panel = panels[index];
             int edge = 0;
             if (!(input >> panel.open >> edge >> panel.x >> panel.y >> panel.width >> panel.height >> panel.layer)
                 || edge < 0 || edge > int(DockEdge::BottomRight) || !(panel.x >= 0. && panel.x <= 1.)
@@ -79,6 +81,7 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
             }
             panel.edge = static_cast<DockEdge>(edge);
         }
+        if (version < 7) panels[panelIndex(Panel::ScoreControls)] = { panels[panelIndex(Panel::NoteInput)].open, DockEdge::Top, .5, 0., 0., 0., 0 };
         auto& mixer = panels[panelIndex(Panel::Mixer)];
         if (mixer.height == 183. && mixer.edge == DockEdge::Bottom && layout.bottomHeights[MixerPanel] == 183.) {
             mixer.height = 411.;
@@ -141,6 +144,8 @@ PanelPlacements migratePanelPlacements(const WorkspaceLayout& layout)
     set(Panel::Playback, layout.playback, DockEdge::Bottom, .5, 1., 0., std::max(98., layout.bottomHeights[PlaybackPanel]));
     set(Panel::NoteInput, layout.noteToolbar, DockEdge::Top, .5, 0., 0., std::max(100., layout.noteToolbarHeight + 48.));
     set(Panel::Extensions, false, DockEdge::Top, .80, 0., 0., 0.);
+    set(Panel::ScoreControls, layout.noteToolbar, DockEdge::Top, .5, 0., 0., 0.);
+    panels[panelIndex(Panel::ScoreControls)].layer = 0;
     return panels;
 }
 
@@ -160,7 +165,7 @@ WorkspaceLayouts::WorkspaceLayouts(std::filesystem::path file)
     if (!(input >> format >> selected)) {
         return;
     }
-    const int version = format == formatV6 ? 6 : format == formatV5 ? 5 : format == formatV4 ? 4
+    const int version = format == formatV7 ? 7 : format == formatV6 ? 6 : format == formatV5 ? 5 : format == formatV4 ? 4
                         : format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
     size_t count = builtInCount;
     if (!version || (version >= 3 && !(input >> count)) || count < builtInCount || count > maxCount || selected >= count) {
@@ -235,7 +240,7 @@ bool WorkspaceLayouts::save() const
 {
     std::ostringstream output;
     output.imbue(std::locale::classic());
-    output << formatV6 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
+    output << formatV7 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
     for (const auto& entry : m_entries) {
         const auto& layout = entry.layout;
         output << std::quoted(entry.name) << ' ' << static_cast<int>(layout.dock) << ' ' << layout.properties << ' ' << layout.mixer << ' '

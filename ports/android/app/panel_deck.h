@@ -36,6 +36,8 @@ public:
     void setReducedMotion(bool reduced) { m_reducedMotion = reduced; }
     bool reducedMotion() const { return m_reducedMotion; }
     bool dockedToolbar() const;
+    bool dockedScoreControls() const;
+    void dockScoreControls(double now);
     static constexpr double tabHeight = 27.;
     bool dockedSidebar(Panel panel) const;
     std::optional<Panel> sidebar(DockEdge edge) const;

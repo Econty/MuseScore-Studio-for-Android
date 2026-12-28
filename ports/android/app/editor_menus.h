@@ -316,6 +316,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         return {
             { u"Playback controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport },
             { u"Note input", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
+            { u"Score Controls Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::ScoreControls)].open, int(Panel::ScoreControls) },
             { u"Status bar", Action::ShowStatusBar, state.scoreVisible, u"", state.statusBar },
         };
     case EditorMenu::ViewWorkspaces:
@@ -344,6 +345,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Concert Pitch", Action::ScoreUtility, state.canChangeLayout, u"", state.concertPitch, int(ScoreUtility::ToggleConcertPitch) },
             { u"Extensions Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::Extensions)].open,
               int(Panel::Extensions), true },
+            { u"Score Controls Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::ScoreControls)].open, int(Panel::ScoreControls) },
             { u"Customize Note Input Toolbar…", Action::CustomizeToolbar, state.scoreVisible },
             { u"Swap Dock Sides", Action::SwapDocks, state.scoreVisible },
             { u"Detach Palettes", Action::FloatSidebar, state.scoreVisible, u"", state.floatSidebar },

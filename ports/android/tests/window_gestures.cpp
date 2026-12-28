@@ -359,4 +359,31 @@ int main()
     playbackRestored.setOpen(playback, false, 60.);
     assert(!playbackRestored.isOpen(playback));
 
+    // The score controls are independent of the ordinary note-input toolbar.
+    const auto controls = Panel::ScoreControls;
+    PanelPlacements controlsLayout = pinned;
+    controlsLayout[panelIndex(controls)] = {true, DockEdge::Top, .5, 0., 0., 0., 0};
+    PanelDeck controlsDeck;
+    controlsDeck.setStage(scoreDeck);
+    controlsDeck.restore(controlsLayout);
+    controlsDeck.setReducedMotion(true);
+    assert(controlsDeck.dockedScoreControls());
+    const auto docked = controlsDeck.frames(0.);
+    assert(std::none_of(docked.begin(), docked.end(), [&](const auto& f) { return f.panel == controls; }));
+    assert(controlsDeck.beginExternalDrag(controls, { 440., 70. }, true, 1.));
+    controlsDeck.update({ 500., 350. }, 20.);
+    controlsDeck.finish({ 500., 350. }, 30., false);
+    assert(controlsDeck.isOpen(controls) && !controlsDeck.dockedScoreControls());
+    assert(controlsDeck.floatingStage().contains(controlsDeck.bounds(controls)));
+    controlsDeck.dockScoreControls(40.);
+    assert(controlsDeck.dockedScoreControls());
+    controlsDeck.setOpen(controls, false, 50.);
+    assert(!controlsDeck.isOpen(controls) && controlsDeck.isOpen(Panel::NoteInput));
+    controlsDeck.setOpen(controls, true, 60.);
+    assert(controlsDeck.dockedScoreControls());
+    PanelDeck controlsRestored;
+    controlsRestored.setStage(scoreDeck);
+    controlsRestored.restore(controlsDeck.layout());
+    assert(controlsRestored.dockedScoreControls());
+
 }

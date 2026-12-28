@@ -28,7 +28,7 @@ struct PaneSize { double width, height; };
 constexpr std::array<PaneSize, panelIndex(Panel::Count)> preferred {{
     { 250., 305. }, { 276., 315. }, { 245., 305. }, { 265., 305. }, { 270., 290. },
     { 278., 334. }, { 278., 315. }, { 768., 411. }, { 565., 184. }, { 484., 190. },
-    { 380., 168. }, { 430., 200. }, { 505., 117. }, { 720., 101. }, { 300., 137. },
+    { 380., 168. }, { 430., 200. }, { 505., 117. }, { 720., 101. }, { 300., 137. }, { 350., 111. },
 }};
 
 std::pair<double, double> resizeAxis(double start, double end, double near, double far,
@@ -78,7 +78,7 @@ void PanelDeck::restore(const PanelPlacements& layout)
     for (size_t index = 0; index < m_windows.size(); ++index) {
         m_windows[index] = Window();
         m_layer = std::max(m_layer, m_layout[index].layer);
-        if (m_layout[index].open && (!m_active || m_layout[index].layer >= m_layout[panelIndex(*m_active)].layer)) {
+        if (m_layout[index].open && !(Panel(index) == Panel::ScoreControls && dockedScoreControls()) && (!m_active || m_layout[index].layer >= m_layout[panelIndex(*m_active)].layer)) {
             m_active = static_cast<Panel>(index);
         }
         m_windows[index].bounds = m_windows[index].target = initialBounds(static_cast<Panel>(index));
@@ -103,6 +103,24 @@ bool PanelDeck::dockedToolbar() const
 {
     const auto& placement = m_layout[panelIndex(Panel::NoteInput)];
     return placement.open && placement.edge == DockEdge::Top && placement.width == 0.;
+}
+
+bool PanelDeck::dockedScoreControls() const
+{
+    const auto& state = m_layout[panelIndex(Panel::ScoreControls)];
+    return !m_dialog && state.open && state.edge == DockEdge::Top;
+}
+
+void PanelDeck::dockScoreControls(double now)
+{
+    if (m_dialog) return;
+    auto& state = m_layout[panelIndex(Panel::ScoreControls)];
+    state.open = true;
+    state.edge = DockEdge::Top;
+    auto& window = m_windows[panelIndex(Panel::ScoreControls)];
+    window = Window();
+    if (m_active == Panel::ScoreControls) m_active.reset();
+    (void)now;
 }
 
 bool PanelDeck::dockedSidebar(Panel panel) const
@@ -237,6 +255,7 @@ RectF PanelDeck::initialBounds(Panel panel) const
     }
     const auto& layout = m_layout[panelIndex(panel)];
     const auto size = preferred[panelIndex(panel)];
+    if (!m_dialog && panel == Panel::ScoreControls && layout.edge == DockEdge::Top) return {};
     if (panel == Panel::NoteInput && dockedToolbar()) {
         return RectF(m_stage.left(), m_stage.top(), m_stage.width(), std::min(m_stage.height(), toolbarHeight));
     }
@@ -317,6 +336,11 @@ void PanelDeck::setOpen(Panel panel, bool open, double now)
     layout.open = open;
     auto& window = m_windows[panelIndex(panel)];
     window.lastTap = -1000.;
+    if (!m_dialog && panel == Panel::ScoreControls && layout.edge == DockEdge::Top) {
+        window = Window();
+        if (m_active == panel) m_active.reset();
+        return;
+    }
     if (open) {
         window.bounds = window.target = initialBounds(panel);
         raise(panel, now);
@@ -328,7 +352,7 @@ void PanelDeck::setOpen(Panel panel, bool open, double now)
         if (m_active == panel) {
             m_active.reset();
             for (size_t index = 0; index < m_layout.size(); ++index) {
-                if (m_layout[index].open && (!m_active || m_layout[index].layer > m_layout[panelIndex(*m_active)].layer)) {
+                if (m_layout[index].open && !(Panel(index) == Panel::ScoreControls && dockedScoreControls()) && (!m_active || m_layout[index].layer > m_layout[panelIndex(*m_active)].layer)) {
                     m_active = static_cast<Panel>(index);
                 }
             }
@@ -396,6 +420,7 @@ std::optional<Panel> PanelDeck::hit(const PointF& point) const
     std::optional<Panel> result;
     for (size_t index = 0; index < m_layout.size(); ++index) {
         const auto candidate = static_cast<Panel>(index);
+        if (candidate == Panel::ScoreControls && dockedScoreControls()) continue;
         if (dockedSidebar(candidate) && sidebar(m_layout[index].edge) != candidate) {
             continue;
         }
@@ -517,7 +542,7 @@ bool PanelDeck::focusNext(bool backwards, double now)
     const size_t from = m_active ? panelIndex(*m_active) : (backwards ? 0 : count - 1);
     for (size_t offset = 1; offset <= count; ++offset) {
         const size_t index = (from + (backwards ? count - offset : offset)) % count;
-        if (m_layout[index].open) {
+        if (m_layout[index].open && !(Panel(index) == Panel::ScoreControls && dockedScoreControls())) {
             raise(static_cast<Panel>(index), now);
             return true;
         }
@@ -533,7 +558,7 @@ bool PanelDeck::nudge(const PointF& movement, double now)
     const auto panel = *m_active;
     auto& layout = m_layout[panelIndex(panel)];
     auto& window = m_windows[panelIndex(panel)];
-    if (panel == Panel::Drumset) { return false; }
+    if (panel == Panel::Drumset || (panel == Panel::ScoreControls && dockedScoreControls())) { return false; }
     const bool toolbarBefore = dockedToolbar();
     const auto rect = clampRect(panel, window.bounds.translated(movement));
     const auto startingEdge = layout.edge;
@@ -553,6 +578,10 @@ bool PanelDeck::nudge(const PointF& movement, double now)
         }
     }
     layout.edge = panelDestination(panel, combineDock(x, y));
+    if (panel == Panel::ScoreControls && layout.edge == DockEdge::Top) {
+        dockScoreControls(now);
+        return true;
+    }
     if (panel == Panel::NoteInput && layout.edge == DockEdge::Top) {
         layout.width = 0.;
         window.target = window.bounds = initialBounds(panel);
@@ -599,7 +628,7 @@ PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, d
 
 bool PanelDeck::beginExternalDrag(Panel panel, const PointF& point, bool touch, double now)
 {
-    if (m_dialog || panel != Panel::Playback || m_input || !floatingStage().isValid()) {
+    if (m_dialog || (panel != Panel::Playback && panel != Panel::ScoreControls) || m_input || !floatingStage().isValid()) {
         return false;
     }
     const auto dimensions = preferred[panelIndex(panel)];
@@ -918,6 +947,10 @@ void PanelDeck::finish(const PointF& point, double now, bool cancelled)
         if (!cancelled && input.candidate != DockEdge::None) {
             layout.edge = input.candidate;
         }
+        if (input.panel == Panel::ScoreControls && layout.edge == DockEdge::Top) {
+            dockScoreControls(now);
+            return;
+        }
         if (input.panel == Panel::NoteInput && layout.edge == DockEdge::Top) {
             layout.width = 0.;
             window.bounds = window.target = initialBounds(input.panel);
@@ -996,6 +1029,7 @@ void PanelDeck::advance(double now)
     for (size_t i = 0; i < m_windows.size(); ++i) {
         auto& window = m_windows[i];
         const auto panel = static_cast<Panel>(i);
+        if (panel == Panel::ScoreControls && m_layout[i].edge == DockEdge::Top) continue;
         const bool floating = !(panel == Panel::NoteInput && dockedToolbar()) && !dockedSidebar(panel);
         if (floating && (m_layout[i].open || window.animation == Animation::Closing)) {
             window.bounds = clampRect(panel, window.bounds);
@@ -1046,6 +1080,7 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
     std::vector<PanelFrame> result;
     for (size_t index = 0; index < m_windows.size(); ++index) {
         const auto panel = static_cast<Panel>(index);
+        if (panel == Panel::ScoreControls && m_layout[index].edge == DockEdge::Top) continue;
         const auto& window = m_windows[index];
         const bool backgroundTab = dockedSidebar(panel) && sidebar(m_layout[index].edge) != panel;
         if (backgroundTab && window.animation != Animation::Closing && window.animation != Animation::Yield) {
