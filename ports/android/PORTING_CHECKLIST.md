@@ -2,7 +2,7 @@
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**79.2% of checklist tasks complete** · 198 of 250 counted entries (not a desktop parity score)
+**79.6% of checklist tasks complete** · 199 of 250 counted entries (not a desktop parity score)
 
 ✅ Complete · ❌ Open
 
@@ -334,7 +334,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
 - ❌ Test clean installation and in-place upgrade from v2026.12.63 to final v2026.12.64 on physical Android. The earlier test1 package was structurally verified, and maintainer feedback led to fixes for thumbnails and browser-return rendering; retest these on hardware. Preserve scores and settings. [Release verification](RELEASE_CHECKLIST.md).
 
-- ❌ Verify final v2026.12.64 APK and Linux archive before and after upload; final signing, checksum, archive extraction/start and public download checks. Windows v63 preview remains separate.
+- ✅ Verified final v2026.12.64 APK and Linux archive before and after upload; final signing, SHA-256, archive extraction/start and direct GitHub public download checks passed. Windows v63 preview remains separate.
 
 ## Proposed work order
 

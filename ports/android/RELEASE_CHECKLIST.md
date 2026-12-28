@@ -53,7 +53,7 @@ Back up important scores separately before testing. **Do not uninstall an instal
 - [x] Build and verify final APK (version, ABI/API/debug, ZIP/ELF alignment, signature, SHA-256); keep the private signing material outside repository/public storage.
 - [x] Package and verify final Linux archive (integrity, extraction, launch, score load, glibc, SHA-256).
 - [x] Record exact final artifact verification in the [release notes](releases/v2026.12.64.md).
-- [ ] Verify uploaded APK, Linux archive, splash video and GitHub release metadata. Do not upload key/password.
+- [x] Verified public GitHub release v2026.12.64 (Latest, source tag c4426421); APK, Linux, MP4 and SHA256SUMS downloaded back from GitHub, all size and SHA-256 digests match. Signing key/password were not uploaded.
 - [ ] Retest final APK on physical Android using the checklist above; document and resolve failures.
 - [ ] Google Play is separate: check current target-SDK/large-screen rules and branding approval before store submission.
 
