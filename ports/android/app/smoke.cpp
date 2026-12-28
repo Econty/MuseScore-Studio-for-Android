@@ -55,6 +55,7 @@
 #include "playback_clicks.h"
 #include "score_palettes.h"
 #include "palette_drag.h"
+#include "palette_drag_preview.h"
 #include "editor_text_entry.h"
 #include "score_drumset.h"
 #include "score_timeline.h"
@@ -3974,6 +3975,52 @@ static bool testPalettes()
     }
     const auto meter = find(Group::Type::TimeSig)->cells[3];
     const auto breath = find(Group::Type::Breath)->cells.front();
+    // Real drop preview must use an isolated document, not add a temporary
+    // command to the active score. Compare a real engine drop and move between
+    // targets, checking source notes, selection, revision and undo state.
+    {
+        const auto originalXml = score.exportMusicXml();
+        const auto originalRevision = score.paintRevision();
+        const auto originalSelection = core->selection().element();
+        const bool originalUndo = score.canUndo();
+        const bool originalRedo = score.canRedo();
+        const auto sourceUnchanged = [&] {
+            return score.exportMusicXml() == originalXml && score.paintRevision() == originalRevision
+                   && core->selection().element() == originalSelection
+                   && score.canUndo() == originalUndo && score.canRedo() == originalRedo;
+        };
+        PaletteDragPreview drag;
+        if (!expect(drag.update(score, breath, 0, sample, 14.) && drag.score() && sourceUnchanged(),
+                    "isolated breath hover preview renders without source edit")) return false;
+        const auto* scratch = drag.score();
+        const auto scratchRevision = scratch->paintRevision();
+        if (!expect(drag.update(score, breath, 0, sample, 14.) && drag.score() == scratch
+                    && scratch->paintRevision() == scratchRevision, "same hit reuses the already engraved preview")) return false;
+        ScoreSession committed;
+        if (!expect(committed.openScore("palette-preview-reference.mscz", score.saveScore(false))
+                    && committed.selectItem(0, sample, 14.) && committed.applyPaletteElement(*breath->element)
+                    && committed.exportMusicXml() == scratch->exportMusicXml(),
+                    "hover and release produce the same MusicXML engraving")) return false;
+        drag.clearTarget();
+        if (!expect(!drag.score() && sourceUnchanged(), "moving off score removes transient result")) return false;
+        const auto accidental = find(Group::Type::Accidental)->cells.front();
+        if (!expect(drag.update(score, accidental, 0, sample, 14.) && drag.score() && sourceUnchanged(),
+                    "accidental preview is an actual engine edit in scratch only")) return false;
+        // Exercise both the direct symbol and magnified drawing transform for
+        // the rejected/free portion of the gesture.
+        auto provider = std::make_shared<draw::BufferedPaintProvider>();
+        draw::Painter painter(provider, "Palette ghost and lens");
+        if (!expect(ScorePalettes::paintDragGhost(painter, *accidental, PointF(90., 100.))
+                    && ScorePalettes::paintDragGhost(painter, *accidental, PointF(90., 30.), 2.),
+                    "free and magnified ghosts render actual notation")) return false;
+        painter.endDraw();
+        if (!expect(provider->drawData() && countDraws(countDraws, provider->drawData()->item),
+                    "ghosts produce drawing data")) return false;
+        drag.reset();
+        if (!expect(!drag.score() && sourceUnchanged(), "cancel does not leave preview or change undo")) return false;
+        std::cout << "Verified actual snapped palette preview, independent scratch undo, placement and free/magnified glyphs\n";
+    }
+
     const auto grace = find(Group::Type::GraceNote)->cells.front();
     const auto bend = find(Group::Type::Guitar);
     const auto bendCell = std::find_if(bend->cells.begin(), bend->cells.end(), [](const auto& cell) { return cell->name == u"standard bend"; });

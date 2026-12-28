@@ -17,6 +17,8 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/accidental.h"
+#include "engraving/dom/page.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/spanner.h"
@@ -208,7 +210,7 @@ double ScorePalettes::previewSpatium(const Cell& cell, const RectF& bounds)
     return paletteSpatium * cell.paletteMag * cell.mag * gridScale;
 }
 
-bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF& bounds, bool drawStaff)
+bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF& bounds, bool drawStaff, bool dragGhost)
 {
     auto* item = cell.element.get();
     if (!bounds.isValid() || !item || item->isMeasure() || item->isBox()
@@ -240,10 +242,10 @@ bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF&
     painter.setClipRect(bounds);
     mu::notation::EngravingItemPreviewPainter::PaintParams params;
     params.painter = &painter;
-    params.color = Color("#111132");
+    params.color = Color(dragGhost ? "#0065BF" : "#111132");
     params.mag = cell.paletteMag * cell.mag;
-    params.xoffset = cell.xoffset;
-    params.yoffset = cell.yoffset;
+    params.xoffset = dragGhost ? 0. : cell.xoffset;
+    params.yoffset = dragGhost ? 0. : cell.yoffset;
     params.rect = bounds;
     params.spatium = previewSpatium(cell, bounds);
     params.numStaffLines = showStaff ? 5 : 0;
@@ -251,6 +253,23 @@ bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF&
     mu::notation::EngravingItemPreviewPainter::paintPreview(renderer, item, params);
     painter.restore();
     return true;
+}
+
+bool ScorePalettes::paintDragGhost(draw::Painter& painter, const Cell& cell, const PointF& anchor, double unitsPerScreen)
+{
+    if (!std::isfinite(unitsPerScreen) || unitsPerScreen <= 0.) return false;
+    const SizeF size(std::clamp(cell.previewGrid.width() + 8., 48., 240.),
+                     std::clamp(cell.previewGrid.height() + 8., 42., 116.));
+    // Work in uniform logical preview units. Transform, rather than scaling
+    // the bounding rectangle: the nominal palette spatium must be identical
+    // for the pointer and the 2x magnifier.
+    painter.save();
+    painter.translate(anchor);
+    painter.scale(unitsPerScreen, unitsPerScreen);
+    const RectF bounds(PointF(-size.width() / 2., -size.height() / 2.), size);
+    const bool painted = paint(painter, cell, bounds, false, true) || paint(painter, cell, bounds, true, true);
+    painter.restore();
+    return painted;
 }
 
 bool ScorePalettes::add(const CellPtr& cell)
@@ -445,8 +464,9 @@ bool ScorePalettes::persist() const
     return false;
 }
 
-bool ScoreSession::applyPaletteElement(EngravingItem& prototype)
+bool ScoreSession::applyPaletteElement(EngravingItem& prototype, std::optional<MeasureLocation>* placement)
 {
+    if (placement) placement->reset();
     if (!canChangeLayout() || !hasSelection() || (m_score->selection().isRange() && !hasRangeSelection())) {
         return false;
     }
@@ -500,7 +520,8 @@ bool ScoreSession::applyPaletteElement(EngravingItem& prototype)
         targets = { first };
     }
     const auto bytes = prototype.mimeData();
-    return edit("Apply palette element", [&] {
+    EngravingItem* placed = nullptr;
+    const bool changed = edit("Apply palette element", [&] {
         std::unordered_set<const EngravingItem*> chordTargets;
         for (auto* target : targets) {
             if (!target || !target->findMeasure() || target->staffIdx() >= m_score->nstaves()) {
@@ -525,7 +546,7 @@ bool ScoreSession::applyPaletteElement(EngravingItem& prototype)
                     Fraction duration;
                     data.dropElement = EngravingItem::readMimeData(m_score, bytes, &offset, &duration);
                     if (data.dropElement) {
-                        measure->drop(data);
+                        placed = measure->drop(data);
                     }
                 }
                 continue;
@@ -540,10 +561,37 @@ bool ScoreSession::applyPaletteElement(EngravingItem& prototype)
                 data.dropElement = EngravingItem::readMimeData(m_score, bytes, &offset, &duration);
                 if (data.dropElement) {
                     data.dropElement->styleChanged();
-                    target->drop(data);
+                    placed = target->drop(data);
+                    // Changing an accidental alters the note rather than
+                    // returning the new accidental from Note::drop().
+                    if (placement && prototype.isAccidental() && target->isNote()) {
+                        placed = toNote(target)->accidental();
+                    }
                 }
             }
         }
     });
+    if (changed && placement) {
+        // Resolve only items which still exist in the laid-out preview after
+        // the command. Some drop handlers delete/reuse their input.
+        for (size_t page = 0; page < pageCount() && !*placement; ++page) {
+            auto* sheet = m_score->pages().at(page);
+            if (placed) {
+                const auto items = sheet->items(RectF(PointF(), pageSize(page)));
+                if (std::find(items.begin(), items.end(), placed) != items.end()) {
+                    *placement = MeasureLocation { page, placed->pageBoundingRect().center() };
+                }
+            }
+        }
+        if (!*placement) {
+            for (size_t page = 0; page < pageCount(); ++page) {
+                if (const auto* selected = selectedItemOnPage(page)) {
+                    *placement = MeasureLocation {page, selected->pageBoundingRect().center()};
+                    break;
+                }
+            }
+        }
+    }
+    return changed;
 }
 }

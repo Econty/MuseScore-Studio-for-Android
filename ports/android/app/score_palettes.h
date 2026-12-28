@@ -27,7 +27,8 @@ public:
     static constexpr double paletteSpatium = 1.764 * 96. / 25.4;
     static SizeF previewGrid(const std::vector<CellPtr>& cells, SizeF minimum = SizeF(0., 0.));
     static double previewSpatium(const Cell& cell, const RectF& bounds);
-    static bool paint(draw::Painter& painter, const Cell& cell, const RectF& bounds, bool drawStaff = true);
+    static bool paint(draw::Painter& painter, const Cell& cell, const RectF& bounds, bool drawStaff = true, bool dragGhost = false);
+    static bool paintDragGhost(draw::Painter& painter, const Cell& cell, const PointF& anchor, double unitsPerScreen = 1.);
 
     bool add(const CellPtr& cell);
     bool remove(size_t index);

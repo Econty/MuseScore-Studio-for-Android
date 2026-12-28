@@ -75,6 +75,7 @@
 #include "native_extensions.h"
 #include "score_palettes.h"
 #include "palette_drag.h"
+#include "palette_drag_preview.h"
 #include "score_touch_drag.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
@@ -5629,6 +5630,7 @@ private:
         if (m_palettePress || m_paletteDrop) {
             m_palettePress.reset();
             m_paletteDrop.reset();
+            m_palettePreview.reset();
             m_scrollPanel.reset();
             m_deck.cancel();
         }
@@ -5731,44 +5733,15 @@ private:
 
     void renderPaletteDrag(Painter& painter, const RectF& screen)
     {
-        if (!m_paletteDrop || !m_palettePress || m_home) {
-            return;
-        }
-        const auto& point = *m_paletteDrop;
-        if (const auto target = paletteTargetAt(point)) {
-            const double scale = pageScale();
-            painter.save();
-            painter.setClipRect(m_scoreCanvas);
-            painter.translate(pageOffset(target->page, scale));
-            painter.scale(scale, scale);
-            paintPaletteTarget(painter, *target, scale, false);
-            painter.restore();
-        }
-
-        // Paint the actual palette element, not the palette index or its translated title.
-        // Keep it beside the finger/cursor; the drop uses the unmodified pointer position.
-        const double width = std::min(std::clamp(m_palettePress->previewGrid.width() + 8., 48., 144.), screen.width() - 12.);
-        const double height = std::min(std::clamp(m_palettePress->previewGrid.height() + 6., 42., 100.), screen.height() - 12.);
-        if (width <= 0. || height <= 0.) {
-            return;
-        }
-        const double x = point.x() + 17. + width <= screen.right() - 6. ? point.x() + 17. : point.x() - 17. - width;
-        const RectF preview(std::clamp(x, 6., screen.right() - width - 6.),
-                            std::clamp(point.y() - std::min(10., height / 4.), 6., screen.bottom() - height - 6.), width, height);
+        if (!m_paletteDrop || !m_palettePress || m_home) return;
+        // A valid drop is already engraved by renderScore() on the isolated
+        // scratch score. Only the free/invalid part of the gesture needs a
+        // pointer ghost. No card, item title or palette index follows it.
+        if (m_palettePreview.score()) return;
         painter.save();
-        painter.setPen(PenStyle::NoPen);
-        painter.setBrush(Color(16, 25, 40, 48));
-        painter.drawRoundedRect(preview.padded(1.).translated(0., 2.), windowTheme::controlRadius + 1., windowTheme::controlRadius + 1.);
-        painter.setPen(Pen(windowTheme::stroke, 1.));
-        painter.setBrush(Color::WHITE);
-        painter.drawRoundedRect(preview, windowTheme::controlRadius, windowTheme::controlRadius);
+        painter.setClipRect(screen);
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
-        const auto icon = preview.adjusted(4., 3., -4., -3.);
-        // Desktop drag pixmaps omit the example staff; retain it only for a glyphless item
-        // such as a C-major key signature, so even that drag has a recognizable preview.
-        if (!ScorePalettes::paint(painter, *m_palettePress, icon, false)) {
-            ScorePalettes::paint(painter, *m_palettePress, icon);
-        }
+        ScorePalettes::paintDragGhost(painter, *m_palettePress, *m_paletteDrop);
         m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
         painter.restore();
     }
@@ -5809,9 +5782,29 @@ private:
         if (size.width() <= 0. || size.height() <= 0.) {
             return;
         }
-        const double x = std::clamp(lens.position.x() - size.width() / 2., 6., screen.right() - size.width() - 6.);
+        const auto* preview = paletteDrag ? m_palettePreview.score() : nullptr;
+        const auto placement = preview ? m_palettePreview.placement() : std::nullopt;
+        const double scale = pageScale();
+        double x = std::clamp(lens.position.x() - size.width() / 2., 6., screen.right() - size.width() - 6.);
         const double above = lens.position.y() - size.height() - 29.;
-        const double y = std::clamp(above >= 6. ? above : lens.position.y() + 29., 6., screen.bottom() - size.height() - 6.);
+        const double below = lens.position.y() + 29.;
+        double y = std::clamp(above >= 6. ? above : below, 6., screen.bottom() - size.height() - 6.);
+        // Dynamics, articulations and lines can be engraved above/below the
+        // touched note. Do not cover their live placement with the loupe.
+        if (placement && placement->page < m_score.pageCount()) {
+            const PointF placed = pageOffset(placement->page, scale) + placement->center * scale;
+            const RectF protectedArea(placed.x() - 15., placed.y() - 15., 30., 30.);
+            if (RectF(PointF(x,y), size).intersects(protectedArea)) {
+                const double alternate = std::clamp(y < lens.position.y() ? below : above, 6., screen.bottom() - size.height() - 6.);
+                if (!RectF(PointF(x,alternate), size).intersects(protectedArea)) y = alternate;
+                else {
+                    for (const double side : { placed.x() + 26., placed.x() - size.width() - 26. }) {
+                        const double candidate = std::clamp(side, 6., screen.right() - size.width() - 6.);
+                        if (!RectF(PointF(candidate,y),size).intersects(protectedArea)) { x = candidate; break; }
+                    }
+                }
+            }
+        }
         const RectF lensRect(PointF(x, y), size);
         const auto window = lensRect.adjusted(5., 5., -5., -5.);
         if (!window.isValid()) {
@@ -5829,15 +5822,19 @@ private:
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
         const auto paper = scorePaper();
         painter.fillRect(window, paper.color);
-        const double scale = pageScale();
-        const auto sample = (lens.position - pageOffset(lens.page, scale)) * (1. / scale);
+        const size_t samplePage = placement ? placement->page : lens.page;
+        const auto sample = placement ? placement->center
+                            : (lens.position - pageOffset(lens.page, scale)) * (1. / scale);
         const double zoom = scale * 2.;
         painter.translate(window.center() - sample * zoom);
         painter.scale(zoom, zoom);
         const auto visible = RectF(sample - PointF(window.width(), window.height()) * (.5 / zoom), window.size() * (1. / zoom));
-        m_score.paintPage(painter, lens.page, visible, paper);
-        if (paletteTarget) {
-            paintPaletteTarget(painter, *paletteTarget, zoom, true);
+        (preview ? *preview : m_score).paintPage(painter, samplePage, visible, paper);
+        if (paletteTarget && !preview) {
+            paintPaletteTarget(painter, PaletteDropTarget { paletteTarget->page, paletteTarget->local, std::nullopt }, zoom, true);
+            // The same glyph and logical scaling as the pointer overlay, now
+            // magnified along with the score even when a drop is rejected.
+            ScorePalettes::paintDragGhost(painter, *m_palettePress, paletteTarget->local, 1. / scale);
         }
         if (const auto text = m_score.scoreTextPosition(); text && text->page == lens.page) {
             const auto& caret = text->caret;
@@ -5856,21 +5853,25 @@ private:
         const double scale = pageScale();
         painter.save();
         painter.setClipRect(m_scoreCanvas);
-        const auto inputCursor = m_playbackCursor ? std::nullopt : m_score.noteInputCursor();
+        const auto* preview = m_paletteDrop && m_palettePress ? m_palettePreview.score() : nullptr;
+        const auto inputCursor = m_playbackCursor || preview ? std::nullopt : m_score.noteInputCursor();
         const auto text = m_score.scoreTextPosition();
         for (const auto& page : pages) {
+            if (preview && page.index >= preview->pageCount()) continue;
             painter.save();
-            const auto sheet = m_score.pageSize(page.index);
+            const auto sheet = (preview ? *preview : m_score).pageSize(page.index);
             painter.fillRect(RectF(page.origin, sheet * scale).padded(1.), Color(paper.invert ? "#454545" : "#C0C9D6"));
             painter.translate(page.origin);
             painter.scale(scale, scale);
-            if (page.cache) {
+            if (preview) {
+                preview->paintPage(painter, page.index, page.clip, paper);
+            } else if (page.cache) {
                 page.cache->paint(*m_provider);
             } else {
                 m_score.paintPage(painter, page.index, page.clip, paper);
             }
-            if (!m_publish) m_score.drawSelectionRange(painter, page.index, scale);
-            if (m_playbackCursor && m_playbackCursor->page == page.index) {
+            if (!m_publish && !preview) m_score.drawSelectionRange(painter, page.index, scale);
+            if (!preview && m_playbackCursor && m_playbackCursor->page == page.index) {
                 const RectF& line = m_playbackCursor->rect;
                 painter.fillRect(RectF(line.x(), line.y(), std::max(line.width(), 1.5 / scale), line.height()), Color(59, 132, 227, 178));
             } else if (inputCursor && inputCursor->page == page.index) {
@@ -5886,7 +5887,7 @@ private:
                 const auto& caret = text->caret;
                 painter.fillRect(RectF(caret.x(), caret.y(), 1.6 / scale, caret.height()), Color("#0065BF"));
             }
-            if (m_editEnabled && m_selectionMode == SelectionMode::Single && !(m_score.inputState() && m_score.inputState()->noteEntryMode())) {
+            if (!preview && m_editEnabled && m_selectionMode == SelectionMode::Single && !(m_score.inputState() && m_score.inputState()->noteEntryMode())) {
                 for (const auto& point : m_score.selectionGrips(page.index)) {
                     const double size = 7. / scale;
                     painter.fillRect(RectF(point.x() - size / 2., point.y() - size / 2., size, size), Color("#0065BF"));
@@ -10934,12 +10935,14 @@ private:
                 m_paletteDrop = point;
                 m_dragging = true;
                 if (const auto target = paletteTargetAt(point)) {
+                    m_palettePreview.update(m_score, m_palettePress, target->page, target->local, paletteDropRadius / pageScale());
                     if (!m_scoreLens || m_scoreLens->page != target->page) {
                         m_scoreLens = ScoreLens { target->page, point, point, now, now, 1. };
                     } else {
                         m_scoreLens->target = m_scoreLens->position = point;
                     }
                 } else {
+                    m_palettePreview.clearTarget();
                     m_scoreLens.reset();
                 }
                 requestFrame();
@@ -10948,6 +10951,7 @@ private:
             if (action == AMOTION_EVENT_ACTION_UP && m_paletteDrop) {
                 const auto cell = std::exchange(m_palettePress, {});
                 m_paletteDrop.reset();
+                m_palettePreview.reset();
                 m_scoreLens.reset();
                 m_deck.finish(point, now, true);
                 m_scrollPanel.reset();
@@ -10964,6 +10968,7 @@ private:
                 const bool wasDragging = m_paletteDrop.has_value();
                 m_palettePress.reset();
                 m_paletteDrop.reset();
+                m_palettePreview.reset();
                 m_scoreLens.reset();
                 if (wasDragging && action == AMOTION_EVENT_ACTION_CANCEL) {
                     m_deck.finish(point, now, true);
@@ -11262,6 +11267,7 @@ private:
         if (action == AMOTION_EVENT_ACTION_DOWN) {
             m_palettePress.reset();
             m_paletteDrop.reset();
+            m_palettePreview.reset();
             m_pressed = point;
             m_last = point;
             m_dragging = false;
@@ -11974,6 +11980,7 @@ private:
     std::vector<ScorePalettes::CellPtr> m_paletteMatches;
     ScorePalettes::CellPtr m_palettePress;
     std::optional<PointF> m_paletteDrop;
+    PaletteDragPreview m_palettePreview;
     String m_paletteQuery;
     bool m_masterPalette = false;
     bool m_paletteSymbols = false;
