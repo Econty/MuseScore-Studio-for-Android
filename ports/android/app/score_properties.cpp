@@ -691,6 +691,79 @@ PropertyValue choiceValue(ItemProperty field, const PropertyValue& before, int v
     }
 }
 
+// A component arrow must restore only the component shown by that row.
+// When all components match the score style after a reset we can restore the
+// original style inheritance, too. Beam endpoint defaults are special: the
+// automatic layout is enabled by clearing USER_MODIFIED rather than storing
+// a fixed height.
+bool resetAllowed(ItemProperty field)
+{
+    return field < ItemProperty::Reset
+           && !(field >= ItemProperty::PositionLinked && field <= ItemProperty::ExcludeFromParts);
+}
+
+PropertyValue resetComponent(ItemProperty field, const Binding& binding, const PropertyValue& before,
+                             const PropertyValue& standard)
+{
+    if (!before.isValid() || !standard.isValid()) return {};
+    if (binding.fontStyleBit) {
+        return (std::max(0, before.toInt()) & ~binding.fontStyleBit)
+               | (std::max(0, standard.toInt()) & binding.fontStyleBit);
+    }
+    if (!componentProperty(binding.pid)) return standard;
+    switch (before.type()) {
+    case P_TYPE::POINT: {
+        auto result = before.value<PointF>();
+        const auto defaults = standard.value<PointF>();
+        if (horizontalComponent(field)) result.setX(defaults.x());
+        else result.setY(defaults.y());
+        return result;
+    }
+    case P_TYPE::ALIGN: {
+        auto result = before.value<Align>();
+        const auto defaults = standard.value<Align>();
+        if (field == ItemProperty::TextAlignH) result.horizontal = defaults.horizontal;
+        else result.vertical = defaults.vertical;
+        return result;
+    }
+    case P_TYPE::SCALE: {
+        const auto result = before.value<ScaleF>();
+        const auto defaults = standard.value<ScaleF>();
+        return field == ItemProperty::NativeTimeScaleX ? ScaleF(defaults.width(), result.height())
+                                                       : ScaleF(result.width(), defaults.height());
+    }
+    case P_TYPE::ORNAMENT_INTERVAL: {
+        auto result = before.value<OrnamentInterval>();
+        const auto defaults = standard.value<OrnamentInterval>();
+        if (intervalStepField(field)) result.step = defaults.step;
+        else result.type = defaults.type;
+        return result;
+    }
+    default: return standard;
+    }
+}
+
+bool propertyModified(const EngravingItem& item, ItemProperty field, const Binding& binding)
+{
+    if (!resetAllowed(field)) return false;
+    const auto pid = binding.pid == Pid::BEAM_POS ? Pid::USER_MODIFIED : binding.pid;
+    const auto before = item.getProperty(pid);
+    const auto standard = item.propertyDefault(pid);
+    if (!before.isValid() || !standard.isValid()) return false;
+    if (binding.pid == Pid::BEAM_POS) {
+        return before != standard;
+    }
+    if (field == ItemProperty::NoteParentheses) {
+        const auto* note = toNote(&item);
+        return before != standard || bool(note->parenthesisInfo());
+    }
+    // An explicit style override, even equal to the inherited value, is
+    // modified in desktop Studio. An unchanged component of an otherwise
+    // modified compound property is not independently resettable.
+    const auto after = resetComponent(field, binding, before, standard);
+    return after != before || (before == standard && item.propertyFlags(pid) == PropertyFlags::UNSTYLED);
+}
+
 ItemPropertyValue collectProperty(Score* score, ItemProperty field)
 {
     ItemPropertyValue result;
@@ -725,15 +798,13 @@ ItemPropertyValue collectProperty(Score* score, ItemProperty field)
             style = item->getPropertyStyle(binding.pid);
             result.styled = style != Sid::NOSTYLE && MStyle::valueType(style) == value.type() && value.type() != P_TYPE::POINT && value.type() != P_TYPE::ORNAMENT_INTERVAL;
         } else {
-            result.mixed = std::abs(result.number - number) > 1e-6 || result.text != content;
+            result.mixed = result.mixed || std::abs(result.number - number) > 1e-6 || result.text != content;
             result.styled = result.styled && item->getPropertyStyle(binding.pid) == style;
         }
         if (!result.modified) {
-            const auto standard = item->propertyDefault(binding.pid);
-            result.modified = item->propertyFlags(binding.pid) == PropertyFlags::UNSTYLED
-                              || (standard.isValid() && standard != value);
+            result.modified = propertyModified(*item, field, binding);
         }
-        return !result.mixed;
+        return !result.mixed || !result.modified;
     });
     return result;
 }
@@ -951,7 +1022,7 @@ void ScoreSession::saveItemStyle(ItemProperty field)
 
 void ScoreSession::resetItemProperty(ItemProperty field)
 {
-    if (field >= ItemProperty::PositionLinked) {
+    if (!resetAllowed(field) || !canChangeLayout()) {
         return;
     }
     if (field == ItemProperty::NoteParentheses) {
@@ -963,24 +1034,20 @@ void ScoreSession::resetItemProperty(ItemProperty field)
     std::vector<EngravingItem*> targets;
     std::vector<PropertyChange> components;
     visitItems(m_score, field, [&](EngravingItem* item) {
+        if (!propertyModified(*item, field, binding)) return true;
         const auto before = item->getProperty(pid);
-        if (!before.isValid()) {
-            return true;
-        }
         const auto standard = item->propertyDefault(pid);
-        if (!standard.isValid() || before == standard) {
-            return true;
-        }
-        // Horizontal and vertical editors share a single engraving property.
-        if (componentProperty(pid) && pid != Pid::SCALE) {
-            const auto number = numericProperty(field, binding, standard, *item);
-            const auto after = binding.spec.control == Control::Choice ? choiceValue(field, before, int(number))
-                               : adjustedValue(field, binding, {}, before, number - numericProperty(field, binding, before, *item), {}, *item);
-            if (after != before) {
+        // Preserve a non-edited axis/bit. When the last override disappears,
+        // undoResetProperty restores STYLED flags and native propagation.
+        if (binding.pid == Pid::BEAM_POS || (!componentProperty(pid) && !binding.fontStyleBit)) {
+            targets.push_back(item);
+        } else {
+            const auto after = resetComponent(field, binding, before, standard);
+            if (after == standard) {
+                targets.push_back(item);
+            } else if (after.isValid() && after != before) {
                 components.push_back({ item, after });
             }
-        } else if (!binding.fontStyleBit) {
-            targets.push_back(item);
         }
         return true;
     });
@@ -988,7 +1055,7 @@ void ScoreSession::resetItemProperty(ItemProperty field)
         edit("Reset property", [&] {
             applyChanges(pid, components);
             for (auto* item : targets) {
-                if (pid == Pid::TEXT_STYLE) {
+                if (pid == Pid::TEXT_STYLE && item->getProperty(pid) != item->propertyDefault(pid)) {
                     rememberTextFormatting(*item);
                 }
                 item->undoResetProperty(pid);

@@ -8,6 +8,7 @@
 #include "draw/types/fontstypes.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
+#include "reset_arrow.h"
 #include "score_session.h"
 #include "window_theme.h"
 
@@ -49,6 +50,11 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     const RectF rect = cell.bounds.translated(0., -scroll);
     const auto hit = rect.intersected(panel);
     if (!hit.isValid()) {
+        return;
+    }
+    if (cell.action == Action::InspectorReset && cell.kind == Cell::Symbol) {
+        // Shared transparent reset icon, with no hit target when disabled.
+        drawResetArrow(painter, buttons, rect, cell.action, cell.argument, cell.enabled, panel);
         return;
     }
     if (cell.kind == Cell::TremoloCurve) {
@@ -370,8 +376,8 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
                 add(RectF(header.right() - 56., header.top(), 28., header.height()), u"Save as default style for this score",
                     Action::InspectorSaveStyle, int(field), Cell::Symbol, false, editable && !value.mixed && value.modified, false, Icon::SAVE);
             }
-            add(RectF(header.right() - 28., header.top(), 28., header.height()), u"Reset to default", Action::InspectorReset, int(field),
-                Cell::Symbol, false, value.supported && editable && (value.modified || value.mixed || field == Field::BeamLeft || field == Field::BeamRight),
+            add(RectF(header.right() - resetArrowWidth, header.top(), resetArrowWidth, header.height()), u"Reset to default", Action::InspectorReset, int(field),
+                Cell::Symbol, false, value.supported && editable && value.modified,
                 false, Icon::UNDO);
         };
         auto scalar = [&](Field field, const String& title, const String& suffix = String()) {

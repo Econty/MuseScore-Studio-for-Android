@@ -3,6 +3,7 @@
 #include "layout_dialog.h"
 #include "list_scrollbar.h"
 #include "multiline_text.h"
+#include "reset_arrow.h"
 #include "draw/types/pixmap.h"
 
 #include <algorithm>
@@ -1993,6 +1994,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         }
     }
     const bool isStyle = m_kind == LayoutDialogKind::Style;
+    const auto styleDefaults = isStyle ? std::optional(score.layoutStyle(true)) : std::nullopt;
     const bool isText = m_kind == LayoutDialogKind::TextStyles;
     const bool isPage = m_kind == LayoutDialogKind::Page;
     const bool isMeasure = m_kind == LayoutDialogKind::Measure;
@@ -2271,7 +2273,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const auto& row = rows[index];
             const bool second = staffGrid ? staffCells[index].second == 1 : twin && n >= split;
             const bool full = staffGrid && staffCells[index].second == -1;
-            const double resetSpace = isStyle && col > 430. ? 31. : 0.;
+            const int resetId = row.control == Control::Heading || row.control == Control::Step ? row.id - 1 : row.id;
+            const bool hasReset = isStyle && col > resetArrowWidth && resetId >= 0 && size_t(resetId) < m_style.size()
+                                  && (row.control != Control::Heading || row.action == Action::LayoutReset);
+            const double resetSpace = hasReset ? resetArrowWidth : 0.;
             const int line = staffGrid ? staffCells[index].first : twin && second ? n - split : n;
             const double y = top + step * line - (continuous ? m_content.offset : 0.);
             if (continuous && y >= contentView.bottom()) {
@@ -2280,11 +2285,19 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             }
             if (continuous && y + step <= contentView.top()) continue;
             const RectF r(x + (second ? col + 12. : 0.), y, full ? right - x - reserve : col - resetSpace, step - 2.);
+            if (hasReset) {
+                // Compare the live draft with the score-version defaults, not
+                // the snapshot from dialog opening. A combined tab row resets
+                // both independent fields; an XY row compares both coordinates.
+                const bool modified = m_style[resetId] != (*styleDefaults)[resetId]
+                    || (row.control == Control::StyleTabPair && m_style[resetId + 1] != (*styleDefaults)[resetId + 1]);
+                drawResetArrow(painter, buttons, { r.right(), r.top(), resetSpace, r.height() },
+                               Action::LayoutReset, resetId + 1, row.enabled && modified,
+                               continuous ? contentView : RectF());
+            }
             if (row.control == Control::Heading) {
                 label(painter, r.adjusted(4., 0., -4., 0.), uiMessage(row.label), 12, ink);
                 painter.fillRect({ r.left(), r.bottom() - 1., r.width(), 1. }, border);
-                if (isStyle && row.action == Action::LayoutReset && resetSpace && row.enabled)
-                    textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id);
                 continue;
             }
             if (row.control == Control::StyleTabPair) {
@@ -2297,7 +2310,6 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     caption(option.adjusted(28., 0., -2., 0.), uiText(side ? u"Common" : u"Simple"), ink);
                     buttons.push_back({ option, Action::LayoutPick, field, uiText(styleFieldSpec(StyleField(field)).label), m_style[field].number != 0. });
                 }
-                if (resetSpace) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
                 continue;
             }
             if (row.control == Control::StylePoint) {
@@ -2317,7 +2329,6 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                         button({ input.right() - 17., input.top() + half, 17., half }, u"▼", Action::LayoutAdjust, -field - 1);
                     }
                 }
-                if (resetSpace && row.enabled) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
                 continue;
             }
             if (row.control == Control::TextFontStyle || row.control == Control::TextAlign) {
@@ -2360,12 +2371,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     caption(option.adjusted(28., 0., -2., 0.), uiText(choices[i]), ink);
                     buttons.push_back({ option, Action::LayoutPick, -styleChoiceBase - row.id * 3 - i, uiText(choices[i]), choice == i });
                 }
-                if (resetSpace) textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, row.id + 1);
                 continue;
-            }
-            if (resetSpace && row.enabled && row.id >= 0) {
-                const int id = row.control == Control::Step ? row.id - 1 : row.id;
-                textButton(painter, buttons, { r.right(), r.top(), resetSpace, r.height() }, u"↶", Action::LayoutReset, id + 1);
             }
             const auto color = row.enabled ? ink : muted;
             const auto name = uiMessage(row.label);
@@ -2620,7 +2626,11 @@ void LayoutDialog::change(Action action, int argument, ScoreSession& score)
         } else if (m_kind == LayoutDialogKind::Style) {
             auto defaults = score.layoutStyle(true);
             if (argument > 0 && size_t(argument) <= defaults.size()) {
+                const auto field = static_cast<StyleField>(argument - 1);
                 m_style[argument - 1] = defaults[argument - 1];
+                if (simpleTabField(field) && size_t(argument) < defaults.size()) {
+                    m_style[argument] = defaults[argument];
+                }
                 return;
             }
             for (const auto key : { StyleField::ConcertPitch, StyleField::MultiMeasureRests }) {

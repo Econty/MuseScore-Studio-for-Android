@@ -1200,6 +1200,61 @@ static bool testDesktopStyleParity()
         }
         return tab;
     };
+    // Use rendered reset hit targets, both at narrow and desktop sizes.
+    for (const auto field : { StyleField::StaffLineWidth, StyleField::Parity_slurShowTabSimple,
+                             StyleField::Parity_hairpinPosAbove }) {
+        auto defaults = score.layoutStyle(true);
+        const auto i = size_t(field);
+        auto baseline = score.layoutStyle();
+        const bool pair = field == StyleField::Parity_slurShowTabSimple;
+        baseline[i] = defaults[i];
+        if (pair) baseline[i + 1] = defaults[i + 1];
+        if (!score.applyLayoutStyle(baseline)) return false;
+        LayoutDialog dialog(LayoutDialogKind::Style, score);
+        dialog.change(Action::LayoutTab, tabFor(field), score);
+        const RectF screen(0., 0., 620., 820.);
+        const auto visible = [&](Action action, int argument) -> std::optional<EditorButton> {
+            for (int n = 0; n < 30; ++n) {
+                auto provider = std::make_shared<draw::BufferedPaintProvider>();
+                draw::Painter painter(provider, "Style reset arrow");
+                std::vector<EditorButton> buttons;
+                dialog.paint(painter, buttons, screen, screen, score);
+                painter.endDraw();
+                for (const auto& button : buttons) {
+                    if (button.action == action && button.argument == argument && button.bounds.isValid()) return button;
+                }
+                if (!dialog.scroll(LayoutDialog::ScrollArea::Content, 250.)) break;
+            }
+            return {};
+        };
+        const int editId = pair ? int(i + 1) : field == StyleField::Parity_hairpinPosAbove ? int(i) + 1000 : int(i);
+        auto control = visible(pair ? Action::LayoutPick : Action::LayoutText, editId);
+        if (!control) { std::cerr << "Style reset editor not painted: " << i << '\n'; return false; }
+        // The neutral arrow must not be a live button, in the same viewport.
+        const auto arrowInViewport = [&]() {
+            auto provider = std::make_shared<draw::BufferedPaintProvider>();
+            draw::Painter painter(provider, "Style reset arrow state");
+            std::vector<EditorButton> buttons;
+            dialog.paint(painter, buttons, screen, screen, score);
+            painter.endDraw();
+            return std::any_of(buttons.begin(), buttons.end(), [&](const auto& button) {
+                return button.action == Action::LayoutReset && button.argument == int(i + 1);
+            });
+        };
+        if (arrowInViewport()) return false;
+        if (pair) dialog.change(control->action, control->argument, score);
+        else {
+            const double old = field == StyleField::Parity_hairpinPosAbove ? defaults[i].second : defaults[i].number;
+            if (!dialog.setTextValue(control->argument, String::number(old + .1, 6), score)) return false;
+        }
+        if (!arrowInViewport()) { std::cerr << "Style reset arrow inactive after edit: " << i << '\n'; return false; }
+        auto reset = visible(Action::LayoutReset, int(i + 1));
+        if (!reset) return false;
+        dialog.change(reset->action, reset->argument, score);
+        if (arrowInViewport() || !dialog.apply(score) || !same(score.layoutStyle()[i], defaults[i])
+            || (pair && !same(score.layoutStyle()[i+1], defaults[i+1]))) return false;
+    }
+    std::cout << "Verified rendered style reset arrow default/edited/reset states, scalar, XY and paired tablature at narrow width\n";
     auto changes = score.layoutStyle();
     size_t tested = 0;
     for (const auto& entry : entries) {
@@ -1991,6 +2046,16 @@ static bool testElementInspector()
         }
         return false;
     };
+    const auto resetArrow = [&](ItemProperty field, bool activate = false) {
+        const auto buttons = render(2000.);
+        for (const auto& button : buttons) {
+            if (button.action == Action::InspectorReset && button.argument == int(field)) {
+                if (activate) inspector.activate(button.action, button.argument, score);
+                return true;
+            }
+        }
+        return false;
+    };
     // Check the actual score objects and page drawing, not just the inspector's Boolean.
     const auto drawnPaths = [](ScoreSession& session, bool printing) {
         size_t count = 0;
@@ -2044,11 +2109,13 @@ static bool testElementInspector()
     score.undoRedo(true);
     score.undoRedo(true);
     if (note->parenthesisInfo()) return false;
-    if (!click(Action::InspectorParentheses, u"Notehead with parentheses")) return false;
-    score.resetItemProperty(ItemProperty::NoteParentheses);
-    if (note->parenthesisInfo() || !equal(score, ItemProperty::NoteParentheses, 0.)) return false;
+    if (resetArrow(ItemProperty::NoteParentheses)
+        || !click(Action::InspectorParentheses, u"Notehead with parentheses")
+        || !resetArrow(ItemProperty::NoteParentheses, true)) return false;
+    if (note->parenthesisInfo() || !equal(score, ItemProperty::NoteParentheses, 0.)
+        || resetArrow(ItemProperty::NoteParentheses)) return false;
     score.undoRedo(true);
-    if (!parenthesesPresent(note)) return false;
+    if (!parenthesesPresent(note) || !resetArrow(ItemProperty::NoteParentheses)) return false;
     score.undoRedo(true);
     if (note->parenthesisInfo()) return false;
     // A range containing several notes is handled by the same desktop command.
@@ -2154,6 +2221,11 @@ static bool testElementInspector()
         std::cerr << "Measure width or leading space binding could not be edited\n";
         return false;
     }
+    if (!resetArrow(ItemProperty::MeasureWidth, true)
+        || !equal(score, ItemProperty::MeasureWidth, 100.)
+        || resetArrow(ItemProperty::MeasureWidth)) return false;
+    score.undoRedo(true);
+    if (!equal(score, ItemProperty::MeasureWidth, 120.) || !resetArrow(ItemProperty::MeasureWidth)) return false;
     score.undoRedo(true);
     if (!equal(score, ItemProperty::MeasureWidth, measureWidth.number)) return false;
     score.changeItemProperty(ItemProperty::LeadingSpace, .25);
