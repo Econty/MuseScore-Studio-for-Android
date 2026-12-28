@@ -728,6 +728,8 @@ public:
     void pause()
     {
         m_paused = true;
+        m_readerOverlay.held = false;
+        m_readerTempoDrag.reset();
         m_realtimeDue.reset();
         m_score.clearMidiNotes();
         m_midiControllerHigh.fill(false);
@@ -754,6 +756,7 @@ public:
     void resume()
     {
         m_paused = false;
+        if (m_reader) m_readerOverlay.show(windowClock());
         auto* env = m_activity->env;
         const JniFrame frame(env);
         const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
@@ -1707,6 +1710,10 @@ private:
         if (m_recoveryFrame) {
             m_recoveryFrame->activity = nullptr;
             m_recoveryFrame = nullptr;
+        }
+        if (m_readerHideFrame) {
+            m_readerHideFrame->activity = nullptr;
+            m_readerHideFrame = nullptr;
         }
         if (m_realtimeFrame) {
             m_realtimeFrame->activity = nullptr;
@@ -3859,6 +3866,10 @@ private:
         m_readerFollow = true;
         m_readerMoved = m_readerPressedScore = false;
         m_readerPinch = 0.;
+        m_readerOverlay = {};
+        m_readerOverlay.show(windowClock());
+        m_readerTempoOpen = false;
+        m_readerTempoDrag.reset();
         m_readerViewport = {};
         m_notice.clear();
         rebuildReaderPages();
@@ -3872,6 +3883,14 @@ private:
         m_reader.reset();
         m_readerLayout = {};
         m_readerViewport = {};
+        m_readerOverlay = {};
+        m_readerControls = m_readerTempoPanel = m_readerTempoTrack = {};
+        m_readerTempoOpen = false;
+        m_readerTempoDrag.reset();
+        if (m_readerHideFrame) {
+            m_readerHideFrame->activity = nullptr;
+            m_readerHideFrame = nullptr;
+        }
         m_readerPressedScore = m_readerMoved = false;
         m_readerAnchor = false;
         m_readerPinch = 0.;
@@ -3925,11 +3944,117 @@ private:
         requestFrame();
     }
 
+    // A separate deadline callback must not occupy m_pendingFrame, otherwise
+    // touch/seek/playback frames would be blocked until the toolbar hides.
+    void scheduleReaderHide()
+    {
+        if (!m_reader || m_paused || m_readerHideFrame || m_readerOverlay.held
+            || m_keyboardNavigation || m_accessibilityEnabled) return;
+        const auto now = windowClock();
+        if (!m_readerOverlay.visible(now)) return;
+        if (auto* choreographer = AChoreographer_getInstance()) {
+            m_readerHideFrame = new FrameRequest { this };
+            AChoreographer_postFrameCallbackDelayed64(choreographer, [](int64_t, void* data) {
+                std::unique_ptr<FrameRequest> request(static_cast<FrameRequest*>(data));
+                if (auto* owner = request->activity) {
+                    owner->m_readerHideFrame = nullptr;
+                    if (!owner->m_reader) return;
+                    if (owner->m_readerOverlay.visible(windowClock())) owner->scheduleReaderHide();
+                    else owner->requestFrame();
+                }
+            }, m_readerHideFrame, static_cast<uint32_t>(std::max(1., std::ceil(m_readerOverlay.remaining(now)))));
+        }
+    }
+
+    void setReaderTempo(int percent)
+    {
+        if (!m_reader || m_pendingSounds) return;
+        const int previous = m_score.playbackTempo();
+        percent = std::clamp(percent, 25, 200);
+        if (percent == previous) return;
+        const auto old = m_score.playbackEvents();
+        const auto loop = activePlaybackLoop(old);
+        const bool active = m_audio.active();
+        const bool paused = m_audio.paused();
+        auto position = m_audio.positionSeconds();
+        if (!position && m_cuedPlayback == old) position = m_cuedPosition;
+        if (!m_score.setPlaybackTempo(percent)) return;
+        const auto playback = m_score.playbackEvents();
+        if (!playback) return;
+        // Keep the same musical position (and A–B endpoints) when the duration
+        // in seconds changes. This is a playback preference, not a score edit.
+        if (loop) {
+            const PlaybackLoop retimed { readerRetimedSeconds(loop->startSeconds, previous, percent),
+                                         readerRetimedSeconds(loop->endSeconds, previous, percent) };
+            m_playbackLoop = SelectedPlaybackLoop { playback, retimed };
+        }
+        const double start = std::clamp(readerRetimedSeconds(position.value_or(0.), previous, percent),
+                                        0., playback->durationSeconds);
+        if (active) {
+            // Preserve pause state; active() prevents a new count-in.
+            prepareAudio(start, paused);
+        } else if (position) {
+            m_cuedPlayback = playback;
+            m_cuedPosition = start;
+        }
+    }
+
+    void renderReaderControls(Painter& painter, const RectF& screen)
+    {
+        m_readerControls = readerControlsBounds(screen);
+        const RectF bar = m_readerControls;
+        windowTheme::frame(painter, bar);
+        const double tempoWidth = std::min(56., bar.width() * .16);
+        const double pageWidth = std::min(63., bar.width() * .15);
+        const double cell = (bar.width() - 10. - tempoWidth - pageWidth) / 5.;
+        const double y = bar.top() + 3.;
+        const double controlHeight = bar.height() - 6.;
+        double x = bar.left() + 5.;
+        auto control = [&](Icon icon, Action action, int argument, const char16_t* title, bool selected = false, bool primary = false) {
+            const RectF area(x, y, cell, controlHeight);
+            if (primary) windowTheme::fill(painter, area.adjusted(2., 2., -2., -2.), Color("#99C6F1"));
+            else if (selected) windowTheme::segmentedSurface(painter, area, true);
+            iconButton(painter, m_buttons, area, icon, action, argument, false, true, bar, uiText(title));
+            x += cell;
+        };
+        control(Icon::ARROW_LEFT, Action::ReaderMode, 0, u"Exit reading mode");
+        control(m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play, 0, m_audio.playing() ? u"Pause" : u"Play", false, true);
+        control(Icon::CONTINUOUS_VIEW_VERTICAL, Action::ReaderDirection, 0, u"Vertical page scrolling", m_readerAxis == ReaderAxis::Vertical);
+        control(Icon::CONTINUOUS_VIEW, Action::ReaderDirection, 1, u"Horizontal page scrolling", m_readerAxis == ReaderAxis::Horizontal);
+        control(Icon::FIT_PROJECT, Action::ReaderFit, 0, u"Fit reading page");
+        const int percent = m_readerTempoDrag.value_or(m_score.playbackTempo());
+        const auto percentText = String::number(percent) + u"%";
+        button(painter, RectF(x, y, tempoWidth, controlHeight), percentText, Action::ReaderTempo, m_readerTempoOpen || percent != 100);
+        m_buttons.back().title = uiText(u"Playback Tempo…") + u" " + percentText;
+        x += tempoWidth;
+        label(painter, RectF(x, y, pageWidth, controlHeight),
+              String::number(m_page + 1) + u" / " + String::number(m_score.pageCount()), 13, windowTheme::title, AlignCenter);
+        if (!m_readerTempoOpen || m_pendingSounds) return;
+
+        const double pw = std::min(306., bar.width());
+        const double ph = 112.;
+        const RectF panel(screen.center().x() - pw * .5, std::max(4., bar.top() - ph - 8.), pw, ph);
+        m_readerTempoPanel = panel;
+        windowTheme::frame(painter, panel);
+        label(painter, RectF(panel.left()+10., panel.top()+5., pw-20., 25.),
+              uiText(u"Playback tempo (25–200%)"), 13, windowTheme::title, AlignCenter);
+        const double rowY = panel.top() + 30.;
+        button(painter, RectF(panel.left()+8., rowY, 45., 39.), u"−", Action::ReaderTempo, false, std::max(25, percent-5), percent>25);
+        button(painter, RectF(panel.center().x()-42., rowY, 84., 39.), percentText, Action::ReaderTempo, percent != 100, 100);
+        m_buttons.back().title = uiText(u"Reset") + u" 100%";
+        button(painter, RectF(panel.right()-53., rowY, 45., 39.), u"+", Action::ReaderTempo, false, std::min(200, percent+5), percent<200);
+        m_readerTempoTrack = RectF(panel.left()+23., panel.top()+86., pw-46., 6.);
+        const RectF track = m_readerTempoTrack;
+        const double knob = track.left() + track.width() * (percent - 25) / 175.;
+        windowTheme::fill(painter, track, windowTheme::secondary, windowTheme::Shape::Track);
+        windowTheme::fill(painter, RectF(track.left(),track.top(),knob-track.left(),track.height()), windowTheme::accent, windowTheme::Shape::Track);
+        windowTheme::fill(painter, RectF(knob-10.,track.center().y()-10.,20.,20.), windowTheme::link, windowTheme::Shape::Track);
+    }
+
     void renderReader(const Size& size, double width, double height)
     {
         const RectF screen(0., 0., width, height);
-        const double barHeight = std::min(readerControlsHeight, std::max(46., height * .22));
-        m_canvas = m_scoreCanvas = screen.adjusted(0., 0., 0., -barHeight);
+        m_canvas = m_scoreCanvas = screen;
         m_headerHeight = 0.;
         m_drawnDialog.reset();
         m_visibleDialogs.clear();
@@ -3955,30 +4080,15 @@ private:
         renderScore(painter, pages, paper);
         m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
 
-        const double barWidth = std::min(326., width - 12.);
-        const double h = std::min(50., barHeight - 6.);
-        const RectF bar((width - barWidth) * .5, height - barHeight + (barHeight - h) * .5, barWidth, h);
-        windowTheme::frame(painter, bar);
-        const double cell = std::min(47., (bar.width() - 24.) / 5.);
-        const double y = bar.top() + 3.;
-        const double controlHeight = bar.height() - 6.;
-        double x = bar.left() + 5.;
-        auto control = [&](Icon icon, Action action, int argument, const char16_t* title, bool selected = false, bool primary = false) {
-            const RectF area(x, y, cell, controlHeight);
-            if (primary) windowTheme::fill(painter, area.adjusted(2., 2., -2., -2.), Color("#99C6F1"));
-            else if (selected) windowTheme::segmentedSurface(painter, area, true);
-            iconButton(painter, m_buttons, area, icon, action, argument, false, true, bar, uiText(title));
-            x += cell;
-        };
-        control(Icon::ARROW_LEFT, Action::ReaderMode, 0, u"Exit reading mode");
-        control(m_audio.playing() ? Icon::PAUSE : Icon::PLAY, Action::Play, 0, m_audio.playing() ? u"Pause" : u"Play", false, true);
-        control(Icon::CONTINUOUS_VIEW_VERTICAL, Action::ReaderDirection, 0, u"Vertical page scrolling", m_readerAxis == ReaderAxis::Vertical);
-        control(Icon::CONTINUOUS_VIEW, Action::ReaderDirection, 1, u"Horizontal page scrolling", m_readerAxis == ReaderAxis::Horizontal);
-        control(Icon::FIT_PROJECT, Action::ReaderFit, 0, u"Fit reading page");
-        label(painter, RectF(x, y, std::max(1., bar.right() - x - 5.), controlHeight),
-              String::number(m_page + 1) + u" / " + String::number(m_score.pageCount()), 13, windowTheme::title, AlignCenter);
+        m_readerControls = m_readerTempoPanel = m_readerTempoTrack = {};
+        if (m_readerOverlay.visible(windowClock()) || m_keyboardNavigation || m_accessibilityEnabled) {
+            renderReaderControls(painter, screen);
+            scheduleReaderHide();
+        } else {
+            m_readerTempoOpen = false;
+        }
         if (m_audio.failed()) {
-            label(painter, RectF(8., std::max(0., bar.top()-25.), std::max(1.,width-16.), 22.),
+            label(painter, RectF(8., std::max(0., height-82.), std::max(1.,width-16.), 22.),
                   uiText(u"Audio playback unavailable"), 12, windowTheme::title, AlignCenter);
         }
         // Missing sound downloads still work exactly as in the normal editor.
@@ -3994,8 +4104,10 @@ private:
     bool handleReaderKey(int key, int action, int modifiers)
     {
         if (action != AKEY_EVENT_ACTION_DOWN) return true;
+        m_readerOverlay.show(windowClock());
         if (key == AKEYCODE_BACK || key == AKEYCODE_ESCAPE) {
             if (m_pendingSounds) activate(Action::SoundCancel);
+            else if (m_readerTempoOpen) { m_readerTempoOpen = false; requestFrame(); }
             else leaveReader();
             m_consumedBack = key == AKEYCODE_BACK;
             return true;
@@ -4019,7 +4131,9 @@ private:
 
     bool handleReaderMotion(AInputEvent* event, int action, const PointF& point, size_t count, bool touch)
     {
+        const auto now = windowClock();
         if (action == AMOTION_EVENT_ACTION_SCROLL) {
+            m_readerOverlay.show(now);
             const double wheel = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, 0);
             const double horizontal = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_HSCROLL, 0);
             if (m_pendingSounds) {
@@ -4040,9 +4154,20 @@ private:
             const int buttons = AMotionEvent_getButtonState(event);
             m_readerPressed = m_readerLast = point;
             m_readerMoved = (buttons & (AMOTION_EVENT_BUTTON_SECONDARY | AMOTION_EVENT_BUTTON_TERTIARY)) != 0;
-            m_readerPressedScore = !m_pendingSounds && m_scoreCanvas.contains(point);
+            // Classify against the previously drawn overlay. A first tap
+            // revealing hidden controls must never activate an unseen button.
+            const bool controls = (m_readerControls.isValid() && m_readerControls.contains(point))
+                                  || (m_readerTempoPanel.isValid() && m_readerTempoPanel.contains(point));
+            m_readerPressedScore = !m_pendingSounds && !controls && m_scoreCanvas.contains(point);
+            if (!m_pendingSounds && m_readerTempoTrack.isValid() && m_readerTempoTrack.padded(12.).contains(point)) {
+                m_readerTempoDrag = readerTempoAt(m_readerTempoTrack, point.x());
+            } else if (m_readerPressedScore) {
+                m_readerTempoOpen = false;
+            }
+            m_readerOverlay.begin(now);
             m_readerPinch = 0.;
             m_scrolling = m_readerPressedScore;
+            requestFrame();
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_POINTER_DOWN && count >= 2 && m_readerPressedScore) {
@@ -4054,7 +4179,9 @@ private:
         }
         if (action == AMOTION_EVENT_ACTION_MOVE) {
             m_readerMoved |= std::hypot(point.x()-m_readerPressed.x(), point.y()-m_readerPressed.y()) > 5.;
-            if (m_pendingSounds && m_readerMoved && m_soundTrackViewport.contains(m_readerPressed)) {
+            if (m_readerTempoDrag && m_readerTempoTrack.isValid()) {
+                m_readerTempoDrag = readerTempoAt(m_readerTempoTrack, point.x());
+            } else if (m_pendingSounds && m_readerMoved && m_soundTrackViewport.contains(m_readerPressed)) {
                 m_pendingSounds->scroll += m_readerLast.y() - point.y();
             } else if (m_readerPressedScore && m_readerMoved) {
                 m_readerFollow = false;
@@ -4083,7 +4210,14 @@ private:
             m_readerPressedScore = false;
             m_readerPinch = 0.;
             m_scrolling = m_pinching = false;
-            if (tap) {
+            m_readerOverlay.end(now);
+            if (m_readerTempoDrag) {
+                const int percent = *m_readerTempoDrag;
+                m_readerTempoDrag.reset();
+                setReaderTempo(percent);
+            } else if (tap && scorePressed && !m_pendingSounds) {
+                readerTapNote(point, touch);
+            } else if (tap && !scorePressed) {
                 const auto hit = std::find_if(m_buttons.rbegin(), m_buttons.rend(), [&](const auto& btn) {
                     return btn.bounds.contains(m_readerPressed) && btn.bounds.contains(point);
                 });
@@ -4091,14 +4225,17 @@ private:
                     const auto buttonAction = hit->action;
                     const int arg = hit->argument;
                     activate(buttonAction, arg);
-                } else if (scorePressed && !m_pendingSounds) readerTapNote(point, touch);
+                }
             }
             requestFrame();
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_CANCEL) {
             m_readerPressedScore = false; m_readerMoved = false; m_readerPinch = 0.;
+            m_readerOverlay.end(now);
+            m_readerTempoDrag.reset();
             m_scrolling = m_pinching = false;
+            requestFrame();
         }
         return true;
     }
@@ -8666,7 +8803,7 @@ private:
     {
         m_scroll.stop();
         if (m_reader && action != Action::ReaderMode && action != Action::ReaderDirection && action != Action::ReaderFit
-            && action != Action::Play && action != Action::SoundDownload && action != Action::SoundCancel
+            && action != Action::ReaderTempo && action != Action::Play && action != Action::SoundDownload && action != Action::SoundCancel
             && action != Action::BlockInput) return;
         if (m_publish && (action == Action::ToggleEditing || action == Action::ToggleSelection
                           || action == Action::ProjectProperties || action == Action::LayoutDialog
@@ -10121,6 +10258,13 @@ private:
         case Action::ReaderMode: if (m_reader) leaveReader(); else enterReader(); break;
         case Action::ReaderDirection: setReaderAxis(argument == 0 ? ReaderAxis::Vertical : ReaderAxis::Horizontal); break;
         case Action::ReaderFit: if (m_reader) { m_zoom = 1.; navigateTo(m_page); } break;
+        case Action::ReaderTempo:
+            if (m_reader) {
+                m_readerOverlay.show(windowClock());
+                if (argument == 0) m_readerTempoOpen = !m_readerTempoOpen;
+                else setReaderTempo(argument);
+            }
+            break;
         case Action::ViewModeMenu: m_viewModeMenu = !m_viewModeMenu && m_score.pageCount() > 0; break;
         case Action::FullScreen:
 #ifdef MUSE_LINUX_UI
@@ -12338,6 +12482,11 @@ private:
     ReaderAxis m_readerAxis = ReaderAxis::Vertical;
     ReaderPageLayout m_readerLayout;
     RectF m_readerViewport;
+    ReaderOverlay m_readerOverlay;
+    FrameRequest* m_readerHideFrame = nullptr;
+    RectF m_readerControls, m_readerTempoPanel, m_readerTempoTrack;
+    bool m_readerTempoOpen = false;
+    std::optional<int> m_readerTempoDrag;
     bool m_readerFollow = true, m_readerAnchor = false, m_readerPressedScore = false, m_readerMoved = false;
     PointF m_readerPressed, m_readerLast;
     double m_readerPinch = 0.;

@@ -30,5 +30,26 @@ int main()
     assert(readerWheel(ReaderAxis::Horizontal,0.,-20.) == PointF(-20.,0.));
     assert(readerWheel(ReaderAxis::Vertical,10.,-20.) == PointF(0.,-20.));
     assert(readerWheel(ReaderAxis::Horizontal,-12.,0.) == PointF(-12.,0.));
+    // No moving, resizing or rescaling the notes when tools appear/disappear.
+    const RectF toolbar = readerControlsBounds(portrait);
+    assert(portrait.contains(toolbar) && toolbar.bottom() <= portrait.bottom()-10.);
+    assert(toolbar.width() <= 390.);
+    assert(readerControlsBounds(RectF(0.,0.,320.,640.)).width() == 304.);
+    ReaderOverlay controls;
+    assert(!controls.visible(0.));
+    controls.show(100.);
+    assert(controls.visible(100.) && controls.visible(3599.) && !controls.visible(3600.));
+    controls.begin(3500.);
+    assert(controls.visible(8000.)); // a held slider/finger is never hidden
+    controls.end(8000.);
+    assert(controls.visible(11499.) && !controls.visible(11500.));
+    controls.show(11500.);
+    assert(controls.visible(11500.) && controls.remaining(11500.) == readerControlsTimeout);
+    const RectF tempo(20.,40.,175.,6.);
+    assert(readerTempoAt(tempo,19.) == 25 && readerTempoAt(tempo,196.) == 200);
+    assert(readerTempoAt(tempo,95.) == 100 && readerTempoAt(tempo,69.) == 75);
+    assert(readerRetimedSeconds(30.,100,50) == 60.);
+    assert(readerRetimedSeconds(60.,50,150) == 20.);
+    std::cout << "Reader overlay and tempo: inactivity, held input, tap/drag scale and musical position passed\n";
     std::cout << "Reader page geometry: portrait fit, horizontal/vertical order, gap hits and axis wheel passed\n";
 }

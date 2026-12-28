@@ -63,8 +63,26 @@ int main()
     assert(!audio.seek(playback, 1.) && !audio.seek(playback, 8.));
     assert(audio.seek(playback, 6.8) && audio.playing());
     assert(waitForPosition(audio, 2.01, 3.) && audio.playing()); // selected loop wraps
+    // Reader tempo change: replace the performance with retimed events while
+    // preserving the musical location, playing state, loop and then pause.
+    auto slower = std::make_shared<ScorePlayback>(*playback);
+    slower->durationSeconds *= 2.;
+    for (auto& event : slower->events) event.seconds *= 2.;
+    assert(audio.seek(playback, 3.));
+    const double oldPosition = audio.positionSeconds().value();
+    audio.play(slower, {}, {}, oldPosition * 2., false, PlaybackLoop { 4., 14. });
+    assert(waitForPosition(audio, 6.06, 8.) && audio.playing());
+    assert(!audio.seek(playback, 4.) && !audio.seek(slower, 3.));
+    audio.setPaused(true);
+    assert(audio.seek(slower, 8.) && audio.paused());
+    audio.play(playback, {}, {}, audio.positionSeconds().value() * .5, true, PlaybackLoop { 2., 7. });
+    assert(audio.paused() && audio.positionSeconds() == 4.);
+    std::this_thread::sleep_for(120ms);
+    assert(audio.paused() && audio.positionSeconds() == 4.);
+    audio.setPaused(false);
+    assert(waitForPosition(audio, 4.06, 6.) && audio.playing());
     audio.stop();
     assert(!audio.active() && !audio.positionSeconds() && !audio.seek(playback, 1.));
     audio.shutdown();
-    std::cout << "OpenAL live seek, pause/resume, stale score rejection and loop preservation passed\n";
+    std::cout << "OpenAL live seek, pause/resume, stale score rejection and loop preservation and tempo retiming passed\n";
 }

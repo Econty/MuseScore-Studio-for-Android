@@ -12,7 +12,37 @@ namespace muse::android {
 enum class ReaderAxis { Vertical, Horizontal };
 inline constexpr double readerPageGap = 12.;
 inline constexpr double readerMargin = 6.;
-inline constexpr double readerControlsHeight = 62.;
+inline constexpr double readerControlsHeight = 50.;
+inline constexpr double readerControlsTimeout = 3500.; // milliseconds of inactivity
+
+// Keep the score viewport identical while showing/hiding the floating tools.
+struct ReaderOverlay {
+    double deadline = 0.;
+    bool held = false;
+    void show(double now) { deadline = now + readerControlsTimeout; }
+    void begin(double now) { held = true; show(now); }
+    void end(double now) { held = false; show(now); }
+    bool visible(double now) const { return held || now < deadline; }
+    double remaining(double now) const { return std::max(0., deadline - now); }
+};
+
+inline RectF readerControlsBounds(const RectF& screen)
+{
+    const double width = std::min(390., std::max(1., screen.width() - 16.));
+    const double height = std::min(readerControlsHeight, std::max(1., screen.height() - 16.));
+    return RectF(screen.center().x() - width * .5, screen.bottom() - height - 10., width, height);
+}
+
+inline int readerTempoAt(const RectF& track, double x)
+{
+    if (!track.isValid()) return 100;
+    const double fraction = std::clamp((x - track.left()) / track.width(), 0., 1.);
+    return 25 + int(std::lround(fraction * 35.)) * 5;
+}
+inline double readerRetimedSeconds(double seconds, int previous, int next)
+{
+    return seconds * double(previous) / double(next);
+}
 
 struct ReaderPageLayout {
     std::vector<RectF> pages;
