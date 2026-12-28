@@ -10,7 +10,9 @@ html.intro-open,html.intro-open body{overflow:hidden;overscroll-behavior:none}
 .intro-brand .intro-hint,.intro-brand .intro-instruction{font-size:clamp(11px,1vw,15px);font-weight:400;margin-top:6px;color:#5d5289}
 .intro-brand .intro-instruction{font-weight:600;margin-top:13px}
 #intro-canvas:focus{outline:none}
-#intro-canvas:focus-visible{outline:2px solid #6190ff;outline-offset:-4px}
+#intro-canvas:focus-visible{outline:none}
+#intro-canvas:focus-visible + .intro-brand .intro-instruction{text-underline-offset:3px}
+/* The full-screen canvas is the sole modal control; never frame the artwork. */
 
 
 
