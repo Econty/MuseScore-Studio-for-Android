@@ -1,0 +1,93 @@
+name: Publish verified MuseScore port v2026.12.64
+
+on:
+  push:
+    branches:
+      - release-publish/v2026.12.64
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-musescore-port-v2026.12.64
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Econty/MuseScore-Studio-for-Android' && github.ref == 'refs/heads/release-publish/v2026.12.64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch only the authorized verified public release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 180 'https://drive.usercontent.google.com/download?id=1gTBHwSXu3iWSE9k1EfmCsgtS0hMB7jwr&export=download&confirm=t' --output 'MuseScore-Android-v2026.12.64-arm64-v8a.apk'
+          test "$(stat -c %s 'MuseScore-Android-v2026.12.64-arm64-v8a.apk')" -eq 27895288
+          curl --fail --location --retry 2 --max-time 180 'https://drive.usercontent.google.com/download?id=1oQ44GLRRHi_qaZLFdFuUxe3046xb1mQt&export=download&confirm=t' --output 'MuseScore-Linux-v2026.12.64-x86_64.tar.gz'
+          test "$(stat -c %s 'MuseScore-Linux-v2026.12.64-x86_64.tar.gz')" -eq 16216895
+          curl --fail --location --retry 2 --max-time 180 'https://drive.usercontent.google.com/download?id=1J3FtJgGMSfdAMOcFYIlt529TkVfbfUDW&export=download&confirm=t' --output 'MuseScore-v2026.12.64-Splash.mp4'
+          test "$(stat -c %s 'MuseScore-v2026.12.64-Splash.mp4')" -eq 2079905
+          cat > SHA256SUMS <<'SUMS'
+          26190ed0bc06ac810a4952b8fd19547b0ec262e89ab4dd1d81dcc6e9710445f7  MuseScore-Android-v2026.12.64-arm64-v8a.apk
+          edf7d4a522b7204ed3b6b33b9623a60633975b674b99b923f7d240fee535c37a  MuseScore-Linux-v2026.12.64-x86_64.tar.gz
+          0dc2e488a71b9a7e998d73e0ed2a4559d9d12695ecbd47ecf4858c92ecbf612d  MuseScore-v2026.12.64-Splash.mp4
+          SUMS
+          sha256sum -c SHA256SUMS
+          gzip -t MuseScore-Linux-v2026.12.64-x86_64.tar.gz
+          unzip -tq MuseScore-Android-v2026.12.64-arm64-v8a.apk
+      - name: Create draft, verify uploaded asset sizes, then publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          if gh release view v2026.12.64 >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite it.' >&2
+            exit 1
+          fi
+          cat > release-notes.md <<'NOTES'
+          ## MuseScore Studio v2026.12.64 — Android and Linux
+          
+          The independent, GPLv3, native C++/OpenGL ES port brings a more polished touch editor, a new sight-reading mode, and an interactive cinematic launch animation.
+          
+          ![Interactive ribbon splash preview](https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/v2026.12.64/ports/android/docs/release64/splash-animation.gif)
+          
+          [**Watch the complete splash animation with sound (MP4)**](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-v2026.12.64-Splash.mp4)
+          
+          ### What's new
+          
+          - Interactive native ribbon splash with 220 unique plucks, randomized motion on every launch, light/dark/high-contrast palettes, smooth chain-like paths, tapered tips, cinematic camera push-in and a translucent reveal of the actual editor.
+          - Minimalist sight-reading mode with portrait layout, pinch zoom, horizontal or vertical scrolling, an auto-hiding playback overlay and live tempo adjustment (25–200%).
+          - Seek directly by tapping a note during playback; prevent accidental dragging while scrolling; optional half-spatium grid snap.
+          - Refined dockable and floating panels, unified rounded controls and capsule scrollbars, double-tap closing, resize highlights, consistent reset arrows, separate Score Controls Toolbar and improved menu sizes.
+          - Real palette-glyph placement preview attached to the score, with a magnifier.
+          - Fixed negative recent-score thumbnails and font restoration when returning from external browser links.
+          - Updated bilingual documentation and 42 English screenshots captured from the native Linux runner.
+          
+          ### Downloads
+          
+          - **Android APK (ARM64, Android 11+)** — direct download from Assets below, signed with the same release certificate and signing lineage as v2026.12.63. Back up important scores before installing.
+          - **Linux x86-64** — Debian 13 build; glibc 2.38+ and libstdc++ with GLIBCXX_3.4.32, SDL2/EGL/GLES/OpenAL runtime dependencies. Extract and run `./start.sh`.
+          - **Splash video (MP4)** and **SHA256SUMS** are attached below.
+          
+          All 524 native Android targets and Java/D8 packaging passed. APK v3 signature, manifest, ZIP/ELF integrity and 16 KiB alignment verified. Linux native UI, full engraving smoke, splash/audio, seek/tempo and GL-context restoration tests passed; the extracted package opened a synthetic score. Physical Android retesting of this final APK remains outstanding. Windows Preview and Google Play publication are separate; authorized live MuseScore cloud sync and full desktop plugin compatibility are not claimed.
+          
+          [English release notes](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.64/ports/android/releases/v2026.12.64.md) · [Русский список изменений](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.64/ports/android/releases/v2026.12.64.ru.md) · [42 English screenshots](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.64/ports/android/docs/release64/README.md)
+          
+          This is an unofficial community port, not the official MuseScore mobile app.
+          NOTES
+          gh release create v2026.12.64 --target c442642134ea313b7ba47873117b9b2e9da96c5b --title 'MuseScore Studio v2026.12.64 for Android and Linux' --notes-file release-notes.md --draft \
+            MuseScore-Android-v2026.12.64-arm64-v8a.apk \
+            MuseScore-Linux-v2026.12.64-x86_64.tar.gz \
+            MuseScore-v2026.12.64-Splash.mp4 \
+            SHA256SUMS
+          gh release view v2026.12.64 --json isDraft,assets > release.json
+          jq -e '.isDraft == true and (.assets | length == 4)' release.json
+          jq -e --arg n 'MuseScore-Android-v2026.12.64-arm64-v8a.apk' --argjson s 27895288 '.assets | any(.name == $n and .size == $s)' release.json
+          jq -e --arg n 'MuseScore-Linux-v2026.12.64-x86_64.tar.gz' --argjson s 16216895 '.assets | any(.name == $n and .size == $s)' release.json
+          jq -e --arg n 'MuseScore-v2026.12.64-Splash.mp4' --argjson s 2079905 '.assets | any(.name == $n and .size == $s)' release.json
+          jq -e --argjson s 317 '.assets | any(.name == "SHA256SUMS" and .size == $s)' release.json
+          gh release edit v2026.12.64 --draft=false --latest
+          gh release view v2026.12.64 --json tagName,url,isDraft,assets
