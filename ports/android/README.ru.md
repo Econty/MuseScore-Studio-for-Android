@@ -190,7 +190,7 @@ cmake -S ports/android -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DM
 cmake --build build-linux --target musescore_linux android_score_smoke
 python3 ports/android/stage_assets.py build-linux/assets
 mkdir -p build-linux/assets/branding
-cp ports/android/branding/desktop_loading_screen.png src/framework/learn/qml/Muse/Learn/resources/marc_sabatella.jpg build-linux/assets/branding/
+cp src/framework/learn/qml/Muse/Learn/resources/marc_sabatella.jpg build-linux/assets/branding/
 build-linux/app/musescore_linux build-linux/assets build-linux/profile
 ```
 

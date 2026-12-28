@@ -13,7 +13,7 @@ find_library(MUSE_EGL_LIBRARY NAMES EGL libEGL.so.1 REQUIRED)
 find_library(MUSE_GLES_LIBRARY NAMES GLESv2 libGLESv2.so.2 REQUIRED)
 find_package(OpenAL REQUIRED)
 
-add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp native_activity.cpp
+add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp native_activity.cpp splash_renderer.cpp splash_audio.cpp
     editor_controls.cpp inspector_panel.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
     gles_image_provider.cpp gles_raster.cpp openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp
     window_controls.cpp panel_deck.cpp recent_scores.cpp)
@@ -33,3 +33,8 @@ add_executable(android_openal_seek_test ../tests/openal_seek.cpp openal_playback
 target_compile_options(android_openal_seek_test PRIVATE -UNDEBUG
     -include "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui/ndk_compat.h" -idirafter "${MUSE_NDK_HEADERS}")
 target_link_libraries(android_openal_seek_test PRIVATE android_soundfont OpenAL::OpenAL)
+
+# Start, reuse and mute the real native OpenAL plucks on a null device.
+add_executable(android_splash_audio_test ../tests/splash_audio.cpp splash_audio.cpp)
+target_compile_options(android_splash_audio_test PRIVATE -UNDEBUG)
+target_link_libraries(android_splash_audio_test PRIVATE OpenAL::OpenAL)

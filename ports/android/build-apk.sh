@@ -45,7 +45,6 @@ mkdir -p "$apk_stage/res/drawable-nodpi" "$apk_stage/res/mipmap-nodpi" "$asset_d
 cp "$port_dir/branding/launcher_foreground.png" "$apk_stage/res/drawable-nodpi/musescore_icon_foreground.png"
 cp "$port_dir/branding/launcher_fallback.png" "$apk_stage/res/mipmap-nodpi/musescore_icon.png"
 cp "$port_dir/../../src/framework/learn/qml/Muse/Learn/resources/marc_sabatella.jpg" "$asset_dir/branding/"
-cp "$port_dir/branding/desktop_loading_screen.png" "$asset_dir/branding/desktop_loading_screen.png"
 "$build_tools/aapt2" compile --dir "$apk_stage/res" -o "$apk_stage/compiled-resources.zip"
 cp "$project/_deps/openal_soft-src/COPYING" "$asset_dir/notices/OpenAL-Soft.txt"
 cp "$port_dir/../../src/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/LICENSE" "$asset_dir/notices/FluidSynth.txt"

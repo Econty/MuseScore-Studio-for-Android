@@ -152,7 +152,7 @@ void GlesPainter::releaseGlResources()
     }
 }
 
-void GlesPainter::startFrame(int width, int height, const Color& background)
+void GlesPainter::startFrame(int width, int height, const Color& background, bool clearFrame)
 {
     flush();
     m_width = width;
@@ -176,7 +176,7 @@ void GlesPainter::startFrame(int width, int height, const Color& background)
     glClearColor(clear.red() / 255.f, clear.green() / 255.f, clear.blue() / 255.f, clear.alpha() / 255.f);
     glStencilMask(0xff);
     glClearStencil(0);
-    glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glClear((clearFrame ? GL_COLOR_BUFFER_BIT : 0) | GL_STENCIL_BUFFER_BIT);
     glUseProgram(m_program);
     glActiveTexture(GL_TEXTURE0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

@@ -77,6 +77,8 @@
 #include "palette_drag.h"
 #include "palette_drag_preview.h"
 #include "reader_page_layout.h"
+#include "splash_renderer.h"
+#include "splash_audio.h"
 #include "score_touch_drag.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
@@ -693,8 +695,12 @@ public:
     {
         cancelFrame();
         m_introStarted.reset();
+        m_splashFrameAt.reset();
+        m_splashAudio.close();
+        if (m_splashFocus) { mediaFocus(false); m_splashFocus=false; }
         if (m_provider) {
             m_surface.makeCurrent();
+            m_splashRenderer.release();
             for (auto& cache : m_pageCaches) {
                 cache.release();
             }
@@ -728,6 +734,11 @@ public:
     void pause()
     {
         m_paused = true;
+        m_splashAudio.close();
+        if (m_splashFocus) { mediaFocus(false); m_splashFocus=false; }
+        m_splashFrameAt.reset();
+        m_splashPress.reset();
+        m_splashScene.release();
         m_readerOverlay.held = false;
         m_readerTempoDrag.reset();
         m_realtimeDue.reset();
@@ -757,6 +768,7 @@ public:
     {
         m_paused = false;
         if (m_reader) m_readerOverlay.show(windowClock());
+        if (!m_launchFinished) { m_splashLastInput=windowClock(); m_splashFrameAt.reset(); }
         auto* env = m_activity->env;
         const JniFrame frame(env);
         const auto type = frame.ready() ? env->GetObjectClass(m_activity->clazz) : nullptr;
@@ -1021,6 +1033,7 @@ public:
             return;
         }
         if (change <= 0) {
+            if (!m_launchFinished) { m_splashAudio.stop(); m_splashFocus=false; }
             m_resumeOnGain = change < -1 && m_audio.playing();
             m_audition.stop();
             if (m_audio.playing()) {
@@ -1099,48 +1112,167 @@ public:
         }
     }
 
+    void splashPluck(bool flight, int rank, float pan)
+    {
+        if (m_paused || m_splashAudio.muted()) return;
+        if (!m_splashFocus) m_splashFocus=mediaFocus(true);
+        if (m_splashFocus) m_splashAudio.pluck(flight,rank,pan);
+    }
+
+    void finishSplash()
+    {
+        m_splashAudio.close();
+        if (m_splashFocus) { mediaFocus(false); m_splashFocus=false; }
+        m_splashRenderer.release();
+        m_splashScene.fan.clear();m_splashScene.parts.clear();m_splashScene.vertices.clear();
+        m_splashBrand={};
+        m_splashPress.reset();m_splashTaps.clear();m_splashReplayAt.reset();
+        m_launchFinished=true;
+    }
+
+    void replaySplash(double now)
+    {
+        m_splashScene.reset(m_deck.reducedMotion());
+        m_splashReplayAt.reset();m_splashTaps.clear();
+        m_splashLastInput=now;m_splashFrameAt=now;
+    }
+
+    void drawSplashOverlay(const Size& size)
+    {
+        // The native GLES scene is composited directly over the current
+        // framebuffer. During flight this framebuffer contains the real editor,
+        // not an HTML simulation or a static screenshot.
+        m_splashRenderer.draw(m_splashScene,size.width(),size.height());
+        m_provider->setInterfaceTheme(InterfaceTheme::Light);
+        m_provider->startFrame(size.width(),size.height(),Color("#030716"),false);
+        Painter painter(m_provider,"MuseScore interactive native splash");
+        const auto& l=m_splashScene.layout;
+        painter.scale(l.scale,l.scale);
+        const float front=m_splashScene.brandAlpha();
+        const float logoFade=front*splash::smooth(.28f,1.15f,m_splashScene.t);
+        if(m_splashBrand.isNull())m_splashBrand=Pixmap(readAsset(m_activity->assetManager,"branding/splash_brand.png"),Size(936,164));
+        if(!m_splashBrand.isNull()&&logoFade>0){
+            painter.save();
+            painter.translate(l.brand.x,l.brand.y+15*(1-logoFade));
+            painter.scale(l.brandScale*.5,l.brandScale*.5);
+            m_provider->setOpacity(logoFade);
+            painter.drawPixmap(PointF(),m_splashBrand);
+            painter.restore();
+        }
+        if(m_engravingStarted&&front>0){
+            const float credits=front*splash::smooth(.89f,1.68f,m_splashScene.t);
+            m_provider->setOpacity(credits);
+            const RectF credit(l.portrait?0:l.credit.x,l.credit.y-21*l.creditScale,
+                               l.portrait?l.w:460*l.creditScale,25*l.creditScale);
+            label(painter,credit,u"Android port by Econty",int(18*l.creditScale),Color("#A5DFFF"),l.portrait?AlignCenter:AlignVCenter);
+            const float lower=front*splash::smooth(1.06f,1.9f,m_splashScene.t);
+            m_provider->setOpacity(lower);
+            auto rect=[](splash::Box b){return RectF(b.x,b.y,b.w,b.h);};
+            const auto links=[&](splash::Box box,const String& name,const Color& stroke){
+                const auto r=rect(box);windowTheme::field(painter,r,stroke,Color("#0C1C34"),windowTheme::Shape::Menu);
+                label(painter,r.adjusted(10,0,-10,0),name,int(16*l.linksScale),Color("#E7F3FF"),AlignCenter);
+            };
+            links(l.web,u"MuseScore.org ↗",Color("#33506E"));
+            links(l.github,u"GitHub ↗",Color("#53517D"));
+            const auto version=u"VERSION 4.7.7   |   PORT "+String::fromUtf8(portVersion);
+            label(painter,RectF(l.portrait?0:l.meta.x,l.meta.y,l.portrait?l.w:450*l.metaScale,28*l.metaScale),
+                  version,int(12.5*l.metaScale),Color("#C4BAFF"),l.portrait?AlignCenter:AlignVCenter);
+            if(!m_splashScene.flying){
+                m_provider->setOpacity(1.);
+                const RectF sound=rect(l.mute);
+                windowTheme::field(painter,sound,Color("#33506E"),Color("#091C35"),windowTheme::Shape::Track);
+                // Hand-drawn speaker glyph stays legible before and after font loading.
+                const PointF c=sound.center();const double r=sound.width()*.22;
+                const PointF speaker[]={c+PointF(-r,-r*.42),c+PointF(-r*.45,-r*.42),c+PointF(r*.18,-r),c+PointF(r*.18,r),c+PointF(-r*.45,r*.42),c+PointF(-r,r*.42)};
+                painter.setBrush(Color("#A3DEFB"));painter.setNoPen();painter.drawConvexPolygon(speaker,std::size(speaker));
+                painter.setPen(Pen(Color(m_splashAudio.muted()?"#A3AABF":"#A3DEFB"),1.8));painter.setBrush(BrushStyle::NoBrush);
+                if(m_splashAudio.muted()){painter.drawLine(c+PointF(r*.36,-r*.45),c+PointF(r*.9,r*.45));painter.drawLine(c+PointF(r*.36,r*.45),c+PointF(r*.9,-r*.45));}
+                else{painter.drawLine(c+PointF(r*.48,-r*.55),c+PointF(r*.85,0));painter.drawLine(c+PointF(r*.85,0),c+PointF(r*.48,r*.55));}
+            }
+        }
+        m_provider->setOpacity(1.);
+        painter.endDraw();
+    }
+
     bool paintStartup(const Size& size)
     {
-        if (m_launchFinished) {
-            return false;
+        if(m_launchFinished)return false;
+        if(m_preferences.splashSeconds==0){startEngraving();finishSplash();return false;}
+        const bool visible=launchArtworkVisible();
+        const double now=windowClock();
+        m_splashScene.resize(size.width(),size.height());
+        if(!m_introStarted){
+            m_splashScene.reset(m_deck.reducedMotion());m_splashLastInput=now;
+            m_splashFrameAt=now;
+        }else if(!m_engravingStarted){startEngraving();}
+        if(m_splashReplayAt&&now>=*m_splashReplayAt&&!m_splashScene.flying)replaySplash(now);
+        const float dt=visible&&m_splashFrameAt?float(std::clamp((now-*m_splashFrameAt)*.001,0.,.1)):0.f;
+        m_splashFrameAt=now;
+        // The duration preference is an idle timeout; a held/playing pointer
+        // cannot be cut off. Triple tap starts the exact same departure.
+        if(visible&&m_introStarted&&!m_splashScene.flying&&!m_splashPress
+           &&(!m_splashScene.frozen||m_splashScene.reduced)
+           &&now-m_splashLastInput>=m_preferences.splashSeconds*1000.)m_splashScene.beginFlight();
+        m_splashScene.update(dt);
+        if(m_splashScene.flying){
+            // Play each actual launch once. The rank is musical timing, while
+            // pitch/attack vary randomly within a single D-major pentatonic tuning.
+            std::sort(m_splashScene.departures.begin(),m_splashScene.departures.end());
+            for(int rank:m_splashScene.departures)splashPluck(true,rank,.68f*std::sin(rank*.47f));
+            m_splashScene.departures.clear();
+            if(m_splashScene.finished()){startEngraving();finishSplash();return false;}
+            if(m_engravingStarted){requestFrame();return false;}
         }
-        if (m_preferences.splashSeconds == 0) {
-            startEngraving();
-            m_launchFinished = true;
-            return false;
-        }
-        const bool visible = launchArtworkVisible();
-        if (!visible) {
-            m_introStarted.reset();
-        }
-        if (m_introStarted && !m_engravingStarted) {
-            startEngraving();
-        }
-        if (m_introStarted && windowClock() - *m_introStarted >= m_preferences.splashSeconds * 1000.) {
-            m_splash = {};
-            m_launchFinished = true;
-            return false;
-        }
-        if (m_splash.isNull()) {
-            m_splash = Pixmap(readAsset(m_activity->assetManager, "branding/desktop_loading_screen.png"), Size(1200, 570));
-        }
-        m_provider->startFrame(size.width(), size.height(), Color("#00081C"));
-        Painter painter(m_provider, "MuseScore desktop loading screen");
-        const double margin = std::min(24. * m_systemDensity, std::min(size.width(), size.height()) * .06);
-        const double scale = std::min({ (size.width() - margin * 2.) / 1200.,
-                                        (size.height() - margin * 2.) / 570., m_systemDensity / 1.5 });
-        painter.translate((size.width() - 1200. * scale) / 2., (size.height() - 570. * scale) / 2.);
-        painter.scale(scale, scale);
-        painter.drawPixmap(PointF(), m_splash);
-        painter.endDraw();
-        if (m_surface.swap() && visible && !m_introStarted) {
-            m_introStarted = windowClock();
-        }
-        const auto delay = m_engravingStarted && m_introStarted
-                           ? static_cast<uint32_t>(std::max(0., std::ceil(m_preferences.splashSeconds * 1000. - (windowClock() - *m_introStarted))))
-                           : 0;
-        requestFrame(delay);
+        m_provider->setInterfaceTheme(InterfaceTheme::Light);
+        m_provider->startFrame(size.width(),size.height(),Color("#030716"));
+        drawSplashOverlay(size);
+        if(m_surface.swap()&&visible&&!m_introStarted){m_introStarted=now;m_splashLastInput=now;}
+        requestFrame();
         return true;
+    }
+
+    bool splashMotion(AInputEvent* event)
+    {
+        if(m_splashScene.flying)return true;
+        const auto now=windowClock();
+        const auto action=AMotionEvent_getAction(event)&AMOTION_EVENT_ACTION_MASK;
+        const auto p=m_splashScene.layout.design(AMotionEvent_getX(event,0),AMotionEvent_getY(event,0));
+        const auto& l=m_splashScene.layout;
+        const bool mouse=AMotionEvent_getToolType(event,0)==AMOTION_EVENT_TOOL_TYPE_MOUSE;
+        if(action==AMOTION_EVENT_ACTION_DOWN){
+            m_splashLastInput=now;m_splashReplayAt.reset();
+            const int target=l.mute.contains(p)?1:l.web.contains(p)?2:l.github.contains(p)?3:l.logo.contains(p)?4:0;
+            m_splashPress=SplashPress{p,now,target,false};
+            if(target==0){m_splashScene.pointer(p,true);if(m_splashScene.hitRibbon(p)){splashPluck(false,0,(p.x/l.w-.5f)*1.4f);m_splashLastPluck=now;m_splashLastPluckPoint=p;}}
+        }else if(action==AMOTION_EVENT_ACTION_MOVE||action==AMOTION_EVENT_ACTION_HOVER_MOVE){
+            if(m_splashPress||(mouse&&m_splashScene.hitRibbon(p))){
+                m_splashLastInput=now;
+                if(m_splashPress&&(p-m_splashPress->point).length()>15/l.scale){m_splashPress->moved=true;m_splashTaps.clear();}
+                if(!m_splashPress||m_splashPress->target==0){
+                    m_splashScene.move(p);
+                    if(m_splashScene.hitRibbon(p)&&now-m_splashLastPluck>65&&(p-m_splashLastPluckPoint).length()>10/l.scale){
+                        splashPluck(false,0,(p.x/l.w-.5f)*1.4f);m_splashLastPluck=now;m_splashLastPluckPoint=p;
+                    }
+                }
+            }else m_splashScene.release();
+        }else if(action==AMOTION_EVENT_ACTION_UP){
+            m_splashLastInput=now;
+            if(m_splashPress&&!m_splashPress->moved&&now-m_splashPress->at<320&&(p-m_splashPress->point).length()<15/l.scale){
+                const auto which=m_splashPress->target;
+                if(which==1){m_splashAudio.toggle();m_splashTaps.clear();if(m_splashAudio.muted()&&m_splashFocus){mediaFocus(false);m_splashFocus=false;}}
+                else if(which==2||which==3){m_splashTaps.clear();openWebPage(m_activity,which==2?"https://musescore.org/":"https://github.com/Econty/MuseScore-Studio-for-Android");}
+                else{
+                    if(!m_splashTaps.empty()&&now-m_splashTaps.back()>345)m_splashTaps.clear();
+                    std::erase_if(m_splashTaps,[&](double t){return now-t>650;});m_splashTaps.push_back(now);
+                    if(m_splashTaps.size()>=3){m_splashScene.beginFlight();m_splashTaps.clear();}
+                    else if(which==4&&m_splashTaps.size()==1)m_splashReplayAt=now+360;
+                }
+            }else m_splashTaps.clear();
+            m_splashPress.reset();m_splashScene.release(mouse);
+        }else if(action==AMOTION_EVENT_ACTION_CANCEL||action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_HOVER_EXIT){
+            m_splashPress.reset();m_splashTaps.clear();m_splashReplayAt.reset();m_splashScene.release();
+        }
+        requestFrame();return true;
     }
 
     void render()
@@ -1171,7 +1303,7 @@ public:
                 requestFrame(100);
             }
         }
-        if (m_hasFocus && !m_audio.active()) {
+        if (m_hasFocus && !m_audio.active() && !m_splashFocus) {
             mediaFocus(false);
         }
         scheduleRecovery();
@@ -1456,6 +1588,7 @@ public:
         linux_ui::inspectControls(m_preferencesOpen ? m_preferencesDensity : m_density, m_buttons);
 #endif
         painter.endDraw();
+        if(!m_launchFinished&&m_splashScene.flying)drawSplashOverlay(size);
         if (!m_surface.swap()) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
         }
@@ -10724,7 +10857,15 @@ private:
     bool handleKey(AInputEvent* event)
     {
         if (!m_launchFinished) {
-            return false;
+            const int key=AKeyEvent_getKeyCode(event);
+            if(AKeyEvent_getAction(event)==AKEY_EVENT_ACTION_DOWN){
+                m_splashLastInput=windowClock();
+                if(key==AKEYCODE_ENTER||key==AKEYCODE_ESCAPE||key==AKEYCODE_BACK){startEngraving();finishSplash();}
+                else if(key==AKEYCODE_R&&!m_splashScene.flying)replaySplash(windowClock());
+                else if(key==AKEYCODE_SPACE&&!m_splashScene.flying)m_splashScene.frozen=!m_splashScene.frozen;
+                requestFrame();
+            }
+            return true;
         }
         if (m_filePicker) {
             return true;
@@ -11563,9 +11704,7 @@ private:
 
     bool handleMotion(AInputEvent* event)
     {
-        if (!m_launchFinished) {
-            return true;
-        }
+        if (!m_launchFinished) return splashMotion(event);
         if (m_filePicker) {
             return true;
         }
@@ -12212,7 +12351,17 @@ private:
     bool m_launchFinished = false;
     bool m_engravingStarted = false;
     std::optional<double> m_introStarted;
-    Pixmap m_splash;
+    splash::Scene m_splashScene;
+    splash::Renderer m_splashRenderer;
+    splash::Audio m_splashAudio;
+    Pixmap m_splashBrand;
+    std::optional<double> m_splashFrameAt,m_splashReplayAt;
+    double m_splashLastInput=0,m_splashLastPluck=-1000;
+    splash::Vec m_splashLastPluckPoint;
+    struct SplashPress {splash::Vec point;double at;int target;bool moved;};
+    std::optional<SplashPress> m_splashPress;
+    std::vector<double> m_splashTaps;
+    bool m_splashFocus=false;
     std::array<std::optional<Pixmap>, wallpaperFiles.size()> m_wallpapers;
     std::unordered_map<std::string, std::optional<Pixmap>> m_customWallpapers;
     int m_wallpaperTarget = 0;

@@ -25,7 +25,7 @@ public:
     }
     void setOpacity(double opacity) { m_state.opacity = opacity; }
     bool ready() const { return m_program != 0; }
-    void startFrame(int width, int height, const draw::Color& background);
+    void startFrame(int width, int height, const draw::Color& background, bool clear = true);
     void drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv);
     void flush();
     void drawPanelTexture(const RectF& bounds, GLuint texture, double blur);
