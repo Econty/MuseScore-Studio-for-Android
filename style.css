@@ -95,3 +95,14 @@ dialog::backdrop{background:#131937b8}
 @media(max-width:1050px){.header-inner{gap:20px}.hero-layout{gap:26px}}
 @media(max-width:760px){.header-inner{height:68px;gap:14px}.brand-mark{width:37px;height:37px}.brand strong{font-size:16px}.brand small{font-size:8px}.top nav{top:68px;background:#1c2579;border-color:#ffffff20;gap:0}.top nav a:hover{border-bottom-color:transparent;background:#ffffff10}.menu{color:white;background:transparent}.menu .menu-icon{font-family:"MuseScore UI";font-size:22px;width:24px;height:24px;background:transparent}.hero{padding:41px 0 36px}.hero-layout{grid-template-columns:1fr;gap:28px}.hero-brand{max-width:250px;margin-bottom:14px}.hero h1{font-size:clamp(43px,11vw,63px)}.screen-frame{padding:0}.screen-top{height:29px;padding:0 7px}.fact-number{font-size:25px}.platform-icon{width:53px;height:53px}.platform-icon .platform-app-icon{width:48px;height:48px}.platform-badge{width:23px;height:23px;right:-4px}.platform-badge svg{width:15px;height:15px}.feature-icon .ms-icon{font-size:24px}.inspect .ms-icon{font-size:14px}.section-head .eyebrow{letter-spacing:.06em}}
 @media(max-width:370px){.header-inner{gap:5px}.brand-mark{width:33px;height:33px}.brand strong{font-size:13px}.hero h1{font-size:39px}}
+
+/* v64 interactive splash showcase */
+.splash-showcase{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center;gap:clamp(28px,5vw,72px)}
+.splash-copy h2{margin:.4rem 0 1rem;font-size:clamp(29px,3.6vw,45px);line-height:1.15;color:#25264b;letter-spacing:-.035em}
+.splash-copy p:not(.eyebrow){color:#555b68;line-height:1.7;margin:0 0 1rem}
+.splash-copy .text-link{display:inline-flex;align-items:center;gap:7px;margin-top:8px}
+.splash-player{min-width:0;margin:0;background:#fff;border:1px solid #d4d6e0;border-radius:10px;overflow:hidden;box-shadow:0 12px 36px #1c257914}
+.splash-player video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#1c2579;object-fit:contain}
+.splash-player figcaption{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:13px 16px;color:#606579;font-size:13px}
+.splash-player figcaption .text-link{flex:none;white-space:nowrap}
+@media(max-width:760px){.splash-showcase{grid-template-columns:minmax(0,1fr);gap:24px}.splash-player figcaption{padding:10px 12px;font-size:12px}}
