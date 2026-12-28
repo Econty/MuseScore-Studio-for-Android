@@ -103,7 +103,7 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
         for (auto& background : result.backgrounds) readCustom(background);
     }
     if (version >= 8) {
-        result.snapToGrid = setting(file, 0, 1, 0);
+        result.snapToGrid = setting(file, 0, 1, result.snapToGrid);
         result.horizontalGrid = setting(file, 1, 20, 2);
         result.verticalGrid = setting(file, 1, 20, 2);
     }

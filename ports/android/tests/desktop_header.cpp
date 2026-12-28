@@ -20,6 +20,16 @@ int main()
             }
         }
     }
+    // The grip occupies the same 36-unit slot and 44-unit touch target as
+    // the other toolbars. Its extra eight units fit the actual group gap.
+    static_assert(panelDockGripWidth == 36. && panelTouchGripSize == 44.);
+    const auto header = desktopHeaderLayout(1280, 210, 164);
+    assert(header.full && header.playbackLeft - (panelTouchGripSize - panelDockGripWidth) >= header.groupLeft + 164.);
+    assert(!startsHeaderPlaybackDrag(0., 13., true));
+    assert(!startsHeaderPlaybackDrag(20., 15., true));
+    assert(startsHeaderPlaybackDrag(1., 14., true));
+    assert(startsHeaderPlaybackDrag(5., 0., false));
+    assert(!startsHeaderPlaybackDrag(3., 3., false));
     assert(desktopHeaderLayout(1280, 210, 164).full);
     assert(!desktopHeaderLayout(320, 210, 164).full);
     std::cout << "Desktop header: translated navigation, wide desktop groups and compact non-overlapping slots passed\n";

@@ -2,6 +2,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "panel_placement.h"
 namespace muse::android {
 struct DesktopHeaderLayout {
     bool full = false;
@@ -9,7 +10,12 @@ struct DesktopHeaderLayout {
     double playbackLeft = 0.;
     int compactCount = 0;
 };
-inline constexpr double desktopPlaybackWidth = 456.;
+inline constexpr double desktopPlaybackWidth = 456. - 14. + panelDockGripWidth;
+// An inward finger swipe uses the same threshold as other docked grips.
+inline bool startsHeaderPlaybackDrag(double dx, double dy, bool touch)
+{
+    return touch ? dy >= 14. && dy >= std::abs(dx) * 1.2 : std::hypot(dx, dy) >= 5.;
+}
 inline constexpr double desktopHeaderButtonWidth = 32.;
 // The desktop toolbar is right-aligned, with its Parts/Mixer group directly before it.
 // At narrower logical widths only the highest-priority complete icon slots are shown.

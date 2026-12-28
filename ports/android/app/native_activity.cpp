@@ -738,6 +738,10 @@ public:
         m_preferencesView.channelDrag = -1;
         m_partTabDrag.reset();
         cancelDialogInput();
+        if (m_headerPlaybackGesture && m_headerPlaybackGesture->active && !m_headerPlaybackGesture->wasOpen) {
+            setPanelOpen(Panel::Playback, false);
+        }
+        m_headerPlaybackGesture.reset();
         m_deck.cancel();
         m_scroll.stop();
         cancelFrame();
@@ -2221,8 +2225,20 @@ private:
         iconButton(painter, m_buttons, rect, icon, action, 0, active, enabled);
     }
 
+    static void drawDockGrip(Painter& painter, const RectF& rect, const Color& color = windowTheme::title)
+    {
+        for (int row = 0; row < 3; ++row) {
+            for (int column = 0; column < 2; ++column) {
+                painter.fillRect(RectF(rect.center().x() - 3. + 4. * column,
+                                       rect.center().y() - 5. + 4. * row, 2., 2.), color);
+            }
+        }
+    }
+
     void renderHeader(Painter& painter, double width, double position)
     {
+        m_headerPlaybackGrip = {};
+        m_headerPlaybackDockTarget = {};
         painter.fillRect(RectF(0, 0, width, toolbarBottom), windowTheme::background);
         const FontMetrics metrics(editorMenuFont(13));
         std::array<std::pair<String, double>, editorMenuTabs.size()> tabs;
@@ -2311,8 +2327,18 @@ private:
             namedIcon(RectF(layout.groupLeft, y, partsWidth, h), Icon::SCORE, partsTitle, Action::Parts, m_partsOpen, hasScore && !m_publish);
             namedIcon(RectF(layout.groupLeft + partsWidth, y, mixerWidth, h), Icon::MIXER, mixerTitle, Action::Mixer, panelOpen(Panel::Mixer), hasScore && !m_publish);
             double x = layout.playbackLeft;
-            drawEditorIcon(painter, RectF(x, y + 2., 12., 26.), Icon::TOOLBAR_GRIP, true);
-            x += 14.;
+            const RectF grip(x, menuHeight, panelDockGripWidth, toolbarBottom - menuHeight);
+            if (hasScore && !m_publish) {
+                // Match every other docked grip's geometry. Expand into the
+                // existing eight-unit gap, never stealing Mixer/Rewind taps.
+                m_headerPlaybackGrip = grip.adjusted(-(panelTouchGripSize - panelDockGripWidth), 0., 0., 0.);
+                m_headerPlaybackDockTarget = RectF(grip.left(), menuHeight, std::max(0., width - 68. - grip.left()),
+                                                   toolbarBottom - menuHeight);
+                if (m_headerPlaybackGesture) painter.fillRect(grip, windowTheme::secondary);
+                drawDockGrip(painter, grip);
+                m_buttons.push_back({ m_headerPlaybackGrip, Action::BlockInput, 0, uiText(u"Undock playback toolbar") });
+            }
+            x += panelDockGripWidth;
             auto playbackButton = [&](Icon icon, Action action, const char16_t* title, bool active, bool enabled) {
                 iconButton(painter, m_buttons, RectF(x, y, 30., h), icon, action, 0, active, enabled, {}, uiText(title));
                 x += 34.;
@@ -4303,12 +4329,7 @@ private:
             if (toolbar || sidebar) {
                 painter.fillRect(panel, windowTheme::stroke);
                 painter.fillRect(panel.adjusted(0., 0., -1., -1.), windowTheme::background);
-                for (int row = 0; row < 3; ++row) {
-                    for (int column = 0; column < 2; ++column) {
-                        painter.fillRect(RectF(titleBar.center().x() - 3. + 4. * column,
-                                               titleBar.center().y() - 5. + 4. * row, 2., 2.), windowTheme::title);
-                    }
-                }
+                drawDockGrip(painter, titleBar);
                 if (sidebar) {
                     const auto edge = m_deck.layout()[index].edge;
                     double x = titleBar.right() + 1.;
@@ -4804,6 +4825,10 @@ private:
         };
         toggle(Action::ToggleSelection, u"Select", Icon::FIT_SELECTION, m_selectEnabled);
         toggle(Action::ToggleEditing, u"Edit score", Icon::POSITION_ARROWS, m_editEnabled);
+        // Always visible, rather than hidden at the end of the scrolling note strip.
+        // Use the same action and state as the Properties > Appearance checkbox.
+        drawGridSnapButton(painter, m_buttons, m_score, RectF(x, y, control, height), bounds);
+        x += control + 2.;
         const auto* input = m_score.inputState();
         const bool entering = input && input->noteEntryMode();
         if (m_selectEnabled && !entering) {
@@ -10727,6 +10752,65 @@ private:
         }
     }
 
+    // A fixed header grip launches the existing, fully functional expanded
+    // transport window into the same drag model used by every other panel.
+    bool handleHeaderPlaybackMotion(AInputEvent* event, int action, const PointF& point, size_t count, bool mouse)
+    {
+        const double now = windowClock();
+        if (action == AMOTION_EVENT_ACTION_DOWN) {
+            if (!m_headerPlaybackGrip.isValid() || !m_headerPlaybackGrip.contains(point) || m_home || m_publish
+                || dismissAction() || m_menu != Menu::None || m_deck.mode()
+                || (AMotionEvent_getButtonState(event) & (AMOTION_EVENT_BUTTON_SECONDARY | AMOTION_EVENT_BUTTON_TERTIARY))) {
+                return false;
+            }
+            cancelScoreGesture();
+            m_scroll.stop();
+            m_list = {};
+            m_scrollPanel.reset();
+            m_scrolling = m_scrollingPartTabs = false;
+            m_headerPlaybackGesture = HeaderPlaybackGesture { point, !mouse, panelOpen(Panel::Playback) };
+            requestFrame();
+            return true;
+        }
+        if (!m_headerPlaybackGesture) return false;
+        auto& gesture = *m_headerPlaybackGesture;
+        if (action == AMOTION_EVENT_ACTION_MOVE && count == 1 && !gesture.cancelled) {
+            if (!gesture.active) {
+                const auto delta = point - gesture.origin;
+                if (startsHeaderPlaybackDrag(delta.x(), delta.y(), gesture.touch)) {
+                    gesture.active = m_deck.beginExternalDrag(Panel::Playback, point, gesture.touch, now);
+                } else if (gesture.touch && ((std::abs(delta.x()) >= 8. && std::abs(delta.x()) > delta.y()) || delta.y() < -5.)) {
+                    gesture.cancelled = true;
+                }
+            } else if (m_deck.inputPanel() == Panel::Playback) {
+                m_deck.update(point, now);
+            }
+            requestFrame();
+            return true;
+        }
+        if (action == AMOTION_EVENT_ACTION_POINTER_DOWN || action == AMOTION_EVENT_ACTION_POINTER_UP
+            || action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_UP) {
+            const bool cancelled = gesture.cancelled || action != AMOTION_EVENT_ACTION_UP;
+            if (gesture.active) {
+                if (m_deck.inputPanel() == Panel::Playback) m_deck.finish(point, now, cancelled);
+                // Releasing back on the fixed toolbar, or cancelling an
+                // initially closed window, restores the docked-only view.
+                if ((!cancelled && m_headerPlaybackDockTarget.contains(point)) || (cancelled && !gesture.wasOpen)) {
+                    setPanelOpen(Panel::Playback, false);
+                }
+                saveWorkspace();
+                gesture.active = false;
+            }
+            if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
+                m_headerPlaybackGesture.reset();
+            } else {
+                gesture.cancelled = true; // consume the remaining contact, no score pinch/tap
+            }
+            requestFrame();
+        }
+        return true;
+    }
+
     bool handleDeckMotion(AInputEvent* event, int action, const PointF& point, size_t count, double density)
     {
         if ((action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP)
@@ -10855,6 +10939,10 @@ private:
             }
             m_scrollPanel.reset();
             m_deck.finish(point, now, cancelled);
+            if (!cancelled && owner == Panel::Playback && *mode == PanelDeck::Mode::Move && moved
+                && m_headerPlaybackDockTarget.isValid() && m_headerPlaybackDockTarget.contains(point)) {
+                setPanelOpen(Panel::Playback, false);
+            }
             if (!cancelled && (m_deckLayerChanged || (*mode == PanelDeck::Mode::Resize || (moved && *mode != PanelDeck::Mode::Body)) || wasOpen != panelOpen(owner))) {
                 saveWorkspace();
             }
@@ -11020,7 +11108,8 @@ private:
             }
             return true;
         }
-        if (handleDialogMotion(event, action, point, count, density) || handleDeckMotion(event, action, point, count, density)) {
+        if (handleHeaderPlaybackMotion(event, action, point, count, mouse)
+            || handleDialogMotion(event, action, point, count, density) || handleDeckMotion(event, action, point, count, density)) {
             return true;
         }
         if (action == AMOTION_EVENT_ACTION_SCROLL) {
@@ -11136,7 +11225,9 @@ private:
             }
             m_scrolling = clear && m_scoreCanvas.contains(point);
             const bool entering = m_score.inputState() && m_score.inputState()->noteEntryMode();
-            if (m_scrolling && m_editEnabled && !m_secondaryPointer && !m_middlePointer && !entering && m_selectionMode == SelectionMode::Single
+            // While playing, score gestures are navigation/seek only. Do
+            // not select or arm an element for a drag that would stop audio.
+            if (m_scrolling && !m_audio.playing() && m_editEnabled && !m_secondaryPointer && !m_middlePointer && !entering && m_selectionMode == SelectionMode::Single
                 && !(AMotionEvent_getMetaState(event) & (AMETA_SHIFT_ON | AMETA_CTRL_ON))) {
                 if (touch) {
                     m_scoreTouchDrag.begin(AMotionEvent_getEventTime(event));
@@ -11376,6 +11467,27 @@ private:
                         activateTimelineCell(point, shift);
                     } else {
                         activate(hit->action, hit->argument);
+                    }
+                } else if (m_audio.playing() && !m_publish) {
+                    // A tap seeks without changing selection, the loop or
+                    // the active part. A swipe/pinch stays on the pan path.
+                    m_lastScoreTapTime = 0;
+                    const auto travel = point - m_pressed;
+                    if (m_scrolling && !m_secondaryPointer && count == 1 && std::hypot(travel.x(), travel.y()) < 5.) {
+                        if (const auto page = pageAt(point)) {
+                            const double scale = pageScale();
+                            const PointF local = (point - pageOffset(*page, scale)) * (1. / scale);
+                            const auto events = m_score.playbackEvents();
+                            if (const auto seconds = m_score.notePlaybackSecondsAt(*page, local, (touch ? 12. : 8.) / scale,
+                                                                                  activePlaybackLoop(events));
+                                seconds && m_audio.seek(events, *seconds)) {
+                                setCurrentPage(*page);
+                                if (const auto cursor = m_score.playbackCursor(*seconds)) {
+                                    revealCursor(cursor->page, cursor->rect);
+                                }
+                                requestFrame();
+                            }
+                        }
                     }
                 } else if (!m_selectEnabled && !m_editEnabled) {
                     // The drag/pinch path above remains available in navigation mode.
@@ -11756,6 +11868,16 @@ private:
     bool m_publishEdit = true;
     bool m_publishSelect = true;
     bool m_headerWide = false;
+    struct HeaderPlaybackGesture {
+        PointF origin;
+        bool touch = false;
+        bool wasOpen = false;
+        bool active = false;
+        bool cancelled = false;
+    };
+    std::optional<HeaderPlaybackGesture> m_headerPlaybackGesture;
+    RectF m_headerPlaybackGrip;
+    RectF m_headerPlaybackDockTarget;
     PointF m_publishEditorPan;
     double m_publishEditorZoom = 1.;
     size_t m_publishEditorPage = 0;

@@ -597,6 +597,37 @@ PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, d
     return mode;
 }
 
+bool PanelDeck::beginExternalDrag(Panel panel, const PointF& point, bool touch, double now)
+{
+    if (m_dialog || panel != Panel::Playback || m_input || !floatingStage().isValid()) {
+        return false;
+    }
+    const auto dimensions = preferred[panelIndex(panel)];
+    auto& placement = m_layout[panelIndex(panel)];
+    auto& window = m_windows[panelIndex(panel)];
+    // Retain a user-resized panel, but never use the fixed header's geometry.
+    const double width = placement.width > 0. ? placement.width : dimensions.width;
+    const double height = placement.height > 0. ? placement.height : dimensions.height;
+    placement.edge = DockEdge::None;
+    const auto rect = clampRect(panel, { point.x() - 13., point.y() - 15., width, height });
+    if (!rect.isValid()) {
+        return false;
+    }
+    placement.open = true;
+    window.bounds = window.target = window.origin = rect;
+    window.animation = Animation::None;
+    window.lastTap = -1000.;
+    raise(panel, now);
+    // Keep a constant grip-to-pointer offset once the pointer reaches the
+    // workspace. Initial clamping above the deck must not leave a permanent
+    // gap between the user's finger and the floating title.
+    const auto anchor = rect.topLeft() + PointF(13., 15.);
+    m_input = Input { panel, Mode::Move, rect, anchor, {}, {}, {}, {}, 0., now, touch };
+    m_input->moved = true;
+    remember(panel);
+    return true;
+}
+
 bool PanelDeck::pendingEdgeHold() const
 {
     return m_input && m_input->touch && m_input->resizeEdges

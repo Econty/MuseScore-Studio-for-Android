@@ -20,6 +20,9 @@ public:
     ~OpenAlPlayback();
     void play(std::shared_ptr<const ScorePlayback> playback, SoundPlan sounds, std::function<void()> notify = {},
               double startSeconds = 0., bool startPaused = false, std::optional<PlaybackLoop> loop = std::nullopt, bool countIn = false);
+    // Seek the same active performance without reloading its sound plan,
+    // reacquiring audio focus, reopening panels, or starting a new count-in.
+    bool seek(const std::shared_ptr<const ScorePlayback>& playback, double seconds);
     void setMetronome(bool enabled) { m_metronome = enabled; }
     bool metronome() const { return m_metronome.load(); }
     void setMix(const std::vector<MixerTrackSettings>& tracks);
@@ -41,7 +44,7 @@ public:
 private:
     struct Request {
         std::shared_ptr<const ScorePlayback> playback;
-        SoundPlan sounds;
+        std::shared_ptr<const SoundPlan> sounds;
         std::function<void()> notify;
         uint64_t generation;
         double startSeconds;
@@ -54,7 +57,8 @@ private:
     std::mutex m_mutex;
     std::condition_variable m_changed;
     std::thread m_thread;
-    std::optional<Request> m_pending;
+    std::shared_ptr<const Request> m_pending;
+    std::shared_ptr<const Request> m_currentRequest;
     std::shared_ptr<const std::vector<MixerTrackSettings>> m_mix;
     bool m_shutdown = false;
     std::atomic<uint64_t> m_generation = 0;

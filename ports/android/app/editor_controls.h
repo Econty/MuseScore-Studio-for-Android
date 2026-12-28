@@ -85,6 +85,8 @@ void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, cons
                 const char16_t* title, Action action, int argument = 0, bool active = false,
                 bool enabled = true, bool leftAligned = false, const RectF& clip = {});
 String actionTitle(Action action, int argument = 0);
+void drawGridSnapButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const ScoreSession& score,
+                        const RectF& bounds, const RectF& clip = {});
 inline constexpr uint64_t defaultNoteToolbar = ~uint64_t{0};
 double noteInputToolbarWidth(uint64_t visible = defaultNoteToolbar);
 uint64_t toggleNoteToolbarItem(uint64_t visible, int index);

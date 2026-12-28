@@ -26,8 +26,8 @@ class PanelDeck
 public:
     static constexpr double header = 32.;
     static constexpr double toolbarHeight = 42.;
-    static constexpr double dockGripWidth = 36.;
-    static constexpr double touchGripSize = 44.;
+    static constexpr double dockGripWidth = panelDockGripWidth;
+    static constexpr double touchGripSize = panelTouchGripSize;
 
     explicit PanelDeck(SizeF minimum = { 202., 86. }, bool dialog = false) : m_minimum(minimum), m_dialog(dialog) {}
     void restore(const PanelPlacements& layout);
@@ -71,6 +71,9 @@ public:
 
     enum class Mode { Raise, Body, Move, Resize, Pinch, Held };
     Mode begin(Panel panel, const PointF& point, bool touch, double now, bool allowTitleDrag = true);
+    // The playback toolbar is docked in fixed header chrome, outside deck.stage().
+    // Adopt a deliberate drag from that grip into the same floating window model.
+    bool beginExternalDrag(Panel panel, const PointF& point, bool touch, double now);
     void beginPinch(const PointF& a, const PointF& b);
     void update(const PointF& point, double now);
     void pinch(const PointF& a, const PointF& b);

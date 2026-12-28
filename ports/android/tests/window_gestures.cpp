@@ -329,4 +329,34 @@ int main()
     assert(dockTitle.resizeHighlight(palette, 530.) == 1.);
     dockTitle.cancel();
     assert(dockTitle.resizeHighlight(palette, 531.) == 0.);
+
+    // Playback grip begins above the deck's workspace; a real floating
+    // panel must follow that gesture without placing it under fixed chrome.
+    PanelDeck playbackDeck;
+    playbackDeck.setStage(scoreDeck);
+    playbackDeck.setReducedMotion(true);
+    playbackDeck.restore(pinned);
+    const auto playback = Panel::Playback;
+    assert(!playbackDeck.isOpen(playback));
+    assert(!playbackDeck.beginExternalDrag(palette, { 830., 58. }, true, 0.));
+    assert(playbackDeck.beginExternalDrag(playback, { 830., 58. }, true, 1.));
+    assert(playbackDeck.isOpen(playback) && playbackDeck.inputPanel() == playback
+           && playbackDeck.mode() == PanelDeck::Mode::Move);
+    assert(playbackDeck.layout()[panelIndex(playback)].edge == DockEdge::None);
+    assert(playbackDeck.floatingStage().contains(playbackDeck.bounds(playback)));
+    const auto initially = playbackDeck.bounds(playback);
+    playbackDeck.update({ 680., 300. }, 30.);
+    assert(playbackDeck.bounds(playback) != initially);
+    assert(playbackDeck.bounds(playback).topLeft() == PointF(667., 285.));
+    assert(playbackDeck.floatingStage().contains(playbackDeck.bounds(playback)));
+    playbackDeck.finish({ 680., 300. }, 40., false);
+    const auto playbackLayout = playbackDeck.layout();
+    PanelDeck playbackRestored;
+    playbackRestored.setStage(scoreDeck);
+    playbackRestored.restore(playbackLayout);
+    assert(playbackRestored.bounds(playback) == playbackDeck.bounds(playback));
+    assert(playbackRestored.isOpen(playback));
+    playbackRestored.setOpen(playback, false, 60.);
+    assert(!playbackRestored.isOpen(playback));
+
 }

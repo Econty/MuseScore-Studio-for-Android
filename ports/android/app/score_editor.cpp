@@ -671,6 +671,33 @@ std::optional<PlaybackCursor> ScoreSession::playbackCursor(double seconds) const
     return PlaybackCursor { static_cast<size_t>(page - pages.begin()), RectF(x, top, .4 * spatium, bottom - top), tick };
 }
 
+std::optional<double> ScoreSession::notePlaybackSecondsAt(size_t page, const PointF& position, double radius,
+                                                           std::optional<PlaybackLoop> loop) const
+{
+    if (!m_score || page >= pageCount() || !std::isfinite(radius) || radius <= 0.) {
+        return {};
+    }
+    const auto* note = itemNear(page, position, radius, true, false);
+    if (!note) {
+        return {};
+    }
+    const int tick = note->tick().ticks();
+    const auto& repeats = m_score->repeatList();
+    // Desktop seeks to the first performed occurrence of the printed tick.
+    // With an active loop, use a matching repeat occurrence inside that loop.
+    for (const auto* segment : repeats) {
+        if (tick < segment->tick || tick >= segment->endTick()) {
+            continue;
+        }
+        const double seconds = repeats.utick2utime(segment->utick + tick - segment->tick) * (100. / m_playbackTempo);
+        if (std::isfinite(seconds) && seconds >= 0.
+            && (!loop || (seconds >= loop->startSeconds && seconds < loop->endSeconds - .001))) {
+            return seconds;
+        }
+    }
+    return {};
+}
+
 std::optional<double> ScoreSession::selectionPlaybackSeconds() const
 {
     if (const auto selection = timelineSelection()) {

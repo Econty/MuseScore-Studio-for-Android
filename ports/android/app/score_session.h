@@ -271,6 +271,10 @@ public:
     int playbackTempo() const { return m_playbackTempo; }
     bool setPlaybackTempo(int percent);
     std::optional<PlaybackCursor> playbackCursor(double seconds) const;
+    // Resolve a printed note to its performed time without changing selection
+    // or the active score/part. Restrict a seek to the active loop if present.
+    std::optional<double> notePlaybackSecondsAt(size_t page, const PointF& position, double radius,
+                                                std::optional<PlaybackLoop> loop = std::nullopt) const;
     std::optional<double> selectionPlaybackSeconds() const;
     std::optional<PlaybackLoop> selectionPlaybackLoop() const;
     String playbackBeat(int tick) const;
@@ -488,7 +492,7 @@ private:
     struct InlineTextEdit;
     std::shared_ptr<InlineTextEdit> m_inlineText;
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
-    bool m_snapToGrid = false;
+    bool m_snapToGrid = true;
     struct SelectionDrag;
     std::shared_ptr<SelectionDrag> m_selectionDrag;
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;

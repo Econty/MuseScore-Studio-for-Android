@@ -219,6 +219,13 @@ void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const Rect
     }
 }
 
+void drawGridSnapButton(Painter& painter, std::vector<EditorButton>& buttons, const ScoreSession& score,
+                        const RectF& bounds, const RectF& clip)
+{
+    iconButton(painter, buttons, bounds, Icon::MAGNET, Action::InspectorGridSnap, 0, score.snapToGrid(), true,
+               clip, uiText(u"Snap to grid"));
+}
+
 double noteInputToolbarWidth(uint64_t visible)
 {
     double width = 8.;

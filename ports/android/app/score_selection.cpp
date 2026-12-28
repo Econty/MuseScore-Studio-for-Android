@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_session.h"
+#include "score_drag_grid.h"
 
 #include <algorithm>
 #include <array>
@@ -442,6 +443,7 @@ struct ScoreSession::SelectionDrag {
     EditData edit;
     PointF origin;
     bool grip;
+    std::optional<ScoreDragGrid> grid;
 };
 
 bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip)
@@ -459,6 +461,13 @@ bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::op
         if (MScore::hRaster() <= 0.) MScore::setHRaster(2);
         if (MScore::vRaster() <= 0.) MScore::setVRaster(2);
         drag->edit.hRaster = drag->edit.vRaster = true;
+        // Note pitch and specialised edit grips keep their engraving-specific
+        // movement. Offset-based body drags (notably Rest::drag, which doesn't
+        // inspect the raster flags itself) receive grid-adjusted increments.
+        if (!grip && !item->isNote()) {
+            drag->grid.emplace(item->offset(), item->spatium() / MScore::hRaster(),
+                               item->spatium() / MScore::vRaster());
+        }
     }
     if (grip) {
         drag->edit.isEditMode = true;
@@ -484,7 +493,7 @@ void ScoreSession::updateSelectionDrag(const PointF& delta)
     }
     move.lastPos = move.pos;
     move.pos = target;
-    move.evtDelta = target - move.lastPos;
+    move.evtDelta = drag.grid ? drag.grid->advance(delta) : target - move.lastPos;
     move.moveDelta = delta;
     // Notes use the total vertical travel for pitch and the latest horizontal step for spacing.
     move.delta = drag.grip ? move.evtDelta : delta;

@@ -27,3 +27,9 @@ target_compile_options(musescore_linux PRIVATE -include "${CMAKE_CURRENT_SOURCE_
     -idirafter "${MUSE_NDK_HEADERS}")
 target_link_libraries(musescore_linux PRIVATE android_score android_soundfont OpenAL::OpenAL
     "${MUSE_SDL2_LIBRARY}" "${MUSE_EGL_LIBRARY}" "${MUSE_GLES_LIBRARY}")
+
+# Exercise seek generation handover and real OpenAL streaming on a null device.
+add_executable(android_openal_seek_test ../tests/openal_seek.cpp openal_playback.cpp)
+target_compile_options(android_openal_seek_test PRIVATE -UNDEBUG
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui/ndk_compat.h" -idirafter "${MUSE_NDK_HEADERS}")
+target_link_libraries(android_openal_seek_test PRIVATE android_soundfont OpenAL::OpenAL)

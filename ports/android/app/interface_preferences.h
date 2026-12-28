@@ -93,7 +93,7 @@ struct InterfacePreferences {
     bool useBank = false;
     bool pauseUnplugged = true;
     bool midiPreview = true;
-    bool snapToGrid = false;
+    bool snapToGrid = true;
     int horizontalGrid = 2;
     int verticalGrid = 2;
 

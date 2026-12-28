@@ -35,6 +35,7 @@
 #include "engraving/dom/realizedharmony.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/masterscore.h"
+#include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/parenthesis.h"
 #include "engraving/dom/score.h"
@@ -333,6 +334,88 @@ static bool testCourtesyAccidentals()
         return false;
     }
     std::cout << "Verified courtesy accidentals, unchanged playback pitches and undo\n";
+    return true;
+}
+
+static bool testScoreDragGrid()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    using draw::BufferedPaintProvider;
+    const auto expect = [](bool ok, const char* step) {
+        if (!ok) std::cerr << "Score grid regression: " << step << '\n';
+        return ok;
+    };
+    const auto equal = [](double a, double b) { return std::abs(a - b) < 1.e-6; };
+    MScore::setHRaster(2);
+    MScore::setVRaster(2);
+
+    for (bool text : { false, true }) {
+        ScoreSession score;
+        if (!score.newScore(ScoreTemplate::TrebleClef) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)
+            || !score.inputState()->cr()) return false;
+        auto* core = score.inputState()->cr()->score();
+        if (text) {
+            score.padNote(Pad::NOTE4);
+            score.enterNote(0, false, 0);
+        }
+        score.endNoteInput();
+        score.clearSelection();
+        auto selected = score.moveSelection(1, false);
+        if (!selected || !expect(score.snapToGrid(), "grid defaults on")) return false;
+        if (text) {
+            if (!score.beginScoreText(ScoreTextKind::Staff)
+                || !score.updateScoreText(u"Grid test", 9, 9)) return false;
+            score.finishScoreText(true);
+        }
+        auto* item = core->selection().element();
+        if (!expect(item && (text ? item->isTextBase() : item->isRest()), "select rest or staff text")) return false;
+        const auto page = selected->page;
+        const double sp = item->spatium();
+        const PointF before = item->offset();
+        const auto history = score.historyIndex();
+        const auto bounds = score.draggableSelection(page);
+        const double step = sp / 2.;
+        const double total = -.8 * sp;
+        const auto expectedY = std::nearbyint((before.y() + total) / step) * step;
+        if (!expect(bounds.isValid() && score.beginSelectionDrag(page, bounds.center(), {}), "begin snapped drag")) return false;
+        for (int i = 1; i <= 10; ++i) {
+            score.updateSelectionDrag(PointF(0., total * i / 10.));
+        }
+        if (!expect(equal(item->offset().y(), expectedY) && score.historyIndex() == history,
+                    "small events accumulate and land on grid without intermediate undo entries")
+            || !expect(score.finishSelectionDrag(true) && score.historyIndex() == history + 1, "commit snapped drag as one edit")) return false;
+        score.undoRedo(true);
+        if (!expect(equal(item->offset().x(), before.x()) && equal(item->offset().y(), before.y()), "undo snapped rest or text")) return false;
+        // Render the exact fixed magnet control used by the note toolbar,
+        // invoke the shared action and confirm its visual state follows it.
+        InspectorPanel inspector;
+        auto toolbar = [&] {
+            auto provider = std::make_shared<BufferedPaintProvider>();
+            draw::Painter painter(provider, "Note toolbar grid snap");
+            std::vector<EditorButton> buttons;
+            drawGridSnapButton(painter, buttons, score, RectF(0., 0., 30., 34.));
+            painter.endDraw();
+            return buttons;
+        };
+        const auto buttons = toolbar();
+        if (!expect(buttons.size() == 1 && buttons.front().action == Action::InspectorGridSnap
+                    && buttons.front().active, "toolbar magnet is active")) return false;
+        inspector.activate(buttons.front().action, buttons.front().argument, score);
+        const auto off = toolbar();
+        if (!expect(!score.snapToGrid() && off.size() == 1 && !off.front().active, "toolbar shares grid state and clears highlight")) return false;
+        const double freeDelta = -.37 * sp;
+        if (!expect(score.dragSelection(page, bounds.center(), PointF(0., freeDelta), {})
+                    && equal(item->offset().y(), before.y() + freeDelta), "free drag after toggling off")) return false;
+        score.undoRedo(true);
+        if (!expect(equal(item->offset().y(), before.y()), "undo unsnapped drag")) return false;
+        inspector.activate(off.front().action, off.front().argument, score);
+        if (!expect(score.beginSelectionDrag(page, bounds.center(), {}), "begin cancelled snapped drag")) return false;
+        score.updateSelectionDrag(PointF(0., -sp));
+        score.finishSelectionDrag(false);
+        if (!expect(equal(item->offset().y(), before.y()) && score.historyIndex() == history, "cancel restores original offset and history")) return false;
+    }
+    std::cout << "Verified grid toolbar and inspector state, snapped and free rest/text drags, incremental motion, undo and cancel\n";
     return true;
 }
 
@@ -2082,8 +2165,9 @@ static bool testElementInspector()
         return false;
     }
     if (originalZ.supported) score.undoRedo(true);
-    if (!click(Action::InspectorGridSnap, u"Snap to grid") || !score.snapToGrid()
-        || !click(Action::InspectorGridSnap, u"Snap to grid") || score.snapToGrid()) return false;
+    const bool gridBefore = score.snapToGrid();
+    if (!click(Action::InspectorGridSnap, u"Snap to grid") || score.snapToGrid() == gridBefore
+        || !click(Action::InspectorGridSnap, u"Snap to grid") || score.snapToGrid() != gridBefore) return false;
     if (!click(Action::InspectorPopup, u"Back") || !click(Action::InspectorTab, u"Stem")) return false;
     const auto oldFlags = score.layoutStyle()[size_t(StyleField::Studio_useStraightNoteFlags)].number;
     if (!click(Action::InspectorFlagStyle, oldFlags ? u"Traditional" : u"Straight")
@@ -2524,7 +2608,12 @@ static bool testLinkedParts()
         }
         score.enterNote(static_cast<int>(part), false, 0);
         score.endNoteInput();
-        if (score.noteEvents().size() != 2 || score.playbackEvents()->trackNames.size() != 1) {
+        score.clearSelection();
+        const auto partNote = score.moveSelection(1, false);
+        const auto noteBounds = partNote ? score.draggableSelection(partNote->page) : RectF();
+        if (!partNote || !noteBounds.isValid()
+            || std::abs(score.notePlaybackSecondsAt(partNote->page, noteBounds.center(), 4.).value_or(-1.)) > 1e-6
+            || score.activePart() != part || score.noteEvents().size() != 2 || score.playbackEvents()->trackNames.size() != 1) {
             std::cerr << "Playback did not isolate the linked part\n";
             return false;
         }
@@ -2617,6 +2706,27 @@ static bool testPlaybackCursorAndExchange()
         std::cerr << "The repeat fixture did not produce four played notes\n";
         return false;
     }
+    // Find both printed notes via the same hit-test used in the UI. A
+    // playback seek must not modify selection, undo history or the score.
+    score.clearSelection();
+    const auto firstLocation = score.moveSelection(1, false);
+    const auto firstNote = firstLocation ? score.draggableSelection(firstLocation->page) : RectF();
+    const auto secondLocation = score.moveSelection(1, false);
+    const auto secondNote = secondLocation ? score.draggableSelection(secondLocation->page) : RectF();
+    const auto selectionBeforeSeek = score.timelineSelection();
+    const auto historyBeforeSeek = score.historyIndex();
+    if (!firstLocation || !secondLocation || !firstNote.isValid() || !secondNote.isValid() || !selectionBeforeSeek
+        || std::abs(score.notePlaybackSecondsAt(firstLocation->page, firstNote.center(), 4.).value_or(-1.)) > 1e-6
+        || std::abs(score.notePlaybackSecondsAt(secondLocation->page, secondNote.center(), 4.).value_or(-1.) - 2.) > 1e-6
+        || std::abs(score.notePlaybackSecondsAt(secondLocation->page, secondNote.center(), 4., PlaybackLoop {4., 8.}).value_or(-1.) - 6.) > 1e-6
+        || score.notePlaybackSecondsAt(firstLocation->page, firstNote.center(), 4., PlaybackLoop {2., 4.})
+        || score.notePlaybackSecondsAt(firstLocation->page, PointF(-1000., -1000.), 4.)
+        || score.notePlaybackSecondsAt(score.pageCount(), firstNote.center(), 4.)
+        || score.timelineSelection() != selectionBeforeSeek || score.historyIndex() != historyBeforeSeek || score.hasUnsavedChanges()) {
+        std::cerr << "Score note seeking did not resolve the first and looped repeat occurrences without editing\n";
+        return false;
+    }
+    score.clearSelection();
     const auto start = score.playbackCursor(.25);
     const auto later = score.playbackCursor(.75);
     const auto repeated = score.playbackCursor(4.25);
@@ -2748,6 +2858,8 @@ static bool testPlaybackCursorAndExchange()
     if (!linear || linear->beats.size() != 8 || linear == expanded || std::abs(linear->durationSeconds - 4.) > 1e-6 || score.noteEvents().size() != 4
         || !exportAudio || std::abs(exportAudio->durationSeconds - 8.) > 1e-6 || !linearCursor || linearCursor->tick != second->tick
         || score.playbackEvents() != linear || score.exportLyrics() != lyrics
+        || std::abs(score.notePlaybackSecondsAt(secondLocation->page, secondNote.center(), 4.).value_or(-1.) - 2.) > 1e-6
+        || score.notePlaybackSecondsAt(secondLocation->page, secondNote.center(), 4., PlaybackLoop {4., 8.})
         || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 2.) > 1e-6 || score.hasUnsavedChanges()) {
         std::cerr << "Repeat switch did not keep playback timing, cursor and exports independent. Preview duration "
                   << (linear ? linear->durationSeconds : -1.) << ", note events " << score.noteEvents().size()
@@ -2775,6 +2887,8 @@ static bool testPlaybackCursorAndExchange()
         || !std::equal(originalNotes.begin(), originalNotes.end(), slowNotes.begin(), slowNotes.end(), scaledPitchAndTime)
         || !slowCursor || slowCursor->tick != second->tick
         || !slowLoop || std::abs(slowLoop->startSeconds - 4.) > 1e-6 || std::abs(slowLoop->endSeconds - 8.) > 1e-6
+        || std::abs(score.notePlaybackSecondsAt(secondLocation->page, secondNote.center(), 4.).value_or(-1.) - 4.) > 1e-6
+        || std::abs(score.notePlaybackSecondsAt(secondLocation->page, secondNote.center(), 4., PlaybackLoop {8., 16.}).value_or(-1.) - 12.) > 1e-6
         || std::abs(score.selectionPlaybackSeconds().value_or(-1.) - 4.) > 1e-6
         || std::abs(score.playbackEvents()->durationSeconds - 16.) > 1e-6
         || std::abs(score.playbackEventsForAudioExport()->durationSeconds - 8.) > 1e-6
@@ -3863,6 +3977,11 @@ static bool testAndroidPreferencesAndExtensions()
     changed.followPlayback = false;
     static_assert(interfaceDensity(3., 0) == 1. && interfaceDensity(2.5, 20) == .5);
     const bool saved = saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed;
+    auto disabledGrid = changed;
+    disabledGrid.snapToGrid = false;
+    const bool gridPreferences = first.snapToGrid && second.snapToGrid
+        && loadInterfacePreferences(path.parent_path() / "absent.cfg").snapToGrid
+        && saveInterfacePreferences(path, disabledGrid) && loadInterfacePreferences(path) == disabledGrid;
     auto invalidCustom = changed;
     invalidCustom.paper.customWallpaper = "../outside";
     const bool safeWallpaper = saveInterfacePreferences(path, invalidCustom)
@@ -3897,6 +4016,7 @@ static bool testAndroidPreferencesAndExtensions()
            && expectAndroidFeature(changed.fill(true).color() == draw::Color("#123456")
                                    && light.fill(true).color() == draw::Color("#BCC1CC"), "keep separate theme backgrounds")
            && expectAndroidFeature(saved && safeWallpaper, "persist preferences and reject unsafe wallpaper paths")
+           && expectAndroidFeature(gridPreferences, "grid defaults enabled and explicit off persists")
            && expectAndroidFeature(translated, "switch locale and fall back")
            && expectAndroidFeature(uiText(u"Preferences") == u"Preferences", "explicit language overrides device language")
            && expectAndroidFeature(interfaceColor(draw::Color("#FAFAFA"), InterfaceTheme::Dark).red() < 60, "dark canvas color")
@@ -4215,7 +4335,7 @@ int main(int argc, char** argv)
                   << ", original events " << notes.size() << ", reopened events " << reopenedNotes.size() << '\n';
         return 1;
     }
-    if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testCourtesyAccidentals() || !testSelectionAndEditHistory() || !testScoreSetup() || !testInstrumentAndPartSetup()
+    if (!testDocumentGuard() || !testMeasureAndStaffProperties() || !testNoteEntry() || !testRhythmAndStructure() || !testMidiEntryAndAudition() || !testClipboardAndColorNotes() || !testCourtesyAccidentals() || !testSelectionAndEditHistory() || !testScoreDragGrid() || !testScoreSetup() || !testInstrumentAndPartSetup()
         || !testProjectMetadata() || !testLayoutEditing() || !testLinkedParts()
         || !testPlaybackCursorAndExchange() || !testFormattingIndicators() || !testIrregularMeasureMarks() || !testScoreLayoutModes() || !testTextStyles() || !testDrumsetEditing()
         || !testElementInspector() || !testSpecializedInspector() || !testInlineScoreText() || !testPalettes()

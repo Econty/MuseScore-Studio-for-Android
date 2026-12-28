@@ -5,6 +5,9 @@
 #include <cstddef>
 
 namespace muse::android {
+// Shared geometry for docked toolbar and panel grips.
+inline constexpr double panelDockGripWidth = 36.;
+inline constexpr double panelTouchGripSize = 44.;
 enum class Panel : size_t {
     Palettes, Instruments, Navigator, Properties, Layout, SelectionFilter, History,
     Mixer, Timeline, Piano, Drumset, Percussion, Playback, NoteInput, Extensions, Count

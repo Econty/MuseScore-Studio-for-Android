@@ -2920,6 +2920,7 @@
     { u"Underline", u"Подчёркнутый" },
     { u"Undo", u"Отменить" },
     { u"Undo History…", u"История действий…" },
+    { u"Undock playback toolbar", u"Открепить панель воспроизведения" },
     { u"Unicode symbols", u"Символы Unicode" },
     { u"Unison", u"Прима" },
     { u"Unit", u"Единица измерения" },
