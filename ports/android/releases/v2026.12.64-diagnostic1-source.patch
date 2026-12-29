@@ -1,0 +1,1107 @@
+diff --git a/ports/android/AndroidManifest.xml b/ports/android/AndroidManifest.xml
+index 8fba1471..640eb0c3 100644
+--- a/ports/android/AndroidManifest.xml
++++ b/ports/android/AndroidManifest.xml
+@@ -1,8 +1,8 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    package="org.musescore.studio.androidport"
++    package="org.musescore.studio.androidport.diagnostic"
+     android:versionCode="20261264"
+-    android:versionName="v2026.12.64">
++    android:versionName="v2026.12.64-diagnostic1">
+     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="34" />
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+@@ -12,9 +12,9 @@
+     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
+     <application android:allowBackup="false" android:extractNativeLibs="false"
+-        android:label="MuseScore Studio Android" android:icon="@mipmap/musescore_icon" android:roundIcon="@mipmap/musescore_icon"
++        android:label="MuseScore Diagnostic" android:icon="@mipmap/musescore_icon" android:roundIcon="@mipmap/musescore_icon"
+         android:theme="@style/MuseScoreWindow">
+-        <activity android:name=".FileActivity" android:exported="true"
++        <activity android:name="org.musescore.studio.androidport.FileActivity" android:exported="true"
+             android:screenOrientation="landscape" android:launchMode="standard" android:enableOnBackInvokedCallback="false"
+             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize">
+             <meta-data android:name="android.app.lib_name" android:value="musescore_android" />
+@@ -22,30 +22,6 @@
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.LAUNCHER" />
+             </intent-filter>
+-            <intent-filter>
+-                <action android:name="android.intent.action.VIEW" />
+-                <category android:name="android.intent.category.DEFAULT" />
+-                <data android:scheme="content" />
+-                <data android:scheme="file" />
+-                <data android:mimeType="audio/midi" />
+-                <data android:mimeType="audio/x-midi" />
+-                <data android:mimeType="audio/kar" />
+-                <data android:mimeType="application/x-musescore" />
+-                <data android:mimeType="application/x-musescore+xml" />
+-                <data android:mimeType="application/x-musescore-mscz" />
+-                <data android:mimeType="application/x-musescore-mscx" />
+-                <data android:mimeType="application/vnd.musescore.mscz" />
+-                <data android:mimeType="application/vnd.musescore.mscx" />
+-                <data android:mimeType="application/vnd.recordare.musicxml" />
+-                <data android:mimeType="application/vnd.recordare.musicxml+xml" />
+-                <data android:mimeType="application/mei+xml" />
+-                <data android:mimeType="application/x-guitar-pro" />
+-                <data android:mimeType="application/x-guitarpro" />
+-                <data android:mimeType="application/x-gtp" />
+-                <data android:mimeType="application/x-ptab" />
+-                <data android:mimeType="application/x-tabledit" />
+-                <data android:mimeType="application/octet-stream" />
+-            </intent-filter>
+         </activity>
+     </application>
+ </manifest>
+diff --git a/ports/android/STARTUP_DIAGNOSTIC.md b/ports/android/STARTUP_DIAGNOSTIC.md
+new file mode 100644
+index 00000000..2e8211b6
+--- /dev/null
++++ b/ports/android/STARTUP_DIAGNOSTIC.md
+@@ -0,0 +1,43 @@
++# MuseScore Studio v2026.12.64 diagnostic 1
++
++This is a private, independent test package based on the exact signed public
++v2026.12.64 source revision. The diagnostic application ID is
++`org.musescore.studio.androidport.diagnostic`; it does not replace the normal
++port and does not access its existing app-private scores or preferences.
++It uses a separate debug signing key, not the production release key, and APK Signature Scheme v2 and v3 (both verified with apksigner at min SDK 24).
++Do not distribute it as a normal release.
++
++1. Install the diagnostic APK alongside the regular app and start **MuseScore Diagnostic**.
++2. Immediately find the text file in **Downloads/MuseScore-Diagnostics/**.
++   Each activity launch creates a unique report. If there is a crash, keep the report
++   from that attempt; after one more launch, also keep the newest report.
++3. Send only those reports after checking them for sensitive information. They
++   record device model, Android API, ABI, graphics vendor/renderer/version,
++   startup stage names and errors, not score contents or account credentials.
++4. `BEGIN` is flushed before the stage, `OK` on success, `SKIP` on a
++   recoverable failure, `RETRY` for EGL configuration fallback, `FAIL` on
++   a required stage failure, `FATAL NATIVE SIGNAL` for a detected fatal signal,
++   and `READY` after the first main editor frame. If Downloads cannot be
++   opened, the app-private fallback report and Android's logcat are used.
++
++Recoverable optional stages are bypassed. On a second launch after a recorded
++failure in the splash, the splash is skipped. After an incomplete EGL stage,
++the next launch tries a non-multisampled configuration. Font fallback,
++workspace, recovery/extension and document-opening stages can be omitted on
++retry when the previous report stopped there. Required engine and graphics
++initialization cannot be safely skipped; the diagnostic stops with a message.
++A native segmentation fault or process kill cannot be resumed in-process; the
++last recorded stage remains for diagnosis. The native signal handler chains
++Android's existing handler. It is not a replacement for debuggerd/logcat;
++abrupt termination before Java execution, or SIGKILL, is not catchable.
++
++The host POSIX test exercises logging, optional C++ exception skipping and
++fatal-signal persistence without an Android device:
++`g++ -std=c++20 -O2 -Iports/android/tests/startup_diagnostic_host -Iports/android/app ports/android/tests/startup_diagnostic_host/test.cpp -o /tmp/muse-diagnostic-test && (ulimit -c 0; /tmp/muse-diagnostic-test)`.
++The stub Android headers only support that host unit test, never the APK.
++
++For source build use `ports/android/build-apk.sh`, with Android SDK 35,
++NDK 28.2.13676358 and unset `ANDROID_RELEASE_SIGNING_DIR`. Do not push or
++publish the diagnostic APK as a release.
++
++Built Android ARM64 APK: 27,911,672 bytes. SHA-256: `cfaf94099e52f94d7c6d5bad7e9a2334a710e1ec4fa5e4dbc8a1fcd35d0b6900`. Android 11+, target API 34. APK CRC, 16 KiB alignment, ELF segment alignment, launcher package, v2/v3 signatures verified. Host journal test and NDK syntax checks passed; native Android compilation/link and Java/D8 succeeded. No physical Redmi or emulator launch has been verified.
+diff --git a/ports/android/app/android_font_fallback.cpp b/ports/android/app/android_font_fallback.cpp
+index 115684a5..115e1e71 100644
+--- a/ports/android/app/android_font_fallback.cpp
++++ b/ports/android/app/android_font_fallback.cpp
+@@ -4,6 +4,7 @@
+ #include <array>
+ #include <memory>
+ #include <string>
++#include <stdexcept>
+ 
+ #include <android/configuration.h>
+ #include <android/font_matcher.h>
+@@ -34,6 +35,7 @@ void installSystemFontFallback(AAssetManager* assets)
+         modularity::globalIoc()->resolve<draw::IFontsEngine>("android"));
+     const std::shared_ptr<AFontMatcher> matcher(AFontMatcher_create(), AFontMatcher_destroy);
+     const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
++    if(!fonts||!matcher||!config)throw std::runtime_error("System font matcher unavailable");
+     AConfiguration_fromAssetManager(config.get(), assets);
+     std::array<char, 2> language {}, country {};
+     AConfiguration_getLanguage(config.get(), language.data());
+@@ -60,7 +62,10 @@ void installSystemFontFallback(AAssetManager* assets)
+         AFontMatcher_setStyle(matcher.get(), bold ? AFONT_WEIGHT_BOLD : AFONT_WEIGHT_NORMAL, italic);
+         const std::unique_ptr<AFont, decltype(&AFont_close)> match(
+             AFontMatcher_match(matcher.get(), "sans-serif", text.data(), length, nullptr), AFont_close);
+-        return { AFont_getFontFilePath(match.get()), static_cast<long>(AFont_getCollectionIndex(match.get())) };
++        if(!match)return {};
++        const char* path=AFont_getFontFilePath(match.get());
++        if(!path)return {};
++        return { path, static_cast<long>(AFont_getCollectionIndex(match.get())) };
+     });
+ }
+ }
+diff --git a/ports/android/app/editor_navigation.h b/ports/android/app/editor_navigation.h
+index f554409b..c75e7930 100644
+--- a/ports/android/app/editor_navigation.h
++++ b/ports/android/app/editor_navigation.h
+@@ -89,6 +89,7 @@ public:
+             m_scroll = top + rowHeight - m_list.height();
+         }
+     }
++    void abandon(){m_pages.clear();m_list={};}
+     void release()
+     {
+         for (auto& [page, entry] : m_pages) {
+diff --git a/ports/android/app/gles_painter.cpp b/ports/android/app/gles_painter.cpp
+index f91cab2e..a8ce2030 100644
+--- a/ports/android/app/gles_painter.cpp
++++ b/ports/android/app/gles_painter.cpp
+@@ -129,6 +129,13 @@ GlesPainter::~GlesPainter()
+     releaseGlResources();
+ }
+ 
++void GlesPainter::abandonGlResources()
++{
++    m_textures.clear();
++    for(auto& level:m_glyphTextures)level.clear();
++    m_atlases.clear();m_batch.clear();m_batchTexture=0;m_vertexBuffer=m_program=0;
++}
++
+ void GlesPainter::releaseGlResources()
+ {
+     for (const auto& [key, entry] : m_textures) {
+diff --git a/ports/android/app/gles_painter.h b/ports/android/app/gles_painter.h
+index 4b8ec059..72aeebe4 100644
+--- a/ports/android/app/gles_painter.h
++++ b/ports/android/app/gles_painter.h
+@@ -28,6 +28,7 @@ public:
+     int interfaceAccent() const { return m_accent; }
+     void setOpacity(double opacity) { m_state.opacity = opacity; }
+     bool ready() const { return m_program != 0; }
++    void abandonGlResources();
+     void startFrame(int width, int height, const draw::Color& background, bool clear = true);
+     void drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv);
+     void flush();
+diff --git a/ports/android/app/native_activity.cpp b/ports/android/app/native_activity.cpp
+index f54c89a5..73678d23 100644
+--- a/ports/android/app/native_activity.cpp
++++ b/ports/android/app/native_activity.cpp
+@@ -34,6 +34,7 @@
+ #include <fcntl.h>
+ 
+ #include "android_documents.h"
++#include "startup_diagnostic.h"
+ #include "mixer_panel.h"
+ #include "engraving/infrastructure/mscreader.h"
+ #include "global/io/buffer.h"
+@@ -420,39 +421,48 @@ public:
+         m_context = SDL_GL_CreateContext(m_window);
+         return m_context && makeCurrent();
+ #else
++        startup::begin("egl.display");
+         m_display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+         if (m_display == EGL_NO_DISPLAY || !eglInitialize(m_display, nullptr, nullptr) || !eglBindAPI(EGL_OPENGL_ES_API)) {
++            startup::fail("egl.display","eglGetDisplay/eglInitialize/eglBindAPI failed");
+             close();
+             return false;
+         }
+-
+-        EGLConfig config = nullptr;
+-        EGLint count = 0;
++        startup::ok("egl.display");
++        auto logError=[](const char* step) {
++            char text[80];std::snprintf(text,sizeof(text),"EGL error 0x%04x",eglGetError());startup::line("RETRY",step,text);
++        };
+         for (EGLint samples : { 4, 2, 0 }) {
++            if (startup::previousEgl() && samples!=0) { startup::line("SKIP","egl.multisampling","previous launch stopped in EGL");continue; }
++            const char* step=samples==4?"egl.msaa4":samples==2?"egl.msaa2":"egl.no-msaa";
++            startup::begin(step);
+             const EGLint attributes[] = {
+                 EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+-                EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_STENCIL_SIZE, 8,
+-                EGL_SAMPLE_BUFFERS, samples ? 1 : 0, EGL_SAMPLES, samples, EGL_NONE
++                EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_STENCIL_SIZE,8,
++                EGL_SAMPLE_BUFFERS,samples?1:0,EGL_SAMPLES,samples,EGL_NONE
+             };
+-            if (eglChooseConfig(m_display, attributes, &config, 1, &count) && count) {
+-                break;
++            EGLConfig config=nullptr;EGLint count=0,visual=0;
++            if(!eglChooseConfig(m_display,attributes,&config,1,&count)||!count||
++                !eglGetConfigAttrib(m_display,config,EGL_NATIVE_VISUAL_ID,&visual)) {logError(step);continue;}
++            if(ANativeWindow_setBuffersGeometry(window,0,0,visual)!=0){startup::line("RETRY",step,"window buffer geometry failed");continue;}
++            const EGLint ca[]={EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE};
++            m_context=eglCreateContext(m_display,config,EGL_NO_CONTEXT,ca);
++            if(m_context!=EGL_NO_CONTEXT)m_surface=eglCreateWindowSurface(m_display,config,window,nullptr);
++            if(m_context!=EGL_NO_CONTEXT && m_surface!=EGL_NO_SURFACE && makeCurrent()){
++                startup::ok(step);
++                const auto* vendor=glGetString(GL_VENDOR);const auto* renderer=glGetString(GL_RENDERER);const auto* version=glGetString(GL_VERSION);
++                startup::line("GPU","vendor",vendor?reinterpret_cast<const char*>(vendor):"unavailable");
++                startup::line("GPU","renderer",renderer?reinterpret_cast<const char*>(renderer):"unavailable");
++                startup::line("GPU","version",version?reinterpret_cast<const char*>(version):"unavailable");
++                return true;
+             }
++            logError(step);
++            if(m_surface!=EGL_NO_SURFACE)eglDestroySurface(m_display,m_surface);
++            if(m_context!=EGL_NO_CONTEXT)eglDestroyContext(m_display,m_context);
++            m_surface=EGL_NO_SURFACE;m_context=EGL_NO_CONTEXT;
+         }
+-        if (!count) {
+-            close();
+-            return false;
+-        }
+-        EGLint visual = 0;
+-        eglGetConfigAttrib(m_display, config, EGL_NATIVE_VISUAL_ID, &visual);
+-        ANativeWindow_setBuffersGeometry(window, 0, 0, visual);
+-        const EGLint contextAttributes[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+-        m_context = eglCreateContext(m_display, config, EGL_NO_CONTEXT, contextAttributes);
+-        m_surface = eglCreateWindowSurface(m_display, config, window, nullptr);
+-        if (m_context == EGL_NO_CONTEXT || m_surface == EGL_NO_SURFACE || !makeCurrent()) {
+-            close();
+-            return false;
+-        }
+-        return true;
++        startup::fail("egl","all configurations failed");
++        close();return false;
+ #endif
+     }
+ 
+@@ -550,9 +560,13 @@ public:
+         m_colorNotesDisabledPath(std::filesystem::path(activity->internalDataPath) / "color-notes.disabled"),
+         m_extensions(std::filesystem::path(activity->internalDataPath) / "extensions.cfg")
+     {
++        startup::begin("native.configuration");
+         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
++        if(!config)throw std::runtime_error("Android configuration unavailable");
+         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
+         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
++        startup::ok("native.configuration");
++        startup::begin("native.preferences");
+         m_preferences = loadInterfacePreferences(m_interfacePreferencesPath);
+         applySnapPreferences();
+         pruneCustomWallpapers(false);
+@@ -578,6 +592,8 @@ public:
+             }
+         }
+         m_density = interfaceDensity(m_systemDensity, m_preferences.scale);
++        startup::ok("native.preferences");
++        startup::begin("native.looper");
+         m_looper = ALooper_forThread();
+         if (m_looper) {
+             m_audioNotification = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+@@ -592,21 +608,32 @@ public:
+                 }, this);
+             }
+         }
++        startup::ok("native.looper");
++        startup::begin("native.image-provider");
+         registerImageProvider();
++        startup::ok("native.image-provider");
+     }
+ 
+     void initializeScore()
+     {
+         auto* activity = m_activity;
++        startup::begin("engraving.resources-and-engine");
+         m_initError = initializeEngraving([manager = activity->assetManager](const std::string& path) {
+             return readAsset(manager, path);
+         }, activity->internalDataPath);
+         if (!m_initError) {
+             report(m_initError);
++            startup::reportFailure(m_activity,"Engraving initialization failed; see the log.");
++            m_diagnosticStopped=true;
+             return;
+         }
+-        installSystemFontFallback(activity->assetManager);
+-        applyWorkspace(m_workspaces.current());
++        startup::ok("engraving.resources-and-engine");
++        if(startup::previousFont()) startup::line("SKIP","engraving.system-font-fallback","previous launch stopped here");
++        else startup::optionalStep("engraving.system-font-fallback",[&]{installSystemFontFallback(activity->assetManager);});
++        if(startup::previous=="engraving.workspace")startup::line("SKIP","engraving.workspace","previous launch stopped here");
++        else startup::optionalStep("engraving.workspace",[&]{applyWorkspace(m_workspaces.current());});
++        if(startup::previous=="engraving.recovery-and-extensions")startup::line("SKIP","engraving.recovery-and-extensions","previous launch stopped here");
++        else startup::optionalStep("engraving.recovery-and-extensions",[&]{
+         std::error_code pluginStatus;
+         m_colorNotesEnabled = !std::filesystem::exists(m_colorNotesDisabledPath, pluginStatus);
+         if (!m_extensions.load(std::filesystem::path(activity->internalDataPath) / "imported.msplugin")) {
+@@ -615,6 +642,9 @@ public:
+         if (!m_recovery.entries().empty()) {
+             m_notice = u"Unsaved scores available in File";
+         }
++        });
++        if(startup::previous=="engraving.launch-document")startup::line("SKIP","engraving.launch-document","previous launch stopped here");
++        else startup::optionalStep("engraving.launch-document",[&]{
+         bool external = false;
+         std::string origin;
+         std::string source;
+@@ -642,6 +672,7 @@ public:
+         } else if (m_preferences.startWithNewScore && m_recovery.entries().empty()) {
+             m_catalog.open(CatalogPicker::Mode::NewScore);
+         }
++        });
+         __android_log_print(ANDROID_LOG_INFO, logTag, "Loaded score with %zu pages", m_score.pageCount());
+     }
+ 
+@@ -685,13 +716,17 @@ public:
+         releaseWindow();
+         if (!m_surface.open(window)) {
+             __android_log_print(ANDROID_LOG_ERROR, logTag, "EGL setup failed");
++            m_diagnosticStopped=true;startup::reportFailure(m_activity,"EGL setup failed in all available modes.");
+             return;
+         }
+         // Engraving/font initialization and the splash animation have different
+         // lifetimes. A browser or file picker can destroy the native surface
+         // after engraving has initialized, but before the splash has finished.
+         // Restore fonts on every new GL painter as soon as the engine is ready.
++        startup::begin("egl.main-painter");
+         m_provider = std::make_shared<GlesPainter>(m_engravingStarted && bool(m_initError));
++        if(!m_provider->ready()) {m_diagnosticStopped=true;startup::reportFailure(m_activity,"Main graphics shader failed. See startup report.");return;}
++        startup::ok("egl.main-painter");
+         render();
+     }
+ 
+@@ -702,17 +737,20 @@ public:
+         m_splashAudio.close();
+         if (m_splashFocus) { mediaFocus(false); m_splashFocus=false; }
+         if (m_provider) {
+-            m_surface.makeCurrent();
+-            m_splashRenderer.release();
+-            for (auto& cache : m_pageCaches) {
+-                cache.release();
+-            }
+-            m_pageNavigator.release();
+-            m_windowReadback = false;
+-            clearDialogFrames();
+-            for (auto& image : m_closingPanels) {
+-                releasePanelImage(image);
+-            }
++            if(m_surface.makeCurrent()) {
++                m_splashRenderer.release();
++                for(auto& cache:m_pageCaches)cache.release();
++                m_pageNavigator.release();clearDialogFrames();
++                for(auto& image:m_closingPanels)releasePanelImage(image);
++            } else {
++                startup::line("SKIP","egl.release","context unavailable; abandon stale GL handles");
++                m_splashRenderer.abandon();
++                for(auto& cache:m_pageCaches)cache.abandon();
++                m_pageNavigator.abandon();m_currentDialogFrame={};m_exitingDialogFrame={};
++                for(auto& image:m_closingPanels)image={};
++                m_provider->abandonGlResources();
++            }
++            m_windowReadback=false;
+             m_provider.reset();
+         }
+         m_surface.close();
+@@ -1113,7 +1151,9 @@ public:
+         // Do this independently of the once-only initialization guard. Unlike
+         // the engraving runtime, the GL painter can be replaced on resume.
+         if (m_provider && m_initError && !m_provider->fontsLoaded()) {
++            startup::begin("engraving.painter-font-binding");
+             m_provider->loadFonts();
++            startup::ok("engraving.painter-font-binding");
+         }
+     }
+ 
+@@ -1121,7 +1161,17 @@ public:
+     {
+         if (m_paused) return;
+         if (!m_splashFocus) m_splashFocus=mediaFocus(true);
+-        if (m_splashFocus) m_splashAudio.pluck(flight,rank,pan);
++        if (m_splashFocus && !m_diagnosticSkipAudio) {
++            if(!m_diagnosticAudioAttempted) {
++                m_diagnosticAudioAttempted=true;
++                if(!startup::optionalStep("splash.audio",[&]{m_splashAudio.pluck(flight,rank,pan);}))
++                    m_diagnosticSkipAudio=true;
++            } else {
++                startup::mark("splash.audio");
++                try {m_splashAudio.pluck(flight,rank,pan);}
++                catch(...){startup::skip("splash.audio","exception on pluck");m_diagnosticSkipAudio=true;}
++            }
++        }
+     }
+ 
+     void finishSplash()
+@@ -1165,7 +1215,12 @@ public:
+         // framebuffer. During flight this framebuffer contains the real editor,
+         // not an HTML simulation or a static screenshot.
+         const auto palette=splash::paletteFor(m_splashScene.appearance);
+-        m_splashRenderer.draw(m_splashScene,size.width(),size.height());
++        if(!m_diagnosticSplashDrawn) startup::begin("splash.renderer");
++        if(!m_splashRenderer.draw(m_splashScene,size.width(),size.height())) {
++            startup::skip("splash.renderer","shader or buffer initialization failed");
++            m_diagnosticSkipSplash=true;return;
++        }
++        if(!m_diagnosticSplashDrawn){m_diagnosticSplashDrawn=true;startup::ok("splash.renderer");}
+         // Draw explicit theme colors verbatim; do not dark-remap them twice.
+         m_provider->setInterfaceTheme(InterfaceTheme::Light);
+         m_provider->startFrame(size.width(),size.height(),splashColor(palette.background),false);
+@@ -1209,15 +1264,22 @@ public:
+     bool paintStartup(const Size& size)
+     {
+         if(m_launchFinished)return false;
+-        if(m_preferences.splashSeconds==0){startEngraving();finishSplash();return false;}
++        if(startup::previousSplash()||m_diagnosticSkipSplash) {
++            startup::line("SKIP","splash","previous incomplete stage or recoverable renderer failure");
++            startEngraving();finishSplash();return false;
++        }
++        if(m_preferences.splashSeconds==0){startup::line("SKIP","splash","disabled by preferences");startEngraving();finishSplash();return false;}
++        startup::mark("splash.frame");
+         const bool visible=launchArtworkVisible();
+         const double now=windowClock();
+         selectSplashAppearance();
+         m_splashScene.resize(size.width(),size.height());
+         if(!m_introStarted){
++            if(!m_diagnosticSplashDrawn)startup::begin("splash.geometry");
+             m_splashScene.reset(m_deck.reducedMotion());m_splashLastInput=now;
++            if(!m_diagnosticSplashDrawn)startup::ok("splash.geometry");
+             m_splashFrameAt=now;
+-        }else if(!m_engravingStarted){startEngraving();}
++        }else if(!m_engravingStarted){startEngraving();if(m_diagnosticStopped)return false;}
+         if(m_splashReplayAt&&now>=*m_splashReplayAt&&!m_splashScene.flying)replaySplash(now);
+         const float dt=visible&&m_splashFrameAt?float(std::clamp((now-*m_splashFrameAt)*.001,0.,.1)):0.f;
+         m_splashFrameAt=now;
+@@ -1239,7 +1301,13 @@ public:
+         m_provider->setInterfaceTheme(InterfaceTheme::Light);
+         m_provider->startFrame(size.width(),size.height(),splashColor(splash::paletteFor(m_splashScene.appearance).background));
+         drawSplashOverlay(size);
+-        if(m_surface.swap()&&visible&&!m_introStarted){m_introStarted=now;m_splashLastInput=now;}
++        if(m_diagnosticSkipSplash){startEngraving();finishSplash();return false;}
++        startup::mark("splash.swap");
++        if(!m_diagnosticFirstSwap)startup::begin("splash.first-swap");
++        if(m_surface.swap()){
++            if(!m_diagnosticFirstSwap){m_diagnosticFirstSwap=true;startup::ok("splash.first-swap");startup::saveMarker("splash.active");}
++            if(visible&&!m_introStarted){m_introStarted=now;m_splashLastInput=now;}
++        }else{startup::skip("splash.first-swap","eglSwapBuffers failed");m_diagnosticSkipSplash=true;}
+         requestFrame();
+         return true;
+     }
+@@ -1288,6 +1356,13 @@ public:
+     }
+ 
+     void render()
++    {
++        if(m_diagnosticStopped)return;
++        try { renderImpl(); }
++        catch(const std::exception& e){ m_diagnosticStopped=true;startup::reportFailure(m_activity,e.what()); }
++        catch(...){m_diagnosticStopped=true;startup::reportFailure(m_activity,"Unknown C++ exception in rendering");}
++    }
++    void renderImpl()
+     {
+         const Size size = m_surface.size();
+         if (m_paused || !m_provider || !m_provider->ready() || size.width() <= 0 || size.height() <= 0 || !m_surface.makeCurrent()) {
+@@ -1298,9 +1373,14 @@ public:
+         if (m_engravingStarted && m_initError && !m_provider->fontsLoaded()) {
+             m_provider->loadFonts();
+         }
+-        if (paintStartup(size)) {
+-            return;
++        try {if(paintStartup(size))return;}
++        catch(const std::exception& e){
++            if(!startup::stage.load()||std::strncmp(startup::stage.load(),"splash.",7)!=0)throw;
++            startup::skip("splash",e.what());m_diagnosticSkipSplash=true;
++            startEngraving();finishSplash();
+         }
++        if(m_diagnosticStopped)return;
++        if(!m_diagnosticHomeDrawn&&m_launchFinished)startup::begin("editor.first-frame");
+         m_provider->setInterfaceTheme(InterfaceTheme::Light);
+         if (m_graphicsRenderer.empty()) {
+             if (const auto* renderer = glGetString(GL_RENDERER)) {
+@@ -1605,9 +1685,13 @@ public:
+         linux_ui::inspectControls(m_preferencesOpen ? m_preferencesDensity : m_density, m_buttons);
+ #endif
+         painter.endDraw();
+-        if(!m_launchFinished&&m_splashScene.flying)drawSplashOverlay(size);
++        if(!m_launchFinished&&m_splashScene.flying){startup::mark("splash.flight-render");drawSplashOverlay(size);}
+         if (!m_surface.swap()) {
++            startup::fail("editor.swap","Unable to swap EGL surface");
+             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
++        }else if(!m_diagnosticHomeDrawn&&m_launchFinished){
++            m_diagnosticHomeDrawn=true;startup::ok("editor.first-frame");
++            startup::line("READY","main editor displayed");startup::saveMarker("ready");
+         }
+         if (m_scroll.active() || (!m_home && m_deck.animating(now)) || (dialog && dialog->animating(now))) {
+             requestFrame();
+@@ -12455,6 +12539,8 @@ private:
+     double m_scrollRailDrag = 0.;
+     RectF m_instrumentViewport;
+     int m_pianoOctave = 4;
++    bool m_diagnosticStopped=false, m_diagnosticSkipSplash=false, m_diagnosticSkipAudio=false;
++    bool m_diagnosticSplashDrawn=false, m_diagnosticFirstSwap=false, m_diagnosticAudioAttempted=false, m_diagnosticHomeDrawn=false;
+     bool m_launchFinished = false;
+     bool m_engravingStarted = false;
+     std::optional<double> m_introStarted;
+@@ -12866,17 +12952,29 @@ void setFileActivityHandle(ANativeActivity* activity, ScoreActivity* controller)
+ extern "C" __attribute__((visibility("default"))) void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t)
+ {
+     using namespace muse::android;
+-    activity->instance = new ScoreActivity(activity);
++    startup::init(activity);
++    startup::begin("native.ScoreActivity.constructor");
++    try {activity->instance = new ScoreActivity(activity);}
++    catch(const std::exception& e){startup::reportFailure(activity,e.what());return;}
++    catch(...){startup::reportFailure(activity,"Native constructor failed");return;}
++    startup::ok("native.ScoreActivity.constructor");
++    startup::begin("native.JNI-registration");
+     setFileActivityHandle(activity, &scoreActivity(activity));
++    startup::ok("native.JNI-registration");
+     auto* callbacks = activity->callbacks;
+     callbacks->onDestroy = [](ANativeActivity* current) {
+         setFileActivityHandle(current, nullptr);
+         delete &scoreActivity(current);
++        startup::line("OK","native.destroy");startup::shutdown();
+     };
+     callbacks->onPause = [](ANativeActivity* current) { scoreActivity(current).pause(); };
+     callbacks->onResume = [](ANativeActivity* current) { scoreActivity(current).resume(); };
+     callbacks->onWindowFocusChanged = [](ANativeActivity* current, int) { scoreActivity(current).onWindowFocusChanged(); };
+-    callbacks->onNativeWindowCreated = [](ANativeActivity* current, ANativeWindow* window) { scoreActivity(current).createWindow(window); };
++    callbacks->onNativeWindowCreated = [](ANativeActivity* current, ANativeWindow* window) {
++        try {scoreActivity(current).createWindow(window);}
++        catch(const std::exception& e){startup::reportFailure(current,e.what());}
++        catch(...){startup::reportFailure(current,"Native window creation failed");}
++    };
+     callbacks->onNativeWindowResized = [](ANativeActivity* current, ANativeWindow*) { scoreActivity(current).render(); };
+     callbacks->onNativeWindowRedrawNeeded = [](ANativeActivity* current, ANativeWindow*) { scoreActivity(current).render(); };
+     callbacks->onNativeWindowDestroyed = [](ANativeActivity* current, ANativeWindow*) { scoreActivity(current).releaseWindow(); };
+diff --git a/ports/android/app/score_page_cache.h b/ports/android/app/score_page_cache.h
+index 4ba8130e..42c80c89 100644
+--- a/ports/android/app/score_page_cache.h
++++ b/ports/android/app/score_page_cache.h
+@@ -29,6 +29,7 @@ public:
+     size_t pixels() const { return static_cast<size_t>(m_width) * m_height; }
+     void paint(GlesPainter& provider) const;
+     void release();
++    void abandon(){m_texture=m_framebuffer=m_stencil=0;m_width=m_height=m_pixelLimit=0;m_unavailable=false;}
+     static RasterPage capturePrintedPage(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
+                                          size_t page, unsigned dpi, bool transparent);
+ 
+diff --git a/ports/android/app/score_session.cpp b/ports/android/app/score_session.cpp
+index c6752853..82ed6777 100644
+--- a/ports/android/app/score_session.cpp
++++ b/ports/android/app/score_session.cpp
+@@ -1,5 +1,15 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ #include "score_session.h"
++#ifdef __ANDROID__
++#include "startup_diagnostic.h"
++#define DIAG_BEGIN(name) startup::begin(name)
++#define DIAG_OK(name) startup::ok(name)
++#define DIAG_FAIL(name,reason) startup::fail(name,reason)
++#else
++#define DIAG_BEGIN(name) ((void)0)
++#define DIAG_OK(name) ((void)0)
++#define DIAG_FAIL(name,reason) ((void)0)
++#endif
+ #include "score_image_hash.h"
+ 
+ #include <algorithm>
+@@ -112,20 +122,27 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
+     if (engine.files) {
+         return make_ok();
+     }
++    DIAG_BEGIN("engraving.asset-index");
+     const ByteArray manifest = readAsset("engraving-assets.txt");
+     if (manifest.empty()) {
++        DIAG_FAIL("engraving.asset-index","Unable to read the engraving assets index");
+         return make_ret(Ret::Code::UnknownError, "Unable to read the engraving assets index");
+     }
+ 
++    DIAG_OK("engraving.asset-index");
++    DIAG_BEGIN("engraving.asset-load");
+     auto files = std::make_shared<io::MemFileSystem>();
+     std::istringstream paths(std::string(reinterpret_cast<const char*>(manifest.constData()), manifest.size()));
+     for (std::string path; std::getline(paths, path);) {
+         const ByteArray contents = readAsset(path);
+         if (contents.empty()) {
++            DIAG_FAIL("engraving.asset-load",path.c_str());
+             return make_ret(Ret::Code::UnknownError, "Missing engraving asset " + path);
+         }
+         files->writeFile(":/" + path, contents);
+     }
++    DIAG_OK("engraving.asset-load");
++    DIAG_BEGIN("engraving.template-catalog");
+     const ByteArray catalog = files->readFile(":/templates/catalog.tsv").val;
+     std::istringstream templateRows(std::string(catalog.constChar(), catalog.size()));
+     for (std::string row; std::getline(templateRows, row);) {
+@@ -136,6 +153,8 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
+         }
+     }
+ 
++    DIAG_OK("engraving.template-catalog");
++    DIAG_BEGIN("engraving.service-registration");
+     auto ioc = modularity::globalIoc();
+     ioc->registerExport<IApplication>("android", new AndroidApplication());
+     ioc->registerExport<ICryptographicHash>("android", new ScoreImageHash());
+@@ -147,7 +166,11 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
+     engine.files = files;
+     engine.draw.registerExports();
+     engine.engraving.registerExports();
++    DIAG_OK("engraving.service-registration");
++    DIAG_BEGIN("engraving.draw-init");
+     engine.draw.onInit(IApplication::RunMode::GuiApp);
++    DIAG_OK("engraving.draw-init");
++    DIAG_BEGIN("engraving.bundled-fonts");
+     auto fonts = ioc->resolve<draw::IFontsDatabase>("android");
+     fonts->addFont(draw::FontDataKey(u"Studio UI"), ":/fonts/NotoSans-Regular.ttf");
+     fonts->addFont(draw::FontDataKey(u"Studio UI", true, false), ":/fonts/NotoSans-Bold.ttf");
+@@ -155,9 +178,14 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
+     fonts->setDefaultFont(draw::Font::Type::Icon, draw::FontDataKey(u"MusescoreIcon"));
+     fonts->addFallbackFont(draw::Font::Type::Text, draw::FontDataKey(u"FreeSerif"));
+     fonts->addFallbackFont(draw::Font::Type::Text, draw::FontDataKey(u"FreeSans"));
++    DIAG_OK("engraving.bundled-fonts");
++    DIAG_BEGIN("engraving.engine-init");
+     engine.engraving.onInit(IApplication::RunMode::GuiApp);
++    DIAG_OK("engraving.engine-init");
++    DIAG_BEGIN("engraving.instrument-catalog");
+     loadInstrumentTemplates(":/engraving/instruments/instruments.xml");
+     loadInstrumentTemplates(":/engraving/instruments/orders.xml");
++    DIAG_OK("engraving.instrument-catalog");
+     return make_ok();
+ }
+ 
+diff --git a/ports/android/app/splash_audio.cpp b/ports/android/app/splash_audio.cpp
+index a81124b8..3d2e47e8 100644
+--- a/ports/android/app/splash_audio.cpp
++++ b/ports/android/app/splash_audio.cpp
+@@ -1,5 +1,8 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ #include "splash_audio.h"
++#ifdef __ANDROID__
++#include "startup_diagnostic.h"
++#endif
+ 
+ namespace muse::android::splash {
+ bool Audio::open()
+@@ -8,10 +11,18 @@ bool Audio::open()
+     if(m_failed)return false;
+     m_device=alcOpenDevice(nullptr);
+     if(m_device)m_context=alcCreateContext(m_device,nullptr);
+-    if(!m_context||!alcMakeContextCurrent(m_context)){close();m_failed=true;return false;}
++    if(!m_context||!alcMakeContextCurrent(m_context)){
++#ifdef __ANDROID__
++        startup::line("SKIP","splash.audio.openal-context","OpenAL playback unavailable");
++#endif
++        close();m_failed=true;return false;}
+     alGenBuffers(ALsizei(m_buffers.size()),m_buffers.data());
+     alGenSources(ALsizei(m_sources.size()),m_sources.data());
+-    if(alGetError()!=AL_NO_ERROR){close();m_failed=true;return false;}
++    if(alGetError()!=AL_NO_ERROR){
++#ifdef __ANDROID__
++        startup::line("SKIP","splash.audio.openal-buffers","OpenAL buffer/source creation failed");
++#endif
++        close();m_failed=true;return false;}
+     return true;
+ }
+ void Audio::pluck(bool flight,int rank,float pan)
+diff --git a/ports/android/app/splash_renderer.cpp b/ports/android/app/splash_renderer.cpp
+index c5d45e25..b23bdb8b 100644
+--- a/ports/android/app/splash_renderer.cpp
++++ b/ports/android/app/splash_renderer.cpp
+@@ -2,6 +2,9 @@
+ #include "splash_renderer.h"
+ #include <array>
+ #include <cstddef>
++#ifdef __ANDROID__
++#include "startup_diagnostic.h"
++#endif
+ 
+ namespace muse::android::splash {
+ namespace {
+@@ -9,11 +12,21 @@ GLuint program(const char* vert,const char* frag,const std::array<const char*,3>
+ {
+     auto compile=[](GLenum type,const char* source) {
+         GLuint shader=glCreateShader(type);glShaderSource(shader,1,&source,nullptr);glCompileShader(shader);
+-        GLint ok=0;glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);if(!ok){glDeleteShader(shader);return GLuint(0);}return shader;
++        GLint ok=0;glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);if(!ok){
++#ifdef __ANDROID__
++            std::array<char,1024> log{};glGetShaderInfoLog(shader,log.size(),nullptr,log.data());
++            startup::line("ERROR","splash.shader.compile",log.data());
++#endif
++            glDeleteShader(shader);return GLuint(0);}return shader;
+     };
+     auto v=compile(GL_VERTEX_SHADER,vert),f=compile(GL_FRAGMENT_SHADER,frag);
+     GLuint p=0;
+-    if(v&&f){p=glCreateProgram();glAttachShader(p,v);glAttachShader(p,f);for(int i=0;i<3;++i)if(names[i])glBindAttribLocation(p,i,names[i]);glLinkProgram(p);GLint linked=0;glGetProgramiv(p,GL_LINK_STATUS,&linked);if(!linked){glDeleteProgram(p);p=0;}}
++    if(v&&f){p=glCreateProgram();glAttachShader(p,v);glAttachShader(p,f);for(int i=0;i<3;++i)if(names[i])glBindAttribLocation(p,i,names[i]);glLinkProgram(p);GLint linked=0;glGetProgramiv(p,GL_LINK_STATUS,&linked);if(!linked){
++#ifdef __ANDROID__
++        std::array<char,1024> log{};glGetProgramInfoLog(p,log.size(),nullptr,log.data());
++        startup::line("ERROR","splash.shader.link",log.data());
++#endif
++        glDeleteProgram(p);p=0;}}
+     if(v)glDeleteShader(v);
+     if(f)glDeleteShader(f);
+     return p;
+diff --git a/ports/android/app/splash_renderer.h b/ports/android/app/splash_renderer.h
+index aaf4a46c..3778a00f 100644
+--- a/ports/android/app/splash_renderer.h
++++ b/ports/android/app/splash_renderer.h
+@@ -8,6 +8,7 @@ class Renderer {
+ public:
+     bool draw(Scene& scene,int width,int height);
+     void release();
++    void abandon(){m_background=m_ribbons=m_buffer=0;}
+ private:
+     bool initialize();
+     GLuint m_background=0,m_ribbons=0,m_buffer=0;
+diff --git a/ports/android/app/startup_diagnostic.h b/ports/android/app/startup_diagnostic.h
+new file mode 100644
+index 00000000..fbbd12ad
+--- /dev/null
++++ b/ports/android/app/startup_diagnostic.h
+@@ -0,0 +1,103 @@
++// SPDX-License-Identifier: GPL-3.0-only
++#pragma once
++#include <android/native_activity.h>
++#include <android/log.h>
++#include <array>
++#include <atomic>
++#include <cerrno>
++#include <csignal>
++#include <cstdio>
++#include <cstring>
++#include <exception>
++#include <fcntl.h>
++#include <fstream>
++#include <string>
++#include <unistd.h>
++
++namespace muse::android::startup {
++inline int descriptor=-1;
++inline std::string marker, previous;
++inline std::atomic<const char*> stage{"native.entry"};
++inline constexpr int signals[]={SIGSEGV,SIGABRT,SIGBUS,SIGILL,SIGFPE};
++inline std::array<struct sigaction,5> oldHandlers{};
++inline bool installed=false;
++inline void writeAll(int fd,const char* p,size_t n) noexcept {
++    while(fd>=0&&n) { const auto z=::write(fd,p,n); if(z>0){p+=z;n-=size_t(z);} else if(z<0&&errno==EINTR)continue;else break; }
++}
++inline void raw(const char* s) noexcept {
++    if(descriptor>=0) { writeAll(descriptor,s,std::strlen(s)); ::fsync(descriptor); }
++}
++inline void line(const char* kind,const char* name,const char* detail="") noexcept {
++    char buf[1024];std::snprintf(buf,sizeof(buf),"%s %s%s%s\n",kind,name,*detail?" : ":"",detail);
++    raw(buf);__android_log_write(ANDROID_LOG_INFO,"MuseScoreStartup",buf);
++}
++inline void saveMarker(const char* s) noexcept {
++    if(marker.empty())return;
++    const int fd=::open(marker.c_str(),O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,0600);
++    if(fd>=0){writeAll(fd,s,std::strlen(s));::fsync(fd);::close(fd);}
++}
++inline void mark(const char* name) noexcept { stage.store(name); }
++inline void begin(const char* name) noexcept { stage.store(name);saveMarker(name);line("BEGIN",name); }
++inline void ok(const char* name) noexcept { line("OK",name); stage.store("idle");saveMarker("idle"); }
++inline void skip(const char* name,const char* error) noexcept { line("SKIP",name,error);stage.store("idle");saveMarker("idle"); }
++inline void fail(const char* name,const char* error) noexcept { line("FAIL",name,error); }
++inline void fatalSignal(int sig,siginfo_t* info,void* context) noexcept {
++    // No allocation, locking, JNI, logging subsystem or unwinding in a handler.
++    // Preserve debuggerd/ART's prior handler so Android still generates its tombstone.
++    raw("FATAL NATIVE SIGNAL ");
++    char digits[4]={char('0'+sig/10),char('0'+sig%10),' ',0};raw(digits);
++    raw("stage=");raw(stage.load());raw("\n");saveMarker(stage.load());
++    for(size_t i=0;i<std::size(signals);++i)if(signals[i]==sig){
++        const auto old=oldHandlers[i];
++        ::sigaction(sig,&old,nullptr);
++        if(old.sa_handler==SIG_IGN)return;
++        if(old.sa_handler!=SIG_DFL){
++            if(old.sa_flags&SA_SIGINFO){old.sa_sigaction(sig,info,context);return;}
++            old.sa_handler(sig);return;
++        }
++        ::raise(sig);return;
++    }
++    ::raise(sig);
++}
++inline void init(ANativeActivity* activity) {
++    if(descriptor>=0)::close(descriptor);
++    descriptor=-1;
++    auto* env=activity->env; auto cls=env->GetObjectClass(activity->clazz);
++    const auto field=env->GetFieldID(cls,"diagnosticFd","I");
++    if(field){int fd=env->GetIntField(activity->clazz,field);if(fd>=0)descriptor=::dup(fd);}
++    if(env->ExceptionCheck())env->ExceptionClear();
++    env->DeleteLocalRef(cls);
++    marker=std::string(activity->internalDataPath)+"/startup-last-stage.txt";
++    std::ifstream prior(marker);std::getline(prior,previous);
++    if(!previous.empty()&&previous!="idle"&&previous!="ready")line("PREVIOUS INCOMPLETE",previous.c_str());
++    if(!installed){
++        struct sigaction sa{};sa.sa_sigaction=fatalSignal;sigemptyset(&sa.sa_mask);sa.sa_flags=SA_SIGINFO|SA_RESTART;
++        for(size_t i=0;i<std::size(signals);++i)::sigaction(signals[i],&sa,&oldHandlers[i]);
++        installed=true;
++    }
++    line("INFO","native diagnostic initialized");
++}
++inline void shutdown() noexcept {
++    if(installed){for(size_t i=0;i<std::size(signals);++i)::sigaction(signals[i],&oldHandlers[i],nullptr);installed=false;}
++    if(descriptor>=0){::close(descriptor);descriptor=-1;}
++}
++inline bool previousSplash() { return previous.starts_with("splash."); }
++inline bool previousEgl() { return previous.starts_with("egl."); }
++inline bool previousFont() { return previous=="engraving.system-font-fallback"; }
++inline void reportFailure(ANativeActivity* activity,const char* reason) {
++    fail(stage.load(),reason);
++    auto* env=activity->env;
++    auto cls=env->GetObjectClass(activity->clazz);
++    auto method=cls?env->GetMethodID(cls,"diagnosticFailure","(Ljava/lang/String;)V"):nullptr;
++    if(method){auto text=env->NewStringUTF(reason);if(text){env->CallVoidMethod(activity->clazz,method,text);env->DeleteLocalRef(text);}}
++    if(env->ExceptionCheck())env->ExceptionClear();
++    if(cls)env->DeleteLocalRef(cls);
++}
++template<class F> bool optionalStep(const char* name,F&& fn) noexcept {
++    begin(name);
++    try {fn();ok(name);return true;}
++    catch(const std::exception& err){skip(name,err.what());}
++    catch(...){skip(name,"unknown C++ exception");}
++    return false;
++}
++}
+diff --git a/ports/android/build-apk.sh b/ports/android/build-apk.sh
+index 25897df3..725c9551 100755
+--- a/ports/android/build-apk.sh
++++ b/ports/android/build-apk.sh
+@@ -126,7 +126,7 @@ else
+             -alias androiddebugkey -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000
+     fi
+     "$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias androiddebugkey \
+-        --ks-pass pass:android --key-pass pass:android --out "$apk" "$apk_stage/aligned.apk"
++        --ks-pass pass:android --key-pass pass:android --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out "$apk" "$apk_stage/aligned.apk"
+ fi
+ "$build_tools/apksigner" verify --verbose "$apk"
+ "$build_tools/zipalign" -P 16 -c 4 "$apk"
+diff --git a/ports/android/java/org/musescore/studio/androidport/FileActivity.java b/ports/android/java/org/musescore/studio/androidport/FileActivity.java
+index 35eaf911..4c972f1d 100644
+--- a/ports/android/java/org/musescore/studio/androidport/FileActivity.java
++++ b/ports/android/java/org/musescore/studio/androidport/FileActivity.java
+@@ -38,6 +38,85 @@ import android.window.SplashScreenView;
+ 
+ public final class FileActivity extends NativeActivity {
+     private long nativeHandle;
++    // Open the report before NativeActivity loads the native library. A dup of
++    // this descriptor is used by C++ so even an abort leaves a visible report.
++    private int diagnosticFd = -1;
++    private android.os.ParcelFileDescriptor diagnosticParcel;
++    private java.io.FileOutputStream diagnosticStream;
++    private Thread.UncaughtExceptionHandler previousCrashHandler;
++    private boolean noisyRegistered;
++    private boolean accessibilityRegistered;
++    private String diagnosticName;
++    private synchronized void diagnosticLog(String line) {
++        android.util.Log.i("MuseScoreStartup", line);
++        if (diagnosticStream != null) {
++            try {
++                diagnosticStream.write((line + "\n").getBytes(StandardCharsets.UTF_8));
++                diagnosticStream.flush();
++                diagnosticStream.getFD().sync();
++            } catch (Exception error) {
++                android.util.Log.e("MuseScoreStartup", "Cannot write diagnostic report", error);
++            }
++        }
++    }
++    private void openDiagnostic() {
++        diagnosticName = "MuseScore-startup-" + System.currentTimeMillis() + ".txt";
++        try {
++            android.content.ContentValues values = new android.content.ContentValues();
++            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, diagnosticName);
++            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
++            values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/MuseScore-Diagnostics/");
++            // Not pending: the file must remain visible after sudden termination.
++            android.net.Uri uri = getContentResolver().insert(
++                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
++            if (uri == null) throw new java.io.IOException("MediaStore returned no URI");
++            diagnosticParcel = getContentResolver().openFileDescriptor(uri, "w");
++            if (diagnosticParcel == null) throw new java.io.IOException("No report descriptor");
++            diagnosticStream = new java.io.FileOutputStream(diagnosticParcel.getFileDescriptor());
++            diagnosticFd = diagnosticParcel.getFd();
++        } catch (Exception error) {
++            android.util.Log.e("MuseScoreStartup", "Downloads unavailable; using app-private report", error);
++            try {
++                if (diagnosticParcel != null) diagnosticParcel.close();
++                java.io.File file = new java.io.File(getFilesDir(), diagnosticName);
++                diagnosticParcel = android.os.ParcelFileDescriptor.open(file,
++                        android.os.ParcelFileDescriptor.MODE_CREATE | android.os.ParcelFileDescriptor.MODE_WRITE_ONLY);
++                diagnosticStream = new java.io.FileOutputStream(diagnosticParcel.getFileDescriptor());
++                diagnosticFd = diagnosticParcel.getFd();
++                diagnosticLog("FALLBACK app-private report; Downloads write failed: " + error.getClass().getSimpleName());
++            } catch (Exception ignored) {
++                diagnosticFd = -1;
++            }
++        }
++        previousCrashHandler = Thread.getDefaultUncaughtExceptionHandler();
++        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
++            diagnosticLog("FATAL JAVA " + android.util.Log.getStackTraceString(error));
++            if (previousCrashHandler != null) previousCrashHandler.uncaughtException(thread, error);
++            else android.os.Process.killProcess(android.os.Process.myPid());
++        });
++        diagnosticLog("MuseScore Studio v2026.12.64 diagnostic 1");
++        diagnosticLog("Device=" + Build.MANUFACTURER + " " + Build.MODEL
++                + "; Android=" + Build.VERSION.RELEASE + "; API=" + Build.VERSION.SDK_INT
++                + "; ABI=" + java.util.Arrays.toString(Build.SUPPORTED_ABIS));
++        diagnosticLog("Report: Download/MuseScore-Diagnostics/" + diagnosticName);
++    }
++    private void optionalStartup(String step, Runnable action) {
++        diagnosticLog("BEGIN java." + step);
++        try { action.run(); diagnosticLog("OK java." + step); }
++        catch (RuntimeException | LinkageError error) {
++            diagnosticLog("SKIP java." + step + " " + android.util.Log.getStackTraceString(error));
++        }
++    }
++    private void diagnosticFailure(String reason) {
++        diagnosticLog("STOP " + reason);
++        new android.os.Handler(getMainLooper()).post(() -> {
++            if (!isFinishing())
++                new android.app.AlertDialog.Builder(this)
++                    .setTitle("MuseScore startup diagnostic")
++                    .setMessage(reason + "\nReport: Downloads/MuseScore-Diagnostics/" + diagnosticName)
++                    .setPositiveButton("Close", (dialog, which) -> finish()).show();
++        });
++    }
+     private android.media.AudioManager audio;
+     private android.media.AudioFocusRequest focus;
+     private boolean focused;
+@@ -133,37 +212,52 @@ public final class FileActivity extends NativeActivity {
+ 
+     @Override
+     protected void onCreate(Bundle state) {
+-        super.onCreate(state);
+-        audio = getSystemService(android.media.AudioManager.class);
+-        focus = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+-                .setAudioAttributes(new android.media.AudioAttributes.Builder()
+-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+-                .setWillPauseWhenDucked(true)
+-                .setOnAudioFocusChangeListener(new android.media.AudioManager.OnAudioFocusChangeListener() {
+-                    @Override public void onAudioFocusChange(int change) {
++        openDiagnostic();
++        diagnosticLog("BEGIN java.NativeActivity.onCreate (native library loading)");
++        try {
++            super.onCreate(state);
++            diagnosticLog("OK java.NativeActivity.onCreate");
++        } catch (RuntimeException | LinkageError error) {
++            diagnosticFailure("Native startup failed: " + android.util.Log.getStackTraceString(error));
++            return;
++        }
++        optionalStartup("audio-focus", () -> {
++            audio = getSystemService(android.media.AudioManager.class);
++            focus = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
++                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
++                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
++                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
++                    .setWillPauseWhenDucked(true)
++                    .setOnAudioFocusChangeListener(change -> {
+                         if (change == android.media.AudioManager.AUDIOFOCUS_LOSS) focused = false;
+                         if (nativeHandle != 0) onAudioChange(nativeHandle, change);
+-                    }
+-                }).build();
+-        registerReceiver(noisy, new android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+-        accessibilityManager = getSystemService(AccessibilityManager.class);
+-        if (accessibilityManager != null) {
+-            accessibilityView = new ScoreAccessibilityView(this);
+-            addContentView(accessibilityView, new FrameLayout.LayoutParams(
+-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+-            accessibilityManager.addAccessibilityStateChangeListener(accessibilityListener);
+-            accessibilityListener.onAccessibilityStateChanged(accessibilityManager.isEnabled());
+-        }
+-        if (Build.VERSION.SDK_INT >= 31) {
+-            getSplashScreen().setOnExitAnimationListener(new SplashScreen.OnExitAnimationListener() {
+-                @Override
+-                public void onSplashScreenExit(SplashScreenView splash) {
++                    }).build();
++        });
++        optionalStartup("audio-noisy-receiver", () -> {
++            registerReceiver(noisy, new android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY));
++            noisyRegistered = true;
++        });
++        optionalStartup("accessibility", () -> {
++            accessibilityManager = getSystemService(AccessibilityManager.class);
++            if (accessibilityManager != null) {
++                accessibilityView = new ScoreAccessibilityView(this);
++                addContentView(accessibilityView, new FrameLayout.LayoutParams(
++                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
++                accessibilityManager.addAccessibilityStateChangeListener(accessibilityListener);
++                accessibilityRegistered = true;
++                accessibilityListener.onAccessibilityStateChanged(accessibilityManager.isEnabled());
++            }
++        });
++        optionalStartup("system-splash", () -> {
++            if (Build.VERSION.SDK_INT >= 31) {
++                getSplashScreen().setOnExitAnimationListener(splash -> {
++                    diagnosticLog("OK java.system-splash-exit");
+                     splash.remove();
+                     systemSplashExited = true;
+-                }
+-            });
+-        }
++                });
++            }
++        });
++        diagnosticLog("OK java.onCreate");
+     }
+ 
+     private boolean launchArtworkVisible() {
+@@ -195,15 +289,20 @@ public final class FileActivity extends NativeActivity {
+ 
+     @Override
+     protected void onDestroy() {
+-        if (accessibilityManager != null) {
++        if (accessibilityRegistered && accessibilityManager != null) {
+             accessibilityManager.removeAccessibilityStateChangeListener(accessibilityListener);
+         }
+         if (midiInput != null) {
+             midiInput.stop();
+         }
+-        unregisterReceiver(noisy);
++        if (noisyRegistered) unregisterReceiver(noisy);
+         mediaFocus(false);
+         super.onDestroy();
++        diagnosticLog("OK java.onDestroy");
++        Thread.setDefaultUncaughtExceptionHandler(previousCrashHandler);
++        try { if (diagnosticParcel != null) diagnosticParcel.close(); } catch (java.io.IOException ignored) {}
++        diagnosticFd = -1;
++        diagnosticStream = null;
+     }
+ 
+     void deliverMidiBytes(byte[] bytes) {
+diff --git a/ports/android/tests/startup_diagnostic_host/android/log.h b/ports/android/tests/startup_diagnostic_host/android/log.h
+new file mode 100644
+index 00000000..c598fe22
+--- /dev/null
++++ b/ports/android/tests/startup_diagnostic_host/android/log.h
+@@ -0,0 +1,3 @@
++#pragma once
++#define ANDROID_LOG_INFO 4
++inline int __android_log_write(int,const char*,const char*){return 0;}
+diff --git a/ports/android/tests/startup_diagnostic_host/android/native_activity.h b/ports/android/tests/startup_diagnostic_host/android/native_activity.h
+new file mode 100644
+index 00000000..ac353911
+--- /dev/null
++++ b/ports/android/tests/startup_diagnostic_host/android/native_activity.h
+@@ -0,0 +1,4 @@
++#pragma once
++using jobject=void*;using jclass=void*;using jfieldID=void*;using jmethodID=void*;using jstring=void*;
++struct JNIEnv {jclass GetObjectClass(jobject){return nullptr;}jfieldID GetFieldID(jclass,const char*,const char*){return nullptr;}int GetIntField(jobject,jfieldID){return -1;}bool ExceptionCheck(){return false;}void ExceptionClear(){}void DeleteLocalRef(jobject){}jmethodID GetMethodID(jclass,const char*,const char*){return nullptr;}jstring NewStringUTF(const char*){return nullptr;}void CallVoidMethod(jobject,jmethodID,jstring){}};
++struct ANativeActivity {JNIEnv* env; jobject clazz; const char* internalDataPath;};
+diff --git a/ports/android/tests/startup_diagnostic_host/test.cpp b/ports/android/tests/startup_diagnostic_host/test.cpp
+new file mode 100644
+index 00000000..0d240a7f
+--- /dev/null
++++ b/ports/android/tests/startup_diagnostic_host/test.cpp
+@@ -0,0 +1,27 @@
++#include "startup_diagnostic.h"
++#include <cassert>
++#include <sys/wait.h>
++#include <string>
++using namespace muse::android::startup;
++int main() {
++  const std::string out="/tmp/muse-diagnostic-journal-test.txt";
++  marker="/tmp/muse-diagnostic-stage-test.txt";
++  descriptor=open(out.c_str(),O_CREAT|O_WRONLY|O_TRUNC,0600);assert(descriptor>=0);
++  assert(!optionalStep("font.fallback",[]{throw std::runtime_error("not available");}));
++  assert(optionalStep("resources",[]{}));
++  pid_t pid=fork();assert(pid>=0);
++  if(pid==0){
++    begin("splash.renderer");
++    struct sigaction sa{};sa.sa_sigaction=fatalSignal;sigemptyset(&sa.sa_mask);sa.sa_flags=SA_SIGINFO;
++    sigaction(SIGABRT,&sa,&oldHandlers[1]);raise(SIGABRT);_exit(1);
++  }
++  int status=0;assert(waitpid(pid,&status,0)==pid);
++  assert(WIFSIGNALED(status)&&WTERMSIG(status)==SIGABRT);
++  close(descriptor);descriptor=-1;
++  std::ifstream file(out);std::string text((std::istreambuf_iterator<char>(file)),{});
++  assert(text.find("SKIP font.fallback : not available")!=std::string::npos);
++  assert(text.find("OK resources")!=std::string::npos);
++  assert(text.find("FATAL NATIVE SIGNAL 06 stage=splash.renderer")!=std::string::npos);
++  std::ifstream last(marker);std::string s;getline(last,s);assert(s=="splash.renderer");
++  puts("Diagnostic journal: recoverable exception skip, fatal signal and retained stage PASS");
++}
