@@ -1,0 +1,40 @@
+name: Add release language links
+on:
+  push:
+    branches:
+      - release-notes/v2026.12.65
+permissions:
+  contents: write
+jobs:
+  links:
+    if: github.repository == 'Econty/MuseScore-Studio-for-Android' && github.ref == 'refs/heads/release-notes/v2026.12.65'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add English and Russian release-note links without changing assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          gh release view v2026.12.65 --json body,assets,isDraft > before.json
+          jq -e '.isDraft == false and (.assets|length)==4' before.json
+          python3 - <<'PY'
+          import json,pathlib
+          body=json.load(open('before.json'))['body']
+          ru='https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.65/ports/android/releases/v2026.12.65.ru.md'
+          en='https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.65/ports/android/releases/v2026.12.65.md'
+          if ru not in body:
+              line='**[Русское описание релиза]('+ru+')** · [English release notes]('+en+')\n\n'
+              body=line+body
+          pathlib.Path('release-notes.md').write_text(body)
+          PY
+          gh release edit v2026.12.65 --notes-file release-notes.md
+          gh release view v2026.12.65 --json body,assets,isDraft > after.json
+          python3 - <<'PY'
+          import json
+          before=json.load(open('before.json'));after=json.load(open('after.json'))
+          assert after['isDraft']==False
+          assert 'v2026.12.65.ru.md' in after['body']
+          assert {(a['name'],a['size']) for a in before['assets']}=={(a['name'],a['size']) for a in after['assets']}
+          PY
