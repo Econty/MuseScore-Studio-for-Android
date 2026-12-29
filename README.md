@@ -13,12 +13,12 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 
 - **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Android-v2026.12.65-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Linux-v2026.12.65-x86_64.tar.gz)**
 - [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [English release notes](ports/android/releases/v2026.12.65.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.65.ru.md)
-- [New multilingual downloader, GIF and splash screenshots](ports/android/docs/release65/README.md) · [Previous release interface gallery](ports/android/docs/release64/README.md)
+- [New light and dark splash screenshots](ports/android/docs/release65/README.md) · [Previous release interface gallery](ports/android/docs/release64/README.md)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
 
 This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before installing or updating. Linux native-interface testing and Android package checks do not establish complete physical Android device compatibility. Consult the release checklist and known limitations. The separate Windows preview remains on v2026.12.63.
 
-![MuseScore Studio — unified language and sound downloads](ports/android/docs/release65/MuseScore-v2026.12.65-downloads.gif)
+![MuseScore Studio for Android and Linux — interactive ribbon splash](ports/android/docs/release64/splash-animation.gif)
 
 ## New in v2026.12.65: The International Update
 

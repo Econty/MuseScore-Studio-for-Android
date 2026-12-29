@@ -4,7 +4,7 @@
 
 Порт на базе `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). Интерфейс, файловая логика и редактор работают на C++20. Класс `FileActivity` на Java передаёт в C++ результат системного выбора файлов и текст с экранной клавиатуры Android. Цель `musescore_android` собирает штатное ядро нотной вёрстки без Qt. EGL и OpenGL ES 2.0 выводят интерфейс и партитуру, FreeType и HarfBuzz готовят глифы, OpenAL Soft выводит звук через Android OpenSL ES. Для выбранного вручную аудиовыхода OpenAL передаёт звук в AAudio.
 
-**Релиз v2026.12.65** · [APK Android 11+ (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Android-v2026.12.65-arm64-v8a.apk) · [архив Linux x86-64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Linux-v2026.12.65-x86_64.tar.gz) · [Страница релиза](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [Список изменений](releases/v2026.12.65.ru.md) · [Новые снимки и GIF](docs/release65/README.md) · [Чек-лист выпуска](RELEASE_CHECKLIST.ru.md)
+**Релиз v2026.12.65** · [APK Android 11+ (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Android-v2026.12.65-arm64-v8a.apk) · [архив Linux x86-64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Linux-v2026.12.65-x86_64.tar.gz) · [Страница релиза](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [Список изменений](releases/v2026.12.65.ru.md) · [Новые снимки](docs/release65/README.md) · [Чек-лист выпуска](RELEASE_CHECKLIST.ru.md)
 
 Windows Preview остаётся отдельным выпуском v2026.12.63. Установка и обновление финальной версии на физическом Android ещё требуют подтверждения. Перед обновлением сохраните важные партитуры отдельно.
 
@@ -12,7 +12,6 @@ Windows Preview остаётся отдельным выпуском v2026.12.63
 
 31 полностью заполненная локаль (25 отдельных языков с региональными вариантами), 30 дополнительных скачиваемых пакетов и единый загрузчик звуков и переводов. [24 улучшения и исправления](releases/v2026.12.65.ru.md) · [Запись настоящего интерфейса](docs/release65/README.md).
 
-![Единый загрузчик](docs/release65/MuseScore-v2026.12.65-downloads.gif)
 
 ## Предыдущий выпуск v2026.12.64
 

@@ -106,7 +106,7 @@ fi
     --manifest "$port_dir/AndroidManifest.xml" "${mode[@]}" "$apk_stage/compiled-resources.zip" -A "$asset_dir" -o "$apk_stage/unsigned.apk"
 (
     cd -- "$apk_stage"
-    zip -q -0 unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"
+    zip -q unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"
     zip -q unsigned.apk classes.dex
 )
 "$build_tools/zipalign" -P 16 -f 4 "$apk_stage/unsigned.apk" "$apk_stage/aligned.apk"

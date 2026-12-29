@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
-    <application android:allowBackup="false" android:extractNativeLibs="false"
+    <application android:allowBackup="false" android:extractNativeLibs="true"
         android:label="MuseScore Studio Android" android:icon="@mipmap/musescore_icon" android:roundIcon="@mipmap/musescore_icon"
         android:theme="@style/MuseScoreWindow">
         <activity android:name=".FileActivity" android:exported="true"

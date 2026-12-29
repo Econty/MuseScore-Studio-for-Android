@@ -1,6 +1,5 @@
 # v2026.12.65 — The International Update
 
-![Unified downloads and language selection](MuseScore-v2026.12.65-downloads.gif)
 
 ![Light theme splash screen](splash-light.png)
 

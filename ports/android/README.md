@@ -12,7 +12,6 @@ The separate Windows preview remains v2026.12.63. Physical-device installation a
 
 31 complete locale catalogs across 25 distinct languages, 30 optional downloadable packs, and a unified sound/language manager. See the [24 improvements and fixes](releases/v2026.12.65.md) and [native UI recording](docs/release65/README.md).
 
-![Unified downloads](docs/release65/MuseScore-v2026.12.65-downloads.gif)
 
 ## Previous release v2026.12.64
 
