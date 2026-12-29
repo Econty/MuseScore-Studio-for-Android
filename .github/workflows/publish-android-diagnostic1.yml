@@ -1,0 +1,70 @@
+name: Publish Android startup diagnostic 1
+
+on:
+  push:
+    branches:
+      - release-publish/v2026.12.64-diagnostic1
+
+permissions:
+  contents: write
+concurrency:
+  group: publish-musescore-v2026.12.64-diagnostic1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Econty/MuseScore-Studio-for-Android' && github.ref == 'refs/heads/release-publish/v2026.12.64-diagnostic1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch and verify the authorized diagnostic APK and corresponding source patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 180 'https://drive.usercontent.google.com/download?id=1-mP77g7Ps7T0_aoVpAGxMVmOqWEAhZS5&export=download&confirm=t' --output 'MuseScore-Android-v2026.12.64-diagnostic1-arm64-v8a.apk'
+          test "$(stat -c %s 'MuseScore-Android-v2026.12.64-diagnostic1-arm64-v8a.apk')" -eq 27911672
+          curl --fail --location --retry 2 'https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/f4dab422af102499692e4da944e62751aa5725e8/ports/android/releases/v2026.12.64-diagnostic1-source.patch' --output 'MuseScore-v2026.12.64-diagnostic1-source.patch'
+          cat > SHA256SUMS <<'SUMS'
+          cfaf94099e52f94d7c6d5bad7e9a2334a710e1ec4fa5e4dbc8a1fcd35d0b6900  MuseScore-Android-v2026.12.64-diagnostic1-arm64-v8a.apk
+          28fd03b6906ab0a368434f83a55e39f8e0cc702de1a3bac1396b55ccf05db0ce  MuseScore-v2026.12.64-diagnostic1-source.patch
+          SUMS
+          sha256sum -c SHA256SUMS
+          unzip -tq MuseScore-Android-v2026.12.64-diagnostic1-arm64-v8a.apk
+      - name: Publish a separate diagnostic pre-release without changing Latest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          if gh release view v2026.12.64-diagnostic1 >/dev/null 2>&1; then
+            echo 'Diagnostic release already exists; refusing to overwrite.' >&2
+            exit 1
+          fi
+          cat > release-notes.md <<'NOTES'
+          ## Android startup diagnostic build (not a regular update)
+
+          This independent diagnostic build is intended to investigate startup crashes, including the reported Redmi Note 12 Pro 5G issue. Android 11+, ARM64-v8a. It installs alongside the normal application and uses its own debug signing certificate, not the production signing key.
+
+          1. Install the APK and launch **MuseScore Diagnostic**.
+          2. Open **Downloads/MuseScore-Diagnostics/** and locate the latest startup report.
+          3. If it crashes, keep that report and launch once more. Keep the second report too.
+          4. Review the reports for sensitive information before sharing them in an issue or privately with the maintainer.
+
+          Every instrumented startup stage records BEGIN, OK, SKIP, RETRY or FAIL. Recoverable optional failures are skipped; required initialization failures stop safely. A fatal native crash cannot be resumed in-process; the last logged stage helps identify the culprit and some optional stages are bypassed on the next attempt.
+
+          APK signature schemes v2/v3, ZIP integrity, 16 KiB alignment, native compilation and host diagnostic-journal test were verified. The final APK has not yet been tested on a physical Android device. The stable v2026.12.64 release remains available separately.
+
+          ### Corresponding source
+          GPLv3 source is the exact [v2026.12.64 base](https://github.com/Econty/MuseScore-Studio-for-Android/tree/c442642134ea313b7ba47873117b9b2e9da96c5b) plus the supplied diagnostic source patch. Apply the patch from the repository root with `git apply MuseScore-v2026.12.64-diagnostic1-source.patch`. Build with `ports/android/build-apk.sh`, SDK 35, NDK 28.2.13676358, and no production signing key.
+          NOTES
+          gh release create v2026.12.64-diagnostic1 --target f4dab422af102499692e4da944e62751aa5725e8 --title 'MuseScore Studio v2026.12.64 — Android Diagnostic Build 1' --notes-file release-notes.md --draft --prerelease --latest=false \
+            MuseScore-Android-v2026.12.64-diagnostic1-arm64-v8a.apk \
+            MuseScore-v2026.12.64-diagnostic1-source.patch \
+            SHA256SUMS
+          gh release view v2026.12.64-diagnostic1 --json isDraft,isPrerelease,assets > release.json
+          jq -e '.isDraft == true and .isPrerelease == true and (.assets | length == 3)' release.json
+          jq -e '.assets | any(.name == "MuseScore-Android-v2026.12.64-diagnostic1-arm64-v8a.apk" and .size == 27911672)' release.json
+          jq -e '.assets | any(.name == "MuseScore-v2026.12.64-diagnostic1-source.patch" and .size == 59758)' release.json
+          gh release edit v2026.12.64-diagnostic1 --draft=false --prerelease --latest=false
+          gh release view v2026.12.64-diagnostic1 --json tagName,url,isDraft,isPrerelease,assets
