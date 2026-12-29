@@ -20,17 +20,7 @@ constexpr double rowHeight = 30.;
 
 String translatedInstrument(const String& name)
 {
-    if (!russianInterface()) {
-        return name;
-    }
-    static constexpr std::pair<std::u16string_view, const char16_t*> names[] {
-#include "instrument_names_ru.inc"
-    };
-    const auto key = name.toStdU16String();
-    const auto it = std::lower_bound(std::begin(names), std::end(names), key, [](const auto& item, const auto& value) {
-        return item.first < value;
-    });
-    return it != std::end(names) && it->first == key ? String(it->second) : name;
+    return uiInstrument(name);
 }
 
 const mu::engraving::InstrumentTemplate* instrumentAt(size_t index)
@@ -49,20 +39,17 @@ const mu::engraving::InstrumentTemplate* instrumentAt(size_t index)
 String instrumentTitle(size_t index)
 {
     using mu::engraving::TraitType;
-    const String name = translatedInstrument(instrumentCatalog()[index].name);
+    const String name = uiInstrument(instrumentCatalog()[index].name, instrumentCatalog()[index].identifier);
     const auto* item = instrumentAt(index);
     if (!item || !item->trait.isValid()) {
         return name;
     }
-    const String trait = translatedInstrument(item->trait.name);
+    const String trait = uiInstrument(item->trait.name, instrumentCatalog()[index].identifier, u"traitName");
     switch (item->trait.type) {
     case TraitType::Transposition:
-        if (!russianInterface()) {
-            return name + u" in " + trait;
-        }
-        [[fallthrough]];
-    case TraitType::Course: return name + u" (" + trait + u")";
-    case TraitType::Tuning: return trait + u" " + name;
+        return uiOriginal(u"musescore", u"notation", u"%1 in %2", u"Transposing instrument displayed in the UI").arg(name, trait);
+    case TraitType::Course: return uiOriginal(u"musescore", u"notation", u"%1 (%2)", u"String instrument displayed in the UI").arg(name, trait);
+    case TraitType::Tuning: return uiOriginal(u"musescore", u"notation", u"%1 %2", u"Tuned instrument displayed in the UI").arg(trait, name);
     default: return name;
     }
 }
@@ -107,7 +94,7 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
         windowTheme::fill(painter, fieldRect, Color::WHITE);
         painter.save();
         painter.setClipRect(fieldRect);
-        label(painter, fieldRect.adjusted(6., 0., -4., 0.), value.empty() ? String(u"Edit…") : value, 13,
+        label(painter, fieldRect.adjusted(6., 0., -4., 0.), value.empty() ? uiText(u"Edit…") : value, 13,
               value.empty() ? Color("#536073") : Color("#111132"));
         painter.restore();
         buttons.push_back({ RectF(x, y, column, row - 1.), Action::MetadataField, static_cast<int>(i) });
@@ -643,7 +630,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         }
         if (query.empty()) {
             if (m_group >= m_groups.size() || item.group != m_groups[m_group].name || !accepts(item)) { continue; }
-        } else if (!folded(item.name).contains(query) && !folded(translatedInstrument(item.name)).contains(query)) {
+        } else if (!folded(item.name).contains(query) && !folded(uiInstrument(item.name, item.identifier)).contains(query)) {
             continue;
         }
         if (m_traitMenu && item.name != *m_traitMenu) {
@@ -702,11 +689,11 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
             index = choice->second;
         }
         const double w = std::min(86., row.width() * .39);
-        listButton(row.adjusted(0., 0., -w, 0.), translatedInstrument(name), Action::CatalogHighlight, int(index),
+        listButton(row.adjusted(0., 0., -w, 0.), uiInstrument(name, instrumentCatalog()[index].identifier), Action::CatalogHighlight, int(index),
                    m_highlight == index, area);
         const RectF drop(row.right() - w, row.top() + 3., w, row.height() - 6.);
         windowTheme::fill(painter, drop, Color("#DCE0E6"));
-        textButton(painter, buttons, drop.adjusted(0., 0., -16., 0.), translatedInstrument(instrumentAt(index)->trait.name),
+        textButton(painter, buttons, drop.adjusted(0., 0., -16., 0.), uiInstrument(instrumentAt(index)->trait.name, instrumentCatalog()[index].identifier, u"traitName"),
                    Action::CatalogFilter, int(index), false, true, false, area);
         iconButton(painter, buttons, RectF(drop.right() - 16., drop.top(), 16., drop.height()), Icon::SMALL_ARROW_DOWN,
                    Action::CatalogFilter, int(index), false, true, area, uiText(u"Instruments"));
@@ -722,7 +709,7 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         const RectF order(chosen, fieldY, column - 32., 30.);
         windowTheme::fill(painter, order, Color("#DCE0E6"));
         const auto orderTitle = [](size_t index) {
-            return index ? translatedInstrument(instrumentOrders[index - 1].name.translated()) : uiText(u"Custom");
+            return index ? uiOriginal(instrumentOrders[index - 1].name) : uiText(u"Custom");
         };
         textButton(painter, buttons, order.adjusted(0., 0., -18., 0.),
                    m_order ? uiText(u"Order: %1").arg(orderTitle(m_order)) : uiText(u"Order: Custom"),
@@ -831,9 +818,9 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
             step(2, u"Beats per measure", String::number(s.numerator), Action::CatalogBeats, s.numerator > 1, s.numerator < 32);
             step(3, u"Beat unit", String(u"1/") + String::number(s.denominator), Action::CatalogBeatUnit, s.denominator > 1,
                  s.denominator < 32);
-            step(4, u"Pickup measure (beats)", s.pickupBeats ? String::number(s.pickupBeats) : String(u"None"),
+            step(4, u"Pickup measure (beats)", s.pickupBeats ? String::number(s.pickupBeats) : uiText(u"None"),
                  Action::CatalogPickup, s.pickupBeats > 0, s.pickupBeats < s.numerator - 1);
-            step(5, u"Tempo (beats per minute)", s.bpm ? String::number(s.bpm) : String(u"None"),
+            step(5, u"Tempo (beats per minute)", s.bpm ? String::number(s.bpm) : uiText(u"None"),
                  Action::CatalogTempo, s.bpm > 0, s.bpm < 300);
             step(6, u"Tempo beat unit", String(u"1/") + String::number(s.tempoBeatUnit), Action::CatalogTempoUnit,
                  s.tempoBeatUnit > 2, s.tempoBeatUnit < 16);
@@ -862,7 +849,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
     }
     const double searchY = listTop - 27.;
     textButton(painter, buttons, RectF(left, searchY, (right - left) * .67, 24.),
-               m_query.empty() ? String(u"Search…") : String(u"Search: ") + m_query, Action::CatalogSearch, 0, false, true, true);
+               m_query.empty() ? uiText(u"Search…") : uiText(u"Search: ") + m_query, Action::CatalogSearch, 0, false, true, true);
     textButton(painter, buttons, RectF(left + (right - left) * .68, searchY, (right - left) * .32, 24.),
                m_filterByCategory ? u"Current category" : u"All categories", Action::CatalogFilter, 0, !m_filterByCategory);
     listTop += 23.;
@@ -924,7 +911,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         }
         paintList(1, matches.size(), [&](size_t i, const RectF& row, const RectF& list) {
             const size_t index = matches[i];
-            textButton(painter, buttons, row, translatedInstrument(items[index].name), Action::CatalogEntry, int(index),
+            textButton(painter, buttons, row, uiInstrument(items[index].name, items[index].identifier), Action::CatalogEntry, int(index),
                        (m_templates && m_template == index) || (pickingInstrument() && !m_instruments.empty() && m_instruments.front() == index),
                        true, true, list);
         });
@@ -938,7 +925,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
             const RectF name(row.left() + 7., row.top(), row.width() - controls - 8., row.height());
             painter.save();
             painter.setClipRect(name.intersected(list));
-            label(painter, name, translatedInstrument(instrumentCatalog()[m_instruments[i]].name), 13, Color("#111132"));
+            label(painter, name, uiInstrument(instrumentCatalog()[m_instruments[i]].name, instrumentCatalog()[m_instruments[i]].identifier), 13, Color("#111132"));
             painter.restore();
             if (!pickingInstrument()) {
                 textButton(painter, buttons, RectF(row.right() - 96., row.top(), 26., row.height()),

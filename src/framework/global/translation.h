@@ -32,6 +32,14 @@ class QString;
 namespace muse {
 class String;
 
+#ifdef NO_QT_SUPPORT
+// Optional thread-local provider for native UI rendering. The engraving
+// engine keeps its normal source-language behavior outside an explicit scope.
+using NativeTranslationProvider = String (*)(const char* context, const char* key,
+                                              const char* disambiguation, int n);
+NativeTranslationProvider exchangeNativeTranslationProvider(NativeTranslationProvider provider);
+#endif
+
 std::string trc(const char* context, const char* key, const char* disambiguation = nullptr, int n = -1);
 
 String mtrc(const char* context, const char* key, const char* disambiguation = nullptr, int n = -1);

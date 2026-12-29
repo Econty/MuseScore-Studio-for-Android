@@ -8,6 +8,7 @@
 #include <array>
 
 #include "draw/types/fontstypes.h"
+#include "draw/fontmetrics.h"
 #include "engraving/dom/score.h"
 
 #include "score_session.h"
@@ -149,6 +150,13 @@ bool checked(const ToolbarItem& item, const InputState& input)
 }
 }
 
+double localizedWidth(std::u16string_view key, int fontSize)
+{
+    Font font(u"Studio UI", Font::Type::Text);
+    font.setPointSizeF((fontSize == 13 ? 12 : fontSize) * 72. / draw::DPI);
+    return FontMetrics(font).horizontalAdvance(uiText(key));
+}
+
 void label(Painter& painter, const RectF& bounds, const String& value, int fontSize, Color color, int alignment)
 {
     if (!bounds.isValid() || value.empty()) {
@@ -195,6 +203,27 @@ String actionTitle(Action action, int argument)
     case Action::NewScore: return uiText(u"New Score");
     default: return {};
     }
+}
+
+CheckboxPalette checkboxPalette(InterfaceTheme theme)
+{
+    // Light RGB values are dedicated semantic tokens; interfaceColor maps
+    // them to these same explicit colors in the ordinary themed painter.
+    if(theme==InterfaceTheme::Dark)return {Color("#414550"),Color("#F1F1F4")};
+    if(theme==InterfaceTheme::HighContrast)return {Color("#D6DCE4"),Color::BLACK};
+    return {Color("#D6DCE4"),Color("#111133")};
+}
+
+void drawCheckbox(Painter& painter,const RectF& box,bool checked,bool mixed,bool enabled,CheckboxPalette palette)
+{
+    if(!box.isValid())return;
+    windowTheme::fill(painter,box,palette.field,windowTheme::Shape::Compact);
+    if(!checked&&!mixed)return;
+    Font font(u"MusescoreIcon",Font::Type::Icon);
+    font.setPointSizeF(15.*72./draw::DPI);
+    painter.setFont(font);
+    painter.setPen(Pen(enabled?palette.mark:Color("#A1A4B0")));
+    painter.drawText(box,AlignCenter,String::fromUcs4(static_cast<char32_t>(mixed?Icon::MINUS:Icon::TICK)));
 }
 
 void drawEditorIcon(Painter& painter, const RectF& bounds, Icon icon, bool enabled)
@@ -292,8 +321,14 @@ RectF drawNoteToolbarOptions(Painter& painter, std::vector<EditorButton>& button
             }
             const RectF bounds(list.left() + (row % columns) * colWidth, list.top() + (row / columns) * rowHeight - scroll,
                                colWidth - 2., rowHeight - 2.);
-            textButton(painter, buttons, bounds, String(visible & toolbarBit(index) ? u"✓  " : u"     ") + uiText(item.name),
-                       Action::ToolbarToggle, static_cast<int>(index), (visible & toolbarBit(index)) != 0, true, true, rows);
+            const bool checked=(visible&toolbarBit(index))!=0;
+            if(checked)windowTheme::fill(painter,bounds,windowTheme::selected);
+            const RectF mark(bounds.left()+6.,bounds.center().y()-10.,20.,20.);
+            drawCheckbox(painter,mark,checked);
+            const auto title=uiText(item.name);
+            label(painter,bounds.adjusted(32.,0.,-3.,0.),title,13,windowTheme::title);
+            const auto hit=bounds.intersected(rows);
+            if(hit.isValid())buttons.push_back({hit,Action::ToolbarToggle,static_cast<int>(index),title,checked});
             if (focused == static_cast<int>(index) && bounds.intersects(list)) {
                 windowTheme::fill(painter, RectF(bounds.left() + 3., bounds.bottom() - 3., bounds.width() - 6., 2.), Color("#0065BF"), windowTheme::Shape::Track);
             }

@@ -146,11 +146,32 @@ struct Box {
     float x=0,y=0,w=0,h=0;
     bool contains(Vec p) const {return p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h;}
 };
+struct LinkPalette { unsigned top, middle, bottom, stroke, icon, title, subtitle; };
+inline constexpr LinkPalette linkPalette(Appearance a,bool github) {
+    if(a==Appearance::HighContrast)
+        return github?LinkPalette{0xffffff,0xffffff,0xffffff,0x42526a,0x33245b,0x000000,0x33245b}:
+                      LinkPalette{0xffffff,0xffffff,0xffffff,0x42526a,0x163d65,0x000000,0x163d65};
+    if(a==Appearance::Light)
+        return github?LinkPalette{0xf7f4ff,0xe9e7fa,0xf3f2fc,0xc7b9fb,0x30288e,0x111132,0x30288e}:
+                      LinkPalette{0xf5fdff,0xe2f4f9,0xf0f9fc,0x8bdcf5,0x08a7d4,0x111132,0x175479};
+    return github?LinkPalette{0x38436c,0x25304f,0x24304c,0x7771c1,0xe0d8ff,0xf5f2ff,0xd2c8ff}:
+                  LinkPalette{0x204961,0x132a3e,0x123145,0x2699bf,0x39d9ee,0xf1f8ff,0xb4e7ff};
+}
+struct LinkTileContent { Box icon,title,subtitle;float radius,titleSize,subtitleSize; };
+inline LinkTileContent linkContent(Box b,float scale) {
+    const float iconSize=std::min(30.f*scale,b.h*.50f);
+    const float pad=15.f*scale, gap=12.f*scale;
+    const float x=b.x+pad+iconSize+gap,w=std::max(1.f,b.x+b.w-x-pad*.55f);
+    return {{b.x+pad,b.y+(b.h-iconSize)*.5f,iconSize,iconSize},
+            {x,b.y+9.f*scale,w,25.f*scale},
+            {x,b.y+34.f*scale,w,20.f*scale},
+            12.f*scale,16.f*scale,12.4f*scale};
+}
 struct Layout {
     float w=1200,h=570,scale=1,rotation=0,k=1,brandScale=1,metaScale=1,creditScale=1,linksScale=1;
     bool portrait=false;
     Vec center{862,279}, brand{72,180}, credit,meta,links;
-    Box logo,web,github;
+    Box logo,brandContent,creditBox,progress,metaBox,web,github;
     Vec design(float x,float y) const {return {x/scale,y/scale};}
 };
 inline Layout layoutFor(float width,float height) {
@@ -173,14 +194,31 @@ inline Layout layoutFor(float width,float height) {
     }
     l.creditScale=l.portrait?1.42f:1.06f*l.metaScale;
     l.linksScale=l.portrait?std::min(1.59f,l.h/590):l.metaScale;
+    // Both 936x164 logo PNGs have visible alpha bounds [6,928) x
+    // [16,153). Use the actual visible wordmark width as the single
+    // layout column, rather than independent approximate widths.
+    const float columnX=l.brand.x+3*l.brandScale, columnWidth=461*l.brandScale;
+    l.brandContent={columnX,l.brand.y+8*l.brandScale,columnWidth,68.5f*l.brandScale};
     const float cy=l.brand.y+l.brandScale*81+l.creditScale*21;
-    const float by=l.portrait?cy+l.creditScale*22:l.h-101*l.linksScale;
-    l.credit={l.portrait?l.w/2:l.brand.x+72*l.brandScale,cy};
-    l.links={l.portrait?(l.w-359*l.linksScale)*.5f:l.brand.x+4,by};
-    l.meta={l.portrait?(l.w-272*l.metaScale)/2:l.brand.x+4,l.portrait?by+55*l.linksScale:by-34*l.metaScale};
+    l.credit={columnX,cy};
+    l.creditBox={columnX,cy-21*l.creditScale,columnWidth,25*l.creditScale};
+    l.progress={columnX,cy+12*l.metaScale,columnWidth,41*l.metaScale};
+    const float by=l.portrait?l.progress.y+l.progress.h+13*l.linksScale:
+        std::max(l.h-117*l.linksScale,l.progress.y+l.progress.h+16*l.linksScale);
+    const float gap=12*l.linksScale;
+    // The reference uses a slightly wider web tile, compact lower row.
+    // Keep sufficient text space in portrait, and preserve the logo column.
+    const float rowWidth=columnWidth*(l.portrait?1.f:.86f);
+    const float webWidth=(rowWidth-gap)*.535f;
+    const float githubWidth=rowWidth-gap-webWidth;
+    l.links={columnX,by};
+    // A version is part of its respective link tile, never a loose label.
+    const float versionY=by+35*l.linksScale;
+    l.meta={columnX,versionY};
+    l.metaBox={columnX,versionY,columnWidth,22*l.linksScale};
     l.logo={l.brand.x-14*l.brandScale,l.brand.y-7*l.brandScale,498*l.brandScale,99*l.brandScale};
-    l.web={l.links.x,l.links.y,202*l.linksScale,48*l.linksScale};
-    l.github={l.links.x+215*l.linksScale,l.links.y,144*l.linksScale,48*l.linksScale};
+    l.web={columnX,by,webWidth,66*l.linksScale};
+    l.github={columnX+webWidth+gap,by,githubWidth,66*l.linksScale};
     return l;
 }
 struct Sample {Vec center,radius;Rgb face,rim;};

@@ -39,14 +39,17 @@ cmake --build "$project" --target musescore_android --parallel "${ANDROID_BUILD_
 
 asset_dir="$apk_stage/assets"
 mkdir -p "$apk_stage/lib/$ANDROID_ABI"
-python3 "$port_dir/stage_assets.py" "$asset_dir"
+asset_options=()
+if [ "${MUSE_BUNDLE_LOCALES:-0}" = 1 ]; then asset_options+=(--bundle-locales); fi
+python3 "$port_dir/stage_assets.py" "$asset_dir" "${asset_options[@]}"
 cp -R "$port_dir/res" "$apk_stage/res"
 mkdir -p "$apk_stage/res/drawable-nodpi" "$apk_stage/res/mipmap-nodpi" "$asset_dir/branding"
 cp "$port_dir/branding/launcher_foreground.png" "$apk_stage/res/drawable-nodpi/musescore_icon_foreground.png"
 cp "$port_dir/branding/launcher_fallback.png" "$apk_stage/res/mipmap-nodpi/musescore_icon.png"
 cp "$port_dir/../../src/framework/learn/qml/Muse/Learn/resources/marc_sabatella.jpg" "$asset_dir/branding/"
 "$build_tools/aapt2" compile --dir "$apk_stage/res" -o "$apk_stage/compiled-resources.zip"
-cp "$project/_deps/openal_soft-src/COPYING" "$asset_dir/notices/OpenAL-Soft.txt"
+openal_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_OPENAL_SOFT:PATH=//p' "$project/CMakeCache.txt")
+cp "${openal_source:-$project/_deps/openal_soft-src}/COPYING" "$asset_dir/notices/OpenAL-Soft.txt"
 cp "$port_dir/../../src/framework/audio/thirdparty/fluidsynth/fluidsynth-2.3.3/LICENSE" "$asset_dir/notices/FluidSynth.txt"
 cp "$port_dir/../../src/framework/audio/thirdparty/flac/flac-1.4.3/COPYING.Xiph" "$asset_dir/notices/FLAC.txt"
 cp "$port_dir/../../src/framework/audio/thirdparty/lame/COPYING" "$asset_dir/notices/LAME.txt"

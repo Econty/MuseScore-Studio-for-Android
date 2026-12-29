@@ -21,6 +21,25 @@ int main(){
         assert(contrast(p.buttonText,p.buttonFill)>4.5f);
     }
     assert(std::string_view(dark.logoAsset)!=std::string_view(light.logoAsset));
+    for(const auto dims:std::array<std::pair<float,float>,5>{{{1280,800},{2400,1080},{1080,2400},{780,1024},{480,300}}}) {
+        const auto l=layoutFor(dims.first,dims.second);
+        const auto same=[](float a,float b){return std::abs(a-b)<.001f;};
+        assert(same(l.progress.x,l.brandContent.x)&&same(l.progress.w,l.brandContent.w));
+        assert(same(l.web.x,l.brandContent.x)&&same(l.github.x+l.github.w,l.brandContent.x+l.brandContent.w*(l.portrait?1.f:.86f)));
+        assert(l.web.w>l.github.w&&l.web.x+l.web.w<l.github.x);
+        for(auto box:{l.web,l.github}) {
+            auto c=linkContent(box,l.linksScale);
+            assert(c.icon.x>=box.x&&c.icon.x+c.icon.w<c.title.x);
+            assert(c.title.x+c.title.w<=box.x+box.w&&c.subtitle.y+c.subtitle.h<box.y+box.h);
+            assert(c.radius>0&&c.titleSize>c.subtitleSize);
+        }
+        assert(same(l.metaBox.x,l.brandContent.x)&&same(l.metaBox.w,l.brandContent.w));
+        assert(l.progress.y+l.progress.h<l.web.y);
+        assert(same(l.web.y,l.github.y));
+        assert(l.metaBox.y>l.web.y&&l.metaBox.y+l.metaBox.h<l.web.y+l.web.h);
+        assert(l.web.y+l.web.h<l.h&&l.metaBox.y+l.metaBox.h<l.h);
+        assert(l.logo.contains({l.brandContent.x+l.brandContent.w*.5f,l.brandContent.y+l.brandContent.h*.5f}));
+    }
     Scene s;s.resize(1280,800);s.reset(false,20261264);
     for(int n=0;n<180;++n)s.update(1.f/60);
     const auto idle=s.mesh();assert(!idle.empty()&&s.fan.size()==frontCount+backCount+wireCount);

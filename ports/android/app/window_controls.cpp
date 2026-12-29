@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "list_scrollbar.h"
 #include "window_controls.h"
+#include "package_catalog.h"
 #include "window_theme.h"
 
 #include <algorithm>
@@ -74,7 +75,7 @@ constexpr Category categories[] {
     { u"Video", Icon::EYE_OPEN }, { u"Shortcuts", Icon::SHORTCUTS }, { u"Advanced", Icon::CONFIGURE }
 };
 static_assert(std::size(categories) == size_t(PreferencesTab::Count));
-constexpr const char16_t* languages[] { u"System default", u"English", u"Russian" };
+
 
 void prefText(Painter& painter, const RectF& rect, const String& title, Color color, bool bold = false, int align = AlignVCenter)
 {
@@ -114,7 +115,9 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     };
     const bool narrow = panel.width() < 540.;
     const bool shortPanel = panel.height() < 430.;
-    const double sidebar = narrow ? 46. : std::clamp(panel.width() / 4., russianInterface() ? 205. : 168., 220.);
+    double sidebarWidth = 168.;
+    for (const auto& category : categories) sidebarWidth = std::max(sidebarWidth, localizedWidth(category.title, 12) + 50.);
+    const double sidebar = narrow ? 46. : std::clamp(panel.width() / 4., std::min(sidebarWidth, 220.), 220.);
     const double footer = shortPanel ? 46. : 70.;
     const double top = panel.top() + 32.;
     const double bottom = panel.bottom() - footer;
@@ -191,11 +194,23 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const double buttonWidth = std::min(132., (panel.width() - 4. * gap) / 3.);
     const double footerY = bottom + (footer - 30.) / 2.;
     const double pad = narrow ? 5. : std::min(20., (panel.width() - 3. * buttonWidth - 2. * gap) / 2.);
-    button(RectF(panel.left() + pad, footerY, buttonWidth, 30.), uiText(narrow ? u"Reset" : u"Reset preferences"),
+    // Keep the original English footer dimensions when the text fits; let
+    // longer translated labels use the otherwise empty space between buttons.
+    const auto resetKey = narrow ? u"Reset" : u"Reset preferences";
+    const std::array desired { std::max(buttonWidth, localizedWidth(resetKey, 12) + 20.),
+                               std::max(buttonWidth, localizedWidth(u"Cancel", 12) + 20.),
+                               std::max(buttonWidth, localizedWidth(u"OK", 12) + 20.) };
+    const double extra = std::max(0., panel.width() - 2. * pad - 2. * gap - 3. * buttonWidth);
+    const double requested = desired[0] + desired[1] + desired[2] - 3. * buttonWidth;
+    const double multiplier = requested > 0. ? std::min(1., extra / requested) : 0.;
+    const double resetWidth = buttonWidth + (desired[0] - buttonWidth) * multiplier;
+    const double cancelWidth = buttonWidth + (desired[1] - buttonWidth) * multiplier;
+    const double doneWidth = buttonWidth + (desired[2] - buttonWidth) * multiplier;
+    button(RectF(panel.left() + pad, footerY, resetWidth, 30.), uiText(resetKey),
            Action::PreferencesReset, 0, false, true, panel);
-    button(RectF(panel.right() - pad - 2. * buttonWidth - gap, footerY, buttonWidth, 30.), uiText(u"Cancel"),
+    button(RectF(panel.right() - pad - doneWidth - cancelWidth - gap, footerY, cancelWidth, 30.), uiText(u"Cancel"),
            Action::PreferencesCancel, 0, false, true, panel);
-    button(RectF(panel.right() - pad - buttonWidth, footerY, buttonWidth, 30.), u"OK", Action::PreferencesDone, 0, true, true, panel);
+    button(RectF(panel.right() - pad - doneWidth, footerY, doneWidth, 30.), u"OK", Action::PreferencesDone, 0, true, true, panel);
 
     view.colorTracks = {};
     RectF slider, language;
@@ -229,10 +244,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 }
             } else {
                 const RectF box(x, cy - 10., 20., 20.);
-                windowTheme::fill(painter, box, field, windowTheme::Shape::Compact);
-                if (active) {
-                    prefIcon(painter, box, Icon::TICK, text, 15.);
-                }
+                drawCheckbox(painter,box,active,false,true,checkboxPalette(prefs.theme));
             }
             prefText(painter, rect.adjusted(26., 0., 0., 0.), uiText(title), text);
             if (enabled) {
@@ -275,12 +287,13 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             if (draw) {
                 language = RectF(left, y, std::min(208., width), 30.);
                 windowTheme::fill(painter, language, field, windowTheme::Shape::Control);
-                const auto selected = uiText(languages[size_t(prefs.language)]);
+                const auto selected = uiText(interfaceLanguageName(prefs.language));
                 prefText(painter, language.adjusted(12., 0., -24., 0.), selected, text);
                 prefIcon(painter, RectF(language.right() - 28., y, 24., 30.), Icon::SMALL_ARROW_DOWN, text, 12.);
                 hit(language.intersected(view.body), Action::PreferencesLanguage, -1, selected);
             }
             y += 38.;
+            command(u"Downloads", Action::PackageLibraryLanguage);
             divider();
             section(u"Program start");
             choice(left, width, u"Start empty", Action::PreferencesStart, 0, !prefs.startWithNewScore, true);
@@ -289,7 +302,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             y += 36.;
             divider();
             section(u"Splash screen");
-            number(u"Duration", Action::SplashDuration, prefs.splashSeconds, russianInterface() ? u" с" : u" s", 1, 0, maxSplashSeconds);
+            number(u"Duration", Action::SplashDuration, prefs.splashSeconds, uiText(u" s"), 1, 0, maxSplashSeconds);
             command(u"Turn off", Action::SplashDuration, prefs.splashSeconds > 0);
             divider();
             section(u"Updates");
@@ -348,9 +361,11 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             section(u"Page");
             // PageSection.qml. Follow the same two-column grid until the
             // translated controls need a second line on a phone.
-            const bool wrapToggle = width < (russianInterface() ? 550. : 448.);
+            const double invertWidth = std::max(208., localizedWidth(u"Invert score colors", 12) + 56.);
+            const double darkOnlyWidth = localizedWidth(u"Only invert colors in dark theme", 12) + 40.;
+            const bool wrapToggle = width < invertWidth + darkOnlyWidth + 12.;
             if (draw) {
-                const RectF toggle(left, y, wrapToggle ? width : (russianInterface() ? 252. : 208.), 34.);
+                const RectF toggle(left, y, wrapToggle ? width : invertWidth, 34.);
                 const double cy = toggle.center().y();
                 windowTheme::fill(painter, RectF(left, cy - 10., 36., 20.), prefs.invertScore ? accent : field, windowTheme::Shape::Track);
                 windowTheme::fill(painter, RectF(left + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), Color::WHITE, windowTheme::Shape::Track);
@@ -360,7 +375,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             if (wrapToggle) {
                 y += 36.;
             }
-            const double second = left + (wrapToggle ? 0. : (russianInterface() ? 264. : 220.));
+            const double second = left + (wrapToggle ? 0. : (invertWidth + 12.));
             choice(second, right - second, u"Only invert colors in dark theme", Action::PreferencesDarkOnly, 0,
                    prefs.onlyInvertInDarkTheme, false, prefs.invertScore);
             y += 36.;
@@ -486,13 +501,13 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             break;
         case PreferencesTab::Save:
             section(u"Auto save");
-            number(u"Auto save every", Action::PreferencesInterval, prefs.recoverySeconds, russianInterface() ? u" с" : u" s", 30, 30, 1800);
+            number(u"Auto save every", Action::PreferencesInterval, prefs.recoverySeconds, uiText(u" s"), 30, 30, 1800);
             break;
         case PreferencesTab::NoteInput:
             section(u"Note preview");
             check(u"Audition notes", Action::PreferencesAudition, prefs.auditionNotes);
             y += 7.;
-            number(u"Playback duration", Action::PreferencesDuration, prefs.previewMs, russianInterface() ? u" мс" : u" ms", 10, 50, 2000);
+            number(u"Playback duration", Action::PreferencesDuration, prefs.previewMs, uiText(u" ms"), 10, 50, 2000);
             divider();
             section(u"MIDI devices");
             command(u"MIDI input…", Action::PreferencesMidi);
@@ -592,29 +607,48 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     layout(true);
     drawListScrollBar(painter, view.body, view.maxScroll + height, view.scroll, &buttons);
     painter.restore();
+    view.languageMenu = {};
     if (view.languageCursor >= 0 && language.isValid()) {
         buttons.clear();
         hit(screen, Action::PreferencesPopupClose, 0, {});
-        constexpr double menuHeight = 108.;
+        const auto codes = offeredLanguages();
+        const double languageContentHeight = codes.size() * row;
+        const double menuHeight = std::min(languageContentHeight, height);
+        const double maxLanguageScroll = std::max(0., languageContentHeight - menuHeight);
+        if (view.revealLanguage) {
+            const auto position = std::find(codes.begin(),codes.end(),InterfaceLanguage(view.languageCursor));
+            const double cursorY = (position==codes.end()?0:position-codes.begin()) * row;
+            view.languageScroll = std::max(cursorY + row - menuHeight, std::min(view.languageScroll, cursorY));
+            view.revealLanguage = false;
+        }
+        view.languageScroll = std::clamp(view.languageScroll, 0., maxLanguageScroll);
         const double menuY = std::clamp(language.bottom(), top, std::max(top, bottom - menuHeight));
         const RectF menu(language.left(), menuY, language.width(), menuHeight);
+        view.languageMenu = menu;
         windowTheme::menuFrame(painter, menu.padded(1.));
         windowTheme::field(painter, menu, edge, base, windowTheme::Shape::Menu);
-        for (int i = 0; i < 3; ++i) {
-            const RectF option(menu.left(), menuY + i * row, menu.width(), row);
+        painter.save();
+        painter.setClipRect(menu);
+        for (size_t index = 0; index < codes.size(); ++index) {
+            const int i=int(codes[index]);
+            const RectF option(menu.left(), menuY + index * row - view.languageScroll,
+                               menu.width() - (maxLanguageScroll > 0. ? scrollRailInset : 0.), row);
+            if (!option.intersects(menu)) continue;
             if (view.languageCursor == i) {
                 windowTheme::fill(painter, option.adjusted(4., 2., -4., -2.), tint(35));
             }
             if (int(prefs.language) == i) {
                 prefIcon(painter, RectF(option.left(), option.top(), 25., row), Icon::TICK, text);
             }
-            prefText(painter, option.adjusted(26., 0., -4., 0.), uiText(languages[i]), text);
-            hit(option, Action::PreferencesLanguage, i, uiText(languages[i]), int(prefs.language) == i);
+            prefText(painter, option.adjusted(26., 0., -4., 0.), uiText(interfaceLanguageName(static_cast<InterfaceLanguage>(i))), text);
+            hit(option.intersected(menu), Action::PreferencesLanguage, i, uiText(interfaceLanguageName(static_cast<InterfaceLanguage>(i))), int(prefs.language) == i);
         }
+        drawListScrollBar(painter, menu, languageContentHeight, view.languageScroll, &buttons);
+        painter.restore();
     }
-    if (view.saveError) {
+    if (view.saveError || view.languageError) {
         windowTheme::fillRadius(painter, RectF(panel.left() + 1., panel.top() + 1., panel.width() - 2., 30.), base, windowTheme::windowRadius - 1., windowTheme::TopCorners);
-        label(painter, RectF(panel.left() + 8., panel.top(), panel.width() - 16., 31.), u"Could not save interface preferences", 12, text);
+        label(painter, RectF(panel.left() + 8., panel.top(), panel.width() - 16., 31.), view.languageError ? u"Language pack unavailable" : u"Could not save interface preferences", 12, text);
     }
     return slider;
 }
@@ -636,7 +670,7 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
     label(painter, RectF(panelLeft, bodyTop, panelWidth, 24.), u"Panels", 13, quiet);
 
     const double y = bodyTop + 25.;
-    textButton(painter, buttons, RectF(left, y, tabsWidth, 32.), title.empty() ? String(u"Full score") : title,
+    textButton(painter, buttons, RectF(left, y, tabsWidth, 32.), title.empty() ? uiText(u"Full score") : title,
                Action::WindowPartOpen, -1, false, true, true);
     WindowOverviewControls controls;
     const double scrollTop = y + 37.;

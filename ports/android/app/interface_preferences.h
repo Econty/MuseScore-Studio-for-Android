@@ -2,12 +2,16 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <filesystem>
 #include <string_view>
 #include <string>
 
+#include "interface_language.h"
 #include "global/types/string.h"
 #include "draw/types/color.h"
+
+namespace muse { class TranslatableString; }
 
 namespace muse::android {
 inline constexpr int defaultInterfaceScale = 90;
@@ -23,7 +27,6 @@ inline constexpr double interfaceDensity(double density, int percent)
     return percent == 0 ? 1. : density * percent / 100.;
 }
 
-enum class InterfaceLanguage { System, English, Russian };
 enum class InterfaceTheme { Light, Dark, HighContrast };
 
 inline constexpr std::array accentColors {
@@ -103,8 +106,16 @@ struct InterfacePreferences {
 InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path);
 bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePreferences preferences);
 
-void setInterfaceLanguage(InterfaceLanguage language, bool systemRussian);
-bool russianInterface();
+using LanguageAssetReader = std::function<ByteArray(const std::string&)>;
+bool setInterfaceLanguage(InterfaceLanguage language, std::string_view systemLocale,
+                          const LanguageAssetReader& reader = {});
+std::string_view activeInterfaceLanguageCode();
+String uiInstrument(const String& name);
+String uiInstrument(const String& name, const std::string& instrumentId, std::u16string_view role = u"trackName");
+String uiOriginal(const muse::TranslatableString& source);
+String uiOriginal(std::u16string_view resource, std::u16string_view context,
+                  std::u16string_view source, std::u16string_view comment = {});
+double localizedWidth(std::u16string_view key, int fontSize);
 String uiText(std::u16string_view text);
 String uiMessage(const String& source);
 draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_session.h"
+#include "interface_preferences.h"
 
 #include <algorithm>
 #include <cmath>
@@ -946,7 +947,7 @@ String ScoreSession::itemPropertyChoice(ItemProperty property, int value) const
     const auto& spec = itemPropertySpec(property);
     if (property == ItemProperty::TextStyle && value >= int(TextStyleType::DEFAULT) && value < int(TextStyleType::TEXT_TYPES)) {
         const auto style = static_cast<TextStyleType>(value);
-        return m_score ? m_score->getTextStyleUserName(style).translated() : TConv::translatedUserName(style);
+        return m_score ? uiOriginal(m_score->getTextStyleUserName(style)) : uiOriginal(TConv::userName(style));
     }
     if (value < spec.minimum || value > spec.maximum) {
         return u"Custom";
@@ -954,7 +955,7 @@ String ScoreSession::itemPropertyChoice(ItemProperty property, int value) const
     switch (property) {
     case ItemProperty::NativeAmbitusTopTpc: case ItemProperty::NativeAmbitusBottomTpc:
         return tpc2name(ambitusTpcs[value], NoteSpellingType::STANDARD, NoteCaseType::AUTO, true);
-    case ItemProperty::NoteHead: return TConv::translatedUserName(static_cast<NoteHeadGroup>(value));
+    case ItemProperty::NoteHead: return uiOriginal(TConv::userName(static_cast<NoteHeadGroup>(value)));
     case ItemProperty::NoteHeadType: return TConv::translatedUserName(static_cast<NoteHeadType>(value));
     case ItemProperty::NoteHeadScheme: return TConv::translatedUserName(static_cast<NoteHeadScheme>(value));
     default: return spec.choices[static_cast<size_t>(value)];

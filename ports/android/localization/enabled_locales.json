@@ -1,0 +1,421 @@
+[
+  {
+    "code": "ru",
+    "enum": "Russian",
+    "name": "Russian"
+  },
+  {
+    "code": "af",
+    "enum": "Locale_af",
+    "name": "Afrikaans",
+    "asset": true
+  },
+  {
+    "code": "ar",
+    "enum": "Locale_ar",
+    "name": "العربية",
+    "asset": true
+  },
+  {
+    "code": "ar_DZ",
+    "enum": "Locale_ar_DZ",
+    "name": "‎(العربية (الجزائر",
+    "asset": true
+  },
+  {
+    "code": "ar_EG",
+    "enum": "Locale_ar_EG",
+    "name": "‎(العربية (مصر",
+    "asset": true
+  },
+  {
+    "code": "ar_SD",
+    "enum": "Locale_ar_SD",
+    "name": "‎(العربية (السودان",
+    "asset": true
+  },
+  {
+    "code": "ast",
+    "enum": "Locale_ast",
+    "name": "Asturianu",
+    "asset": true
+  },
+  {
+    "code": "be",
+    "enum": "Locale_be",
+    "name": "Беларуская мова",
+    "asset": true
+  },
+  {
+    "code": "bg",
+    "enum": "Locale_bg",
+    "name": "български",
+    "asset": true
+  },
+  {
+    "code": "br",
+    "enum": "Locale_br",
+    "name": "Brezhoneg",
+    "asset": true
+  },
+  {
+    "code": "ca",
+    "enum": "Locale_ca",
+    "name": "Català",
+    "asset": true
+  },
+  {
+    "code": "ca@valencia",
+    "enum": "Locale_ca_valencia",
+    "name": "Valencià",
+    "asset": true
+  },
+  {
+    "code": "cs",
+    "enum": "Locale_cs",
+    "name": "Čeština",
+    "asset": true
+  },
+  {
+    "code": "cy",
+    "enum": "Locale_cy",
+    "name": "Cymraeg",
+    "asset": true
+  },
+  {
+    "code": "da",
+    "enum": "Locale_da",
+    "name": "Dansk",
+    "asset": true
+  },
+  {
+    "code": "de",
+    "enum": "Locale_de",
+    "name": "Deutsch",
+    "asset": true
+  },
+  {
+    "code": "el",
+    "enum": "Locale_el",
+    "name": "ελληνικά",
+    "asset": true
+  },
+  {
+    "code": "en_GB",
+    "enum": "Locale_en_GB",
+    "name": "English (GB)",
+    "asset": true
+  },
+  {
+    "code": "en_US",
+    "enum": "Locale_en_US",
+    "name": "English (US)",
+    "asset": true
+  },
+  {
+    "code": "eo",
+    "enum": "Locale_eo",
+    "name": "Esperanto",
+    "asset": true
+  },
+  {
+    "code": "es",
+    "enum": "Locale_es",
+    "name": "Español",
+    "asset": true
+  },
+  {
+    "code": "et",
+    "enum": "Locale_et",
+    "name": "Eesti",
+    "asset": true
+  },
+  {
+    "code": "eu",
+    "enum": "Locale_eu",
+    "name": "Euskara",
+    "asset": true
+  },
+  {
+    "code": "fa",
+    "enum": "Locale_fa",
+    "name": "فارس",
+    "asset": true
+  },
+  {
+    "code": "fi",
+    "enum": "Locale_fi",
+    "name": "Suomi",
+    "asset": true
+  },
+  {
+    "code": "fil",
+    "enum": "Locale_fil",
+    "name": "Filipino",
+    "asset": true
+  },
+  {
+    "code": "fo",
+    "enum": "Locale_fo",
+    "name": "Føroyskt",
+    "asset": true
+  },
+  {
+    "code": "fr",
+    "enum": "Locale_fr",
+    "name": "Français",
+    "asset": true
+  },
+  {
+    "code": "ga",
+    "enum": "Locale_ga",
+    "name": "Gaeilge",
+    "asset": true
+  },
+  {
+    "code": "gd",
+    "enum": "Locale_gd",
+    "name": "Gàidhlig",
+    "asset": true
+  },
+  {
+    "code": "gl",
+    "enum": "Locale_gl",
+    "name": "Galego",
+    "asset": true
+  },
+  {
+    "code": "he",
+    "enum": "Locale_he",
+    "name": "עברית",
+    "asset": true
+  },
+  {
+    "code": "hi_IN",
+    "enum": "Locale_hi_IN",
+    "name": "हिन्दी",
+    "asset": true
+  },
+  {
+    "code": "hr",
+    "enum": "Locale_hr",
+    "name": "Hrvatski",
+    "asset": true
+  },
+  {
+    "code": "hu",
+    "enum": "Locale_hu",
+    "name": "Magyar",
+    "asset": true
+  },
+  {
+    "code": "hy",
+    "enum": "Locale_hy",
+    "name": "Հայերեն",
+    "asset": true
+  },
+  {
+    "code": "id",
+    "enum": "Locale_id",
+    "name": "Bahasa Indonesia",
+    "asset": true
+  },
+  {
+    "code": "ig",
+    "enum": "Locale_ig",
+    "name": "Ásụ̀sụ̀ Ị̀gbò",
+    "asset": true
+  },
+  {
+    "code": "it",
+    "enum": "Locale_it",
+    "name": "Italiano",
+    "asset": true
+  },
+  {
+    "code": "ja",
+    "enum": "Locale_ja",
+    "name": "日本語",
+    "asset": true
+  },
+  {
+    "code": "ka",
+    "enum": "Locale_ka",
+    "name": "ქართული",
+    "asset": true
+  },
+  {
+    "code": "kab",
+    "enum": "Locale_kab",
+    "name": "ⵜⴰⵇⴱⴰⵢⵍⵉⵜ",
+    "asset": true
+  },
+  {
+    "code": "ko",
+    "enum": "Locale_ko",
+    "name": "한국어",
+    "asset": true
+  },
+  {
+    "code": "lt",
+    "enum": "Locale_lt",
+    "name": "Lietuvių",
+    "asset": true
+  },
+  {
+    "code": "lv",
+    "enum": "Locale_lv",
+    "name": "Latviešu",
+    "asset": true
+  },
+  {
+    "code": "ml",
+    "enum": "Locale_ml",
+    "name": "മലയാളം",
+    "asset": true
+  },
+  {
+    "code": "mn_MN",
+    "enum": "Locale_mn_MN",
+    "name": "Монгол хэл",
+    "asset": true
+  },
+  {
+    "code": "mt",
+    "enum": "Locale_mt",
+    "name": "Malti",
+    "asset": true
+  },
+  {
+    "code": "nb",
+    "enum": "Locale_nb",
+    "name": "Norsk (Bokmål)",
+    "asset": true
+  },
+  {
+    "code": "nl",
+    "enum": "Locale_nl",
+    "name": "Nederlands",
+    "asset": true
+  },
+  {
+    "code": "nn",
+    "enum": "Locale_nn",
+    "name": "Norsk (Nynorsk)",
+    "asset": true
+  },
+  {
+    "code": "pl",
+    "enum": "Locale_pl",
+    "name": "Polski",
+    "asset": true
+  },
+  {
+    "code": "pt",
+    "enum": "Locale_pt",
+    "name": "Português",
+    "asset": true
+  },
+  {
+    "code": "pt_BR",
+    "enum": "Locale_pt_BR",
+    "name": "Português brasileiro",
+    "asset": true
+  },
+  {
+    "code": "ro",
+    "enum": "Locale_ro",
+    "name": "Română",
+    "asset": true
+  },
+  {
+    "code": "scn",
+    "enum": "Locale_scn",
+    "name": "Sicilianu",
+    "asset": true
+  },
+  {
+    "code": "sk",
+    "enum": "Locale_sk",
+    "name": "Slovenčina",
+    "asset": true
+  },
+  {
+    "code": "sl",
+    "enum": "Locale_sl",
+    "name": "Slovenščina",
+    "asset": true
+  },
+  {
+    "code": "sr",
+    "enum": "Locale_sr",
+    "name": "Srpski",
+    "asset": true
+  },
+  {
+    "code": "sr_RS",
+    "enum": "Locale_sr_RS",
+    "name": "Српски",
+    "asset": true
+  },
+  {
+    "code": "sv",
+    "enum": "Locale_sv",
+    "name": "Svenska (modern)",
+    "asset": true
+  },
+  {
+    "code": "sv_SE",
+    "enum": "Locale_sv_SE",
+    "name": "Svenska (traditionell)",
+    "asset": true
+  },
+  {
+    "code": "th",
+    "enum": "Locale_th",
+    "name": "ภาษาไทย",
+    "asset": true
+  },
+  {
+    "code": "tr",
+    "enum": "Locale_tr",
+    "name": "Türkçe",
+    "asset": true
+  },
+  {
+    "code": "uk",
+    "enum": "Locale_uk",
+    "name": "Українська",
+    "asset": true
+  },
+  {
+    "code": "uz@Latn",
+    "enum": "Locale_uz_Latn",
+    "name": "O'zbek tili",
+    "asset": true
+  },
+  {
+    "code": "vi",
+    "enum": "Locale_vi",
+    "name": "Tiếng Việt",
+    "asset": true
+  },
+  {
+    "code": "zh_CN",
+    "enum": "Locale_zh_CN",
+    "name": "简体中文",
+    "asset": true
+  },
+  {
+    "code": "zh_HK",
+    "enum": "Locale_zh_HK",
+    "name": "繁體中文 (香港)",
+    "asset": true
+  },
+  {
+    "code": "zh_TW",
+    "enum": "Locale_zh_TW",
+    "name": "繁體中文 (台灣)",
+    "asset": true
+  }
+]

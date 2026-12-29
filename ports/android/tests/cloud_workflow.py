@@ -27,6 +27,7 @@ assert "Native MuseScore.com sign-in and automatic score synchronization are not
 assert "scoreAvailable" in header
 assert "openWebPage(" not in home  # drawing the page never initiates network activity
 assert "desktop.musescore.com" not in body  # do not use private desktop API
-assert "Cloud scores" in home and "Облачные партитуры" in home
+assert 'uiText(u"Cloud scores")' in home
+assert '{ u"Cloud scores", u"Облачные партитуры" }' in (app / "interface_ru.inc").read_text()
 assert (port / "CLOUD_ACCOUNT.md").is_file()
 print("Cloud workflow: explicit browser account action, open/save provider actions, honest limitations, English/Russian")

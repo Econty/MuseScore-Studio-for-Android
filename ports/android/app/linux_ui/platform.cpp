@@ -253,6 +253,23 @@ void deliverFrames()
 namespace muse::android::linux_ui {
 const std::string& launchScore() { return initialScore; }
 char32_t unicodeKey(const AInputEvent* event) { return event->text; }
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+void fixtureTouch(AInputQueue* queue,int action,float x,float y)
+{
+    if(!queue)return;
+    static int64_t down=0;
+    AInputEvent event;
+    event.type=AINPUT_EVENT_TYPE_MOTION;
+    event.tool=AMOTION_EVENT_TOOL_TYPE_FINGER;
+    event.action=action;
+    event.x=x;event.y=y;event.time=timeNs();
+    if(action==AMOTION_EVENT_ACTION_DOWN)down=event.time;
+    event.down=down;
+    event.buttons=action==AMOTION_EVENT_ACTION_UP?0:AMOTION_EVENT_BUTTON_PRIMARY;
+    dispatch(*queue,event);
+}
+#endif
+
 
 ByteArray readFile(const std::filesystem::path& path, size_t limit)
 {
@@ -341,10 +358,23 @@ void AConfiguration_fromAssetManager(AConfiguration*, AAssetManager*) {}
 int32_t AConfiguration_getDensity(AConfiguration*) { return 160; }
 void AConfiguration_getLanguage(AConfiguration*, char* language)
 {
-    const char* locale = std::getenv("LANG");
-    const bool russian = locale && std::string_view(locale).starts_with("ru");
-    language[0] = russian ? 'r' : 'e';
-    language[1] = russian ? 'u' : 'n';
+    const char* locale = std::getenv("LC_ALL");
+    if (!locale || !*locale) locale = std::getenv("LC_MESSAGES");
+    if (!locale || !*locale) locale = std::getenv("LANG");
+    const std::string_view code = locale ? std::string_view(locale) : std::string_view();
+    language[0] = code.size() >= 2 ? code[0] : 'e';
+    language[1] = code.size() >= 2 ? code[1] : 'n';
+}
+
+void AConfiguration_getCountry(AConfiguration*, char* country)
+{
+    const char* locale = std::getenv("LC_ALL");
+    if (!locale || !*locale) locale = std::getenv("LC_MESSAGES");
+    if (!locale || !*locale) locale = std::getenv("LANG");
+    const std::string_view code = locale ? std::string_view(locale) : std::string_view();
+    const auto split = code.find_first_of("_-");
+    country[0] = split != std::string_view::npos && code.size() > split + 2 ? code[split+1] : 0;
+    country[1] = split != std::string_view::npos && code.size() > split + 2 ? code[split+2] : 0;
 }
 
 int android_get_device_api_level() { return 0; }
@@ -474,6 +504,14 @@ int main(int argc, char** argv)
         exitCode = muse::android::linux_ui::verifyContextRecreation(&activity, &window) ? 0 : 1;
         running = false;
     }
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+    if (running) {
+        if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_PACKAGES")) {
+            exitCode = muse::android::linux_ui::verifyPackageUi(&activity, output) ? 0 : 1;
+            running = false;
+        }
+    }
+#endif
     while (running) {
         SDL_Event event;
         if (SDL_WaitEventTimeout(&event, 8)) {

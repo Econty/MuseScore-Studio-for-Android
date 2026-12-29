@@ -141,10 +141,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         break;
     case Cell::Check: {
         const RectF box(rect.left(), rect.center().y() - 10., 20., 20.);
-        windowTheme::fill(painter, box, Color("#DBE0E6"), Shape::Compact);
-        if (cell.mixed || cell.active) {
-            drawEditorIcon(painter, box, cell.mixed ? Icon::MINUS : Icon::TICK, cell.enabled);
-        }
+        drawCheckbox(painter,box,cell.active,cell.mixed,cell.enabled);
         area = rect.adjusted(26., 0., 0., 0.);
         break;
     }
@@ -273,9 +270,9 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         const double step = (rect.width() + 4.) / count;
         return RectF(rect.left() + i * step, rect.top(), step - 4., rect.height());
     };
-    auto pairRows = [&](double h = 30., double gap = 6.) {
+    auto pairRows = [&](const char16_t* first, const char16_t* second, double h = 30., double gap = 6.) {
         // Keep touch targets readable in narrow docks and longer translations.
-        if (width < (russianInterface() ? 270. : 202.)) {
+        if (width < std::max(202., 2. * (std::max(localizedWidth(first, 13), localizedWidth(second, 13)) + 42.) + 4.)) {
             return std::array { row(h, gap), row(h, gap) };
         }
         const auto line = row(h, gap);
@@ -298,10 +295,10 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
     if (!context) {
         // ScoreDisplayInspectorView.qml and ScoreAppearanceInspectorView.qml
         if (section(Show, u"Show")) {
-            auto line = pairRows(30., 12.);
+            auto line = pairRows(u"Invisible", u"Formatting", 30., 12.);
             add(line[0], u"Invisible", Action::ShowInvisible, 0, Cell::Eye, score.showsInvisible());
             add(line[1], u"Formatting", Action::ShowUnprintable, 0, Cell::Eye, score.showsUnprintable());
-            line = pairRows(30., 12.);
+            line = pairRows(u"Frames", u"Page margins", 30., 12.);
             auto mark = [&](RectF rect, const char16_t* text, ScoreDisplayMark id) {
                 add(rect, text, Action::ShowScoreMarks, int(id), Cell::Eye, score.showsMark(id));
             };
@@ -376,7 +373,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             numberControl(row(30., 10.), field, suffix);
         };
         auto paired = [&](Field first, const String& firstTitle, const String& firstSuffix, Field second, const String& secondTitle, const String& secondSuffix) {
-            if (width < (russianInterface() ? 240. : 200.)) {
+            if (width < std::max(200., 2. * (std::max(localizedWidth(firstTitle.toStdU16String(), 13), localizedWidth(secondTitle.toStdU16String(), 13)) + 36.) + 4.)) {
                 scalar(first, firstTitle, firstSuffix);
                 scalar(second, secondTitle, secondSuffix);
             } else {
@@ -575,13 +572,13 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             }
         }
         if (available[General] && section(General, u"General")) {
-            auto line = pairRows(26.);
+            auto line = pairRows(u"Visible", u"Cue size", 26.);
             check(line[0], Field::Visible, u"Visible");
             check(line[1], Field::Small, u"Cue size");
-            line = pairRows(26.);
+            line = pairRows(u"Auto-place", u"Play", 26.);
             check(line[0], Field::Autoplace, u"Auto-place");
             check(line[1], Field::Play, u"Play");
-            line = pairRows(48.);
+            line = pairRows(u"Playback", u"Appearance", 48.);
             for (auto popup : { Playback, Appearance }) {
                 const size_t first = cells.size();
                 const double previousY = y;

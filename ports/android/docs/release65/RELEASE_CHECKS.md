@@ -1,0 +1,17 @@
+# v2026.12.65 release preparation
+- [x] English release draft, 24 numbered improvements, exact language counts.
+- [x] Real GIF recording of the native program (950×760, 91 frames, 11.38s).
+- [x] Complete first-wave catalog: 31 ready locales, 25 distinct languages.
+- [x] Generate exactly 30 downloadable MSLP2 packages; verify bytes, SHA and decode.
+- [x] Configure planned immutable package tag lang-v2026.12.65.
+- [x] Implement final light/dark branded splash reference; geometry and style audit.
+- [x] Verify real final branded splash on light and dark native Linux.
+- [x] Build final production Linux x86_64, fixture mode disabled; smoke test.
+- [ ] Build and privately sign Android ARM64 (API 30+) with same release certificate.
+- [ ] Verify signed APK, alignment, native ELF alignment and contents.
+- [ ] Physical Android install/update test and restart; record if unavailable.
+- [ ] Deploy exact language package files to immutable tag when release publication authorized.
+- [ ] Verify every public raw package URL, exact bytes and SHA-256.
+- [ ] Assemble GitHub release draft with GIF, precise release notes and APK/Linux assets.
+- [ ] Publish after explicit request; verify all public assets.
+- [ ] Copy public release binaries into version-specific Drive folder if requested (no signing material).

@@ -1,0 +1,36 @@
+// Generated from complete staged locale packs; do not edit.
+inline constexpr char languagePackageVersion[] = "v2026.12.65";
+inline constexpr char languagePackageRemoteTag[] = "lang-v2026.12.65";
+inline constexpr char languagePackageFingerprint[] = "c8bdbce0880a3a4b";
+inline constexpr LanguagePackage languagePackages[] = {
+    { InterfaceLanguage::Locale_af, "af", "af.mlp", 619842ULL, "c7c7f2a2c82015befd3e8aa2e7325a7b523f8b60a92f63b93043864390e19cd9" },
+    { InterfaceLanguage::Locale_ast, "ast", "ast.mlp", 698855ULL, "550207e719516351f557b89f199c8d778942f221610baca8d50136d6a9a9c015" },
+    { InterfaceLanguage::Locale_ca, "ca", "ca.mlp", 688932ULL, "1d21f6599f2cfc53843764e4328c9519950020c25a9f98a9561678d8682a1499" },
+    { InterfaceLanguage::Locale_ca_valencia, "ca@valencia", "ca@valencia.mlp", 703963ULL, "b226497bd5ee40e9d2108b95e8b9020a8a3ec7875c4017fb6901eeba934de778" },
+    { InterfaceLanguage::Locale_cs, "cs", "cs.mlp", 663182ULL, "c5c41287ea18bcc4c5b398872ce9d7dfe4d4e3f2e6f1af8ecb4feec67f129792" },
+    { InterfaceLanguage::Locale_da, "da", "da.mlp", 593420ULL, "732cc92665f2f5e8efac1b30f5e2b4b436c946f7022c71b730d44ffdfdc5ec47" },
+    { InterfaceLanguage::Locale_de, "de", "de.mlp", 680206ULL, "c12cff946e92a529baffbe0068370d1ceb88d1f0d5b840687ec7be1e4e20d79f" },
+    { InterfaceLanguage::Locale_en_GB, "en_GB", "en_GB.mlp", 579061ULL, "be9949b52225154743ecf907720b53a5ae627884de2b6ef25d713bde9ccf4339" },
+    { InterfaceLanguage::Locale_en_US, "en_US", "en_US.mlp", 578839ULL, "cf42721229de135cafcd300a292d2329020a428dba2cea1c0a32b35eebc43006" },
+    { InterfaceLanguage::Locale_es, "es", "es.mlp", 733866ULL, "9ccd3224c08966f99cf208322c2329f281e71773b6d9b76e49b22dccdca4b7e7" },
+    { InterfaceLanguage::Locale_fi, "fi", "fi.mlp", 655106ULL, "6725d44e0c364b42f17b0c257370268792789c5eb05522238bb529d999868680" },
+    { InterfaceLanguage::Locale_fo, "fo", "fo.mlp", 595446ULL, "9fdda3599c823cd269042cd325cfd7334f302aca950c3635a19541a8a7f76951" },
+    { InterfaceLanguage::Locale_fr, "fr", "fr.mlp", 752196ULL, "a9d6aa980488e0573162a3036ede2542202b0f11e93ad5351548a74cbda6f7cc" },
+    { InterfaceLanguage::Locale_hu, "hu", "hu.mlp", 651546ULL, "b7fd23b32eab2ba1c278811d41939fa60bf9a8609ca498e4c9e02967599d424c" },
+    { InterfaceLanguage::Locale_it, "it", "it.mlp", 714008ULL, "654706660c6011521c8af3e3cc233117f65103ba801f4eb82fdd284a574a1f67" },
+    { InterfaceLanguage::Locale_ja, "ja", "ja.mlp", 329896ULL, "6bea0dc0c56d5a38cd387cc7fdaf896d295c779a40f2a0893020ec61a50c5876" },
+    { InterfaceLanguage::Locale_ko, "ko", "ko.mlp", 315416ULL, "2198f5084ee93aa9405bc1a1b2c479c8d02bd8d754c18fb5d8ce45fc5679e1ba" },
+    { InterfaceLanguage::Locale_nb, "nb", "nb.mlp", 600654ULL, "b038339c79d20ef92b583bf8f893a1a64a267f0949ea5b5ebffc71eb4b0eaf91" },
+    { InterfaceLanguage::Locale_nl, "nl", "nl.mlp", 662812ULL, "2a862717b1a5efa7f71f7877877f230d9c541b9971180a5ad8db50ee3c434a2e" },
+    { InterfaceLanguage::Locale_pl, "pl", "pl.mlp", 702116ULL, "767d62526f221c01d241ef1174e8927fd19fe6467848b19450e241e92f6268a1" },
+    { InterfaceLanguage::Locale_pt, "pt", "pt.mlp", 707064ULL, "a3aac7cb82b59a11614664b2374cfd111f782f9cc5f0ce94dc21e6c6f85fb01f" },
+    { InterfaceLanguage::Locale_pt_BR, "pt_BR", "pt_BR.mlp", 703085ULL, "68fd66272daec733d2d13e8ae85255e12a216e7edc97f402dff652b886da93a8" },
+    { InterfaceLanguage::Locale_ro, "ro", "ro.mlp", 680684ULL, "926b0257a3fe95b1d341d24439a7867cffb643ae9077c47cdd60801573b87ed8" },
+    { InterfaceLanguage::Locale_sl, "sl", "sl.mlp", 674154ULL, "bde0f390dc008824c98b2a949fbcdc5be87012fb301f937d11e3012dd3eede67" },
+    { InterfaceLanguage::Locale_sv, "sv", "sv.mlp", 602792ULL, "b0bde0b976bff28915ba80ffb22962b8fb89b91c1477326c3c2e54335cacbc2a" },
+    { InterfaceLanguage::Locale_sv_SE, "sv_SE", "sv_SE.mlp", 605379ULL, "b53bbfcdd6cee2ccdc66eaa473b6c0d83735aef490dbba7b5b7c87920efb5503" },
+    { InterfaceLanguage::Locale_tr, "tr", "tr.mlp", 619612ULL, "be7ded6bf378655ed8f007e3ffd1d30e592074025ea638b718afa7c72509dd0a" },
+    { InterfaceLanguage::Locale_zh_CN, "zh_CN", "zh_CN.mlp", 233933ULL, "c8118c15deb49ce884997af766bb61bc9f513df992b8638bde93e6f4e7b6817d" },
+    { InterfaceLanguage::Locale_zh_HK, "zh_HK", "zh_HK.mlp", 234575ULL, "68fe44b1f387ada1b40854beb4ca05026bbb02b57f6338d63d95ef34a6255a7a" },
+    { InterfaceLanguage::Locale_zh_TW, "zh_TW", "zh_TW.mlp", 239601ULL, "3902dd69f4b026404be8f18ea4a67139b9624d588a49fd65aac87bfce1207a06" },
+};

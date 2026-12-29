@@ -37,6 +37,10 @@ target_include_directories(android_score PUBLIC
     "${MU_ROOT}/src/framework/draw"
     "${PROJECT_BINARY_DIR}")
 target_link_libraries(android_score PUBLIC engraving muse::draw muse::global PRIVATE iex_musicxml iex_mei iex_guitarpro iex_tabledit)
+option(MUSE_I18N_TRACE "Enable opt-in native localization lookup diagnostics" OFF)
+if(MUSE_I18N_TRACE)
+    target_compile_definitions(android_score PRIVATE MUSE_I18N_TRACE)
+endif()
 target_include_directories(android_score PRIVATE
     "${MU_ROOT}/src/framework/global/thirdparty/pugixml"
     "${MU_ROOT}/src/importexport/mei")
@@ -64,6 +68,11 @@ target_link_libraries(android_soundfont PUBLIC fluidsynth PRIVATE android_mixer_
 if(ANDROID)
     include(android_app.cmake)
 else()
+    add_executable(android_interface_localization_test ../tests/interface_localization.cpp)
+    target_compile_options(android_interface_localization_test PRIVATE -UNDEBUG)
+    add_executable(android_language_runtime_test ../tests/language_runtime.cpp)
+    target_link_libraries(android_language_runtime_test PRIVATE android_score)
+    target_compile_options(android_language_runtime_test PRIVATE -UNDEBUG)
     add_executable(android_native_extensions_test ../tests/native_extensions.cpp)
     target_compile_options(android_native_extensions_test PRIVATE -UNDEBUG)
     add_executable(android_window_gestures_test ../tests/window_gestures.cpp panel_deck.cpp)

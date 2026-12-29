@@ -9,18 +9,25 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 
 ## Download MuseScore Studio for Android
 
-**Release v2026.12.64 — Android and Linux**
+**Release v2026.12.65 — The International Update**
 
-- **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-Android-v2026.12.64-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-Linux-v2026.12.64-x86_64.tar.gz)**
-- [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64) · [English release notes](ports/android/releases/v2026.12.64.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.64.ru.md)
-- [42 English interface screenshots](ports/android/docs/release64/README.md) · [Splash animation video (MP4)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.64/MuseScore-v2026.12.64-Splash.mp4)
+- **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Android-v2026.12.65-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Linux-v2026.12.65-x86_64.tar.gz)**
+- [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [English release notes](ports/android/releases/v2026.12.65.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.65.ru.md)
+- [New multilingual downloader, GIF and splash screenshots](ports/android/docs/release65/README.md) · [Previous release interface gallery](ports/android/docs/release64/README.md)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
 
 This is an unofficial community port, not the MuseScore.com mobile app. Back up important scores before installing or updating. Linux native-interface testing and Android package checks do not establish complete physical Android device compatibility. Consult the release checklist and known limitations. The separate Windows preview remains on v2026.12.63.
 
-![MuseScore Studio for Android and Linux — interactive ribbon splash](ports/android/docs/release64/splash-animation.gif)
+![MuseScore Studio — unified language and sound downloads](ports/android/docs/release65/MuseScore-v2026.12.65-downloads.gif)
 
-## New in v2026.12.64
+## New in v2026.12.65: The International Update
+
+- **31 complete locale catalogs across 25 distinct languages**, including regional variants; 30 optional language packs in the unified downloads center.
+- Sound libraries and translations now have a shared searchable downloader with multi-selection, real byte progress, pause/resume and verified installation/removal.
+- 24 improvements and fixes, including a real startup progress indicator, refined branded launch cards, rounded menu/window animation and cached video lesson thumbnails.
+- [All 24 changes and complete language list](ports/android/releases/v2026.12.65.md).
+
+## Previous release v2026.12.64
 
 - Interactive native 220-ribbon splash, following the selected light/dark/high-contrast theme, cinematic curved departures with seamless editor reveal, and synthesized pentatonic string sounds.
 - Portrait **Sight-reading mode** with vertical/horizontal scrolling, pinch zoom, note-to-playback seeking, 3.5-second auto-hiding controls and 25–200% live playback tempo.
@@ -46,7 +53,7 @@ For the current limitations and tested workflows, see the [Android documentation
 
 ### MuseScore Studio для Android
 
-Неофициальный бесплатный порт редактора нот MuseScore Studio для Android. Позволяет создавать, редактировать, воспроизводить и экспортировать партитуры на телефоне или планшете. [Скачать APK для Android и сборку Linux](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64) · [Документация на русском](ports/android/README.ru.md).
+Неофициальный бесплатный порт редактора нот MuseScore Studio для Android. Позволяет создавать, редактировать, воспроизводить и экспортировать партитуры на телефоне или планшете. [Скачать APK для Android и сборку Linux](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [Документация на русском](ports/android/README.ru.md).
 
 ## About the upstream MuseScore Studio project
 

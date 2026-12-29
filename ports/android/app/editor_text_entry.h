@@ -7,6 +7,7 @@
 
 #include "window_theme.h"
 #include "editor_controls.h"
+#include "interface_preferences.h"
 #include "multiline_text.h"
 #include "list_scrollbar.h"
 
@@ -180,7 +181,7 @@ public:
         const double width = panel.width(), height = panel.height();
         windowTheme::frame(painter, panel);
         const double titleWidth = width - 151.;
-        label(painter, RectF(panel.left() + 10., panel.top() + 1., titleWidth, 26.), title, 15, Color("#111132"));
+        label(painter, RectF(panel.left() + 10., panel.top() + 1., titleWidth, 26.), uiMessage(title), 15, Color("#111132"));
         if (!androidKeyboard) {
             textButton(painter, buttons, RectF(panel.right() - 137., panel.top() + 1., 128., 25.), u"Android keyboard",
                        Action::TextAndroidKeyboard);
@@ -232,12 +233,12 @@ public:
         }
         if (maxScroll() > 0.) drawListScrollBar(painter, field.adjusted(0., 4., 0., -4.), m_lines.size() * m_lineHeight, m_scroll);
         painter.restore();
-        label(painter, RectF(field.left(), field.bottom(), field.width() - (androidKeyboard ? 100. : 0.), 16.), error, 11,
+        label(painter, RectF(field.left(), field.bottom(), field.width() - (androidKeyboard ? 100. : 0.), 16.), uiMessage(error), 11,
               Color("#B53232"));
         if (androidKeyboard) {
             buttons.push_back({ field, Action::TextAndroidKeyboard });
             textButton(painter, buttons, RectF(panel.right() - 137., panel.top() + 1., 62., 27.), u"Cancel", Action::TextCancel);
-            textButton(painter, buttons, RectF(panel.right() - 71., panel.top() + 1., 63., 27.), confirmation, Action::TextConfirm,
+            textButton(painter, buttons, RectF(panel.right() - 71., panel.top() + 1., 63., 27.), uiMessage(confirmation), Action::TextConfirm,
                        0, true);
             textButton(painter, buttons, RectF(panel.right() - 97., field.bottom(), 89., 25.), u"App keyboard", Action::TextAppKeyboard);
             return;
@@ -273,7 +274,7 @@ public:
         auto control = [&](double start, double span, const String& name, Action action, int argument = 0, bool active = false) {
             const RectF key(panel.left() + 8. + start * unit, y(4), span * unit - 2., keyHeight - 2.);
             windowTheme::fill(painter, key, Color::WHITE);
-            textButton(painter, buttons, key, name, action, argument, active);
+            textButton(painter, buttons, key, uiMessage(name), action, argument, active);
         };
         control(0., 1., u"Cancel", Action::TextCancel);
         control(1., 1., m_cyrillic ? u"RU" : u"EN", Action::TextLanguage);

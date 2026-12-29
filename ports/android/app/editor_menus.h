@@ -523,7 +523,6 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         return;
     }
     using namespace draw;
-    windowTheme::menuFrame(painter, bounds);
     painter.save();
     const auto viewport = bounds.adjusted(3., 4., -3., -4.);
     const double contentHeight = choices.size() * editorMenuRowHeight + 2. * editorMenuPadding;

@@ -1,0 +1,422 @@
+{
+  "af": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "ar": {
+    "original_missing": 7581,
+    "plural_missing": 319,
+    "port_missing": 3263,
+    "drafts": 0
+  },
+  "ar_DZ": {
+    "original_missing": 8284,
+    "plural_missing": 319,
+    "port_missing": 3389,
+    "drafts": 0
+  },
+  "ar_EG": {
+    "original_missing": 7763,
+    "plural_missing": 319,
+    "port_missing": 3280,
+    "drafts": 0
+  },
+  "ar_SD": {
+    "original_missing": 7744,
+    "plural_missing": 319,
+    "port_missing": 3276,
+    "drafts": 0
+  },
+  "ast": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "be": {
+    "original_missing": 6305,
+    "plural_missing": 319,
+    "port_missing": 2833,
+    "drafts": 0
+  },
+  "bg": {
+    "original_missing": 8411,
+    "plural_missing": 319,
+    "port_missing": 3516,
+    "drafts": 0
+  },
+  "br": {
+    "original_missing": 9550,
+    "plural_missing": 319,
+    "port_missing": 3880,
+    "drafts": 0
+  },
+  "ca": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "ca@valencia": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "cs": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "cy": {
+    "original_missing": 7627,
+    "plural_missing": 319,
+    "port_missing": 3201,
+    "drafts": 0
+  },
+  "da": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "de": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "el": {
+    "original_missing": 5089,
+    "plural_missing": 319,
+    "port_missing": 2417,
+    "drafts": 0
+  },
+  "en_GB": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "en_US": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "eo": {
+    "original_missing": 4515,
+    "plural_missing": 319,
+    "port_missing": 2406,
+    "drafts": 0
+  },
+  "es": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "et": {
+    "original_missing": 4711,
+    "plural_missing": 319,
+    "port_missing": 2261,
+    "drafts": 0
+  },
+  "eu": {
+    "original_missing": 4797,
+    "plural_missing": 319,
+    "port_missing": 2221,
+    "drafts": 0
+  },
+  "fa": {
+    "original_missing": 7043,
+    "plural_missing": 319,
+    "port_missing": 3179,
+    "drafts": 0
+  },
+  "fi": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "fil": {
+    "original_missing": 7420,
+    "plural_missing": 319,
+    "port_missing": 3352,
+    "drafts": 0
+  },
+  "fo": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "fr": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "ga": {
+    "original_missing": 6845,
+    "plural_missing": 319,
+    "port_missing": 3134,
+    "drafts": 0
+  },
+  "gd": {
+    "original_missing": 5814,
+    "plural_missing": 319,
+    "port_missing": 2717,
+    "drafts": 0
+  },
+  "gl": {
+    "original_missing": 3948,
+    "plural_missing": 306,
+    "port_missing": 2105,
+    "drafts": 0
+  },
+  "he": {
+    "original_missing": 2587,
+    "plural_missing": 295,
+    "port_missing": 1688,
+    "drafts": 0
+  },
+  "hi_IN": {
+    "original_missing": 9680,
+    "plural_missing": 319,
+    "port_missing": 3938,
+    "drafts": 0
+  },
+  "hr": {
+    "original_missing": 2874,
+    "plural_missing": 312,
+    "port_missing": 1847,
+    "drafts": 0
+  },
+  "hu": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "hy": {
+    "original_missing": 7081,
+    "plural_missing": 319,
+    "port_missing": 3048,
+    "drafts": 0
+  },
+  "id": {
+    "original_missing": 6536,
+    "plural_missing": 285,
+    "port_missing": 3082,
+    "drafts": 0
+  },
+  "ig": {
+    "original_missing": 9795,
+    "plural_missing": 319,
+    "port_missing": 3970,
+    "drafts": 0
+  },
+  "it": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "ja": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "ka": {
+    "original_missing": 3281,
+    "plural_missing": 315,
+    "port_missing": 1985,
+    "drafts": 0
+  },
+  "kab": {
+    "original_missing": 9815,
+    "plural_missing": 319,
+    "port_missing": 3977,
+    "drafts": 0
+  },
+  "ko": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "lt": {
+    "original_missing": 4495,
+    "plural_missing": 318,
+    "port_missing": 2329,
+    "drafts": 0
+  },
+  "lv": {
+    "original_missing": 8596,
+    "plural_missing": 319,
+    "port_missing": 3555,
+    "drafts": 0
+  },
+  "ml": {
+    "original_missing": 9348,
+    "plural_missing": 319,
+    "port_missing": 3822,
+    "drafts": 0
+  },
+  "mn_MN": {
+    "original_missing": 9151,
+    "plural_missing": 319,
+    "port_missing": 3803,
+    "drafts": 0
+  },
+  "mt": {
+    "original_missing": 6015,
+    "plural_missing": 315,
+    "port_missing": 2795,
+    "drafts": 0
+  },
+  "nb": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "nl": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "nn": {
+    "original_missing": 7829,
+    "plural_missing": 318,
+    "port_missing": 3348,
+    "drafts": 0
+  },
+  "pl": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "pt": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "pt_BR": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "ro": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "ru": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "scn": {
+    "original_missing": 9803,
+    "plural_missing": 319,
+    "port_missing": 3974,
+    "drafts": 0
+  },
+  "sk": {
+    "original_missing": 4649,
+    "plural_missing": 311,
+    "port_missing": 2336,
+    "drafts": 0
+  },
+  "sl": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "sr": {
+    "original_missing": 8586,
+    "plural_missing": 319,
+    "port_missing": 3572,
+    "drafts": 0
+  },
+  "sr_RS": {
+    "original_missing": 6969,
+    "plural_missing": 319,
+    "port_missing": 3082,
+    "drafts": 0
+  },
+  "sv": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "sv_SE": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "th": {
+    "original_missing": 8707,
+    "plural_missing": 319,
+    "port_missing": 3639,
+    "drafts": 0
+  },
+  "tr": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "uk": {
+    "original_missing": 5432,
+    "plural_missing": 315,
+    "port_missing": 2535,
+    "drafts": 0
+  },
+  "uz@Latn": {
+    "original_missing": 9754,
+    "plural_missing": 319,
+    "port_missing": 3959,
+    "drafts": 0
+  },
+  "vi": {
+    "original_missing": 5428,
+    "plural_missing": 315,
+    "port_missing": 2651,
+    "drafts": 0
+  },
+  "zh_CN": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "zh_HK": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  },
+  "zh_TW": {
+    "original_missing": 0,
+    "plural_missing": 0,
+    "port_missing": 0,
+    "drafts": 0
+  }
+}

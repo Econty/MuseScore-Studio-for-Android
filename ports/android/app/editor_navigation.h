@@ -8,6 +8,7 @@
 
 #include "window_theme.h"
 #include "editor_controls.h"
+#include "interface_preferences.h"
 #include "gles_painter.h"
 #include "score_page_cache.h"
 #include "score_session.h"
@@ -72,7 +73,7 @@ public:
                 painter.restore();
             }
             label(painter, row.adjusted(row.width() * .52, 0., -3., 0.),
-                  String(u"Page ") + String::number(page + 1), 12, Color("#111132"));
+                  uiText(u"Page ") + String::number(page + 1), 12, Color("#111132"));
             buttons.push_back({ target, Action::Page, static_cast<int>(page) });
         }
         painter.restore();

@@ -30,8 +30,10 @@ public:
     bool ready() const { return m_program != 0; }
     void startFrame(int width, int height, const draw::Color& background, bool clear = true);
     void drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv);
+    void drawTintedPixmap(const RectF& bounds,const draw::Pixmap& pixmap,const draw::Color& color,const RectF& uv);
     void flush();
-    void drawPanelTexture(const RectF& bounds, GLuint texture, double blur);
+    void drawPanelTexture(const RectF& bounds, GLuint texture, double blur, double cornerRadius = 0.);
+    void setRoundedClipRect(const RectF& rect, double cornerRadius);
 
     bool isActive() const override { return m_active; }
     void beginTarget(const std::string&) override { m_active = true; }
@@ -93,6 +95,7 @@ private:
         RectF viewport;
         RectF clip;
         std::vector<RectF> mask;
+        std::vector<PointF> roundedClip;
         double opacity = 1.;
         bool clipping = false;
         bool clipDefined = false;

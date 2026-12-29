@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <mutex>
 #include <sstream>
 #include <string_view>
 #include <unordered_map>
@@ -90,6 +91,8 @@ struct EngravingRuntime {
     EngravingModule engraving;
     std::shared_ptr<io::MemFileSystem> files;
     std::vector<CatalogEntry> templates;
+    std::mutex initMutex;
+    bool ready=false;
 
     ~EngravingRuntime()
     {
@@ -106,12 +109,21 @@ EngravingRuntime& runtime()
 }
 }
 
-Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPath)
+Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPath, StartupProgress* progress)
 {
     auto& engine = runtime();
-    if (engine.files) {
+    std::lock_guard lock(engine.initMutex);
+    const auto stage = [&](StartupModule module,uint32_t done=0,uint32_t total=1) {
+        if(progress)progress->report(module,done,total);
+    };
+    if (engine.ready) {
+        stage(StartupModule::Instruments,1);
         return make_ok();
     }
+    // A failed initialization after publishing IoC services cannot safely
+    // register a second copy. Report the error instead of assuming readiness.
+    if (engine.files) return make_ret(Ret::Code::UnknownError,"Incomplete engraving initialization; restart MuseScore Studio");
+    stage(StartupModule::Index);
     const ByteArray manifest = readAsset("engraving-assets.txt");
     if (manifest.empty()) {
         return make_ret(Ret::Code::UnknownError, "Unable to read the engraving assets index");
@@ -119,13 +131,18 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
 
     auto files = std::make_shared<io::MemFileSystem>();
     std::istringstream paths(std::string(reinterpret_cast<const char*>(manifest.constData()), manifest.size()));
-    for (std::string path; std::getline(paths, path);) {
+    std::vector<std::string> assetPaths;
+    for (std::string path; std::getline(paths,path);) if(!path.empty())assetPaths.push_back(std::move(path));
+    if(assetPaths.empty())return make_ret(Ret::Code::UnknownError,"Empty engraving assets index");
+    stage(StartupModule::Assets,0,uint32_t(assetPaths.size()));
+    for (size_t i=0;i<assetPaths.size();++i) {
+        const auto& path=assetPaths[i];
         const ByteArray contents = readAsset(path);
-        if (contents.empty()) {
-            return make_ret(Ret::Code::UnknownError, "Missing engraving asset " + path);
-        }
-        files->writeFile(":/" + path, contents);
+        if (contents.empty()) return make_ret(Ret::Code::UnknownError, "Missing engraving asset " + path);
+        files->writeFile(":/"+path, contents);
+        stage(StartupModule::Assets,uint32_t(i+1),uint32_t(assetPaths.size()));
     }
+    stage(StartupModule::Templates);
     const ByteArray catalog = files->readFile(":/templates/catalog.tsv").val;
     std::istringstream templateRows(std::string(catalog.constChar(), catalog.size()));
     for (std::string row; std::getline(templateRows, row);) {
@@ -136,6 +153,7 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
         }
     }
 
+    stage(StartupModule::Services);
     auto ioc = modularity::globalIoc();
     ioc->registerExport<IApplication>("android", new AndroidApplication());
     ioc->registerExport<ICryptographicHash>("android", new ScoreImageHash());
@@ -147,6 +165,7 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
     engine.files = files;
     engine.draw.registerExports();
     engine.engraving.registerExports();
+    stage(StartupModule::Fonts);
     engine.draw.onInit(IApplication::RunMode::GuiApp);
     auto fonts = ioc->resolve<draw::IFontsDatabase>("android");
     fonts->addFont(draw::FontDataKey(u"Studio UI"), ":/fonts/NotoSans-Regular.ttf");
@@ -155,9 +174,13 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
     fonts->setDefaultFont(draw::Font::Type::Icon, draw::FontDataKey(u"MusescoreIcon"));
     fonts->addFallbackFont(draw::Font::Type::Text, draw::FontDataKey(u"FreeSerif"));
     fonts->addFallbackFont(draw::Font::Type::Text, draw::FontDataKey(u"FreeSans"));
+    stage(StartupModule::Engraving);
     engine.engraving.onInit(IApplication::RunMode::GuiApp);
+    stage(StartupModule::Instruments);
     loadInstrumentTemplates(":/engraving/instruments/instruments.xml");
     loadInstrumentTemplates(":/engraving/instruments/orders.xml");
+    engine.ready=true;
+    stage(StartupModule::Instruments,1);
     return make_ok();
 }
 

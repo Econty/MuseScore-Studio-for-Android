@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_session.h"
+#include "interface_preferences.h"
 #include "score_drag_grid.h"
 
 #include <algorithm>
@@ -559,7 +560,7 @@ void ScoreSession::mergeHistoryFrom(size_t index)
 String ScoreSession::historyLabel(size_t index) const
 {
     const auto* command = m_score ? m_score->undoStack()->lastAtIndex(index) : nullptr;
-    return command ? command->actionName().translated() : String(u"Initial state");
+    return command ? uiOriginal(command->actionName()) : String(u"Initial state");
 }
 
 void ScoreSession::goToHistory(size_t index)

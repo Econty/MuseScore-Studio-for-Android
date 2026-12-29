@@ -33,11 +33,24 @@
 
 using namespace muse;
 
+#ifdef NO_QT_SUPPORT
+namespace {
+thread_local NativeTranslationProvider nativeTranslationProvider = nullptr;
+}
+NativeTranslationProvider muse::exchangeNativeTranslationProvider(NativeTranslationProvider provider)
+{
+    const auto previous = nativeTranslationProvider;
+    nativeTranslationProvider = provider;
+    return previous;
+}
+#endif
+
 static String translate(const char* context, const char* key, const char* disambiguation, int n)
 {
 #ifndef NO_QT_SUPPORT
     return String::fromQString(QCoreApplication::translate(context, key, disambiguation, n));
 #else
+    if (nativeTranslationProvider) return nativeTranslationProvider(context, key, disambiguation, n);
     UNUSED(context);
     UNUSED(disambiguation);
     UNUSED(n);

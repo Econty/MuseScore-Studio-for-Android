@@ -280,7 +280,7 @@ public:
             if (drag && drag->track == i && drag->kind == 0) {
                 const RectF readout(left + 25., yGain - 17., 62., 18.);
                 windowTheme::fill(painter, readout, blue);
-                label(painter, readout, strip.volume > 0.f ? String::number(20. * std::log10(strip.volume), 1) + u" dB" : String(u"−∞"),
+                label(painter, readout, strip.volume > 0.f ? String::number(20. * std::log10(strip.volume), 1) + uiText(u" dB") : String(u"−∞"),
                       12, text, AlignCenter);
             }
             if (visible[Name]) {

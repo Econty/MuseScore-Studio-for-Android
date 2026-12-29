@@ -409,12 +409,6 @@
   },
   {
     "file": "native_activity.cpp",
-    "expression": "painter.fillRect(box.adjusted(4., 9., -4., -9.), ink);",
-    "reason": "icon-glyph",
-    "count": 1
-  },
-  {
-    "file": "native_activity.cpp",
     "expression": "painter.fillRect(RectF(rect.left(), rect.bottom() - 1., rect.width(), 1.), line);",
     "reason": "separator",
     "count": 1
@@ -662,6 +656,12 @@
   {
     "file": "window_theme.h",
     "expression": "painter.fillRect(bounds, color);",
+    "reason": "theme-primitive",
+    "count": 1
+  },
+  {
+    "file": "native_activity.cpp",
+    "expression": "painter.fillRect(RectF(r.x(),r.y()+r.height()*i/steps,r.width(),r.height()/steps+.08), Color(int(c.r*255+.5f),int(c.g*255+.5f),int(c.b*255+.5f)));",
     "reason": "theme-primitive",
     "count": 1
   }

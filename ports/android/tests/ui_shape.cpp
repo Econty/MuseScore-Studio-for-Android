@@ -47,5 +47,37 @@ int main()
     assert(cap.points[9] == panel.bottomRight() && cap.points[10] == panel.bottomLeft());
     const auto pill = roundedContour(RectF(0, 0, 4, 20), 100);
     assert(pill.size == 36);
+    // Both reveal axes and anchors preserve the full-layout geometry but
+    // create a new rounded contour on every nonempty animation frame.
+    for (const bool child : {false, true}) for (const bool left : {false, true})
+        for (const bool above : {false, true}) {
+            assert(!revealBounds(panel, 0., child, left, above).isValid());
+            assert(revealBounds(panel, 1., child, left, above) == panel);
+            for (int frame = 1; frame < 100; ++frame) {
+                const auto visible = revealBounds(panel, frame / 100., child, left, above);
+                assert(visible.isValid());
+                assert(left ? std::abs(visible.right() - panel.right()) < 1e-6 : visible.left() == panel.left());
+                assert(above ? std::abs(visible.bottom() - panel.bottom()) < 1e-6 : visible.top() == panel.top());
+                const auto shape = roundedContour(visible, radius(visible, Shape::Menu));
+                assert(shape.size == 36);
+                for (size_t p = 0; p < shape.size; ++p) {
+                    assert(shape.points[p] != visible.topLeft());
+                    assert(shape.points[p] != visible.bottomRight());
+                }
+            }
+        }
+    auto vec = [](const RoundedContour& x) { return std::vector<PointF>(x.points.begin(), x.points.begin() + x.size); };
+    auto a = vec(roundedContour(RectF(0, 0, 100, 80), 14));
+    auto b = vec(roundedContour(RectF(40, 20, 100, 80), 11));
+    const auto intersection = intersectContours(a, b);
+    assert(intersection.size() >= 4);
+    for (auto& pt : intersection) {
+        assert(pt.x() >= 40 - 1e-6 && pt.x() <= 100 + 1e-6);
+        assert(pt.y() >= 20 - 1e-6 && pt.y() <= 80 + 1e-6);
+    }
+    std::reverse(b.begin(), b.end());
+    assert(intersectContours(a, b).size() == intersection.size());
+    assert(intersectContours(a, vec(roundedContour(RectF(200, 200, 100, 100), 14))).empty());
+    assert(intersectContours(a, {}).empty());
     std::cout << "Unified UI radii, clamping, convex contours, floating title and square docked windows passed\n";
 }

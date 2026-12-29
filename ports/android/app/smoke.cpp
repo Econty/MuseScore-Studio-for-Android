@@ -1409,7 +1409,7 @@ static bool testLayoutDialogs()
         || !score.selectTimelineRange({ 1, 0 }, { 1, 0 })) {
         return false;
     }
-    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
     bool valid = uiText(u"Page Settings…") == u"Параметры страницы…"
                  && uiText(u"System Layout…") == u"Тактов на систему…";
     size_t sectionCount = 0;
@@ -1443,7 +1443,7 @@ static bool testLayoutDialogs()
             }
         }
     }
-    setInterfaceLanguage(InterfaceLanguage::English, false);
+    setInterfaceLanguage(InterfaceLanguage::English, "en");
     LayoutDialog page(LayoutDialogKind::Page, score);
     if (!valid || page.setTextValue(0, u"nan", score) || !page.setTextValue(0, u"215,9", score)) {
         std::cerr << "Layout dimensions, labels or numeric validation failed\n";
@@ -2297,9 +2297,9 @@ static bool testElementInspector()
     if (!click(Action::InspectorPopup, u"Back")) {
         return false;
     }
-    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
     const auto narrow = render(2000., 202.);
-    setInterfaceLanguage(InterfaceLanguage::English, false);
+    setInterfaceLanguage(InterfaceLanguage::English, "en");
     if (std::none_of(narrow.begin(), narrow.end(), [](const auto& b) {
         return b.action == Action::InspectorPopup && b.title == u"Воспроизведение" && b.bounds.width() >= 170.;
     })) {
@@ -3255,9 +3255,9 @@ static bool testIrregularMeasureMarks()
     if (!reopened.openScore("irregular-marks.mscz", score.saveScore())
         || reopened.showsMark(ScoreDisplayMark::IrregularMeasures)
         || capture(reopened, false) != std::array<int, 2> {}) return false;
-    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
     const bool russian = control(202., u"Такты нестандартной длительности", false, true);
-    setInterfaceLanguage(InterfaceLanguage::English, false);
+    setInterfaceLanguage(InterfaceLanguage::English, "en");
     if (!russian || !control(300., u"Irregular measures", true, false)
         || capture(score, false) != shown || capture(score, true) != std::array<int, 2> {}) return false;
     std::cout << "Verified irregular-measure eye, short/long marks, Russian narrow panel, saved display flag and print exclusion\n";
@@ -3767,10 +3767,10 @@ static bool testPalettes()
                 && find(Group::Type::Dynamic)->cells.size() > 30, "expanded key, meter and dynamics palettes")) {
         return false;
     }
-    setInterfaceLanguage(InterfaceLanguage::Russian, false);
+    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
     const auto clefs = palettes.search(u"КЛЮЧИ", false);
     const auto treble = palettes.search(u"скрипичный", false);
-    setInterfaceLanguage(InterfaceLanguage::English, false);
+    setInterfaceLanguage(InterfaceLanguage::English, "en");
     if (!expect(!clefs.empty() && !treble.empty(), "localized group and clef search")) {
         return false;
     }
@@ -4116,9 +4116,9 @@ static bool testAndroidPreferencesAndExtensions()
     }
     std::error_code error;
     std::filesystem::remove_all(directory, error);
-    setInterfaceLanguage(changed.language, false);
+    setInterfaceLanguage(changed.language, "en");
     const bool translated = uiText(u"Preferences") == u"Настройки" && uiText(u"Example Score") == u"Example Score";
-    setInterfaceLanguage(InterfaceLanguage::English, true);
+    setInterfaceLanguage(InterfaceLanguage::English, "ru");
     const auto extension = readScoreExtension("MuseScore Android Extension 1\r\nSpell pitches\r\nspell-pitches\r\n");
     return expectAndroidFeature(first.scale == 115 && !first.windowGestures && first.splashSeconds == 5, "read v1 interface preferences")
            && expectAndroidFeature(second.scale == 100 && second.windowGestures && second.splashSeconds == 0, "read v2 interface preferences")

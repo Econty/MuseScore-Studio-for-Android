@@ -23,6 +23,9 @@ struct PreferencesView {
     double maxScroll = 0.;
     bool revealTab = true;
     int languageCursor = -1;
+    RectF languageMenu;
+    double languageScroll = 0.;
+    bool revealLanguage = true;
     int colorEditor = -1;
     int imageEditor = -1;
     std::array<const draw::Pixmap*, wallpaperFiles.size()> previews {};
@@ -32,6 +35,7 @@ struct PreferencesView {
     std::optional<size_t> capture;
     bool shortcutError = false;
     bool saveError = false;
+    bool languageError = false;
 };
 struct WindowOverviewControls {
     RectF scrollArea;

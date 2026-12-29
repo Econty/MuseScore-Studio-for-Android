@@ -189,14 +189,14 @@ String drumArticulationLabel(const String& key)
 
 String drumTremoloLabel(TremoloType tremolo)
 {
-    return tremolo == TremoloType::INVALID_TREMOLO ? String(u"None") : TConv::userName(tremolo).translated();
+    return tremolo == TremoloType::INVALID_TREMOLO ? String(u"None") : uiOriginal(TConv::userName(tremolo));
 }
 
 String drumPitchLabel(const mu::engraving::Drumset& kit, int pitch)
 {
     auto caption = String(u"%1").arg(pitch);
     if (kit.isValid(pitch)) {
-        caption += u"  ·  " + kit.translatedName(pitch);
+        caption += u"  ·  " + uiOriginal(u"musescore", u"engraving/drumset", kit.name(pitch).toStdU16String());
     }
     return caption;
 }
@@ -569,7 +569,7 @@ String LayoutDialog::textLabel(size_t field) const
     if (m_kind == LayoutDialogKind::Page) {
         if (field == 11) { return u"Even right margin"; }
         if (field < std::size(pageFields)) {
-            return uiText(pageFields[field].label) + (m_inches ? u" (in)" : uiText(u" (mm)"));
+            return uiText(pageFields[field].label) + (m_inches ? uiText(u" (in)") : uiText(u" (mm)"));
         }
         return field == std::size(pageFields) ? String(u"First page number:") : String();
     }
@@ -1262,7 +1262,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             painter.setPen(Pen(border));painter.setBrush(Brush(Color::WHITE));painter.drawEllipse(mark);
             if(state){painter.setBrush(Brush(windowTheme::link));painter.drawEllipse(mark.adjusted(4.,4.,-4.,-4.));}
         } else {
-            windowTheme::fill(painter,mark,fill,windowTheme::Shape::Compact);if(state)drawEditorIcon(painter,mark,ui::IconCode::Code::TICK,true);
+            drawCheckbox(painter,mark,state);
         }
         multilineLabel(painter,r.adjusted(26.,0.,0.,0.),text,12,ink);
         hit(r,Action::LayoutPick,id,text,true,state);
@@ -1305,7 +1305,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         const double py=y0+staffH+5.;
         group(py,partH,u"Part properties");
         double y=py+32.;
-        label(painter,RectF(inset,y,wide?c1:body*.56,30.),uiText(u"Instrument:")+u" "+uiMessage(m_instrumentPart->instrument),12,ink);
+        label(painter,RectF(inset,y,wide?c1:body*.56,30.),uiText(u"Instrument:")+u" "+uiInstrument(m_instrumentPart->instrument),12,ink);
         button(RectF(inset+(wide?c1:body*.56),y,wide?c2:body*.44-3.,30.),uiText(u"Replace instrument…"),Action::InstrumentReplace,0,score.canEditInstruments());
         y+=39.;
         const double nameW=namesBeside?(body-8.)/2.:body;
@@ -1321,7 +1321,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         if(namesBeside)y+=nameH+29.;
         label(painter,RectF(inset,y,body,20.),u"Usable pitch range:",12,ink);y+=23.;
         const double rangeW=wide?body*.5:body;
-        const double rangeLabel=russianInterface()?85.:75.;
+        const double rangeLabel=std::max(75., std::max(localizedWidth(u"Professional:",12),localizedWidth(u"Amateur:",12))+8.);
         for(int i=0;i<2;++i) {
             const double rx=inset+(wide?i*rangeW:0.);
             label(painter,RectF(rx,y,rangeLabel-3.,29.),i?u"Professional:":u"Amateur:",12,ink);
@@ -1340,12 +1340,12 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         }
         if(wide)y+=34.;
         painter.fillRect(RectF(inset,y,body,1.),border);y+=6.;
-        const double transpLabel=russianInterface()?112.:94.;
+        const double transpLabel=std::max(94.,localizedWidth(u"Transposition:",12)+8.);
         label(painter,RectF(inset,y,transpLabel-2.,28.),u"Transposition:",12,ink);
         spin(RectF(inset+transpLabel,y+2.,53.,24.),StaffTransposeOctaves);
         label(painter,RectF(inset+transpLabel+57.,y,76.,28.),u"Octave(s) +",12,ink);
         if(wide) {
-            const double dropdownW=std::min(russianInterface()?222.:182.,body-transpLabel-300.);
+            const double dropdownW=std::min(std::max(182.,localizedWidth(staffIntervals[m_instrumentPart->interval],12)+32.),body-transpLabel-300.);
             dropdown(RectF(inset+transpLabel+133.,y,dropdownW,28.),uiText(staffIntervals[m_instrumentPart->interval]),StaffTransposeInterval);
             const double rx=inset+transpLabel+133.+dropdownW+9.;
             check(RectF(rx,y,76.,28.),uiText(u"Up"),StaffTransposeUp,m_instrumentPart->up,true);
@@ -1766,7 +1766,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             sample.stemDirection = drum.stemDirection;
             for (const auto group : drumHeadGroups()) {
                 sample.notehead = group;
-                choiceRow(TConv::translatedUserName(group), static_cast<int>(group), drum.notehead == group,
+                choiceRow(uiOriginal(TConv::userName(group)), static_cast<int>(group), drum.notehead == group,
                           drumHeadSymbol(sample, NoteHeadType::HEAD_QUARTER));
             }
             break;
@@ -1853,7 +1853,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             toggleRow(rows, u"Assigned to drumset", mapped, Action::LayoutPick, Assigned);
             if (mapped) {
                 constexpr const char16_t* stems[] { u"Auto", u"Up", u"Down" };
-                rows.push_back({ u"Notehead group", TConv::translatedUserName(drum.notehead), Action::LayoutPick, DrumHead, Control::Pick,
+                rows.push_back({ u"Notehead group", uiOriginal(TConv::userName(drum.notehead)), Action::LayoutPick, DrumHead, Control::Pick,
                                  true, drumHeadSymbol(drum, NoteHeadType::HEAD_QUARTER) });
                 if (drum.notehead == NoteHeadGroup::HEAD_CUSTOM) {
                     rows.push_back({ u"Custom noteheads", u"Edit…", Action::LayoutPick, DrumCustomHeads });
@@ -1978,7 +1978,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         switch (m_drumPage) {
         case DrumPage::Groups: heading = u"Notehead group"; break;
         case DrumPage::Heads: heading = u"Custom noteheads"; break;
-        case DrumPage::Glyphs: heading = TConv::translatedUserName(m_drumHeadDuration) + u" notehead"; break;
+        case DrumPage::Glyphs: heading = uiText(u"%1 notehead").arg(uiMessage(TConv::translatedUserName(m_drumHeadDuration))); break;
         case DrumPage::Variant: heading = u"Playback variant"; break;
         case DrumPage::VariantPitch: heading = u"Playback MIDI note"; break;
         case DrumPage::Articulation: heading = u"Articulation"; break;
@@ -2043,8 +2043,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     painter.drawEllipse(mark.adjusted(4., 4., -4., -4.));
                 }
             } else {
-                windowTheme::fill(painter, mark, Color("#DDE1E7"), windowTheme::Shape::Compact);
-                if (checked) { label(painter, mark, u"✓", 15, enabled ? ink : muted, AlignCenter); }
+                drawCheckbox(painter,RectF(mark.center().x()-10.,mark.center().y()-10.,20.,20.),checked,false,enabled);
             }
         };
         label(painter, RectF(left + 5., panel.top() + 4., width - 10., 30.), heading, 16, ink);
@@ -2063,7 +2062,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 const RectF r(x0, y, w, unit * .78);
                 box(r, windowTheme::secondary);
                 String value = textValue(id);
-                if (id != 10) { value += m_inches ? String(u" in") : uiText(u" (mm)"); }
+                if (id != 10) { value += m_inches ? uiText(u" in") : uiText(u" (mm)"); }
                 label(painter, r.adjusted(5., 0., -26., 0.), value, 12, enabled ? ink : muted);
                 if (!enabled) { return; }
                 buttons.push_back({ r.adjusted(0., 0., -26., 0.), Action::LayoutText, id, textLabel(id) });

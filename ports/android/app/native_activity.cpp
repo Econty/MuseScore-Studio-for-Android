@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <future>
 #include "global/serialization/zipwriter.h"
@@ -82,6 +83,8 @@
 #include "score_touch_drag.h"
 #include "score_page_cache.h"
 #include "sound_download.h"
+#include "interface_localization.h"
+#include "package_sort.h"
 #include "audio_export.h"
 #include "dialog_window.h"
 #include "window_controls.h"
@@ -550,6 +553,9 @@ public:
         m_colorNotesDisabledPath(std::filesystem::path(activity->internalDataPath) / "color-notes.disabled"),
         m_extensions(std::filesystem::path(activity->internalDataPath) / "extensions.cfg")
     {
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+        if(std::getenv("MUSE_LINUX_UI_VERIFY_PACKAGES"))m_uiTestStarted=windowClock();
+#endif
         const std::unique_ptr<AConfiguration, decltype(&AConfiguration_delete)> config(AConfiguration_new(), AConfiguration_delete);
         AConfiguration_fromAssetManager(config.get(), activity->assetManager);
         m_systemDensity = std::clamp(AConfiguration_getDensity(config.get()) / 160., 1., 4.);
@@ -564,8 +570,14 @@ public:
 #endif
         char language[2] {};
         AConfiguration_getLanguage(config.get(), language);
-        m_systemRussian = language[0] == 'r' && language[1] == 'u';
-        setInterfaceLanguage(m_preferences.language, m_systemRussian);
+        m_systemLanguage.assign(language, sizeof(language));
+        char country[2] {};
+        AConfiguration_getCountry(config.get(), country);
+        if (country[0] && country[1]) {
+            m_systemLanguage += '_';
+            m_systemLanguage.append(country, sizeof(country));
+        }
+        if (!applyLanguage(m_preferences.language)) m_notice = u"Language pack unavailable";
         m_followPlayback = m_preferences.followPlayback;
         m_brailleShortValues = m_preferences.shortBraille;
         m_shortcuts = readEditorShortcuts(m_shortcutPath);
@@ -595,16 +607,28 @@ public:
         registerImageProvider();
     }
 
-    void initializeScore()
+    bool applyLanguage(InterfaceLanguage language)
+    {
+        const auto selected = localization::resolve(language, m_systemLanguage);
+        const bool offered = languageOffered(selected);
+        if (!offered && language != InterfaceLanguage::System) return false;
+        bool changed = offered && setInterfaceLanguage(language, m_systemLanguage, [this, selected](const std::string& path) {
+            auto bytes = PackageDownload::readLanguage(m_activity->vm, m_activity->internalDataPath, selected);
+            if (!bytes.empty()) return ByteArray(bytes.data(), bytes.size());
+            // Explicit developer/test bundled packs only; ordinary APKs
+            // retain English and Russian without network or optional assets.
+            return readAsset(m_activity->assetManager, path);
+        });
+        if (!changed && language == InterfaceLanguage::System) {
+            changed = setInterfaceLanguage(InterfaceLanguage::English, m_systemLanguage, {});
+        }
+        if (changed && m_engravingStarted && m_initError) installSystemFontFallback(m_activity->assetManager);
+        return changed;
+    }
+
+    void restoreStartupWorkspace()
     {
         auto* activity = m_activity;
-        m_initError = initializeEngraving([manager = activity->assetManager](const std::string& path) {
-            return readAsset(manager, path);
-        }, activity->internalDataPath);
-        if (!m_initError) {
-            report(m_initError);
-            return;
-        }
         installSystemFontFallback(activity->assetManager);
         applyWorkspace(m_workspaces.current());
         std::error_code pluginStatus;
@@ -615,6 +639,11 @@ public:
         if (!m_recovery.entries().empty()) {
             m_notice = u"Unsaved scores available in File";
         }
+    }
+
+    void openStartupDocument()
+    {
+        auto* activity = m_activity;
         bool external = false;
         std::string origin;
         std::string source;
@@ -647,6 +676,9 @@ public:
 
     ~ScoreActivity()
     {
+        // AssetManager and progress state belong to this activity. Finish
+        // the CPU-only worker before destroying either (no GL held).
+        if (m_startupWorker.valid()) m_startupWorker.wait();
         if (m_installBank.valid()) {
             m_installBank.wait();
         }
@@ -661,6 +693,7 @@ public:
             discardOutput(m_pageExport->destination);
         }
         closeSoundDialog();
+        if (m_packageJob) m_packageJob->cancel();
         m_audio.shutdown();
         if (m_audioNotification >= 0) {
             ALooper_removeFd(m_looper, m_audioNotification);
@@ -1107,14 +1140,62 @@ public:
     void startEngraving()
     {
         if (!m_engravingStarted) {
-            m_engravingStarted = true;
-            initializeScore();
+            const auto fail = [&](const Ret& error) {
+                m_initError=error;
+                m_startupProgress.fail();
+                report(error);
+                m_engravingStarted=true;
+            };
+            try {
+                if (!m_engineBackgroundReady) {
+                    if (!m_startupWorker.valid()) {
+                        auto* manager=m_activity->assetManager;
+                        const std::string path=m_activity->internalDataPath;
+                        auto* progress=&m_startupProgress;
+                        // CPU resources, FreeType and the Qt-free engraving
+                        // engine are initialized on a worker. No Activity JNI,
+                        // EGL, UI or score-session state is accessed here.
+                        m_startupWorker=std::async(std::launch::async,[manager,path,progress] {
+                            try {
+                                return initializeEngraving([manager](const std::string& asset) {
+                                    return readAsset(manager,asset);
+                                },path,progress);
+                            } catch (const std::exception& e) {
+                                progress->fail();
+                                return make_ret(Ret::Code::UnknownError,e.what());
+                            } catch (...) {
+                                progress->fail();
+                                return make_ret(Ret::Code::UnknownError,"Engraving initialization failed");
+                            }
+                        });
+                        return;
+                    }
+                    if(m_startupWorker.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+                    m_initError=m_startupWorker.get();
+                    if(!m_initError){fail(m_initError);return;}
+                    m_engineBackgroundReady=true;
+                    m_startupProgress.report(StartupModule::Workspace);
+                    return; // show the workspace step before touching UI state
+                }
+                if (!m_startupWorkspaceReady) {
+                    restoreStartupWorkspace();
+                    m_startupWorkspaceReady=true;
+                    m_startupProgress.report(StartupModule::Score);
+                    return; // document import may itself require a layout pass
+                }
+                openStartupDocument();
+                m_engravingStarted=true;
+                m_startupProgress.report(StartupModule::Ready,1);
+                m_startupReadyAt=windowClock();
+            } catch (const std::exception& e) {
+                fail(make_ret(Ret::Code::UnknownError,e.what()));
+            } catch (...) {
+                fail(make_ret(Ret::Code::UnknownError,"Startup initialization failed"));
+            }
         }
-        // Do this independently of the once-only initialization guard. Unlike
-        // the engraving runtime, the GL painter can be replaced on resume.
-        if (m_provider && m_initError && !m_provider->fontsLoaded()) {
-            m_provider->loadFonts();
-        }
+        // The CPU engine is fully joined and all UI initialization complete.
+        // Context loss can replace the GL painter at any later point.
+        if (m_provider && m_initError && !m_provider->fontsLoaded()) m_provider->loadFonts();
     }
 
     void splashPluck(bool flight, int rank, float pan)
@@ -1130,7 +1211,7 @@ public:
         if (m_splashFocus) { mediaFocus(false); m_splashFocus=false; }
         m_splashRenderer.release();
         m_splashScene.fan.clear();m_splashScene.parts.clear();m_splashScene.vertices.clear();
-        m_splashBrand={};
+        m_splashBrand={};m_splashGithub={};m_splashProgressAtlas={};
         m_splashPress.reset();m_splashTaps.clear();m_splashReplayAt.reset();
         m_launchFinished=true;
     }
@@ -1138,6 +1219,7 @@ public:
     void replaySplash(double now)
     {
         m_splashScene.reset(m_deck.reducedMotion());
+        m_splashDepartRequested=false;
         m_splashReplayAt.reset();m_splashTaps.clear();
         m_splashLastInput=now;m_splashFrameAt=now;
     }
@@ -1159,6 +1241,86 @@ public:
         m_splashScene.accent={accent.red()/255.f,accent.green()/255.f,accent.blue()/255.f};
     }
 
+    bool splashLinksReady(double now) const
+    {
+        return m_engravingStarted && m_initError && now-m_startupReadyAt>=180.;
+    }
+
+    void drawStartupProgress(Painter& painter)
+    {
+        if(splashLinksReady(windowClock()))return;
+        const auto state=m_startupProgress.snapshot();
+        const auto& l=m_splashScene.layout;
+        const auto palette=splash::paletteFor(m_splashScene.appearance);
+        const double scale=l.metaScale;
+        const double width=l.progress.w;
+        const double x=l.progress.x;
+        const double y=l.progress.y;
+        const RectF track(x,y+27.*scale,width,12.*scale);
+        const auto ink=splashColor(palette.buttonText);
+        const auto rail=splashColor(palette.webStroke);
+        const auto accent=state.failed?Color(205,68,76):Color(accentColors[m_preferences.accent]);
+        const double now=windowClock();
+        const double target=state.fraction();
+        const double elapsed=m_startupVisualAt?std::clamp(now-m_startupVisualAt,0.,200.):0.;
+        m_startupVisualAt=now;
+        if(target>=1.||target<m_startupVisualFraction)m_startupVisualFraction=target;
+        else m_startupVisualFraction+=(target-m_startupVisualFraction)*(1.-std::exp(-elapsed/90.));
+        if(target-m_startupVisualFraction<.003)m_startupVisualFraction=target;
+        windowTheme::fill(painter,track,rail,windowTheme::Shape::Track);
+        if(m_startupVisualFraction>0.)windowTheme::fill(painter,RectF(track.x(),track.y(),track.width()*m_startupVisualFraction,track.height()),accent,windowTheme::Shape::Track);
+        // The currently reported module changes with a short vertical
+        // crossfade. It never queues fictitious or completed work.
+        if(!m_startupLabelModule) {
+            m_startupLabelModule=state.module;
+            m_startupLabelPrevious=state.module;
+            m_startupLabelAt=now-180.;
+        } else if(*m_startupLabelModule!=state.module) {
+            m_startupLabelPrevious=*m_startupLabelModule;
+            m_startupLabelModule=state.module;
+            m_startupLabelAt=now;
+        }
+        const float transition=splash::smooth(0.f,170.f,float(now-m_startupLabelAt));
+        constexpr double atlasWidth=512.,row=34.,atlasHeight=374.,digit=30.;
+        if(m_splashProgressAtlas.isNull()){
+            const auto code=std::string(activeInterfaceLanguageCode());
+            auto bytes=readAsset(m_activity->assetManager,"branding/startup/"+code+".png");
+            if(bytes.empty())bytes=readAsset(m_activity->assetManager,"branding/startup/en.png");
+            if(!bytes.empty())m_splashProgressAtlas=Pixmap(bytes,Size(int(atlasWidth),int(atlasHeight)));
+        }
+        if(!m_splashProgressAtlas.isNull()) {
+            const double glyphHeight=25.*scale;
+            const double textWidth=glyphHeight*atlasWidth/row;
+            auto module=[&](StartupModule stage,double offset,double opacity) {
+                m_provider->setOpacity(opacity);
+                m_provider->drawTintedPixmap(RectF(x,y+offset,textWidth,glyphHeight),m_splashProgressAtlas,ink,
+                    RectF(0.,size_t(stage)*row/atlasHeight,1.,row/atlasHeight));
+            };
+            painter.save();
+            painter.setClipRect(RectF(x,y,width-58.*scale,glyphHeight));
+            if(transition<1.)module(m_startupLabelPrevious,-6.*scale*transition,1.-transition);
+            module(state.module,6.*scale*(1.-transition),transition);
+            painter.restore();
+            m_provider->setOpacity(1.);
+            // Atlas slots are 30px wide for packing, but the real Noto Sans
+            // tabular digit advance is 13.734375px and % is 19.9375px.
+            // Position glyphs at those advances, not at the atlas cell width.
+            const auto digits=std::to_string(state.percentage())+"%";
+            const double glyphScale=glyphHeight/row,dw=glyphScale*digit;
+            auto advance=[&](char c){return (c=='%'?19.9375:13.734375)*glyphScale;};
+            double totalWidth=0.;
+            for(char c:digits)totalWidth+=advance(c);
+            double px=x+width-totalWidth;
+            for(char c:digits) {
+                const int index=c=='%'?10:c-'0';
+                const double step=advance(c);
+                m_provider->drawTintedPixmap(RectF(px+(step-dw)*.5,y,dw,glyphHeight),m_splashProgressAtlas,ink,
+                    RectF(index*digit/atlasWidth,10.*row/atlasHeight,digit/atlasWidth,row/atlasHeight));
+                px+=step;
+            }
+        }
+    }
+
     void drawSplashOverlay(const Size& size)
     {
         // The native GLES scene is composited directly over the current
@@ -1173,7 +1335,7 @@ public:
         const auto& l=m_splashScene.layout;
         painter.scale(l.scale,l.scale);
         const float front=m_splashScene.brandAlpha();
-        const float logoFade=front*splash::smooth(.28f,1.15f,m_splashScene.t);
+        const float logoFade=front*(.36f+.64f*splash::smooth(.03f,.65f,m_splashScene.t));
         if(m_splashBrand.isNull())m_splashBrand=Pixmap(readAsset(m_activity->assetManager,palette.logoAsset),Size(936,164));
         if(!m_splashBrand.isNull()&&logoFade>0){
             painter.save();
@@ -1183,49 +1345,124 @@ public:
             painter.drawPixmap(PointF(),m_splashBrand);
             painter.restore();
         }
-        if(m_engravingStarted&&front>0){
+        if(m_engravingStarted&&m_initError&&front>0){
             const float credits=front*splash::smooth(.89f,1.68f,m_splashScene.t);
             m_provider->setOpacity(credits);
-            const RectF credit(l.portrait?0:l.credit.x,l.credit.y-21*l.creditScale,
-                               l.portrait?l.w:460*l.creditScale,25*l.creditScale);
+            const RectF credit(l.creditBox.x,l.creditBox.y,l.creditBox.w,l.creditBox.h);
             label(painter,credit,u"Android port by Econty",int(18*l.creditScale),splashColor(palette.credit),l.portrait?AlignCenter:AlignVCenter);
-            const float lower=front*splash::smooth(1.06f,1.9f,m_splashScene.t);
+            const double now=windowClock();
+            const float lower=splashLinksReady(now)?
+                front*splash::smooth(1.06f,1.9f,m_splashScene.t)*
+                splash::smooth(180.f,360.f,float(now-m_startupReadyAt)):0.f;
             m_provider->setOpacity(lower);
             auto rect=[](splash::Box b){return RectF(b.x,b.y,b.w,b.h);};
-            const auto links=[&](splash::Box box,const String& name,const Color& stroke){
-                const auto r=rect(box);windowTheme::field(painter,r,stroke,splashColor(palette.buttonFill),windowTheme::Shape::Menu);
-                label(painter,r.adjusted(10,0,-10,0),name,int(16*l.linksScale),splashColor(palette.buttonText),AlignCenter);
+            const auto version=uiText(u"Engine 4.7.7   |   Port %1").arg(String::fromUtf8(portVersion));
+            const auto separator=version.indexOf(u"|");
+            const String studio=separator==muse::nidx?String(u"4.7.7"):version.left(separator).trimmed();
+            const String port=separator==muse::nidx?String::fromUtf8(portVersion):version.mid(separator+1).trimmed();
+            // Brand marks are original assets, not text glyphs. All card shapes,
+            // palette stops and content rectangles scale with the same layout.
+            if(m_splashGithub.isNull()) {
+                auto bytes=readAsset(m_activity->assetManager,"branding/splash_github.png");
+                if(!bytes.empty())m_splashGithub=Pixmap(bytes,Size(128,128));
+            }
+            const auto links=[&](splash::Box box,const String& name,const String& detail,bool github){
+                const auto r=rect(box);
+                const auto style=splash::linkPalette(m_splashScene.appearance,github);
+                const auto content=splash::linkContent(box,l.linksScale);
+                const double radius=content.radius;
+                // Subtle themed glass gradient, clipped using the common rounded
+                // surface mask. Outline remains at the same radius and never clips
+                // icons or text, even at fractional DPI or very small screens.
+                for(int depth=3;depth>0;--depth) {
+                    Color shadow=splashColor(style.stroke);shadow.setAlpha(palette.light?8:5);
+                    windowTheme::fillRadius(painter,r.padded(depth).translated(0.,2.),shadow,radius+depth);
+                }
+                painter.save();
+                m_provider->setRoundedClipRect(r,radius);
+                const auto top=splash::rgb(style.top),mid=splash::rgb(style.middle),bottom=splash::rgb(style.bottom);
+                constexpr int steps=28;
+                for(int i=0;i<steps;++i) {
+                    const float f=(i+.5f)/steps;
+                    const auto c=f<.58f?splash::mix(top,mid,f/.58f):splash::mix(mid,bottom,(f-.58f)/.42f);
+                    painter.fillRect(RectF(r.x(),r.y()+r.height()*i/steps,r.width(),r.height()/steps+.08),
+                                     Color(int(c.r*255+.5f),int(c.g*255+.5f),int(c.b*255+.5f)));
+                }
+                painter.restore();
+                windowTheme::outline(painter,r,splashColor(style.stroke),1.2*l.linksScale,radius);
+                const auto icon=rect(content.icon);
+                if(github) {
+                    m_provider->drawTintedPixmap(icon,m_splashGithub,splashColor(style.icon),RectF(0.,0.,1.,1.));
+                } else {
+                    // The symbol occupies x=6..103, y=16..153 of the official
+                    // 936x164 wordmark image. Keep its original aspect ratio.
+                    const float w=float(icon.height())*98.f/137.f;
+                    const RectF symbol(icon.x()+(icon.width()-w)*.5,icon.y(),w,icon.height());
+                    m_provider->drawTintedPixmap(symbol,m_splashBrand,splashColor(style.icon),
+                                                 RectF(6./936.,16./164.,98./936.,137./164.));
+                }
+                // Left alignment, bold titles, regular smaller localized
+                // version lines. Fit long translations without truncation.
+                auto textLine=[&](const RectF& bounds,const String& text,float requested,bool bold,unsigned ink){
+                    Font font(u"Studio UI",Font::Type::Text);font.setBold(bold);
+                    font.setPointSizeF(requested*72./draw::DPI);
+                    const double measured=FontMetrics(font).horizontalAdvance(text);
+                    if(measured>bounds.width()&&measured>0.)
+                        font.setPointSizeF(std::max(8.,double(requested)*bounds.width()/measured)*72./draw::DPI);
+                    painter.setFont(font);painter.setPen(Pen(splashColor(ink)));painter.drawText(bounds,AlignVCenter|AlignLeft,text);
+                };
+                textLine(rect(content.title),name,content.titleSize,true,style.title);
+                textLine(rect(content.subtitle),detail,content.subtitleSize,false,style.subtitle);
             };
-            links(l.web,u"MuseScore.org ↗",splashColor(palette.webStroke));
-            links(l.github,u"GitHub ↗",splashColor(palette.githubStroke));
-            const auto version=u"VERSION 4.7.7   |   PORT "+String::fromUtf8(portVersion);
-            label(painter,RectF(l.portrait?0:l.meta.x,l.meta.y,l.portrait?l.w:450*l.metaScale,28*l.metaScale),
-                  version,int(12.5*l.metaScale),splashColor(palette.meta),l.portrait?AlignCenter:AlignVCenter);
+            if(lower>0.f) {
+                links(l.web,String(u"MuseScore.org"),studio,false);
+                links(l.github,String(u"GitHub"),port,true);
+            }
         }
         m_provider->setOpacity(1.);
+        drawStartupProgress(painter);
         painter.endDraw();
     }
 
     bool paintStartup(const Size& size)
     {
         if(m_launchFinished)return false;
-        if(m_preferences.splashSeconds==0){startEngraving();finishSplash();return false;}
         const bool visible=launchArtworkVisible();
         const double now=windowClock();
         selectSplashAppearance();
         m_splashScene.resize(size.width(),size.height());
-        if(!m_introStarted){
+        if(m_preferences.splashSeconds==0){
+            startEngraving();
+            if(m_engravingStarted){finishSplash();return false;}
+            const auto palette=splash::paletteFor(m_splashScene.appearance);
+            m_provider->setInterfaceTheme(InterfaceTheme::Light);
+            m_provider->startFrame(size.width(),size.height(),splashColor(palette.background));
+            Painter painter(m_provider,"Startup progress");
+            painter.scale(m_splashScene.layout.scale,m_splashScene.layout.scale);
+            drawStartupProgress(painter);
+            painter.endDraw();
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+            captureUiTestFrame(size);
+#endif
+            m_surface.swap();requestFrame();return true;
+        }
+        // The Android system splash/focus callback can arrive late. Do not
+        // repeatedly reset/freeze ribbons while its overlay is exiting.
+        // Earliest successful native frame starts animation and allows CPU
+        // initialization; only the idle-departure timer waits for visibility.
+        if(!m_introFramePresented){
             m_splashScene.reset(m_deck.reducedMotion());m_splashLastInput=now;
             m_splashFrameAt=now;
         }else if(!m_engravingStarted){startEngraving();}
+        if(m_engravingStarted&&!m_initError){finishSplash();return false;}
         if(m_splashReplayAt&&now>=*m_splashReplayAt&&!m_splashScene.flying)replaySplash(now);
-        const float dt=visible&&m_splashFrameAt?float(std::clamp((now-*m_splashFrameAt)*.001,0.,.1)):0.f;
+        const float dt=m_splashFrameAt?float(std::clamp((now-*m_splashFrameAt)*.001,0.,.1)):0.f;
         m_splashFrameAt=now;
         // The duration preference is an idle timeout; a held/playing pointer
         // cannot be cut off. Triple tap starts the exact same departure.
-        if(visible&&m_introStarted&&!m_splashScene.flying&&!m_splashPress
-           &&(!m_splashScene.frozen||m_splashScene.reduced)
-           &&now-m_splashLastInput>=m_preferences.splashSeconds*1000.)m_splashScene.beginFlight();
+        if(visible&&m_introStarted&&m_engravingStarted&&now-m_startupReadyAt>=180.&&!m_splashScene.flying&&!m_splashPress
+           &&(m_splashDepartRequested || ((!m_splashScene.frozen||m_splashScene.reduced)
+           &&now-m_splashLastInput>=m_preferences.splashSeconds*1000.)))m_splashScene.beginFlight();
         m_splashScene.update(dt);
         if(m_splashScene.flying){
             // Play each actual launch once. The rank is musical timing, while
@@ -1233,13 +1470,27 @@ public:
             std::sort(m_splashScene.departures.begin(),m_splashScene.departures.end());
             for(int rank:m_splashScene.departures)splashPluck(true,rank,.68f*std::sin(rank*.47f));
             m_splashScene.departures.clear();
-            if(m_splashScene.finished()){startEngraving();finishSplash();return false;}
+            if(m_splashScene.finished()&&m_engravingStarted){finishSplash();return false;}
             if(m_engravingStarted){requestFrame();return false;}
         }
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
         m_provider->startFrame(size.width(),size.height(),splashColor(splash::paletteFor(m_splashScene.appearance).background));
         drawSplashOverlay(size);
-        if(m_surface.swap()&&visible&&!m_introStarted){m_introStarted=now;m_splashLastInput=now;}
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+        captureUiTestFrame(size);
+#endif
+        const bool swapped=m_surface.swap();
+        if(swapped) {
+            m_introFramePresented=true;
+            if(visible&&!m_introStarted){m_introStarted=now;m_splashLastInput=now;}
+        }
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+        if(swapped&&m_uiTestStarted) {
+            const auto stage=m_startupProgress.snapshot();
+            std::fprintf(stderr,"STARTUP_FRAME %.1f %d %d %.3f\n",windowClock()-*m_uiTestStarted,
+                int(stage.module),stage.percentage(),double(dt));
+        }
+#endif
         requestFrame();
         return true;
     }
@@ -1254,7 +1505,8 @@ public:
         const bool mouse=AMotionEvent_getToolType(event,0)==AMOTION_EVENT_TOOL_TYPE_MOUSE;
         if(action==AMOTION_EVENT_ACTION_DOWN){
             m_splashLastInput=now;m_splashReplayAt.reset();
-            const int target=l.web.contains(p)?2:l.github.contains(p)?3:l.logo.contains(p)?4:0;
+            const bool linksReady=splashLinksReady(now);
+            const int target=linksReady&&l.web.contains(p)?2:linksReady&&l.github.contains(p)?3:l.logo.contains(p)?4:0;
             m_splashPress=SplashPress{p,now,target,false};
             if(target==0){m_splashScene.pointer(p,true);if(m_splashScene.hitRibbon(p)){splashPluck(false,0,(p.x/l.w-.5f)*1.4f);m_splashLastPluck=now;m_splashLastPluckPoint=p;}}
         }else if(action==AMOTION_EVENT_ACTION_MOVE||action==AMOTION_EVENT_ACTION_HOVER_MOVE){
@@ -1276,7 +1528,7 @@ public:
                 else{
                     if(!m_splashTaps.empty()&&now-m_splashTaps.back()>345)m_splashTaps.clear();
                     std::erase_if(m_splashTaps,[&](double t){return now-t>650;});m_splashTaps.push_back(now);
-                    if(m_splashTaps.size()>=3){m_splashScene.beginFlight();m_splashTaps.clear();}
+                    if(m_splashTaps.size()>=3){m_splashDepartRequested=true;m_splashTaps.clear();}
                     else if(which==4&&m_splashTaps.size()==1)m_splashReplayAt=now+360;
                 }
             }else m_splashTaps.clear();
@@ -1301,6 +1553,17 @@ public:
         if (paintStartup(size)) {
             return;
         }
+#ifndef MUSE_LINUX_UI
+        // Nonblocking startup work: prefetch the small video covers after the
+        // splash. Existing cached covers also become available offline.
+        if (m_launchFinished && m_initError && m_preferences.showVideo) {
+            m_homeScreen.prepareLessonCovers(m_activity->vm, m_audioNotification,
+                std::filesystem::path(m_activity->internalDataPath)/"lesson-covers",
+                m_home && m_homeScreen.tab()==HomeScreen::Tab::Help);
+        } else if (!m_preferences.showVideo) {
+            m_homeScreen.stopLessonPrefetch();
+        }
+#endif
         m_provider->setInterfaceTheme(InterfaceTheme::Light);
         if (m_graphicsRenderer.empty()) {
             if (const auto* renderer = glGetString(GL_RENDERER)) {
@@ -1325,6 +1588,7 @@ public:
         }
         scheduleRecovery();
         finishSoundDownload();
+        finishPackageDownload();
         updateRealtime();
         finishAudioExport();
         advancePageExport();
@@ -1525,7 +1789,7 @@ public:
                                  : m_textPurpose == TextPurpose::Inspector ? uiText(itemPropertySpec(m_inspectorField).label)
                                  : m_textPurpose == TextPurpose::Layout && m_layoutDialog ? uiMessage(m_layoutDialog->textLabel(m_layoutTextField))
                                  : m_textPurpose == TextPurpose::CatalogSearch ? u"Search instruments or templates"
-                                 : m_textPurpose == TextPurpose::SoundLibrarySearch ? u"Search instruments"
+                                 : m_textPurpose == TextPurpose::SoundLibrarySearch ? u"Search"
                                  : m_textPurpose == TextPurpose::PaletteSearch ? u"Search palette elements"
                                  : m_textPurpose == TextPurpose::InstrumentName ? (m_shortInstrumentName ? u"Short instrument name" : u"Long instrument name")
                                  : m_textPurpose == TextPurpose::InstrumentTuning ? u"String pitches (MIDI numbers)"
@@ -1606,6 +1870,9 @@ public:
 #endif
         painter.endDraw();
         if(!m_launchFinished&&m_splashScene.flying)drawSplashOverlay(size);
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+        captureUiTestFrame(size);
+#endif
         if (!m_surface.swap()) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
         }
@@ -1622,7 +1889,24 @@ public:
     // icon glyph pixels, not just the presence of a font-engine pointer.
     bool verifyContextRecreation(ANativeWindow* window)
     {
-        render(); // initialize engraving while the startup artwork is visible
+        // Pump rendered frames while the worker runs; no synchronous engine
+        // call is allowed on the render thread. Keep the intro visible.
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(90);
+        bool recreatedWhileLoading=false;
+        while(!m_engravingStarted && std::chrono::steady_clock::now()<deadline) {
+            m_splashLastInput=windowClock();
+            render();
+            if(!recreatedWhileLoading&&m_startupWorker.valid()&&!m_engravingStarted) {
+                auto* callbacks=m_activity->callbacks;
+                callbacks->onPause(m_activity);
+                callbacks->onNativeWindowDestroyed(m_activity,window);
+                callbacks->onNativeWindowCreated(m_activity,window);
+                callbacks->onResume(m_activity);
+                recreatedWhileLoading=true;
+                std::fprintf(stderr,"Lifecycle: context replaced during asynchronous initialization\n");
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
         if (m_launchFinished || !m_engravingStarted || !m_initError || !m_provider) {
             std::fprintf(stderr, "Lifecycle test did not reach initialized splash (finished=%d initialized=%d engine=%d painter=%d)\n",
                          m_launchFinished, m_engravingStarted, bool(m_initError), bool(m_provider));
@@ -1701,6 +1985,200 @@ public:
     }
 #endif
 
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+    // Captures the exact native GLES scene before swap, not a separate mock.
+    // Compiled exclusively in the private Linux fixture runner.
+    void captureUiTestFrame(const Size& size)
+    {
+        const bool explicitFrame=!m_uiTestCapture.empty();
+        const auto now=windowClock();
+        const bool recordFrame=!m_uiTestPromoDir.empty()&&now-m_uiTestPromoAt>=90.;
+        if(!explicitFrame&&!recordFrame)return;
+        auto path=std::exchange(m_uiTestCapture,{});
+        const int w=size.width(),h=size.height();
+        if(w<=0||h<=0)return;
+        std::vector<uint8_t> pixels(size_t(w)*h*4),row(size_t(w)*3);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+        const auto writeFrame=[&](const std::filesystem::path& target){
+            std::ofstream out(target,std::ios::binary);
+            out<<"P6\n"<<w<<" "<<h<<"\n255\n";
+            for(int y=h-1;y>=0;--y) {
+                for(int x=0;x<w;++x)for(int c=0;c<3;++c)row[size_t(x)*3+c]=pixels[(size_t(y)*w+x)*4+c];
+                out.write(reinterpret_cast<const char*>(row.data()),row.size());
+            }
+        };
+        if(explicitFrame)writeFrame(path);
+        if(recordFrame) {
+            m_uiTestPromoAt=now;
+            char name[32];std::snprintf(name,sizeof(name),"frame-%06u.ppm",m_uiTestPromoIndex++);
+            writeFrame(std::filesystem::path(m_uiTestPromoDir)/name);
+        }
+    }
+
+    bool verifyPackageUi(const std::filesystem::path& output)
+    {
+        std::filesystem::create_directories(output);
+        const auto sameColor=[](Color a,Color b){return a.red()==b.red()&&a.green()==b.green()&&a.blue()==b.blue()&&a.alpha()==b.alpha();};
+        const auto basicCheck=checkboxPalette(InterfaceTheme::Light);
+        for(auto theme:{InterfaceTheme::Light,InterfaceTheme::Dark,InterfaceTheme::HighContrast}) {
+            const auto actual=checkboxPalette(theme);
+            if(!sameColor(interfaceColor(basicCheck.field,theme),actual.field)||
+               !sameColor(interfaceColor(basicCheck.mark,theme),actual.mark))return false;
+        }
+        const auto capture=[&](const char* name){
+            m_uiTestCapture=(output/name).string();
+            render();
+            return std::filesystem::is_regular_file(output/name);
+        };
+        const auto click=[&](Action action,int argument=0) {
+            const auto hit=std::find_if(m_buttons.begin(),m_buttons.end(),[&](const auto& b){return b.action==action&&b.argument==argument;});
+            if(hit==m_buttons.end()) {
+                std::fprintf(stderr,"Package UI: missing button %d/%d\n",int(action),argument);
+                return false;
+            }
+            activate(action,argument);render();return true;
+        };
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(90);
+        if(!m_uiTestStarted)m_uiTestStarted=windowClock();
+        m_splashDepartRequested=false;
+        if(!m_launchFinished)capture("startup-first.ppm");
+        bool capturedProgress=false;
+        // Hold the idle fan visible while real engine initialization runs,
+        // then allow the logo and links to finish their existing fade.
+        while(!m_launchFinished&&(!m_engravingStarted||m_splashScene.t<2.15f||windowClock()-m_startupReadyAt<360.)&&std::chrono::steady_clock::now()<deadline) {
+            m_splashLastInput=windowClock();render();
+            const auto stage=m_startupProgress.snapshot();
+            if(!capturedProgress&&stage.percentage()>0&&stage.percentage()<100)
+                capturedProgress=capture("startup-progress.ppm");
+            std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        }
+        if(m_launchFinished||!m_engravingStarted||!m_initError||!m_provider->fontsLoaded())return false;
+        if(!capture("startup-ready.ppm"))return false;
+        // Exercise the real NativeActivity input queue (finger events), not
+        // direct Scene::pointer calls. Pick a visible ribbon away from links.
+        const auto& l=m_splashScene.layout;
+        std::optional<splash::Vec> touch;
+        for(const auto& blade:m_splashScene.fan)for(const auto& sample:blade.edge) {
+            const auto p=sample.center;
+            if(!touch&&p.x>35&&p.x<l.w-55&&p.y>35&&p.y<l.h-55&&
+               !l.logo.contains(p)&&!l.web.contains(p)&&!l.github.contains(p)&&m_splashScene.hitRibbon(p))touch=p;
+        }
+        if(!touch)return false;
+        const auto finger=[&](int action,splash::Vec p){linux_ui::fixtureTouch(m_input,action,p.x*l.scale,p.y*l.scale);};
+        const auto priorSound=m_splashAudio.played();
+        finger(AMOTION_EVENT_ACTION_DOWN,*touch);
+        if(!m_splashScene.down||m_splashAudio.played()<=priorSound)return false;
+        finger(AMOTION_EVENT_ACTION_MOVE,*touch+splash::Vec{32.,18.});
+        if(!m_splashPress||!m_splashPress->moved)return false;
+        capture("startup-touch.ppm");
+        finger(AMOTION_EVENT_ACTION_UP,*touch+splash::Vec{32.,18.});
+        if(m_splashScene.down||m_splashPress)return false;
+        for(int k=0;k<3;++k) {
+            finger(AMOTION_EVENT_ACTION_DOWN,*touch);
+            finger(AMOTION_EVENT_ACTION_UP,*touch);
+        }
+        if(!m_splashDepartRequested)return false;
+        std::fprintf(stderr,"SPLASH_INTERACTIVE PASS: real finger queue, ribbon hit, pluck, drag, triple tap\n");
+        while(!m_launchFinished&&std::chrono::steady_clock::now()<deadline) {
+            render();std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        }
+        if(!m_launchFinished||!m_initError||!m_provider->fontsLoaded())return false;
+        std::fprintf(stderr,"STARTUP_EDITOR %.1f\n",windowClock()-*m_uiTestStarted);
+        m_uiTestStarted.reset();
+        m_preferences.theme=InterfaceTheme::Light;
+        if(std::getenv("MUSE_PACKAGE_PROMO_RECORD")) {
+            m_uiTestPromoDir=(output/"promo").string();
+            std::filesystem::create_directories(m_uiTestPromoDir);
+            m_uiTestPromoIndex=0;m_uiTestPromoAt=0.;
+        }
+        const auto promoHold=[&](int milliseconds) {
+            if(m_uiTestPromoDir.empty())return;
+            const auto end=std::chrono::steady_clock::now()+std::chrono::milliseconds(milliseconds);
+            while(std::chrono::steady_clock::now()<end) {
+                render();std::this_thread::sleep_for(std::chrono::milliseconds(70));
+            }
+        };
+        openPackageLibrary(PackageKind::Sound);render();promoHold(1200);
+        if(!capture("sounds-light.ppm"))return false;
+        if(!click(Action::PackageLibrarySelectAll)||!capture("sounds-light-selected.ppm"))return false;
+        promoHold(900);
+        if(!click(Action::PackageLibrarySelectAll)||!click(Action::PackageLibraryTab,1))return false;
+        if(!capture("languages-light.ppm"))return false;
+        promoHold(1200);
+        if(!click(Action::PackageLibrarySelectAll)||!capture("languages-light-selected.ppm"))return false;
+        m_preferences.theme=InterfaceTheme::Dark;
+        if(!capture("languages-dark-selected.ppm"))return false;
+        promoHold(900);
+        if(!click(Action::PackageLibrarySelectAll))return false;
+        // Choose two *visible* rows using the actual action metadata emitted
+        // by the renderer. This exercises the native selection and action
+        // path, not a separate data-store mutation.
+        const auto rows=m_buttons;
+        std::vector<EditorButton> candidates;
+        for(const auto& row:rows)if(row.action==Action::SoundLibraryToggle)candidates.push_back(row);
+        if(candidates.size()<4)return false;
+        for(size_t index=2;index<4;++index){if(!click(candidates[index].action,candidates[index].argument))return false;promoHold(350);}
+        if(m_packageSelection.size()!=2)return false;
+        const auto planned=m_packageSelection;
+        if(!click(Action::SoundLibrarySelected))return false;
+        const auto transferDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+        const auto plannedBytes=packageSelection(planned)->bytes;
+        while(packageRunning()&&m_packageJob->received()*4<plannedBytes&&std::chrono::steady_clock::now()<transferDeadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));render();
+        }
+        if(!packageRunning()||!capture("languages-dark-progress.ppm")||!click(Action::PackageLibraryPause))return false;
+        while(packageRunning()&&std::chrono::steady_clock::now()<transferDeadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));render();
+        }
+        if(packageRunning()||m_packageJob->status()!=PackageStatus::Cancelled)return false;
+        for(auto id:planned)if(packageInstalled(id))return false;
+        render(); // process terminal event before clicking the Resume button
+        if(!click(Action::SoundLibrarySelected))return false;
+        while(packageRunning()&&std::chrono::steady_clock::now()<transferDeadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(25));render();
+        }
+        if(packageRunning()||m_packageJob->status()!=PackageStatus::Ready)return false;
+        for(auto id:planned)if(!packageInstalled(id))return false;
+        render();
+        // Installed rows must now be the first two visible sorted entries.
+        std::vector<EditorButton> sortedRows;
+        for(const auto& row:m_buttons)if(row.action==Action::PackageLibraryActivate||row.action==Action::SoundLibraryToggle)sortedRows.push_back(row);
+        if(sortedRows.size()<3||sortedRows[0].action!=Action::PackageLibraryActivate||
+           sortedRows[1].action!=Action::PackageLibraryActivate||sortedRows[2].action!=Action::SoundLibraryToggle||
+           packageSortKey(sortedRows[1].title.toStdU16String())<packageSortKey(sortedRows[0].title.toStdU16String()))return false;
+        // Wait for the completed fill to settle, then capture the success badges.
+        for(int i=0;i<25;++i){render();std::this_thread::sleep_for(std::chrono::milliseconds(20));}
+        if(!capture("languages-dark-installed.ppm"))return false;
+        promoHold(1100);
+        // Verify installed language actually activates and remains readable on
+        // restart (private verified bytes, no network or bundled fallback).
+        if(!click(Action::PackageLibraryActivate,int(planned.front().index)))return false;
+        if(activeInterfaceLanguageCode()!=packageSpec(planned.front())->locale)return false;
+        promoHold(1400);m_uiTestPromoDir.clear();
+        if(loadInterfacePreferences(m_interfacePreferencesPath).language!=InterfaceLanguage(planned.front().index))return false;
+        const auto removed=planned.front();
+        if(!click(Action::PackageLibraryRemove,int(removed.index))||!capture("package-remove-confirm.ppm"))return false;
+        if(!click(Action::PackageLibraryCancelRemove)||!packageInstalled(removed))return false;
+        if(!click(Action::PackageLibraryRemove,int(removed.index))||!click(Action::PackageLibraryConfirmRemove))return false;
+        if(packageInstalled(removed)||activeInterfaceLanguageCode()!=std::string_view("en")||
+           loadInterfacePreferences(m_interfacePreferencesPath).language!=InterfaceLanguage::English)return false;
+        if(!packageInstalled(planned.back()))return false; // adjacent material intact
+        if(!applyLanguage(InterfaceLanguage::English))return false;
+        m_preferences.language=InterfaceLanguage::English;
+        saveInterfacePreferences(m_interfacePreferencesPath,m_preferences);
+        if(!click(Action::PackageLibraryTab,0)||!capture("sounds-dark.ppm"))return false;
+        if(!click(Action::PackageLibrarySelectAll)||!capture("sounds-dark-selected.ppm"))return false;
+        if(!click(Action::SoundLibraryClose))return false;
+        activate(Action::Preferences);render();
+        activate(Action::PreferencesPage,int(PreferencesTab::Audio));render();
+        if(!capture("settings-checkbox-dark.ppm"))return false;
+        m_preferences.theme=InterfaceTheme::Light;
+        if(!capture("settings-checkbox-light.ppm"))return false;
+        std::fprintf(stderr,"PACKAGE_UI PASS: real renders, select all, pause/resume, verified language activation, confirmed safe removal, fallback and persistent preference\n");
+        return true;
+    }
+#endif
+
 private:
     // Choreographer owns the request until its callback runs. Detach when the window disappears.
     struct FrameRequest { ScoreActivity* activity; };
@@ -1764,6 +2242,7 @@ private:
     struct DialogFrame {
         Action key = Action::Cancel;
         RectF pixels;
+        double cornerRadiusPixels = 0.;
         GLuint texture = 0;
         double start = 0.;
     };
@@ -1853,6 +2332,9 @@ private:
                 }
                 current.key = *key;
                 current.pixels = RectF(x, y, w, h);
+                const bool compactPopup = *key == Action::InstrumentSetup || *key == Action::InstrumentStaffSettings;
+                current.cornerRadiusPixels = *key == Action::InlineDone ? 0. :
+                    windowTheme::radius(rect, compactPopup ? windowTheme::Shape::Menu : windowTheme::Shape::Window) * density;
             }
         }
         if (!outgoing.texture) {
@@ -1871,7 +2353,7 @@ private:
         painter.translate(pivot * (1. - frame.scale));
         painter.scale(frame.scale, frame.scale);
         m_provider->setOpacity(frame.opacity);
-        m_provider->drawPanelTexture(bounds, outgoing.texture, frame.blur);
+        m_provider->drawPanelTexture(bounds, outgoing.texture, frame.blur, outgoing.cornerRadiusPixels / m_density);
         painter.restore();
         requestFrame();
     }
@@ -1880,7 +2362,7 @@ private:
         GLuint texture = 0;
         bool attempted = false;
     };
-    enum class ListArea { None, Panel, Home, Settings, Toolbar, MainMenu, Submenu, Sounds, Catalog, Parts, Tabs, Editor, LayoutSidebar, LayoutContent };
+    enum class ListArea { None, Panel, Home, Settings, Toolbar, MainMenu, Submenu, Sounds, Packages, Catalog, Parts, Tabs, Editor, LayoutSidebar, LayoutContent };
     struct ScrollTarget {
         ListArea area = ListArea::None;
         Panel panel = Panel::Count;
@@ -2135,9 +2617,6 @@ private:
     void prepareHomePreview()
     {
         if (m_homeScreen.tab() == HomeScreen::Tab::Help) {
-#ifndef MUSE_LINUX_UI
-            m_homeScreen.prepareLessonCovers(m_activity->vm, m_audioNotification);
-#endif
             if (m_homeScreen.instructor.isNull()) {
                 m_homeScreen.instructor = Pixmap(readAsset(m_activity->assetManager, "branding/marc_sabatella.jpg"), Size(423, 423));
             }
@@ -2216,7 +2695,7 @@ private:
                 m_recoveryFrame = nullptr;
             }
         }
-        setInterfaceLanguage(m_preferences.language, m_systemRussian);
+        if (!applyLanguage(m_preferences.language)) m_notice = u"Language pack unavailable";
         m_followPlayback = m_preferences.followPlayback;
         m_brailleShortValues = m_preferences.shortBraille;
         m_preferencesOpen = false;
@@ -2378,6 +2857,11 @@ private:
     {
         if (m_preferencesOpen) {
             auto& view = m_preferencesView;
+            if (view.languageCursor >= 0 && view.languageMenu.contains(origin)) {
+                view.languageScroll += distance;
+                requestFrame();
+                return;
+            }
             if (view.sidebar.contains(origin)) {
                 view.sidebarScroll += distance;
             } else if (view.body.contains(origin)) {
@@ -2962,14 +3446,21 @@ private:
         }
         const auto& popup = layer.popup;
         const auto& box = popup.bounds;
-        const double w = box.width() * (layer.child ? fraction : 1.);
-        const double h = box.height() * (layer.child ? 1. : fraction);
-        const RectF visible(layer.left ? box.right() - w : box.left(), layer.above ? box.bottom() - h : box.top(), w, h);
+        const RectF visible = windowTheme::revealBounds(box, fraction, layer.child, layer.left, layer.above);
+        if (!visible.isValid()) return;
         painter.save();
-        painter.setClipRect(fraction >= 1. ? box.padded(18.) : visible);
         m_provider->setOpacity(std::min(1., fraction * 1.6));
+        // Round the moving edge and its shadow, not the final box behind a
+        // rectangular scissor. Keep the text anchored to the full layout.
+        windowTheme::menuFrame(painter, visible);
         const size_t first = m_buttons.size();
-        drawEditorMenu(painter, m_buttons, box, layer.choices, popup.scroll, popup.focus);
+        const auto inner = visible.adjusted(1., 1., -1., -1.);
+        if (inner.isValid()) {
+            painter.save();
+            m_provider->setRoundedClipRect(inner, std::max(0., windowTheme::radius(visible, windowTheme::Shape::Menu) - 1.));
+            drawEditorMenu(painter, m_buttons, box, layer.choices, popup.scroll, popup.focus);
+            painter.restore();
+        }
         painter.restore();
         if (closing) {
             m_buttons.resize(first);
@@ -3238,7 +3729,7 @@ private:
                     const int index = static_cast<int>(row - 1);
                     const bool hasInstruments = !m_score.partInstrumentIds(row - 1).empty();
                     const bool checked = m_selectingParts ? m_selectedParts.contains(row - 1) : active == row - 1;
-                    button(painter, name, parts[row - 1] + (hasInstruments ? u"" : u" (empty)"),
+                    button(painter, name, parts[row - 1] + (hasInstruments ? String() : uiText(u" (empty)")),
                            m_selectingParts ? Action::PartToggleSelection : Action::PartOpen,
                            checked, index, hasInstruments, true, rows);
                     if (!m_selectingParts) {
@@ -3794,92 +4285,378 @@ private:
         return packs;
     }
 
-    SoundPlan selectedSoundPacks() const
+    bool packageInstalled(PackageId id) const
     {
-        SoundPlan plan;
-        const auto& packs = instrumentSoundPacks();
-        for (const auto index : m_soundSelection) {
-            if (index < packs.size()) {
-                for (const auto pack : packs[index]) {
-                    plan.packs[pack] = true;
-                }
-            }
-        }
-        return plan;
+        if (std::find(m_invalidPackages.begin(), m_invalidPackages.end(), id) != m_invalidPackages.end()) return false;
+        const auto spec = packageSpec(id);
+        if (!spec) return false;
+        const auto path = packagePath(m_activity->internalDataPath, id);
+        std::error_code ec;
+        const auto type = std::filesystem::symlink_status(path, ec);
+        return !ec && std::filesystem::is_regular_file(type) &&
+            std::filesystem::file_size(path, ec) == spec->bytes && !ec;
     }
 
-    void startLibraryDownload(SoundPlan plan)
+    static String packageSize(uint64_t bytes)
     {
-        if (m_pendingSounds) {
-            return;
+        const auto tenths = (bytes * 10 + 524288) / 1048576;
+        return String::number(tenths / 10) + u"." + String::number(tenths % 10) + uiText(u" MiB");
+    }
+
+    static String packageName(PackageId id)
+    {
+        if (id.kind == PackageKind::Language)
+            return String(std::u16string(interfaceLanguageName(InterfaceLanguage(id.index))).c_str());
+        // These are catalog content names, not filenames; use the exact
+        // instrument label where the upstream dictionary has one.
+        return uiInstrument(String::fromAscii(soundPacks[id.index].label));
+    }
+
+    bool packageSelected(PackageId id) const
+    {
+        return std::find(m_packageSelection.begin(), m_packageSelection.end(), id) != m_packageSelection.end();
+    }
+
+    bool packageRunning() const
+    {
+        return m_packageJob && m_packageJob->status() == PackageStatus::Running;
+    }
+
+    void openPackageLibrary(PackageKind kind)
+    {
+        m_soundLibraryOpen = true;
+        m_packageKind = kind;
+        m_packageScroll = 0.;
+        m_soundLibraryQuery.clear();
+    }
+
+    void beginPackageDownload()
+    {
+        if (packageRunning() || m_pendingSounds) return;
+        std::vector<PackageId> missing;
+        for (auto id : m_packageSelection) if (!packageInstalled(id)) missing.push_back(id);
+        if (missing.empty()) return;
+        m_packageJob = PackageDownload::start(m_activity->vm, m_activity->internalDataPath, std::move(missing), m_audioNotification);
+        m_packagePauseRequested = false;
+        m_packageJobHandled = false;
+    }
+
+    void finishPackageDownload()
+    {
+        if (!m_packageJob || packageRunning() || m_packageJobHandled) return;
+        m_packageJobHandled = true;
+        for (const auto& item : m_packageJob->snapshots()) {
+            if (item.phase == PackagePhase::Installed) {
+                std::erase(m_invalidPackages, item.id);
+                std::erase(m_packageSelection, item.id);
+            }
         }
-        m_soundLibraryOpen = false;
-        PendingSounds pending;
-        pending.plan = std::move(plan);
-        m_pendingSounds = std::move(pending);
-        downloadSounds();
+        if (m_packageActivate) {
+            const PackageId id{PackageKind::Language, size_t(*m_packageActivate)};
+            const auto snapshot = m_packageJob->snapshots();
+            if (std::any_of(snapshot.begin(), snapshot.end(), [&](const auto& row) {
+                    return row.id == id && row.phase == PackagePhase::Installed;
+                })) {
+                const auto selected = *m_packageActivate;
+                m_packageActivate.reset();
+                activateInstalledLanguage(selected);
+            }
+        }
+    }
+
+    void activateInstalledLanguage(InterfaceLanguage selected)
+    {
+        if (applyLanguage(selected)) {
+            const auto previous = m_preferences.language;
+            m_preferences.language = selected;
+            if (!saveInterfacePreferences(m_interfacePreferencesPath, m_preferences)) {
+                m_preferences.language = previous;
+                applyLanguage(previous);
+                m_notice = uiText(u"Could not save interface preferences");
+            } else {
+                m_originalPreferences.language = selected;
+            }
+        } else {
+            const PackageId id{PackageKind::Language, size_t(selected)};
+            if (packageSpec(id) && !packageSelected(id)) m_packageSelection.push_back(id);
+            if (packageSpec(id) && std::find(m_invalidPackages.begin(), m_invalidPackages.end(), id)==m_invalidPackages.end())
+                m_invalidPackages.push_back(id);
+            m_packageActivate = selected;
+            m_notice = uiText(u"Language pack unavailable");
+        }
+    }
+
+    bool packageCanRemove(PackageId id) const
+    {
+        if(packageRunning()||m_pendingSounds||!packageInstalled(id))return false;
+        if(id.kind==PackageKind::Sound&&(m_audio.active()||m_audition.active()||m_audioExport))return false;
+        return true;
+    }
+
+    bool removePackage(PackageId id)
+    {
+        if(!packageCanRemove(id))return false;
+        const auto spec=packageSpec(id);
+        if(!spec)return false;
+        const bool activeLanguage=id.kind==PackageKind::Language&&activeInterfaceLanguageCode()==spec->locale;
+        const auto before=m_preferences.language;
+        if(activeLanguage) {
+            // Confirm dialog describes the fallback before the user approves.
+            // Persist it before removing the only installed translation.
+            if(!applyLanguage(InterfaceLanguage::English))return false;
+            m_preferences.language=InterfaceLanguage::English;
+            if(!saveInterfacePreferences(m_interfacePreferencesPath,m_preferences)) {
+                m_preferences.language=before;applyLanguage(before);return false;
+            }
+            m_originalPreferences.language=InterfaceLanguage::English;
+        }
+        const auto result=packageTransfer::removeInstalled(m_activity->internalDataPath,id);
+        if(result!=packageTransfer::Removal::Removed&&result!=packageTransfer::Removal::Missing) {
+            if(activeLanguage&&applyLanguage(before)) {
+                m_preferences.language=before;m_originalPreferences.language=before;
+                saveInterfacePreferences(m_interfacePreferencesPath,m_preferences);
+            }
+            return false;
+        }
+        std::erase(m_invalidPackages,id);
+        std::erase(m_packageSelection,id);
+        if(id.kind==PackageKind::Language&&m_packageActivate&&size_t(*m_packageActivate)==id.index)m_packageActivate.reset();
+        std::erase_if(m_packageTileAnimations,[&](const auto& a){return a.id==id;});
+        // Do not draw stale completion progress over a now-available row.
+        m_packageJob.reset();
+        m_notice=uiText(u"%1 removed").arg(packageName(id));
+        return true;
+    }
+
+    void renderPackageRemoveConfirmation(Painter& painter,const RectF& screen)
+    {
+        if(!m_packageRemoveConfirm)return;
+        const auto id=*m_packageRemoveConfirm;
+        const auto spec=packageSpec(id);
+        if(!spec){m_packageRemoveConfirm.reset();return;}
+        const bool activeLanguage=id.kind==PackageKind::Language&&activeInterfaceLanguageCode()==spec->locale;
+        const double w=std::min(360.,screen.width()-22.),h=activeLanguage?132.:108.;
+        const RectF panel(screen.center().x()-w/2.,screen.center().y()-h/2.,w,h);
+        windowTheme::fillRadius(painter,screen,Color(17,17,50,75),0.);
+        windowTheme::frame(painter,panel);
+        m_buttons.clear();m_buttons.push_back({screen,Action::PackageLibraryCancelRemove});
+        m_buttons.push_back({panel,Action::BlockInput});
+        label(painter,panel.adjusted(12.,8.,-12.,-h+42.),uiText(u"Remove")+u" “"+packageName(id)+u"”?",14,windowTheme::title);
+        if(activeLanguage)label(painter,RectF(panel.left()+12.,panel.top()+43.,w-24.,25.),
+            uiText(u"Interface language")+u": English",12,windowTheme::title);
+        const double y=panel.bottom()-40.;
+        button(painter,RectF(panel.left()+10.,y,100.,30.),u"Cancel",Action::PackageLibraryCancelRemove);
+        button(painter,RectF(panel.right()-110.,y,100.,30.),u"Remove",Action::PackageLibraryConfirmRemove,true);
     }
 
     void renderSoundLibrary(Painter& painter, const RectF& screen)
     {
         constexpr auto close = Action::SoundLibraryClose;
-        const auto panel = dialogBounds(screen, close, { 550., 390. }, { 292., 183. });
+        const auto panel = dialogBounds(screen, close, { 610., 480. }, { 292., 242. });
         painter.fillRect(screen, Color(17, 17, 50, 85));
         windowTheme::frame(painter, panel);
         m_buttons.clear();
         m_buttons.push_back({ screen, close });
         m_buttons.push_back({ panel, Action::BlockInput });
-        const Color ink("#111132");
-        const auto left = panel.left() + 9.;
-        const auto width = panel.width() - 18.;
-        const auto top = panel.top() + 37.;
-        const auto footer = panel.bottom() - 36.;
-        label(painter, RectF(left, panel.top() + 7., width, 25.), u"Choose instruments", 16, ink);
-        button(painter, RectF(left, top, width, 26.), m_soundLibraryQuery.empty() ? uiText(u"Search instruments…") : m_soundLibraryQuery,
-               Action::SoundLibrarySearch, false, 0, true, true);
+        const Color ink = windowTheme::title;
+        const double left = panel.left() + 12., width = panel.width() - 24.;
+        const bool running = packageRunning();
+        const auto snapshot = m_packageJob ? m_packageJob->snapshots() : std::vector<PackageProgress>{};
+        const double top = panel.top() + 38.;
+        label(painter, RectF(left, panel.top() + 5., width, 30.), u"Downloads", 18, ink);
+        const double half = (width - 6.) / 2.;
+        const auto categoryTab=[&](const RectF& bounds,const char16_t* key,Icon glyph,PackageKind kind,int argument){
+            const bool active=m_packageKind==kind;
+            if(active)windowTheme::fill(painter,bounds,windowTheme::selected);
+            const auto title=uiText(key);
+            constexpr double iconWidth=24.,gap=6.;
+            const double textWidth=std::clamp(FontMetrics(editorMenuFont(14)).width(title)+2.,1.,std::max(1.,bounds.width()-iconWidth-gap-10.));
+            const double group=iconWidth+gap+textWidth;
+            const double x=bounds.left()+(bounds.width()-group)/2.;
+            drawEditorIcon(painter,RectF(x,bounds.top(),iconWidth,bounds.height()),glyph,true);
+            label(painter,RectF(x+iconWidth+gap,bounds.top(),textWidth,bounds.height()),title,14,ink);
+            m_buttons.push_back({bounds,Action::PackageLibraryTab,argument,title,active});
+        };
+        categoryTab(RectF(left,top,half,32.),u"Sounds",Icon::AUDIO,PackageKind::Sound,0);
+        categoryTab(RectF(left+half+6.,top,half,32.),u"Language",Icon::GLOBE,PackageKind::Language,1);
+        const RectF search(left,top+38.,width,30.);
+        windowTheme::field(painter,search,windowTheme::stroke,Color("#FFFFFF"));
+        drawEditorIcon(painter,RectF(search.left()+5.,search.top(),25.,search.height()),Icon::SEARCH,true);
+        label(painter,search.adjusted(34.,0.,-8.,0.),m_soundLibraryQuery.empty()?uiText(u"Search…"):m_soundLibraryQuery,13,ink);
+        m_buttons.push_back({search,Action::SoundLibrarySearch,0,uiText(u"Search…")});
+        const double listTop = top + 74.;
+        const double footer = panel.bottom() - 40.;
+        const double summaryTop = footer - 29.;
+        m_packageViewport = RectF(left, listTop, width, std::max(1., summaryTop - listTop - 3.));
 
-        const auto& catalog = instrumentCatalog();
-        const auto& packs = instrumentSoundPacks();
-        std::array<bool, soundPackCount> installed {};
-        for (size_t pack = 0; pack < installed.size(); ++pack) {
-            installed[pack] = soundPackInstalled(m_soundCache, pack);
+        auto ids = allPackages(m_packageKind);
+        const auto queryKey=packageSortKey(m_soundLibraryQuery.toStdU16String());
+        const auto queryMatches=[&](const String& value) {
+            return queryKey.empty()||packageSortKey(value.toStdU16String()).find(queryKey)!=std::u16string::npos;
+        };
+        struct MatchedPackage {PackageId id; String name; std::u16string alphabeticKey; bool installed;};
+        std::vector<MatchedPackage> matches;
+        for (auto id : ids) {
+            const auto name = packageName(id);
+            bool match = queryMatches(name);
+            if (!match && id.kind == PackageKind::Language) {
+                match = queryMatches(String::fromStdString(std::string(packageSpec(id)->locale)));
+            }
+            if (!match && id.kind == PackageKind::Sound) {
+                // Preserve instrument-specific search, but choose physical
+                // packages (one library can contain many instruments).
+                const auto& catalog = instrumentCatalog();
+                const auto& packs = instrumentSoundPacks();
+                for (size_t i = 0; i < packs.size() && !match; ++i) {
+                    if (std::find(packs[i].begin(), packs[i].end(), id.index) != packs[i].end())
+                        match = queryMatches(uiInstrument(catalog[i].name,catalog[i].identifier))||queryMatches(catalog[i].name);
+                }
+            }
+            if (match) matches.push_back({id,name,packageSortKey(name.toStdU16String()),packageInstalled(id)});
         }
-        std::vector<size_t> matches;
-        for (size_t i = 0; i < packs.size(); ++i) {
-            if (!packs[i].empty() && (m_soundLibraryQuery.empty() || catalog[i].name.contains(m_soundLibraryQuery, CaseInsensitive)
-                                      || catalog[i].group.contains(m_soundLibraryQuery, CaseInsensitive))) {
-                matches.push_back(i);
+        // Snapshot installed status before sorting so concurrent atomic
+        // installation cannot change the comparator while it is running.
+        std::stable_sort(matches.begin(),matches.end(),[](const auto& a,const auto& b) {
+            if(a.installed!=b.installed)return a.installed>b.installed;
+            if(a.alphabeticKey!=b.alphabeticKey)return a.alphabeticKey<b.alphabeticKey;
+            if(a.name!=b.name)return a.name<b.name;
+            return a.id.index<b.id.index;
+        });
+        constexpr double rowHeight = 53.;
+        const double contentHeight = matches.size() * rowHeight;
+        m_packageScroll = std::clamp(m_packageScroll, 0., std::max(0., contentHeight - m_packageViewport.height()));
+        const auto list = listScrollContent(m_packageViewport, contentHeight);
+        painter.save();
+        painter.setClipRect(m_packageViewport);
+        for(size_t i=size_t(m_packageScroll/rowHeight); i<matches.size(); ++i) {
+            const auto id=matches[i].id;
+            const double y=list.top()+i*rowHeight-m_packageScroll;
+            if(y>=list.bottom())break;
+            const RectF row(list.left(), y, list.width(), rowHeight-4.);
+            const auto spec=*packageSpec(id);
+            const auto item=std::find_if(snapshot.begin(), snapshot.end(), [&](const auto& state){return state.id==id;});
+            const bool installed=matches[i].installed;
+            const bool selected=!installed&&packageSelected(id);
+            const auto& name=matches[i].name;
+            // Borderless alternating surfaces stay distinguishable without a
+            // dense grid of strokes. Dark mapping needs slightly stronger
+            // tonal separation because very light colors clamp to one shade.
+            const Color tile = m_preferences.theme==InterfaceTheme::Dark
+                ? Color(i%2 ? "#D0D6DF" : "#DDE2E9")
+                : Color(i%2 ? "#E2E7EE" : "#EDF0F4");
+            windowTheme::fill(painter,row,tile,windowTheme::Shape::Control);
+            // The full tile (not a bordered inset) becomes the progress bar.
+            // Keep the rounded contour even when the fill is incomplete.
+            if(item!=snapshot.end()&&item->bytes) {
+                const double target=std::clamp(double(item->received)/item->bytes,0.,1.);
+                const double now=windowClock();
+                auto animation=std::find_if(m_packageTileAnimations.begin(),m_packageTileAnimations.end(),
+                    [&](const auto& a){return a.id==id;});
+                if(animation==m_packageTileAnimations.end()) {
+                    m_packageTileAnimations.push_back({id,0.,now,-1.});
+                    animation=std::prev(m_packageTileAnimations.end());
+                }
+                const double elapsed=std::clamp(now-animation->at,0.,200.);
+                animation->at=now;
+                if(target<animation->fraction)animation->fraction=target; // honest restart/invalid partial
+                else animation->fraction+=(target-animation->fraction)*(1.-std::exp(-elapsed/85.));
+                if(target-animation->fraction>.004)requestFrame(16);
+                else animation->fraction=target;
+                if(!installed||target<1.)animation->installedAt=-1.;
+                else if(animation->fraction==1.&&animation->installedAt<0.)animation->installedAt=now;
+                const double fade=animation->installedAt<0.?1.:1.-std::clamp((now-animation->installedAt-160.)/260.,0.,1.);
+                if(animation->installedAt>=0.&&fade>0.)requestFrame(16);
+                if(animation->fraction>0.&&fade>0.) {
+                    painter.save();
+                    m_provider->setRoundedClipRect(row,windowTheme::radius(row,windowTheme::Shape::Control));
+                    auto progressColor=windowTheme::selected;
+                    progressColor.setAlpha(int(255.*fade));
+                    windowTheme::fillRadius(painter,RectF(row.left(),row.top(),row.width()*animation->fraction,row.height()),
+                        progressColor,0.);
+                    painter.restore();
+                }
+            }
+            const double textLeft=installed?row.left()+12.:row.left()+38.;
+            const double textRight=row.right()-(installed?51.:9.);
+            // Installed rows show only Installed plus the same trash glyph
+            // as the editor's interface controls. The resting icon is
+            // intentionally subordinate, never a white/colored badge.
+            if(installed) {
+                const RectF trash(row.right()-47.,row.center().y()-21.,42.,42.);
+                const bool enabled=packageCanRemove(id);
+                const auto theme=m_provider->interfaceTheme();
+                const auto accent=m_provider->interfaceAccent();
+                m_provider->setInterfaceTheme(InterfaceTheme::Light);
+                Font font(u"MusescoreIcon",Font::Type::Icon);font.setPointSizeF(17.*72./draw::DPI);
+                const Color subtle=m_preferences.theme==InterfaceTheme::Dark
+                    ? Color(enabled?"#818895":"#59616C") : Color(enabled?"#89919E":"#B6BDC6");
+                painter.setFont(font);painter.setPen(Pen(subtle));
+                painter.drawText(trash,AlignCenter,String::fromUcs4(static_cast<char32_t>(Icon::DELETE_TANK)));
+                m_provider->setInterfaceTheme(theme,accent);
+                if(enabled) m_buttons.push_back({trash.intersected(m_packageViewport),Action::PackageLibraryRemove,int(id.index),uiText(u"Remove")+u" "+name});
+            } else {
+                const RectF marker(row.left()+9.,row.center().y()-10.,20.,20.);
+                drawCheckbox(painter,marker,selected);
+            }
+            label(painter,RectF(textLeft,row.top()+2.,textRight-textLeft,22.),name,14,ink);
+            String detail=String::fromStdString(std::string(spec.version))+u"  ·  "+packageSize(spec.bytes);
+            if (installed) {
+                detail+=uiText(u"  ·  Installed");
+                if(id.kind==PackageKind::Language)detail+=u"  ·  "+uiText(activeInterfaceLanguageCode()==spec.locale?u"Selected":u"Apply");
+            }
+            else if (item!=snapshot.end() && item->phase==PackagePhase::Waiting) detail+=u"  ·  "+uiText(u"Reconnecting… Progress saved");
+            else if (item!=snapshot.end() && item->phase==PackagePhase::Failed) {
+                const auto reason=item->status==PackageStatus::IntegrityError
+                    ? (id.kind==PackageKind::Sound?u"Downloaded sounds failed verification.":u"Language pack unavailable")
+                    : item->status==PackageStatus::StorageError ? u"Could not save packages. Check storage."
+                    : u"Server unavailable. Progress saved.";
+                detail+=u"  ·  "+uiText(reason);
+            }
+            else if (item!=snapshot.end() && item->received) detail+=u"  ·  "+String::number(item->received*100/item->bytes)+u"%";
+            label(painter,RectF(textLeft,row.top()+24.,textRight-textLeft,19.),detail,11,ink);
+            if(!running && (!installed||id.kind==PackageKind::Language)) {
+                m_buttons.push_back({(installed?row.adjusted(0.,0.,-49.,0.):row).intersected(m_packageViewport),
+                    installed?Action::PackageLibraryActivate:Action::SoundLibraryToggle,
+                    int(id.index),name,selected});
             }
         }
-        constexpr double rowHeight = 25.;
-        const auto listTop = top + 28.;
-        const int capacity = std::max(1, static_cast<int>((footer - listTop) / rowHeight));
-        const int last = matches.empty() ? 0 : static_cast<int>((matches.size() - 1) / capacity);
-        m_soundLibraryPage = std::clamp(m_soundLibraryPage, 0, last);
-        const auto start = static_cast<size_t>(m_soundLibraryPage * capacity);
-        if (matches.empty()) {
-            label(painter, RectF(left, listTop, width, rowHeight), u"No instruments found", 13, ink);
+        if(matches.empty())label(painter,list,u"No packages found",13,ink);
+        drawListScrollBar(painter,m_packageViewport,contentHeight,m_packageScroll,&m_buttons);
+        painter.restore();
+        uint64_t total=0;
+        size_t selectedCount=0;
+        for(auto id:m_packageSelection)if(!packageInstalled(id)){total+=packageSpec(id)->bytes;++selectedCount;}
+        String summary=uiText(u"Selected")+u": "+String::number(selectedCount)+u"  ·  "+packageSize(total);
+        double aggregateFraction=-1.;
+        if(m_packageJob) {
+            uint64_t bytes=0;
+            for(const auto& item:snapshot)bytes+=item.bytes;
+            if(running && bytes) {
+                aggregateFraction=double(m_packageJob->received())/bytes;
+                summary=uiText(m_packagePauseRequested?u"Cancelling…":u"Downloading…")+u"  ·  "+
+                    String::number(m_packageJob->received()*100/bytes)+u"%  ·  "+packageSize(m_packageJob->received())+u" / "+packageSize(bytes);
+            } else if(m_packageJob->status()==PackageStatus::NetworkError) summary=uiText(u"Server unavailable. Progress saved.");
+            else if(m_packageJob->status()==PackageStatus::StorageError) summary=uiText(u"Could not save packages. Check storage.");
+            else if(m_packageJob->status()==PackageStatus::IntegrityError) summary=uiText(u"Package verification failed.");
+            else if(m_packageJob->status()==PackageStatus::Ready) summary=uiText(u"Done");
         }
-        for (size_t row = start; row < std::min(matches.size(), start + capacity); ++row) {
-            const auto index = matches[row];
-            const bool ready = std::all_of(packs[index].begin(), packs[index].end(), [&](size_t pack) { return installed[pack]; });
-            const bool selected = m_soundSelection.contains(index);
-            const auto name = catalog[index].name + (ready ? u"  ·  Installed" : selected ? u"  ·  Selected" : u"");
-            button(painter, RectF(left, listTop + (row - start) * rowHeight, width, rowHeight - 1.), name,
-                   Action::SoundLibraryToggle, selected && !ready, static_cast<int>(index), !ready, true);
+        if(m_packageRemovalError&&!running)summary=uiText(u"Could not remove the Library copy");
+        label(painter,RectF(left,summaryTop,width,aggregateFraction>=0.?19.:24.),summary,12,ink);
+        if(aggregateFraction>=0.) {
+            const RectF track(left,summaryTop+21.,width,4.);
+            windowTheme::fill(painter,track,windowTheme::secondary,windowTheme::Shape::Track);
+            if(aggregateFraction>0.)windowTheme::fill(painter,RectF(track.left(),track.top(),track.width()*aggregateFraction,track.height()),windowTheme::accent,windowTheme::Shape::Track);
         }
-        button(painter, RectF(left, footer, 30., 28.), u"‹", Action::SoundLibraryPage, false, -1, m_soundLibraryPage > 0);
-        button(painter, RectF(left + 32., footer, 30., 28.), u"›", Action::SoundLibraryPage, false, 1, m_soundLibraryPage < last);
-        const auto missing = missingSoundPacks(m_soundCache, selectedSoundPacks());
-        uint64_t bytes = 0;
-        for (const auto pack : missing) {
-            bytes += soundPacks[pack].bytes;
-        }
-        const uint64_t tenths = (bytes * 10 + 524288) / 1048576;
-        const String action = missing.empty() ? uiText(u"Download selected")
-                              : uiText(u"Download selected · %1.%2 MiB").arg(tenths / 10, tenths % 10);
-        button(painter, RectF(left + 66., footer, width - 125., 28.), action, Action::SoundLibrarySelected, true, 0, !missing.empty());
-        button(painter, RectF(panel.right() - 65., footer, 56., 28.), u"Close", close);
+        const double side=std::min(92.,width*.25), gap=5.;
+        bool anyMissing=false,allSelected=true;
+        for(auto id:ids)if(!packageInstalled(id)){anyMissing=true;allSelected&=packageSelected(id);}
+        button(painter,RectF(left,footer,side,30.),allSelected&&anyMissing?u"Clear Selection":u"Select all",Action::PackageLibrarySelectAll,allSelected&&anyMissing,0,!running&&anyMissing);
+        button(painter,RectF(left+side+gap,footer,width-side*2-gap*2,30.),
+               running?uiText(u"Pause"):m_packageJob&&m_packageJob->status()!=PackageStatus::Ready?uiText(u"Resume download"):uiText(u"Download selected"),
+               running?Action::PackageLibraryPause:Action::SoundLibrarySelected,true,0,running?!m_packagePauseRequested:selectedCount>0);
+        button(painter,RectF(panel.right()-12.-side,footer,side,30.),u"Close",close);
+        if(running&&m_audioNotification<0)requestFrame(100);
+        renderPackageRemoveConfirmation(painter,screen);
     }
 
     void startPreparedAudio(PendingSounds pending)
@@ -4016,7 +4793,7 @@ private:
         label(painter, RectF(panel.left() + 14., panel.top() + 8., panel.width() - 28., 28.),
               pending.playback ? u"Missing sounds" : u"Sound library download", 18, ink);
         const auto tenthsMiB = std::max<uint64_t>(1, (pending.bytes * 10 + 524288) / 1048576);
-        String summary = String::number(static_cast<int>(tenthsMiB / 10)) + u"." + String::number(static_cast<int>(tenthsMiB % 10)) + u" MiB";
+        String summary = String::number(static_cast<int>(tenthsMiB / 10)) + u"." + String::number(static_cast<int>(tenthsMiB % 10)) + uiText(u" MiB");
         if (running) {
             const auto percent = pending.download->received() * 100 / pending.bytes;
             summary += u"  ·  " + String::number(static_cast<int>(percent)) + u"%";
@@ -5140,6 +5917,10 @@ private:
             const size_t firstContentButton = m_buttons.size();
             m_panelBodies[index] = content;
             painter.save();
+            if (!attached && (frame.opacity < 1. || frame.scale != 1. || !frame.interactive)) {
+                const auto inner = panel.adjusted(1., 1., -1., -1.);
+                m_provider->setRoundedClipRect(inner, std::max(0., windowTheme::radius(panel, windowTheme::Shape::Window) - 1.));
+            }
             painter.setClipRect(content);
             if (!frame.interactive && m_closingPanels[index].texture) {
                 m_provider->drawPanelTexture(content, m_closingPanels[index].texture, frame.blur);
@@ -5486,6 +6267,7 @@ private:
                 return {};
             case Action::ToolbarClose: return at(m_toolbarOptionsViewport.contains(point) ? ListArea::Toolbar : ListArea::None);
             case Action::SoundCancel: return at(m_soundTrackViewport.contains(point) ? ListArea::Sounds : ListArea::None);
+            case Action::SoundLibraryClose: return at(m_packageViewport.contains(point) ? ListArea::Packages : ListArea::None);
             case Action::CatalogCancel: return at(ListArea::Catalog);
             case Action::PartsClose: return at(m_partViewport.contains(point) ? ListArea::Parts : ListArea::None);
             case Action::Cancel:
@@ -5536,6 +6318,7 @@ private:
             break;
         }
         case ListArea::Sounds: if (m_pendingSounds) { m_pendingSounds->scroll += delta.y(); } break;
+        case ListArea::Packages: m_packageScroll += delta.y(); break;
         case ListArea::Catalog: m_catalog.scroll(m_list.origin, delta.y()); break;
         case ListArea::Parts: m_partScroll += delta.y(); break;
         case ListArea::Tabs: m_partTabScroll += delta.x(); break;
@@ -5667,12 +6450,7 @@ private:
                 return;
             }
             const RectF box(row.left(), row.top() + 4., 20., 20.);
-            windowTheme::fill(painter, box, Color("#DCE0E5"), windowTheme::Shape::Compact);
-            if (partial) {
-                painter.fillRect(box.adjusted(4., 9., -4., -9.), ink);
-            } else if (checked) {
-                drawEditorIcon(painter, box, Icon::TICK, true);
-            }
+            drawCheckbox(painter,box,checked,partial);
             label(painter, row.adjusted(26., 0., 0., 0.), title, 13, ink);
             m_buttons.push_back({ row.intersected(rows), i < 0 ? Action::FilterAll : Action::SelectionFilterToggle,
                                   i < 0 ? (checked ? 2 : 3) : i, title, checked });
@@ -5727,7 +6505,7 @@ private:
         constexpr double row = 34.;
         std::vector<double> heights;
         double totalHeight = 0.;
-        const auto titleFor = [](const ScoreInstrument& part) { return part.name + (part.soloist ? u" (solo)" : u""); };
+        const auto titleFor = [](const ScoreInstrument& part) { return part.name + (part.soloist ? uiText(u" (solo)") : String()); };
         for (const auto& part : parts) {
             const double height = std::max(row, multilineTextHeight(titleFor(part), listWidth - 88. - 14., 13) + 10.);
             heights.push_back(height);
@@ -7532,16 +8310,16 @@ private:
         const auto storage = std::filesystem::space(m_activity->internalDataPath, error);
         std::vector<String> report {
 #ifdef MUSE_LINUX_UI
-            String(u"MuseScore Studio Android %1 · Linux").arg(String::fromUtf8(portVersion)),
+            uiText(u"MuseScore Studio Android %1 · Linux").arg(String::fromUtf8(portVersion)),
 #else
-            String(u"MuseScore Studio Android %1").arg(String::fromUtf8(portVersion)),
-            String(u"Android API %1").arg(android_get_device_api_level()),
+            uiText(u"MuseScore Studio Android %1").arg(String::fromUtf8(portVersion)),
+            uiText(u"Android API %1").arg(android_get_device_api_level()),
 #endif
-            String(u"OpenGL ES · %1").arg(m_graphicsRenderer),
+            uiText(u"OpenGL ES · %1").arg(m_graphicsRenderer),
             uiText(u"Sounds installed") + u" · " + String(u"%1/%2").arg(packs, soundPackCount),
         };
         if (!error) {
-            report.push_back(uiText(u"Available storage") + u" · " + String(u"%1 MiB").arg(storage.available / 1048576));
+            report.push_back(uiText(u"Available storage") + u" · " + uiText(u"%1 MiB").arg(storage.available / 1048576));
         }
         return report;
     }
@@ -7589,7 +8367,7 @@ private:
             const int value = (*m_gridPending)[i];
             const RectF line(panel.left() + 12., y + 23., panel.width() - 24., 28.);
             button(painter, RectF(line.left(), line.top(), 38., 28.), u"−", Action::InspectorGridAdjust, false, -i - 1, value > 1);
-            label(painter, line.adjusted(40., 0., -40., 0.), u"1 / " + String::number(value) + u" sp", 13, windowTheme::title, AlignCenter);
+            label(painter, line.adjusted(40., 0., -40., 0.), u"1 / " + String::number(value) + uiText(u" sp"), 13, windowTheme::title, AlignCenter);
             button(painter, RectF(line.right() - 38., line.top(), 38., 28.), u"+", Action::InspectorGridAdjust, false, i + 1, value < 20);
         }
         button(painter, RectF(panel.right() - 164., panel.bottom() - 37., 76., 28.), u"Cancel", Action::InspectorGridCancel);
@@ -7942,7 +8720,7 @@ private:
             break;
         case TextPurpose::SoundLibrarySearch:
             m_soundLibraryQuery = value;
-            m_soundLibraryPage = 0;
+            m_packageScroll = 0.;
             break;
         case TextPurpose::CatalogSearch:
             m_catalog.setQuery(value);
@@ -8636,8 +9414,7 @@ private:
         auto check=[&](String text,Action action,int arg,bool value,bool enabled=true) {
             const double h=std::max(24.,multilineTextHeight(text,w-27.,12)+3.);
             const RectF r(x,y,w,h), box(x,y+2.,20.,20.);
-            windowTheme::fill(painter,box,fill,windowTheme::Shape::Compact);
-            if(value) drawEditorIcon(painter,box,Icon::TICK,enabled);
+            drawCheckbox(painter,box,value,false,enabled);
             multilineLabel(painter,r.adjusted(27.,0.,0.,0.),text,12,enabled?ink:muted,AlignVCenter);
             hit(r,action,arg,text,value,enabled);y+=h;
         };
@@ -8678,8 +9455,7 @@ private:
                 for(int i=0;i<4;++i) {
                     const double cell=w/4.;
                     const RectF r(x+cell*i,y,cell,26.),box(r.left()+2.,r.top()+2.,20.,20.);
-                    windowTheme::fill(painter,box,fill,windowTheme::Shape::Compact);
-                    if(staff->voices[i]) drawEditorIcon(painter,box,Icon::TICK,true);
+                    drawCheckbox(painter,box,staff->voices[i]);
                     label(painter,r.adjusted(25.,0.,0.,0.),String::number(i+1),12,ink);
                     hit(r,Action::InstrumentStaffOption,6+i,String::number(i+1),staff->voices[i]);
                 }
@@ -8743,7 +9519,7 @@ private:
                     : m_shortcutCapture ? uiText(u"Press Ctrl or Ctrl+Shift with a letter") : uiText(u"Keyboard Shortcuts");
             for (size_t index = 0; index < m_shortcuts.size(); ++index) {
                 const auto& binding = m_shortcuts[index];
-                rows.push_back({ String(binding.name) + u"  ·  " + keyChordLabel(binding.chord),
+                rows.push_back({ uiText(binding.name) + u"  ·  " + keyChordLabel(binding.chord),
                                  Action::ShortcutPick, int(index), m_shortcutCapture == index });
             }
             break;
@@ -8835,7 +9611,10 @@ private:
             break;
         }
         case EditPanel::Midi: {
-            title = m_learningMidi ? uiText(u"Play a note or press a controller") : m_midiStatus;
+            title = m_learningMidi ? uiText(u"Play a note or press a controller")
+                    : m_midiStatus.startsWith(u"Connected · ")
+                    ? uiText(u"Connected · %1").arg(m_midiStatus.mid(std::u16string_view(u"Connected · ").size()))
+                    : uiMessage(m_midiStatus);
             rows = {
                 { u"Connect USB MIDI", Action::MidiConnect, 1 },
                 { u"Find Bluetooth MIDI", Action::MidiConnect, 2 },
@@ -8843,9 +9622,9 @@ private:
             };
             for (size_t i = 0; i < m_midiRemote.size(); ++i) {
                 const int binding = m_midiRemote[i];
-                const String trigger = binding < 0 ? uiText(u"Unassigned") : (binding >= 2048 ? String(u"CC ") : uiText(u"Note "))
-                                       + String::number(binding % 128) + u" (channel " + String::number((binding / 128) % 16 + 1) + u")";
-                rows.push_back({ String(midiRemoteCommands[i].title) + u" · " + trigger, Action::MidiLearn, static_cast<int>(i), m_learningMidi == i });
+                const String trigger = binding < 0 ? uiText(u"Unassigned") : (binding >= 2048 ? uiText(u"CC ") : uiText(u"Note "))
+                                       + String::number(binding % 128) + uiText(u" (channel %1)").arg((binding / 128) % 16 + 1);
+                rows.push_back({ uiText(midiRemoteCommands[i].title) + u" · " + trigger, Action::MidiLearn, static_cast<int>(i), m_learningMidi == i });
             }
             rows.push_back({ u"Clear MIDI remote assignments", Action::MidiClear });
             break;
@@ -9137,7 +9916,7 @@ private:
             // The ordinary browser handles sign-in, cookies, downloads and uploads.
             // Do not collect passwords, reuse browser tokens or impersonate the desktop API.
             if (!openWebPage(m_activity, "https://musescore.com/my-scores")) {
-                m_notice = russianInterface() ? u"Не удалось открыть MuseScore.com" : u"Could not open MuseScore.com";
+                m_notice = u"Could not open MuseScore.com";
             }
             break;
         case Action::DesktopDensity: setInterfaceScale(0); break;
@@ -9627,11 +10406,23 @@ private:
         case Action::NavNote: navigateSelection(argument, false); break;
         case Action::PreferencesLanguage:
             if (argument < 0) {
-                m_preferencesView.languageCursor = int(m_preferences.language);
-            } else if (argument < 3) {
+                m_preferencesView.languageCursor = languageOffered(m_preferences.language) ? int(m_preferences.language) : int(InterfaceLanguage::English);
+                m_preferencesView.languageScroll = 0.;
+                m_preferencesView.revealLanguage = true;
+            } else if (argument < interfaceLanguageCount) {
                 m_preferencesView.languageCursor = -1;
-                m_preferences.language = static_cast<InterfaceLanguage>(argument);
-                setInterfaceLanguage(m_preferences.language, m_systemRussian);
+                const auto selected = static_cast<InterfaceLanguage>(argument);
+                if (languageOffered(selected)) {
+                    m_preferencesView.languageError = !applyLanguage(selected);
+                    if (!m_preferencesView.languageError) m_preferences.language = selected;
+                    else if (packageSpec({PackageKind::Language,size_t(selected)}) && finishPreferences(true)) {
+                        openPackageLibrary(PackageKind::Language);
+                        m_packageActivate=selected;
+                        const PackageId id{PackageKind::Language,size_t(selected)};
+                        if(!packageSelected(id))m_packageSelection.push_back(id);
+                        if(std::find(m_invalidPackages.begin(),m_invalidPackages.end(),id)==m_invalidPackages.end())m_invalidPackages.push_back(id);
+                    }
+                }
             }
             break;
         case Action::PreferencesPopupClose: m_preferencesView.languageCursor = -1; break;
@@ -9823,7 +10614,7 @@ private:
             m_preferencesView.colorEditor = m_preferencesView.imageEditor = -1;
             m_preferencesView.capture.reset();
             m_preferencesView.shortcuts = defaultEditorShortcuts;
-            setInterfaceLanguage(m_preferences.language, m_systemRussian);
+            if (!applyLanguage(m_preferences.language)) m_notice = u"Language pack unavailable";
             break;
         case Action::ToggleWindowGestures: m_preferences.windowGestures = !m_preferences.windowGestures; break;
         case Action::WindowOverview:
@@ -9944,7 +10735,7 @@ private:
             if (m_partSettingsIndex < names.size()) {
                 const bool copy = action == Action::PartCopy;
                 openTextEntry(copy ? TextPurpose::CopyPart : TextPurpose::RenamePart,
-                              names[m_partSettingsIndex] + (copy ? u" copy" : u""));
+                              names[m_partSettingsIndex] + (copy ? uiText(u" copy") : String()));
             }
             break;
         }
@@ -10473,27 +11264,72 @@ private:
         case Action::SoundDownload: downloadSounds(); break;
         case Action::SoundCancel: closeSoundDialog(); break;
         case Action::SoundLibrary:
-            if (!finishPreferences(true)) {
-                break;
-            }
-            m_soundLibraryOpen = true;
-            m_soundLibraryPage = 0;
+        case Action::PackageLibraryLanguage:
+            if (finishPreferences(true) && !m_pendingSounds)
+                openPackageLibrary(action==Action::SoundLibrary?PackageKind::Sound:PackageKind::Language);
             break;
-        case Action::SoundLibraryClose: m_soundLibraryOpen = false; break;
+        case Action::SoundLibraryClose:
+            m_packageRemoveConfirm.reset();
+            if(packageRunning()){m_packageJob->cancel();m_packagePauseRequested=true;}
+            m_soundLibraryOpen=false;
+            m_packageActivate.reset();
+            break;
         case Action::SoundLibrarySearch: openTextEntry(TextPurpose::SoundLibrarySearch, m_soundLibraryQuery); break;
-        case Action::SoundLibraryPage: m_soundLibraryPage = std::max(0, m_soundLibraryPage + argument); break;
-        case Action::SoundLibraryToggle:
-            if (argument >= 0 && static_cast<size_t>(argument) < instrumentCatalog().size()) {
-                if (!m_soundSelection.insert(static_cast<size_t>(argument)).second) {
-                    m_soundSelection.erase(static_cast<size_t>(argument));
-                }
+        case Action::SoundLibraryPage: m_packageScroll += argument*std::max(50.,m_packageViewport.height()*.85); break;
+        case Action::PackageLibraryTab:
+            m_packageKind=argument==0?PackageKind::Sound:PackageKind::Language;
+            m_packageScroll=0.;m_soundLibraryQuery.clear();
+            break;
+        case Action::SoundLibraryToggle: {
+            const PackageId id{m_packageKind,size_t(argument)};
+            if(argument>=0&&packageSpec(id)&&!packageInstalled(id)&&!packageRunning()) {
+                if(packageSelected(id))std::erase(m_packageSelection,id);
+                else m_packageSelection.push_back(id);
+                if(m_packageJob&&m_packageJob->status()!=PackageStatus::Running)m_packageJob.reset();
             }
             break;
-        case Action::SoundLibraryAll: case Action::SoundLibrarySelected:
-            if (!finishPreferences(true)) {
-                break;
+        }
+        case Action::PackageLibrarySelectAll: {
+            const auto ids=allPackages(m_packageKind);
+            const bool all=std::all_of(ids.begin(),ids.end(),[&](auto id){return packageInstalled(id)||packageSelected(id);});
+            if(!packageRunning()) {
+                for(auto id:ids)if(!packageInstalled(id)) {
+                    if(all)std::erase(m_packageSelection,id);
+                    else if(!packageSelected(id))m_packageSelection.push_back(id);
+                }
+                if(m_packageJob)m_packageJob.reset();
             }
-            startLibraryDownload(action == Action::SoundLibraryAll ? allSoundPacks() : selectedSoundPacks());
+            break;
+        }
+        case Action::SoundLibraryAll:
+            if(finishPreferences(true)&&!m_pendingSounds&&!packageRunning()) {
+                openPackageLibrary(PackageKind::Sound);
+                m_packageSelection.clear();
+                for(auto id:allPackages(PackageKind::Sound))
+                    if(!packageInstalled(id)&&!packageSelected(id))m_packageSelection.push_back(id);
+                beginPackageDownload();
+            }
+            break;
+        case Action::SoundLibrarySelected: beginPackageDownload(); break;
+        case Action::PackageLibraryPause:
+            if(packageRunning()){m_packageJob->cancel();m_packagePauseRequested=true;}
+            break;
+        case Action::PackageLibraryActivate:
+            if(m_packageKind==PackageKind::Language&&!packageRunning()&&argument>=0&&packageSpec({PackageKind::Language,size_t(argument)}))
+                activateInstalledLanguage(InterfaceLanguage(argument));
+            break;
+        case Action::PackageLibraryRemove: {
+            const PackageId id{m_packageKind,size_t(argument)};
+            if(argument>=0&&packageCanRemove(id)){m_packageRemovalError=false;m_packageRemoveConfirm=id;}
+            break;
+        }
+        case Action::PackageLibraryCancelRemove: m_packageRemoveConfirm.reset();break;
+        case Action::PackageLibraryConfirmRemove:
+            if(m_packageRemoveConfirm) {
+                const auto id=*m_packageRemoveConfirm;m_packageRemoveConfirm.reset();
+                m_packageRemovalError=!removePackage(id);
+                if(m_packageRemovalError)m_notice=uiText(u"Could not remove the Library copy");
+            }
             break;
         case Action::ReaderMode: if (m_reader) leaveReader(); else enterReader(); break;
         case Action::ReaderDirection: setReaderAxis(argument == 0 ? ReaderAxis::Vertical : ReaderAxis::Horizontal); break;
@@ -10944,6 +11780,7 @@ private:
             { m_pageExport.has_value(), Action::PageExportCancel },
             { m_audioExport.has_value(), Action::AudioExportCancel },
             { m_pendingSounds.has_value(), Action::SoundCancel },
+            { m_packageRemoveConfirm.has_value(), Action::PackageLibraryCancelRemove },
             { m_soundLibraryOpen, Action::SoundLibraryClose },
             { m_pendingDocument.has_value(), Action::Cancel },
             { m_midiDocument.has_value(), Action::MidiCancel },
@@ -10967,7 +11804,7 @@ private:
             const int key=AKeyEvent_getKeyCode(event);
             if(AKeyEvent_getAction(event)==AKEY_EVENT_ACTION_DOWN){
                 m_splashLastInput=windowClock();
-                if(key==AKEYCODE_ENTER||key==AKEYCODE_ESCAPE||key==AKEYCODE_BACK){startEngraving();finishSplash();}
+                if(key==AKEYCODE_ENTER||key==AKEYCODE_ESCAPE||key==AKEYCODE_BACK){m_splashDepartRequested=true;if(m_engravingStarted)finishSplash();}
                 else if(key==AKEYCODE_R&&!m_splashScene.flying)replaySplash(windowClock());
                 else if(key==AKEYCODE_SPACE&&!m_splashScene.flying)m_splashScene.frozen=!m_splashScene.frozen;
                 requestFrame();
@@ -11013,7 +11850,8 @@ private:
                 } else if (enter || key == AKEYCODE_SPACE) {
                     activate(Action::PreferencesLanguage, view.languageCursor);
                 } else if (key == AKEYCODE_DPAD_DOWN || key == AKEYCODE_DPAD_UP) {
-                    view.languageCursor = (view.languageCursor + (key == AKEYCODE_DPAD_DOWN ? 1 : 2)) % 3;
+                    view.languageCursor = int(nextOfferedLanguage(InterfaceLanguage(view.languageCursor),key==AKEYCODE_DPAD_DOWN?1:-1));
+                    view.revealLanguage = true;
                 }
             } else if (view.capture) {
                 if (cancel) {
@@ -12457,11 +13295,20 @@ private:
     int m_pianoOctave = 4;
     bool m_launchFinished = false;
     bool m_engravingStarted = false;
+    bool m_engineBackgroundReady=false, m_startupWorkspaceReady=false, m_splashDepartRequested=false;
+    StartupProgress m_startupProgress;
+    double m_startupReadyAt=0.;
+    std::future<Ret> m_startupWorker;
+    Pixmap m_splashProgressAtlas;
+    double m_startupVisualAt=0.,m_startupVisualFraction=0.,m_startupLabelAt=0.;
+    std::optional<StartupModule> m_startupLabelModule;
+    StartupModule m_startupLabelPrevious=StartupModule::Index;
+    bool m_introFramePresented=false;
     std::optional<double> m_introStarted;
     splash::Scene m_splashScene;
     splash::Renderer m_splashRenderer;
     splash::Audio m_splashAudio;
-    Pixmap m_splashBrand;
+    Pixmap m_splashBrand,m_splashGithub;
     std::optional<double> m_splashFrameAt,m_splashReplayAt;
     double m_splashLastInput=0,m_splashLastPluck=-1000;
     splash::Vec m_splashLastPluckPoint;
@@ -12519,7 +13366,7 @@ private:
     bool m_brailleShortValues = false;
     unsigned m_braillePattern = 0;
     unsigned m_brailleHeld = 0;
-    bool m_systemRussian = false;
+    std::string m_systemLanguage;
     bool m_supportOpen = false;
     bool m_supportUpdate = false;
     bool m_checkingUpdate = false;
@@ -12610,9 +13457,25 @@ private:
     size_t m_downloadPage = 0;
     std::vector<DownloadedScore> m_downloads;
     std::optional<PendingSounds> m_pendingSounds;
-    std::unordered_set<size_t> m_soundSelection;
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+    std::string m_uiTestCapture,m_uiTestPromoDir;
+    double m_uiTestPromoAt=0.;
+    unsigned m_uiTestPromoIndex=0;
+    std::optional<double> m_uiTestStarted;
+#endif
+    struct PackageTileAnimation {PackageId id;double fraction,at,installedAt;};
+    std::vector<PackageTileAnimation> m_packageTileAnimations;
+    std::vector<PackageId> m_packageSelection, m_invalidPackages;
+    std::shared_ptr<PackageDownload> m_packageJob;
+    std::optional<InterfaceLanguage> m_packageActivate;
+    std::optional<PackageId> m_packageRemoveConfirm;
+    bool m_packageRemovalError=false;
     String m_soundLibraryQuery;
-    int m_soundLibraryPage = 0;
+    PackageKind m_packageKind = PackageKind::Sound;
+    RectF m_packageViewport;
+    double m_packageScroll = 0.;
+    bool m_packagePauseRequested = false;
+    bool m_packageJobHandled = false;
     bool m_soundLibraryOpen = false;
     std::optional<AudioExportJob> m_audioExport;
     RectF m_soundTrackViewport;
@@ -12896,5 +13759,11 @@ bool muse::android::linux_ui::verifyContextRecreation(ANativeActivity* activity,
     return scoreActivity(activity).verifyContextRecreation(window);
 }
 
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+bool muse::android::linux_ui::verifyPackageUi(ANativeActivity* activity,const std::filesystem::path& output)
+{
+    return scoreActivity(activity).verifyPackageUi(output);
+}
+#endif
 void muse::android::installSystemFontFallback(AAssetManager*) {}
 #endif

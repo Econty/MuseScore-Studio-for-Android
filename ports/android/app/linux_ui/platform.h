@@ -24,6 +24,10 @@ ByteArray readFile(const std::filesystem::path& path, size_t limit);
 void documentChosen(int request, std::string path);
 void deliverDocument(ANativeActivity* activity, int request, const std::string& path);
 bool verifyContextRecreation(ANativeActivity* activity, ANativeWindow* window);
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+bool verifyPackageUi(ANativeActivity* activity,const std::filesystem::path& output);
+void fixtureTouch(AInputQueue* queue,int action,float x,float y);
+#endif
 void setPointer(int shape);
 bool fullScreen();
 double displayDpi();

@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "interface_preferences.h"
+#include "interface_localization.h"
+#include "language_pack.h"
+#include "global/types/translatablestring.h"
+#include "global/translation.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#ifdef MUSE_I18N_TRACE
+#include <cstdlib>
+#include <set>
+#include <tuple>
+#endif
 #include <fstream>
 #include <utility>
 
@@ -11,21 +20,69 @@
 
 namespace muse::android {
 namespace {
-bool russian = false;
+InterfaceLanguage activeLanguage = InterfaceLanguage::English;
+std::optional<localization::LanguagePack> activePack;
 
-constexpr std::pair<std::u16string_view, const char16_t*> russianMessages[] {
-#include "interface_ru.inc"
-};
+// Diagnostic builds only. Never log arbitrary source strings, user-entered
+// text, score contents or filenames; use stable catalog IDs and deduplicate.
+#ifdef MUSE_I18N_TRACE
+void traceLookup(const char* group, localization::MessageId id, std::u16string_view value,
+                 std::u16string_view source)
+{
+    if (!std::getenv("MUSE_I18N_TRACE")) return;
+    const auto code = localization::locales[size_t(activeLanguage)].code;
+    const char* outcome = activeLanguage == InterfaceLanguage::English ? "source_language"
+        : !id ? "unregistered" : value.empty() ? "missing_value"
+        : value == source ? "same_as_source" : "translated";
+    static std::set<std::tuple<std::string_view, std::string_view, localization::MessageId, std::string_view>> seen;
+    if (seen.emplace(code, group, id, outcome).second)
+        std::fprintf(stderr, "I18N_LOOKUP\t%.*s\t%s\t%016llx\t%s\n",
+            int(code.size()), code.data(), group, static_cast<unsigned long long>(id), outcome);
+}
+#endif
 
-// uiText uses binary search. An out-of-order addition can hide unrelated labels.
-static_assert([] {
-    for (size_t i = 1; i < std::size(russianMessages); ++i) {
-        if (russianMessages[i - 1].first >= russianMessages[i].first) {
-            return false;
-        }
+std::u16string_view localized(std::u16string_view source, TranslationDomain domain)
+{
+    const auto& locale = localization::locales[size_t(activeLanguage)];
+    const auto id = localization::sourceId(source, domain);
+    const auto group = domain == TranslationDomain::Interface ? 0 : 1;
+    const auto value = activePack ? activePack->value(group, id)
+        : localization::lookupId(group == 0 ? locale.interface : locale.instruments, id);
+#ifdef MUSE_I18N_TRACE
+    traceLookup(group == 0 ? "interface" : "instrument", id, value, source);
+#endif
+    return value.empty() ? source : value;
+}
+
+std::u16string_view localizedOriginalValue(std::u16string_view resource, std::u16string_view context,
+                                           std::u16string_view source, std::u16string_view comment, int n = -1)
+{
+    const auto& locale = localization::locales[size_t(activeLanguage)];
+    const auto id = localization::originalId(resource, context, source, comment);
+    std::u16string_view value;
+    if (n < 0) {
+        value = activePack ? activePack->value(2, id) : localization::lookupId(locale.upstream, id);
+    } else if (activePack) {
+        const auto forms = activePack->pluralForms(id);
+        const int form = localization::pluralIndex(locale.code, n, forms.size());
+        if (form >= 0 && size_t(form) < forms.size()) value = forms[form];
+    } else {
+        value = localization::lookupPluralValue(locale, id, n);
     }
-    return true;
-}(), "Keep Russian interface keys sorted and unique");
+#ifdef MUSE_I18N_TRACE
+    const auto order = localization::packOrders[n < 0 ? 2 : 3];
+    traceLookup(n < 0 ? "original" : "plural",
+        std::binary_search(order.begin(), order.end(), id) ? id : 0, value, source);
+#endif
+    return value;
+}
+
+std::u16string_view localizedOriginal(std::u16string_view resource, std::u16string_view context,
+                                      std::u16string_view source, std::u16string_view comment)
+{
+    const auto value = localizedOriginalValue(resource, context, source, comment);
+    return value.empty() ? source : value;
+}
 
 int setting(std::istream& input, int minimum, int maximum, int fallback)
 {
@@ -51,7 +108,7 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
         result.splashSeconds = setting(file, 0, maxSplashSeconds, defaultSplashSeconds);
     }
     if (version >= 3) {
-        result.language = static_cast<InterfaceLanguage>(setting(file, 0, 2, 0));
+        result.language = static_cast<InterfaceLanguage>(setting(file, 0, interfaceLanguageCount - 1, 0));
         result.theme = static_cast<InterfaceTheme>(setting(file, 0, 2, 0));
         if (version < 5 && setting(file, 0, 1, 0)) {
             result.paper.rgb = warmPaper;
@@ -154,34 +211,90 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     return saved;
 }
 
-void setInterfaceLanguage(InterfaceLanguage language, bool systemRussian)
+std::u16string_view interfaceLanguageName(InterfaceLanguage language)
 {
-    russian = language == InterfaceLanguage::Russian || (language == InterfaceLanguage::System && systemRussian);
+    const int index = static_cast<int>(language);
+    return localization::locales[index >= 0 && index < interfaceLanguageCount ? index : 1].name;
 }
 
-bool russianInterface()
+bool setInterfaceLanguage(InterfaceLanguage language, std::string_view systemLocale, const LanguageAssetReader& reader)
 {
-    return russian;
+    const auto selected = localization::resolve(language, systemLocale);
+    if (selected == activeLanguage) return true;
+    if (selected == InterfaceLanguage::English || selected == InterfaceLanguage::Russian) {
+        activePack.reset();
+    } else {
+        if (!reader) return false;
+        const auto code = localization::locales[size_t(selected)].code;
+        const auto bytes = reader("localization/" + std::string(code) + ".mlp");
+        auto pack = localization::LanguagePack::decode({ bytes.constData(), bytes.size() }, code);
+        if (!pack) return false;
+        activePack = std::move(pack);
+    }
+    activeLanguage = selected;
+    return true;
+}
+
+std::string_view activeInterfaceLanguageCode()
+{
+    return localization::locales[size_t(activeLanguage)].code;
 }
 
 String uiText(std::u16string_view text)
 {
-    if (russian) {
-        const auto match = std::lower_bound(std::begin(russianMessages), std::end(russianMessages), text,
-                                           [](const auto& entry, auto query) { return entry.first < query; });
-        if (match != std::end(russianMessages) && match->first == text) {
-            return String(match->second);
-        }
-    }
-    return String(std::u16string(text).c_str());
+    return String(std::u16string(localized(text, TranslationDomain::Interface)).c_str());
 }
 
 String uiMessage(const String& source)
 {
-    if (!russian || source.empty()) {
-        return source;
-    }
-    return uiText(source.toStdU16String());
+    return source.empty() ? source : uiText(source.toStdU16String());
+}
+
+String uiInstrument(const String& name)
+{
+    const auto key = name.toStdU16String();
+    return String(std::u16string(localized(key, TranslationDomain::Instrument)).c_str());
+}
+
+String uiOriginal(std::u16string_view resource, std::u16string_view context,
+                  std::u16string_view source, std::u16string_view comment)
+{
+    return String(std::u16string(localizedOriginal(resource, context, source, comment)).c_str());
+}
+
+String uiOriginal(const muse::TranslatableString& source)
+{
+#ifdef NO_QT_SUPPORT
+    struct Scope {
+        NativeTranslationProvider previous;
+        Scope() : previous(exchangeNativeTranslationProvider(
+            +[](const char* context, const char* key, const char* comment, int n) -> String {
+                auto text = String::fromUtf8(key).toStdU16String();
+                auto ctx = String::fromUtf8(context ? context : "").toStdU16String();
+                auto disambiguation = String::fromUtf8(comment ? comment : "").toStdU16String();
+                const bool instrumentResource = ctx.starts_with(u"engraving/instruments") || ctx == u"engraving/scoreorder"
+                                                || ctx == u"project/template" || ctx == u"project/templatecategory";
+                const auto resource = instrumentResource ? u"instruments" : u"musescore";
+                const auto original = localizedOriginalValue(resource, ctx, text, disambiguation, n);
+                // A present original translation may deliberately equal the English
+                // source (e.g. a pitch or proper name). Never overwrite it.
+                auto result = original.empty() ? uiText(text) : String(std::u16string(original).c_str());
+                // Substitute the number after selecting the original TS form.
+                if (n >= 0) result = String(localization::substituteNumerus(result.toStdU16String(), n).c_str());
+                return result;
+            })) {}
+        ~Scope() { exchangeNativeTranslationProvider(previous); }
+    } scope;
+#endif
+    return source.translated(); // applies original TranslatableString arguments
+}
+
+String uiInstrument(const String& name, const std::string& instrumentId, std::u16string_view role)
+{
+    const auto source = name.toStdU16String();
+    const auto comment = (String::fromStdString(instrumentId) + u" " + String(std::u16string(role).c_str())).toStdU16String();
+    const auto original = localizedOriginalValue(u"instruments", u"engraving/instruments", source, comment);
+    return !original.empty() ? String(std::u16string(original).c_str()) : uiInstrument(name);
 }
 
 draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme)
@@ -192,6 +305,11 @@ draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme)
     }
     const double luminance = .2126 * color.red() + .7152 * color.green() + .0722 * color.blue();
     const int alpha = color.alpha();
+    // Semantic checkbox colors, identical to the explicit preferences palette.
+    if(color.red()==0xD6&&color.green()==0xDC&&color.blue()==0xE4)
+        return theme==InterfaceTheme::Dark?Color(0x41,0x45,0x50,alpha):Color(0xD6,0xDC,0xE4,alpha);
+    if(color.red()==0x11&&color.green()==0x11&&color.blue()==0x33)
+        return theme==InterfaceTheme::Dark?Color(0xF1,0xF1,0xF4,alpha):Color(0,0,0,alpha);
     if (theme == InterfaceTheme::HighContrast) {
         if (luminance < 110.) {
             return Color(0, 0, 0, alpha);

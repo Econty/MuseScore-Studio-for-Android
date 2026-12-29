@@ -163,7 +163,7 @@ bool Renderer::draw(Scene& scene,int width,int height)
             glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
             glUniform1f(glGetUniformLocation(m_background,"safety"),strength);
             glUniform1f(glGetUniformLocation(m_background,"portrait"),l.portrait?1.f:0.f);
-            const float start=l.portrait?l.meta.y+28*l.metaScale:l.brand.x+462*l.brandScale;
+            const float start=l.portrait?l.web.y+l.web.h:l.brandContent.x+l.brandContent.w;
             glUniform2f(glGetUniformLocation(m_background,"safeStart"),start,start+(l.portrait?l.h*.105f:141*l.brandScale));
             glBufferData(GL_ARRAY_BUFFER,sizeof(quad),quad.data(),GL_STREAM_DRAW);
             glDisableVertexAttribArray(1);glDisableVertexAttribArray(2);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,2*sizeof(float),nullptr);

@@ -59,7 +59,7 @@ enum class Action {
     TouchChord, MixerOptions, MixerSend, MixerSlot, MixerEffect, MixerSection, MixerSound,
     AudioQuality, AudioRoute, UseBank, InstallBank, ExportParts, MidiAllTracks, MidiTracksPage,
     MidiGrid, MidiTracks, MidiLyrics, MidiImport, MidiCancel, TransportJump, PrefOption, SystemFolder,
-    HomeCloud, CloudAccountWebsite, PreferencesBrowseWallpaper, PluginCourtesyAccidentals, PublishPreview, PublishPdf, PublishAudio, InspectorArrange, InspectorFlagStyle, InspectorGridSnap, InspectorFeathering, InspectorGridConfig, InspectorGridAdjust, InspectorGridApply, InspectorGridCancel, InspectorBarlineDefaults, InspectorAmbitusMatch, InspectorTremoloPoint, InspectorFretFinger, InspectorBarlinePreset, InstrumentStaffSettings, InstrumentAddStaff, InstrumentStaffOption, InstrumentResetFormatting, InstrumentStaffVisibility, ReaderMode, ReaderDirection, ReaderFit, ReaderTempo
+    HomeCloud, CloudAccountWebsite, PreferencesBrowseWallpaper, PluginCourtesyAccidentals, PublishPreview, PublishPdf, PublishAudio, InspectorArrange, InspectorFlagStyle, InspectorGridSnap, InspectorFeathering, InspectorGridConfig, InspectorGridAdjust, InspectorGridApply, InspectorGridCancel, InspectorBarlineDefaults, InspectorAmbitusMatch, InspectorTremoloPoint, InspectorFretFinger, InspectorBarlinePreset, InstrumentStaffSettings, InstrumentAddStaff, InstrumentStaffOption, InstrumentResetFormatting, InstrumentStaffVisibility, ReaderMode, ReaderDirection, ReaderFit, ReaderTempo, PackageLibraryLanguage, PackageLibraryTab, PackageLibrarySelectAll, PackageLibraryPause, PackageLibraryActivate, PackageLibraryRemove, PackageLibraryConfirmRemove, PackageLibraryCancelRemove
 };
 
 struct EditorButton {
@@ -77,6 +77,12 @@ void label(draw::Painter& painter, const RectF& bounds, const String& value, int
 void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 const String& title, Action action, int argument = 0, bool active = false,
                 bool enabled = true, bool leftAligned = false, const RectF& clip = {});
+// Canonical checkbox used by Preferences, package manager and inspectors.
+enum class InterfaceTheme;
+struct CheckboxPalette { draw::Color field, mark; };
+CheckboxPalette checkboxPalette(InterfaceTheme theme);
+void drawCheckbox(draw::Painter& painter, const RectF& box, bool checked, bool mixed = false, bool enabled = true,
+                  CheckboxPalette palette = {draw::Color("#D6DCE4"),draw::Color("#111133")});
 void drawEditorIcon(draw::Painter& painter, const RectF& bounds, ui::IconCode::Code icon, bool enabled);
 void iconButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 ui::IconCode::Code icon, Action action, int argument = 0, bool active = false, bool enabled = true,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "gles_painter.h"
 #include "gles_image_provider.h"
+#include "ui_shape.h"
 
 #include <algorithm>
 #include <array>
@@ -286,20 +287,35 @@ void GlesPainter::drawPageTexture(const RectF& bounds, GLuint texture, const Rec
     blit(bounds, Color::WHITE, texture, 2, uv);
 }
 
-void GlesPainter::drawPanelTexture(const RectF& bounds, GLuint texture, double blur)
+void GlesPainter::drawTintedPixmap(const RectF& bounds,const Pixmap& pixmap,const Color& color,const RectF& uv)
 {
-    if (!bounds.isValid() || !texture) {
-        return;
+    if(!bounds.isValid() || pixmap.isNull())return;
+    const auto textureId=pixmapTexture(pixmap);
+    if(textureId)blit(bounds,color,textureId,1,uv);
+}
+
+void GlesPainter::drawPanelTexture(const RectF& bounds, GLuint texture, double blur, double cornerRadius)
+{
+    if (!bounds.isValid() || !texture) return;
+    const int mode = blur > 0. ? 3 : 2;
+    if (blur > 0.) {
+        flush();
+        glUniform2f(m_blurStep, blur / bounds.width(), blur / bounds.height());
     }
-    const RectF uv(0., 1., 1., -1.);
-    if (blur <= 0.) {
-        drawPageTexture(bounds, texture, uv);
-        return;
+    // A captured RGB/RGBX framebuffer includes the backdrop in its outside
+    // corners. Never composite the enclosing quad for a floating window.
+    // Use the same convex contour as live chrome, with texture coordinates
+    // interpolated over the original image, including during the blur.
+    const auto contour = windowTheme::roundedContour(bounds, cornerRadius);
+    std::vector<Vertex> vertices;
+    vertices.reserve(contour.size);
+    for (size_t i = 0; i < contour.size; ++i) {
+        const auto point = contour.points[i];
+        vertices.push_back(vertex(point, float((point.x() - bounds.left()) / bounds.width()),
+                                  float(1. - (point.y() - bounds.top()) / bounds.height())));
     }
-    flush();
-    glUniform2f(m_blurStep, blur / bounds.width(), blur / bounds.height());
-    blit(bounds, Color::WHITE, texture, 3, uv);
-    flush();
+    draw(GL_TRIANGLE_FAN, vertices, Color::WHITE, texture, mode);
+    if (blur > 0.) flush();
 }
 
 void GlesPainter::blit(const RectF& rect, const Color& color, GLuint textureId, int mode, const RectF& uv)
@@ -362,7 +378,7 @@ void GlesPainter::fill(const std::vector<Polygon>& contours, const RectF& bounds
     glClearStencil(0);
     glClear(GL_STENCIL_BUFFER_BIT);
     glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-    if (m_state.clipping && !m_state.mask.empty()) {
+    if (m_state.clipping && (!m_state.mask.empty() || !m_state.roundedClip.empty())) {
         glStencilFunc(GL_EQUAL, clipBit, clipBit);
     } else {
         glStencilFunc(GL_ALWAYS, 0, 0);
@@ -773,8 +789,36 @@ void GlesPainter::setClipRect(const RectF& rect)
         m_state.clip = intersection;
         m_state.clipping = true;
         m_state.clipDefined = true;
-        synchronizeClip();
+        // Nested text/row clips only shrink the scissor. The rounded stencil
+        // remains valid and need not be regenerated for every label.
+        if (!m_state.roundedClip.empty() && m_state.mask.empty()) {
+            flush();
+            applyScissor();
+            enableStencilClip();
+        } else {
+            synchronizeClip();
+        }
     }
+}
+
+void GlesPainter::setRoundedClipRect(const RectF& rect, double cornerRadius)
+{
+    if (!rect.isValid() || cornerRadius <= 0.) {
+        setClipRect(rect);
+        return;
+    }
+    const auto clip = screenRect(rect);
+    m_state.clip = m_state.clipping && m_state.clipDefined ? clip.intersected(m_state.clip) : clip;
+    const auto contour = windowTheme::roundedContour(rect, cornerRadius);
+    std::vector<PointF> polygon;
+    polygon.reserve(contour.size);
+    for (size_t i = 0; i < contour.size; ++i) polygon.push_back(screenPoint(contour.points[i]));
+    if (!m_state.roundedClip.empty())
+        polygon = windowTheme::intersectContours(std::move(polygon), m_state.roundedClip);
+    m_state.roundedClip = std::move(polygon);
+    if (m_state.roundedClip.empty()) m_state.clip = {};
+    m_state.clipping = m_state.clipDefined = true;
+    synchronizeClip();
 }
 
 void GlesPainter::setMask(const RectF& background, const std::vector<RectF>& rectangles)
@@ -800,6 +844,7 @@ void GlesPainter::setClipping(bool enabled)
         m_state.clip = {};
         m_state.clipDefined = false;
         m_state.mask.clear();
+        m_state.roundedClip.clear();
     }
     synchronizeClip();
 }
@@ -809,12 +854,23 @@ void GlesPainter::restore()
     if (m_saved.empty()) {
         return;
     }
-    const bool clippingChanged = m_state.clipping != m_saved.back().clipping || m_state.clipDefined != m_saved.back().clipDefined
-                                 || m_state.clip != m_saved.back().clip || m_state.mask != m_saved.back().mask;
+    const auto& previous = m_saved.back();
+    const bool onlyScissorChanged = m_state.clipping && previous.clipping && m_state.clipDefined && previous.clipDefined
+                                   && m_state.mask.empty() && previous.mask.empty() && !m_state.roundedClip.empty()
+                                   && m_state.roundedClip == previous.roundedClip;
+    const bool clippingChanged = m_state.clipping != previous.clipping || m_state.clipDefined != previous.clipDefined
+                                 || m_state.clip != previous.clip || m_state.mask != previous.mask
+                                 || m_state.roundedClip != previous.roundedClip;
     m_state = std::move(m_saved.back());
     m_saved.pop_back();
     if (clippingChanged) {
-        synchronizeClip();
+        if (onlyScissorChanged) {
+            flush();
+            applyScissor();
+            enableStencilClip();
+        } else {
+            synchronizeClip();
+        }
     }
 }
 
@@ -822,7 +878,7 @@ void GlesPainter::enableStencilClip()
 {
     glStencilMask(0);
     glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
-    if (m_state.clipping && !m_state.mask.empty()) {
+    if (m_state.clipping && (!m_state.mask.empty() || !m_state.roundedClip.empty())) {
         glEnable(GL_STENCIL_TEST);
         glStencilFunc(GL_EQUAL, clipBit, clipBit);
     } else {
@@ -853,17 +909,23 @@ void GlesPainter::synchronizeClip()
 {
     flush();
     applyScissor();
-    if (m_state.clipping && !m_state.mask.empty()) {
+    if (m_state.clipping && (!m_state.mask.empty() || !m_state.roundedClip.empty())) {
         glStencilMask(clipBit);
-        glClearStencil(clipBit);
+        glClearStencil(m_state.roundedClip.empty() ? clipBit : 0);
         glClear(GL_STENCIL_BUFFER_BIT);
         glEnable(GL_STENCIL_TEST);
-        glStencilFunc(GL_ALWAYS, 0, 0xff);
         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
         glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        for (const RectF& mask : m_state.mask) {
-            screenQuad(mask, Color::WHITE);
+        if (!m_state.roundedClip.empty()) {
+            glStencilFunc(GL_ALWAYS, clipBit, 0xff);
+            std::vector<Vertex> vertices;
+            vertices.reserve(m_state.roundedClip.size());
+            for (const auto& point : m_state.roundedClip) vertices.push_back(screenVertex(point));
+            draw(GL_TRIANGLE_FAN, vertices, Color::WHITE);
+            flush();
         }
+        glStencilFunc(GL_ALWAYS, 0, 0xff);
+        for (const RectF& mask : m_state.mask) screenQuad(mask, Color::WHITE);
         flush();
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     }

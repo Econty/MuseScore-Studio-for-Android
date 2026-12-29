@@ -12,6 +12,9 @@ find_library(MUSE_SDL2_LIBRARY NAMES SDL2 libSDL2-2.0.so.0 REQUIRED)
 find_library(MUSE_EGL_LIBRARY NAMES EGL libEGL.so.1 REQUIRED)
 find_library(MUSE_GLES_LIBRARY NAMES GLESv2 libGLESv2.so.2 REQUIRED)
 find_package(OpenAL REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(MUSE_CURL REQUIRED IMPORTED_TARGET libcurl)
+find_package(OpenSSL REQUIRED)
 
 add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp native_activity.cpp splash_renderer.cpp splash_audio.cpp
     editor_controls.cpp inspector_panel.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
@@ -25,7 +28,7 @@ target_include_directories(musescore_linux PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
     "${MUSE_SDL2_HEADERS}" "${MUSE_SDL2_HEADERS}/../${CMAKE_LIBRARY_ARCHITECTURE}" "${MUSE_STB_HEADERS}")
 target_compile_options(musescore_linux PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui/ndk_compat.h"
     -idirafter "${MUSE_NDK_HEADERS}")
-target_link_libraries(musescore_linux PRIVATE android_score android_soundfont OpenAL::OpenAL
+target_link_libraries(musescore_linux PRIVATE android_score android_soundfont OpenAL::OpenAL PkgConfig::MUSE_CURL OpenSSL::Crypto
     "${MUSE_SDL2_LIBRARY}" "${MUSE_EGL_LIBRARY}" "${MUSE_GLES_LIBRARY}")
 
 # Exercise seek generation handover and real OpenAL streaming on a null device.
@@ -38,3 +41,10 @@ target_link_libraries(android_openal_seek_test PRIVATE android_soundfont OpenAL:
 add_executable(android_splash_audio_test ../tests/splash_audio.cpp splash_audio.cpp)
 target_compile_options(android_splash_audio_test PRIVATE -UNDEBUG)
 target_link_libraries(android_splash_audio_test PRIVATE OpenAL::OpenAL)
+
+# Private UI integration tests may serve the exact release pack bytes from a
+# local fixture folder. This is explicitly disabled in every production build.
+option(MUSE_PACKAGE_FIXTURE_TEST "Enable local verified package fixtures in the Linux test runner" OFF)
+if(MUSE_PACKAGE_FIXTURE_TEST)
+    target_compile_definitions(musescore_linux PRIVATE MUSE_PACKAGE_FIXTURE_TEST)
+endif()

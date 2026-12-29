@@ -48,12 +48,13 @@ enum class HDuration : signed char;
 #include "score_metadata.h"
 #include "score_text_styles.h"
 #include "score_playback.h"
+#include "startup_progress.h"
 #include "score_timeline.h"
 
 namespace muse::android {
 using AssetReader = std::function<ByteArray(const std::string&)>;
 
-Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPath);
+Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPath, StartupProgress* progress = nullptr);
 
 enum class SelectionMode { Single, Add, Range, Context };
 struct SelectionFilterOption {

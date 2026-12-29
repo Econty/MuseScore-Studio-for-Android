@@ -150,14 +150,27 @@ std::string HomeScreen::videoUrl(int index)
 }
 
 #ifndef MUSE_LINUX_UI
-void HomeScreen::prepareLessonCovers(JavaVM* vm, int frameFd)
+void HomeScreen::prepareLessonCovers(JavaVM* vm, int frameFd, const std::filesystem::path& cache, bool learnVisible)
 {
+    const auto now=std::chrono::steady_clock::now();
+    // At most one retry, only when the user actually opens Learn and
+    // after a cooldown. No repeated background networking while offline.
+    if (m_download && m_download->finished() && learnVisible && m_coverAttempts<2
+        && m_covers.size()<std::size(videos) && now-m_coverAttemptAt>=std::chrono::seconds(30)) {
+        // Drain the finished worker before replacing it below.
+        for (const auto& [index,bytes]:m_download->take()) {
+            ByteArray data(bytes.data(),bytes.size()); const auto size=rasterImageSize(data);
+            if(size.width()>0&&size.height()>0&&size.width()<=640&&size.height()<=360) m_covers[index]=Pixmap(data,size);
+        }
+        if(m_covers.size()<std::size(videos))m_download.reset();
+    }
     if (!m_download) {
         std::vector<std::string> ids;
         for (const auto& video : videos) {
             ids.emplace_back(video.id);
         }
-        m_download = LessonCovers::start(vm, std::move(ids), frameFd);
+        m_download = LessonCovers::start(vm, std::move(ids), frameFd, cache);
+        ++m_coverAttempts; m_coverAttemptAt=now;
     }
     for (const auto& [index, bytes] : m_download->take()) {
         const ByteArray data(bytes.data(), bytes.size());
@@ -217,7 +230,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const bool learn = m_tab == Tab::Help;
     const bool recentTab = m_tab == Tab::Recent;
     const bool cloud = m_tab == Tab::Cloud;
-    const auto cloudTitle = russianInterface() ? u"Облачные партитуры" : u"Cloud scores";
+    const auto cloudTitle = uiText(u"Cloud scores");
     const bool compact = screen.width() < 660. || screen.height() < 520.;
     const double rail = compact ? 43. : 76.;
     const double left = screen.left() + rail + (compact ? 10. : 47.);
@@ -255,8 +268,8 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     for (int i = 0; i < tabCount; ++i) {
         const bool shortTab = tabWidth < 120.;
         const String title = learn ? uiText(i ? u"Classes" : u"Get started")
-                             : i == 0 ? (shortTab ? String(russianInterface() ? u"Недавние" : u"Recent") : uiText(u"New & recent"))
-                             : i == 1 ? String(shortTab ? (russianInterface() ? u"Облако" : u"Cloud") : cloudTitle)
+                             : i == 0 ? (shortTab ? uiText(u"Recent") : uiText(u"New & recent"))
+                             : i == 1 ? (shortTab ? uiText(u"Cloud") : cloudTitle)
                              : uiText(u"Library");
         const bool selected = learn ? m_advanced == bool(i)
                               : i == 0 ? recentTab : i == 1 ? cloud : m_tab == Tab::Library;
@@ -270,34 +283,23 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         buttons.push_back({ tab, action, i, title, selected });
     }
     if (cloud) {
-        const bool ru = russianInterface();
         const double start = tabs + 42.;
         m_viewport = RectF(left, start, width, screen.bottom() - 7. - start);
         if (!m_viewport.isValid()) {
             return;
         }
-        const auto lines = [&](const char16_t* en, const char16_t* translated) {
-            return wrap(ru ? translated : en, size_t(std::max(12., (width - 28.) / 7.6)));
+        const auto lines = [&](const char16_t* key) {
+            return wrap(uiText(key).toStdU16String(), size_t(std::max(12., (width - 28.) / 7.6)));
         };
-        const auto account = lines(
-            u"Sign in or manage your MuseScore.com account in your browser. The port never reads your password, account cookies or tokens.",
-            u"Войдите в свою учётную запись MuseScore.com и управляйте ею в браузере. Порт не читает пароли, cookies и токены аккаунта.");
-        const auto transfers = lines(
-            u"Download your own MSCZ or MSCX from My scores, then open it below. Changes are local; upload the revised file through MuseScore.com to update the online score.",
-            u"Скачайте свою партитуру MSCZ или MSCX в разделе «Мои партитуры», затем откройте её здесь. Правки локальны; обновите партитуру на сайте MuseScore.com вручную.");
+        const auto account = lines(u"Sign in or manage your MuseScore.com account in your browser. The port never reads your password, account cookies or tokens.");
+        const auto transfers = lines(u"Download your own MSCZ or MSCX from My scores, then open it below. Changes are local; upload the revised file through MuseScore.com to update the online score.");
 #ifdef MUSE_LINUX_UI
-        const auto providers = lines(
-            u"Use your file manager to open or save a copy in a synced folder, if configured. The sync client manages upload and conflicts.",
-            u"Откройте или сохраните копию в настроенной папке синхронизации через файловый менеджер. Загрузкой и конфликтами управляет внешний клиент.");
+        const auto providers = lines(u"Use your file manager to open or save a copy in a synced folder, if configured. The sync client manages upload and conflicts.");
 #else
-        const auto providers = lines(
-            u"Choose a cloud storage provider in the Android file picker, if installed. Its document provider manages uploads and synchronization.",
-            u"Выберите установленное облачное хранилище в системном окне Android. Загрузкой и синхронизацией управляет его поставщик документов.");
+        const auto providers = lines(u"Choose a cloud storage provider in the Android file picker, if installed. Its document provider manages uploads and synchronization.");
 #endif
-        const auto limitation = lines(
-            u"Native MuseScore.com sign-in and automatic score synchronization are not available in this community port.",
-            u"Прямой вход в MuseScore.com и автоматическая синхронизация партитур в этом неофициальном порте пока недоступны.");
-        const auto status = notice.empty() ? std::vector<String>{} : wrap(notice.toStdU16String(), size_t(std::max(12., (width - 28.) / 7.6)));
+        const auto limitation = lines(u"Native MuseScore.com sign-in and automatic score synchronization are not available in this community port.");
+        const auto status = notice.empty() ? std::vector<String>{} : wrap(uiMessage(notice).toStdU16String(), size_t(std::max(12., (width - 28.) / 7.6)));
         const double contentHeight = 256. + 20. * (account.size() + transfers.size() + providers.size() + limitation.size() + status.size());
         m_maxOffset = std::max(0., contentHeight - m_viewport.height());
         m_offset = std::clamp(m_offset, 0., m_maxOffset);
@@ -308,7 +310,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         painter.setClipRect(m_viewport);
         painter.fillRect(RectF(left, start - m_offset, width, contentHeight), Color("#F5F5F6"));
         const auto section = [&](const char16_t* title) {
-            heading(painter, RectF(x, y, available, 26.), title, 16);
+            heading(painter, RectF(x, y, available, 26.), uiText(title), 16);
             y += 30.;
         };
         const auto paragraph = [&](const std::vector<String>& values) {
@@ -324,17 +326,17 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
                 windowTheme::field(painter, bounds, enabled ? Color("#A9B8CF") : track,
                                    action == Action::CloudAccountWebsite ? Color("#B9DDF9") : Color::WHITE);
             }
-            textButton(painter, buttons, bounds, String(title), action, 0, false, enabled, false, m_viewport);
+            textButton(painter, buttons, bounds, title, action, 0, false, enabled, false, m_viewport);
             y += 44.;
         };
-        section(ru ? u"Учётная запись MuseScore.com" : u"MuseScore.com account");
+        section(u"MuseScore.com account");
         paragraph(account);
-        button(ru ? u"Войти / Мои партитуры" : u"Sign in / My scores", Action::CloudAccountWebsite, true);
+        button(u"Sign in / My scores", Action::CloudAccountWebsite, true);
         paragraph(transfers);
-        button(ru ? u"Открыть файл…" : u"Open a score file…", Action::OpenScore, scoreOperationsAvailable);
-        section(ru ? u"Облачные хранилища" : u"Cloud storage providers");
+        button(u"Open a score file…", Action::OpenScore, scoreOperationsAvailable);
+        section(u"Cloud storage providers");
         paragraph(providers);
-        button(ru ? u"Сохранить копию…" : u"Save a copy…", Action::SaveCopy, scoreOperationsAvailable && scoreAvailable);
+        button(u"Save a copy…", Action::SaveCopy, scoreOperationsAvailable && scoreAvailable);
         paragraph(limitation);
         paragraph(status);
         painter.restore();
@@ -366,7 +368,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         navigation(2, Icon::QUESTION_MARK, Action::Handbook, u"Handbook", false);
     }
     const double status = notice.empty() || learn ? 0. : 24.;
-    label(painter, RectF(left, bottom - 56., width, status), notice, 13, secondary);
+    label(painter, RectF(left, bottom - 56., width, status), uiMessage(notice), 13, secondary);
     const double start = toolbar + (compact ? 38. : 65.);
     m_viewport = RectF(left, start, width, (learn ? screen.bottom() - 6. : bottom - 39. - status) - start);
     if (!m_viewport.isValid()) {
@@ -377,15 +379,13 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     std::vector<int> matches;
     std::vector<String> course;
     if (learn && m_advanced) {
-        const auto description = russianInterface()
-            ? u"Добро пожаловать в Освоение MuseScore — самый полный ресурс для изучения самого популярного в мире программного обеспечения для нотной записи! Меня зовут Марк Сабателла, и я помогаю разрабатывать, поддерживать и продвигать MuseScore с момента его первого выпуска более десяти лет назад.  \n\nНезависимо от того, начинаете ли вы работать с нотным программным обеспечением или являетесь опытным пользователем, стремящимся изучить передовые технологии гравировки и воспроизведения, мой ведущий онлайн-курс Освоение MuseScore охватывает все, что вам нужно знать, чтобы получить максимум от MuseScore. \n\nКроме того, Освоение MuseScore — это сообщество музыкантов, поддерживающих вас, с площадками для дискуссий, живыми трансляциями и другими сопутствующими курсами и услугами, которые помогут вам создавать свою лучшую музыку. Воспользуйтесь этой возможностью и изучите MuseScore у одного из самых признанных экспертов!\n\n(Примечание: Освоение MuseScore доступно только на английском языке)"
-            : u"Welcome to Mastering MuseScore – the most comprehensive resource for learning the world’s most popular music notation software! My name is Marc Sabatella, and I have been helping develop, support, and promote MuseScore since its initial release over ten years ago.\n\nWhether you are just getting started with music notation software, or are a power user eager to explore advanced engraving and playback techniques, my flagship online course Mastering MuseScore covers everything you need to know to get the most out of MuseScore.\n\nIn addition, Mastering MuseScore features a supportive community of musicians, with discussion spaces, live streams, and other related courses and services to help you create your best music. Take advantage of this opportunity to learn MuseScore from one of its most recognized experts!\n\n(Note: Mastering MuseScore is available in English only)";
-        if (query.empty() || librarySortKey(String(description) + u" Marc Sabatella " + uiText(u"Marc Sabatella")).contains(query)) {
+        const auto description = uiText(u"Welcome to Mastering MuseScore – the most comprehensive resource for learning the world’s most popular music notation software! My name is Marc Sabatella, and I have been helping develop, support, and promote MuseScore since its initial release over ten years ago.\n\nWhether you are just getting started with music notation software, or are a power user eager to explore advanced engraving and playback techniques, my flagship online course Mastering MuseScore covers everything you need to know to get the most out of MuseScore.\n\nIn addition, Mastering MuseScore features a supportive community of musicians, with discussion spaces, live streams, and other related courses and services to help you create your best music. Take advantage of this opportunity to learn MuseScore from one of its most recognized experts!\n\n(Note: Mastering MuseScore is available in English only)").toStdU16String();
+        if (query.empty() || librarySortKey(String(description.c_str()) + u" Marc Sabatella " + uiText(u"Marc Sabatella")).contains(query)) {
             course = wrap(description, size_t(std::max(12., (width - 52.) / 7.6)));
         }
     } else if (learn) {
         for (size_t i = 0; i < std::size(videos); ++i) {
-            if (query.empty() || librarySortKey(String(videos[i].title) + u" " + videos[i].author).contains(query)) {
+            if (query.empty() || librarySortKey(String(videos[i].title) + u" " + uiText(videos[i].title) + u" " + videos[i].author).contains(query)) {
                 matches.push_back(int(i));
             }
         }
@@ -461,7 +461,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
                 drawEditorIcon(painter, page, Icon::PLAY_FILL, true);
             }
             double lineY = page.bottom() + 7.;
-            for (const auto& line : wrap(video.title, size_t(std::max(6., tile / 8.6)), 2)) {
+            for (const auto& line : wrap(uiText(video.title).toStdU16String(), size_t(std::max(6., tile / 8.6)), 2)) {
                 heading(painter, RectF(x, lineY, tile, 21.), line, 16);
                 lineY += 21.;
             }
@@ -469,7 +469,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             char duration[20];
             std::snprintf(duration, sizeof(duration), "%d:%02d", video.seconds / 60, video.seconds % 60);
             label(painter, RectF(x, page.bottom() + 78., tile, 18.), String::fromUtf8(duration), 13, secondary);
-            buttons.push_back({ card.intersected(m_viewport), Action::LearnVideo, index, String(video.title) });
+            buttons.push_back({ card.intersected(m_viewport), Action::LearnVideo, index, uiText(video.title) });
         } else {
             const String title = index < 0 ? uiText(u"New score") : entries[index].title;
             if (index < 0) {

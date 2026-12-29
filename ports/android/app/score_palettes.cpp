@@ -149,9 +149,10 @@ std::vector<ScorePalettes::CellPtr> ScorePalettes::search(const String& query, b
     if (symbols) {
         for (int id = 1; id < static_cast<int>(SymId::lastSym); ++id) {
             const auto sym = static_cast<SymId>(id);
-            const auto label = SymNames::userNameForSymId(sym).translated();
+            const auto& original = SymNames::userNameForSymId(sym);
+            const auto label = uiOriginal(original);
             const auto code = String::fromAscii(SymNames::nameForSymId(sym).ascii());
-            if ((!query.empty() && !matchesName(label) && !code.contains(query, CaseInsensitive))
+            if ((!query.empty() && !matchesName(label) && !matchesName(original.str) && !code.contains(query, CaseInsensitive))
                 || !gpaletteScore->engravingFont()->isValid(sym)) {
                 continue;
             }
