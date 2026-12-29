@@ -7,8 +7,9 @@
 - [x] Compact Android APK build, signature/lineage, 16 KiB ELF alignment, ZIP structure and manifest check.
   - APK: 18,354,227 bytes; SHA-256 `850063e330c123db432c101d1935e3691a59642e8b8bec6a55c2b7ed9f915be6`; same certificate as v65.
   - Linux: 17,285,043 bytes; SHA-256 `d9bd6b7d01b0098dc3addccc6d1bd275ce90a1058414d47595bbd26ac40c786a`.
-- [ ] Physical Android and e-paper installation, upgrade, touch and refresh checks.
-- [ ] Publish version-specific packages and release after verification.
+- [x] Maintainer confirmed installation, launch, sound and language downloads on his physical Android device.
+- [ ] Broader physical Android and e-paper testing, including gestures, upgrades on other devices and refresh behavior.
+- [x] [Release published](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.66); downloaded and SHA-256 verified APK, Linux, GIF and all 50 server packages.
 
 ---
 
