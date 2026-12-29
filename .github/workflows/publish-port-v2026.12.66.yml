@@ -121,7 +121,7 @@ jobs:
               for attempt in range(6):
                   try:
                       request_url=url if attempt==0 else url+'?verify='+str(time.time_ns())
-                  with urllib.request.urlopen(request_url,timeout=35) as response:
+                      with urllib.request.urlopen(request_url,timeout=35) as response:
                           data=response.read(size+1)
                       assert len(data)==size and hashlib.sha256(data).hexdigest()==sha
                       print('OK',tag,name,size,flush=True);return
@@ -154,7 +154,7 @@ jobs:
           - Android APK: ARM64, Android 11+, compact native library, same release certificate and signing lineage. Back up important scores before upgrading.
           - Linux x86-64: glibc 2.38+, SDL2, EGL/GLES, OpenAL, libcurl/OpenSSL and C++ runtime; extract and run `./start.sh`.
           - 33 language packs and 17 sound packs: downloaded directly from GitHub, independently checked against embedded SHA-256 and byte counts.
-          - The GIF and SHA256SUMS are available below. The maintainer confirmed the new APK launches and sound downloads work on his Android phone; broader device and e-paper testing remains ongoing.
+          - The GIF and SHA256SUMS are available below. The maintainer confirmed the new APK launches and sound and language package downloads work on his Android phone; broader device and e-paper testing remains ongoing.
           NOTES
           cd "$dir"
           gh release create v2026.12.66 --verify-tag --title 'MuseScore Studio v2026.12.66 — The Floating Workspace & E-Ink Update' --notes-file release-notes.md --draft \
