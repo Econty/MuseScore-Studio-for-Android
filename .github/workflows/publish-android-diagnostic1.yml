@@ -38,13 +38,17 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view v2026.12.64-diagnostic1 >/dev/null 2>&1; then
-            echo 'Diagnostic release already exists; refusing to overwrite.' >&2
-            exit 1
+            gh release view v2026.12.64-diagnostic1 --json body --jq .body > release-notes.md
+            sed -i -E 's/This independent diagnostic build is intended to investigate startup crashes[^.]*\./This independent diagnostic build is intended to investigate startup crashes on compatible Android devices./' release-notes.md
+            grep -Fq 'This independent diagnostic build is intended to investigate startup crashes on compatible Android devices.' release-notes.md
+            gh release edit v2026.12.64-diagnostic1 --notes-file release-notes.md
+            gh release view v2026.12.64-diagnostic1 --json body,isPrerelease,isDraft --jq 'select(.isPrerelease == true and .isDraft == false) | .body' | grep -F 'This independent diagnostic build is intended to investigate startup crashes on compatible Android devices.'
+            exit 0
           fi
           cat > release-notes.md <<'NOTES'
           ## Android startup diagnostic build (not a regular update)
 
-          This independent diagnostic build is intended to investigate startup crashes, including the reported Redmi Note 12 Pro 5G issue. Android 11+, ARM64-v8a. It installs alongside the normal application and uses its own debug signing certificate, not the production signing key.
+          This independent diagnostic build is intended to investigate startup crashes on compatible Android devices. Android 11+, ARM64-v8a. It installs alongside the normal application and uses its own debug signing certificate, not the production signing key.
 
           1. Install the APK and launch **MuseScore Diagnostic**.
           2. Open **Downloads/MuseScore-Diagnostics/** and locate the latest startup report.
