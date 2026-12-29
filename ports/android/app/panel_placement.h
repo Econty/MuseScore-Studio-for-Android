@@ -86,6 +86,8 @@ struct PanelPlacement {
     double width = 0.;
     double height = 0.;
     size_t layer = 0;
+    // Legacy positions are fractions; moved floating windows use screen dp.
+    bool absolute = false;
 };
 
 using PanelPlacements = std::array<PanelPlacement, static_cast<size_t>(Panel::Count)>;

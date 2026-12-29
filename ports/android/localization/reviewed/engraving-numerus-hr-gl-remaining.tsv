@@ -1,0 +1,53 @@
+source|hr-one|hr-few|hr-other|gl-one|gl-other
+invalid|neispravno|neispravno|neispravno|inválido|inválidos
+Staff/Staves|Crtovlje|Crtovlja|Crtovlja|Pentagrama|Pentagramas
+laissez vibrer segment(s)|segment oznake laissez vibrer|segmenta oznake laissez vibrer|segmenata oznake laissez vibrer|segmento de laissez vibrer|segmentos de laissez vibrer
+ambitus|ambitus|ambitusa|ambitusa|ámbito|ámbitos
+dead slapped|prigušeni udarac|prigušena udarca|prigušenih udaraca|golpe percusivo apagado|golpes percusivos apagados
+laissez vibrer(s)|oznaka laissez vibrer|oznake laissez vibrer|oznaka laissez vibrer|indicación laissez vibrer|indicacións laissez vibrer
+figured bass|generalbas|generalbasa|generalbasa|baixo cifrado|baixos cifrados
+triplet feel|triolski osjećaj|triolska osjećaja|triolskih osjećaja|sensación de tresillo|sensacións de tresillo
+bend(s)|podizanje tona|podizanja tona|podizanja tona|estiramento da corda|estiramentos da corda
+tremolo bar(s)|ručica tremola|ručice tremola|ručica tremola|panca de trémolo|pancas de trémolo
+hairpin segment(s)|segment klina dinamike|segmenta klina dinamike|segmenata klina dinamike|segmento de regulador dinámico|segmentos de regulador dinámico
+ottava segment(s)|segment oktavne crte|segmenta oktavne crte|segmenata oktavne crte|segmento de liña de oitava|segmentos de liña de oitava
+trill segment(s)|segment trilera|segmenta trilera|segmenata trilera|segmento de trilo|segmentos de trilo
+let ring segment(s)|segment oznake odzvanjanja|segmenta oznake odzvanjanja|segmenata oznake odzvanjanja|segmento de deixe soar|segmentos de deixe soar
+gradual tempo change segment(s)|segment postupne promjene tempa|segmenta postupne promjene tempa|segmenata postupne promjene tempa|segmento de cambio gradual de tempo|segmentos de cambio gradual de tempo
+vibrato segment(s)|segment vibrata|segmenta vibrata|segmenata vibrata|segmento de vibrato|segmentos de vibrato
+palm mute segment(s)|segment prigušenja dlanom|segmenta prigušenja dlanom|segmenata prigušenja dlanom|segmento de apagado coa palma|segmentos de apagado coa palma
+whammy bar segment(s)|segment oznake ručice vibrata|segmenta oznake ručice vibrata|segmenata oznake ručice vibrata|segmento de panca de vibrato|segmentos de panca de vibrato
+rasgueado segment(s)|segment rasgueada|segmenta rasgueada|segmenata rasgueada|segmento de rasgueado|segmentos de rasgueado
+harmonic mark segment(s)|segment oznake flageoleta|segmenta oznake flageoleta|segmenata oznake flageoleta|segmento de marca de harmónico|segmentos de marca de harmónico
+pick scrape segment(s)|segment struganja trzalicom|segmenta struganja trzalicom|segmenata struganja trzalicom|segmento de raspado coa púa|segmentos de raspado coa púa
+text line segment(s)|segment tekstne crte|segmenta tekstne crte|segmenata tekstne crte|segmento de liña de texto|segmentos de liña de texto
+volta segment(s)|segment volte|segmenta volte|segmenata volte|segmento de volta|segmentos de volta
+pedal segment(s)|segment pedala|segmenta pedala|segmenata pedala|segmento de pedal|segmentos de pedal
+extension line segment(s)|segment produžne crte|segmenta produžne crte|segmenata produžne crte|segmento de liña de prolongación|segmentos de liña de prolongación
+partial extension line segment(s)|segment djelomične produžne crte|segmenta djelomične produžne crte|segmenata djelomične produžne crte|segmento de liña de prolongación parcial|segmentos de liña de prolongación parcial
+glissando segment(s)|segment glissanda|segmenta glissanda|segmenata glissanda|segmento de glissando|segmentos de glissando
+note-anchored line segment(s)|segment crte usidrene na noti|segmenta crte usidrene na noti|segmenata crte usidrene na noti|segmento de liña ancorada nunha nota|segmentos de liña ancorada nunha nota
+hairpin(s)|klin dinamike|klina dinamike|klinova dinamike|regulador dinámico|reguladores dinámicos
+ottava(s)|oktavna crta|oktavne crte|oktavnih crta|liña de oitava|liñas de oitava
+let ring|oznaka odzvanjanja|oznake odzvanjanja|oznaka odzvanjanja|indicación deixe soar|indicacións deixe soar
+gradual tempo change(s)|postupna promjena tempa|postupne promjene tempa|postupnih promjena tempa|cambio gradual de tempo|cambios graduais de tempo
+palm mute(s)|prigušenje dlanom|prigušenja dlanom|prigušenja dlanom|apagado coa palma|apagados coa palma
+whammy bar(s)|oznaka ručice vibrata|oznake ručice vibrata|oznaka ručice vibrata|panca de vibrato|pancas de vibrato
+rasgueado(s)|rasgueado|rasgueada|rasgueada|rasgueado|rasgueados
+harmonic mark(s)|oznaka flageoleta|oznake flageoleta|oznaka flageoleta|marca de harmónico|marcas de harmónico
+pick scrape out(s)|završno struganje trzalicom|završna struganja trzalicom|završnih struganja trzalicom|raspado de saída coa púa|raspados de saída coa púa
+text line base(s)|osnova tekstne crte|osnove tekstne crte|osnova tekstne crte|base da liña de texto|bases das liñas de texto
+sticking(s)|oznaka ruke za udaraljke|oznake ruke za udaraljke|oznaka ruke za udaraljke|indicación de mans|indicacións de mans
+guitar bend(s)|podizanje tona na gitari|podizanja tona na gitari|podizanja tona na gitari|estiramento de corda de guitarra|estiramentos de corda de guitarra
+guitar bend segment(s)|segment podizanja tona na gitari|segmenta podizanja tona na gitari|segmenata podizanja tona na gitari|segmento de estiramento de corda de guitarra|segmentos de estiramento de corda de guitarra
+guitar bend hold(s)|zadržavanje podignutog tona|zadržavanja podignutog tona|zadržavanja podignutog tona|mantemento do estiramento da corda|mantementos do estiramento da corda
+guitar bend hold segment(s)|segment zadržavanja podignutog tona|segmenta zadržavanja podignutog tona|segmenata zadržavanja podignutog tona|segmento de mantemento do estiramento|segmentos de mantemento do estiramento
+guitar bend text(s)|tekst podizanja tona na gitari|teksta podizanja tona na gitari|tekstova podizanja tona na gitari|texto de estiramento da corda|textos de estiramento da corda
+time tick anchor(s)|vremensko sidro|vremenska sidra|vremenskih sidara|áncora temporal|áncoras temporais
+hammer-on / pull-off(s)|hammer-on / pull-off|hammer-on / pull-off|hammer-on / pull-off|ligado ascendente / descendente|ligados ascendentes / descendentes
+hammer-on / pull-off segment(s)|segment hammer-on / pull-off tehnike|segmenta hammer-on / pull-off tehnike|segmenata hammer-on / pull-off tehnike|segmento de ligado ascendente / descendente|segmentos de ligado ascendente / descendente
+hammer-on / pull-off text(s)|tekst hammer-on / pull-off tehnike|teksta hammer-on / pull-off tehnike|tekstova hammer-on / pull-off tehnike|texto de ligado ascendente / descendente|textos de ligado ascendente / descendente
+tapping|tapping|tappinga|tappinga|percutido co dedo|percutidos co dedo
+tapping half slur(s)|poluluk za tapping|poluluka za tapping|polulukova za tapping|media ligadura de tapping|medias ligaduras de tapping
+tapping half slur segment(s)|segment poluluka za tapping|segmenta poluluka za tapping|segmenata poluluka za tapping|segmento de media ligadura de tapping|segmentos de media ligadura de tapping
+tapping text(s)|tekst tappinga|teksta tappinga|tekstova tappinga|texto de tapping|textos de tapping

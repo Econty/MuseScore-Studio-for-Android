@@ -1482,9 +1482,75 @@ static bool testLayoutDialogs()
     return true;
 }
 
+// Compare actual emitted input/button targets across widths, not just a mockup.
+static bool testUnifiedFormControls()
+{
+    using namespace android;
+    ScoreSession score;
+    if (!score.newScore(ScoreTemplate::Piano)) return false;
+    const auto field=StyleField::StaffLineWidth;
+    int tab=-1;
+    std::u16string_view previous;
+    for(size_t i=0;i<=size_t(field);++i) {
+        const auto section=std::u16string_view(styleFieldSpec(StyleField(i)).section);
+        if(section!=previous){++tab;previous=section;}
+    }
+    const int id=int(field);
+    for(const auto language:{InterfaceLanguage::English,InterfaceLanguage::Russian}) {
+        setInterfaceLanguage(language,"en");
+        for(double width:{370.,620.,980.}) {
+            LayoutDialog dialog(LayoutDialogKind::Style,score);
+            dialog.change(Action::LayoutTab,tab,score);
+            const RectF screen(0.,0.,width,760.);
+            std::optional<EditorButton> minus,value,plus;
+            bool triangles=false;
+            for(int attempt=0;attempt<20;++attempt) {
+                auto provider=std::make_shared<draw::BufferedPaintProvider>();
+                draw::Painter painter(provider,"Canonical Style controls");
+                std::vector<EditorButton> buttons;
+                dialog.paint(painter,buttons,screen,screen,score);
+                painter.endDraw();
+                const auto data=provider->drawData();
+                if(data){
+                    const auto visit=[&](auto&& self,const draw::DrawData::Item& item)->void{
+                        for(const auto& part:item.datas)for(const auto& text:part.texts)
+                            triangles|=text.text==u"▲"||text.text==u"▼";
+                        for(const auto& child:item.chilren)self(self,child);
+                    };
+                    visit(visit,data->item);
+                }
+                minus.reset();plus.reset();value.reset();
+                for(const auto& b:buttons) {
+                    if(b.action==Action::LayoutAdjust&&b.argument==-id-1)minus=b;
+                    if(b.action==Action::LayoutAdjust&&b.argument==id+1)plus=b;
+                    if(b.action==Action::LayoutText&&b.argument==id)value=b;
+                }
+                if(minus&&plus&&value)break;
+                if(!dialog.scroll(LayoutDialog::ScrollArea::Content,240.))break;
+            }
+            if(triangles||!minus||!value||!plus||minus->bounds.intersects(value->bounds)||plus->bounds.intersects(value->bounds)
+                ||minus->bounds.right()>value->bounds.left()||value->bounds.right()>plus->bounds.left()
+                ||minus->bounds.top()!=plus->bounds.top()||minus->bounds.height()!=plus->bounds.height()
+                ||minus->title!=uiText(u"Decrease")||plus->title!=uiText(u"Increase")){
+                std::cerr<<"Canonical Style stepper layout/semantics failed at width "<<width<<"\n";
+                setInterfaceLanguage(InterfaceLanguage::English,"en");
+                return false;
+            }
+            const auto starting=dialog.textValue(id);
+            dialog.change(plus->action,plus->argument,score);
+            if(dialog.textValue(id)==starting)return false;
+            dialog.change(minus->action,minus->argument,score);
+            if(dialog.textValue(id)!=starting)return false;
+        }
+    }
+    setInterfaceLanguage(InterfaceLanguage::English,"en");
+    std::cout<<"Canonical Style input and both step targets verified in English and Russian at 370, 620 and 980 widths\n";
+    return true;
+}
+
 static bool testLayoutEditing()
 {
-    if (!testLayoutDialogs() || !testLayoutDialogScrolling() || !testDesktopStaffSetupParity() || !testDesktopStyleParity()) { return false; }
+    if (!testLayoutDialogs() || !testLayoutDialogScrolling() || !testDesktopStaffSetupParity() || !testDesktopStyleParity() || !testUnifiedFormControls()) { return false; }
     using namespace android;
     using namespace mu::engraving;
     ScoreSession score;
@@ -4076,6 +4142,8 @@ static bool testAndroidPreferencesAndExtensions()
     const auto invalidFill = loadInterfacePreferences(path);
     auto changed = second;
     changed.startWithNewScore = true;
+    changed.disableAnimations = true;
+    changed.outlineWindowDrag = true;
     changed.accent = 2;
     changed.defaultZoom = 130;
     changed.zoomPrecision = 9;
@@ -4096,6 +4164,25 @@ static bool testAndroidPreferencesAndExtensions()
     changed.followPlayback = false;
     static_assert(interfaceDensity(3., 0) == 1. && interfaceDensity(2.5, 20) == .5);
     const bool saved = saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed;
+    // v9 appended the animation flag; v10 adds a separate outline-drag flag.
+    std::ifstream v10(path);
+    std::string legacyV9;
+    std::getline(v10,legacyV9);
+    legacyV9.replace(0,2,"9");
+    legacyV9.erase(legacyV9.rfind(' '));
+    std::ofstream(path)<<legacyV9<<'\n';
+    auto v9Expected=changed;
+    v9Expected.outlineWindowDrag=false;
+    const bool legacyMotion=loadInterfacePreferences(path)==v9Expected;
+    auto legacyV8=legacyV9;
+    legacyV8[0]='8';
+    legacyV8.erase(legacyV8.rfind(' '));
+    std::ofstream(path)<<legacyV8<<'\n';
+    auto v8Expected=v9Expected;
+    v8Expected.disableAnimations=false;
+    const bool motionMigration=legacyMotion && loadInterfacePreferences(path)==v8Expected
+        && !first.disableAnimations && !second.outlineWindowDrag
+        && saveInterfacePreferences(path,changed) && loadInterfacePreferences(path)==changed;
     auto disabledGrid = changed;
     disabledGrid.snapToGrid = false;
     const bool gridPreferences = first.snapToGrid && second.snapToGrid
@@ -4120,7 +4207,8 @@ static bool testAndroidPreferencesAndExtensions()
     const bool translated = uiText(u"Preferences") == u"Настройки" && uiText(u"Example Score") == u"Example Score";
     setInterfaceLanguage(InterfaceLanguage::English, "ru");
     const auto extension = readScoreExtension("MuseScore Android Extension 1\r\nSpell pitches\r\nspell-pitches\r\n");
-    return expectAndroidFeature(first.scale == 115 && !first.windowGestures && first.splashSeconds == 5, "read v1 interface preferences")
+    return expectAndroidFeature(motionMigration, "v8/v9 migration; v10 persists animation and outline preferences")
+           && expectAndroidFeature(first.scale == 115 && !first.windowGestures && first.splashSeconds == 5, "read v1 interface preferences")
            && expectAndroidFeature(second.scale == 100 && second.windowGestures && second.splashSeconds == 0, "read v2 interface preferences")
            && expectAndroidFeature(third.language == InterfaceLanguage::Russian && third.theme == InterfaceTheme::Dark
                                    && third.defaultZoom == 100 && third.recoverySeconds == 30, "upgrade v3 interface preferences")
@@ -4378,8 +4466,9 @@ int main(int argc, char** argv)
 {
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
     const bool testCjk = argc == 4 && std::string_view(argv[2]) == "--cjk-font";
+    const bool testForms = argc == 3 && std::string_view(argv[2]) == "--form-controls";
     if (argc != 2 && argc != 3 && !testTablature && !testCjk) {
-        std::cerr << "Usage: android_score_smoke ASSETS [SCORE | --tablature SRC/IMPORTEXPORT | --cjk-font NOTO_SANS_CJK_TTC]\n";
+        std::cerr << "Usage: android_score_smoke ASSETS [SCORE | --tablature SRC/IMPORTEXPORT | --cjk-font NOTO_SANS_CJK_TTC | --form-controls]\n";
         return 2;
     }
     const std::filesystem::path assets(argv[1]);
@@ -4393,6 +4482,10 @@ int main(int argc, char** argv)
     }
     if (testCjk) {
         return testEastAsianFallback(argv[3]) ? 0 : 1;
+    }
+    if (testForms) {
+        return testUnifiedFormControls() && testLayoutDialogs() && testLayoutDialogScrolling()
+               && testDesktopStaffSetupParity() && testDesktopStyleParity() ? 0 : 1;
     }
     android::ScoreSession score;
     const std::filesystem::path file = argc == 3 ? argv[2] : "";

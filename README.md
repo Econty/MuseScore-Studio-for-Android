@@ -9,10 +9,10 @@ An independent, open-source community port of **MuseScore Studio 4.7.7** for And
 
 ## Download MuseScore Studio for Android
 
-**Release v2026.12.65 — The International Update**
+**Release v2026.12.66 — The Floating Workspace & E-Ink Update**
 
-- **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Android-v2026.12.65-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Linux-v2026.12.65-x86_64.tar.gz)**
-- [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [English release notes](ports/android/releases/v2026.12.65.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.65.ru.md)
+- **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Android-v2026.12.66-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Linux-v2026.12.66-x86_64.tar.gz)**
+- [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.66) · [English release notes](ports/android/releases/v2026.12.66.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.66.ru.md)
 - [New light and dark splash screenshots](ports/android/docs/release65/README.md) · [Previous release interface gallery](ports/android/docs/release64/README.md)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
 
@@ -20,7 +20,14 @@ This is an unofficial community port, not the MuseScore.com mobile app. Back up 
 
 ![MuseScore Studio for Android and Linux — interactive ribbon splash](ports/android/docs/release64/splash-animation.gif)
 
-## New in v2026.12.65: The International Update
+## New in v2026.12.66
+- Free-floating panels can move outside the screen without resizing; magnetic docking remains.
+- Optional Disable all animations and outline-only window dragging for E-Ink, with a static startup image and real progress.
+- Centered scores, adaptive learning thumbnails, a playback follow switch and consistent controls.
+- 34 populated locale catalogs including regional variants, with 33 optional language packs.
+- [All 17 improvements](ports/android/releases/v2026.12.66.md).
+
+## Previous release v2026.12.65: The International Update
 
 - **31 complete locale catalogs across 25 distinct languages**, including regional variants; 30 optional language packs in the unified downloads center.
 - Sound libraries and translations now have a shared searchable downloader with multi-selection, real byte progress, pause/resume and verified installation/removal.

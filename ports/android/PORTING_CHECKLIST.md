@@ -1,5 +1,8 @@
 # MuseScore Studio porting checklist
 
+**v66 supplemental work (does not change the desktop parity denominator):** free floating windows and magnetic recovery, unified control geometry, adaptive learning grid, centered scores and follow toggle; optional reduced motion and outline-only dragging. See the [v66 release checklist](RELEASE_CHECKLIST.md) for separate host, Linux, Android and e-paper verification.
+
+
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
 **79.6% of checklist tasks complete** · 199 of 250 counted entries (not a desktop parity score)

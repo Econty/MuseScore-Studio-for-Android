@@ -1,0 +1,12 @@
+context|source|he-one|he-two|he-other
+layoutpanel|Are you sure you want to delete the selected instrument(s)?|האם למחוק את כלי הנגינה שנבחר?|האם למחוק את כלי הנגינה שנבחרו?|האם למחוק את כלי הנגינה שנבחרו?
+layoutpanel|This will remove the instrument(s) from the full score and all part scores.|פעולה זו תסיר את כלי הנגינה מן הפרטיטורה המלאה ומכל התפקידים.|פעולה זו תסיר את כלי הנגינה מן הפרטיטורה המלאה ומכל התפקידים.|פעולה זו תסיר את כלי הנגינה מן הפרטיטורה המלאה ומכל התפקידים.
+palette|%1, contains %Ln matching element(s)|%1, מכיל %Ln פריט מתאים|%1, מכיל %Ln פריטים מתאימים|%1, מכיל %Ln פריטים מתאימים
+project/convert|%n page(s) max.|עד עמוד %n|עד %n עמודים|עד %n עמודים
+project/convert|%n file(s) per conversion|קובץ %n להמרה|%n קבצים להמרה|%n קבצים להמרה
+project/convert|Max. %n image(s)|עד תמונה %n|עד %n תמונות|עד %n תמונות
+project/convert|%1/%n file(s) max.|%1/%n קובץ לכל היותר|%1/%n קבצים לכל היותר|%1/%n קבצים לכל היותר
+toast|%n hour(s) remaining|נותרה שעה אחת|נותרו שעתיים|נותרו %n שעות
+toast|%n minute(s) remaining|נותרה דקה אחת|נותרו שתי דקות|נותרו %n דקות
+toast|%n second(s) remaining|נותרה שנייה אחת|נותרו שתי שניות|נותרו %n שניות
+undoableAction|Drag element(s)|גרירת פריט|גרירת פריטים|גרירת פריטים

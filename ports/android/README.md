@@ -1,12 +1,16 @@
-# MuseScore Studio for Android and Linux · v2026.12.65
+# MuseScore Studio for Android and Linux · v2026.12.66
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md) · [Release checklist](RELEASE_CHECKLIST.md)
 
 This port is based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES. Manual device selection routes OpenAL output through AAudio.
 
-**Release v2026.12.65** · [Android 11+ APK (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Android-v2026.12.65-arm64-v8a.apk) · [Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Linux-v2026.12.65-x86_64.tar.gz) · [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [Release notes](releases/v2026.12.65.md) · [New downloads and splash screenshots](docs/release65/README.md) · [Release checklist](RELEASE_CHECKLIST.md)
+**Release v2026.12.66** · [Android 11+ APK (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Android-v2026.12.66-arm64-v8a.apk) · [Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Linux-v2026.12.66-x86_64.tar.gz) · [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.66) · [Release notes](releases/v2026.12.66.md) · [New downloads and splash screenshots](docs/release65/README.md) · [Release checklist](RELEASE_CHECKLIST.md)
 
 The separate Windows preview remains v2026.12.63. Physical-device installation and upgrading of the final Android release still need confirmation. Back up important scores before updating.
+
+## New in v2026.12.66 — The Floating Workspace & E-Ink Update
+
+Free-floating windows may cross the screen edges, while magnetic docking remains. Two independent General preferences disable animations and show only a window outline while dragging. The new release has 34 populated locale catalogs (33 downloadable packs), plus centered scores, a playback camera toggle and adaptive learning thumbnails. [All 17 improvements](releases/v2026.12.66.md).
 
 ## New in v2026.12.65 — The International Update
 

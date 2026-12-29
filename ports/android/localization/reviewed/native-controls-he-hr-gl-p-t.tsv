@@ -1,0 +1,300 @@
+domain|source|he|hr|gl
+interface|Padding inside parentheses: (sp)|ריפוד בתוך סוגריים: (sp)|Razmak unutar zagrada: (sp)|Recheo dentro das parénteses: (sp)
+interface|Page Settings…||Postavke stranice…|
+interface|Page color|צבע עמוד|Boja stranice|Cor da páxina
+interface|Page numbers must be between 1 and %1|מספרי עמודים חייבים להיות בין 1 ל־%1|Brojevi stranica moraju biti između 1 i %1|Os números das páxinas deben estar entre 1 e %1
+interface|Pages, e.g. 1,3-5|עמודים, למשל 1,3-5|Stranice, npr. 1,3-5|Páxinas, p. ex. 1,3-5
+interface|Palm mute (P.M.) — Common|השתקה בכף היד (P.M.) — רגיל|Palm mute (P.M.) — uobičajeno|Palm mute (P.M.) — Normal
+interface|Palm mute (P.M.) — Simple|השתקה בכף היד (P.M.) — פשוט|Palm mute (P.M.) — jednostavno|Palm mute (P.M.) — Sinxelo
+interface|Pan and zoom only|הזזה ושינוי קנה מידה בלבד|Samo pomicanje i zumiranje|Só desprazamento e zoom
+interface|Panels|חלוניות|Ploče|Paneis
+interface|Paper|נייר|Papir|Papel
+interface|Part %1 of %2|תפקיד %1 מתוך %2|Dionica %1 od %2|Parte %1 de %2
+interface|Part Setup|הגדרת תפקיד|Postavke dionice|Configuración da parte
+interface|Part exported|תפקיד יוצא|Dionica izvezena|Parte exportada
+interface|Parts exported|תפקידים יוצאו|Dionice izvezene|Partes exportadas
+interface|Pause when headphones disconnect|להשהות כשהאוזניות מתנתקות|Pauziraj kada se slušalice odspoje|Pausar ao desconectar os auriculares
+interface|Percussion panel columns|עמודות בחלונית כלי הקשה|Stupci ploče udaraljki|Columnas do panel de percusión
+interface|Pickup measure (beats)|תיבת קדמה (פעימות)|Predtakt (dobe)|Compás de anacruse (pulsos)
+interface|Pinch or drag an edge|לצבוט או לגרור קצה|Približi/razmakni prste ili povuci rub|Fai un xesto de pinza ou arrastra un bordo
+interface|Place frets on lines|להציב מספרי סריגים על הקווים|Postavi brojeve pragova na crte|Colocar os números de traste nas liñas
+interface|Play / Pause|נגן / השהה|Reproduciraj / pauziraj|Reproducir / pausar
+interface|Play a note or press a controller|לנגן תו או ללחוץ על בקר|Odsvirajte notu ili pritisnite kontroler|Toca unha nota ou preme un controlador
+interface|Play until label|לנגן עד לסימון|Reproduciraj do oznake|Reproducir ata a etiqueta
+interface|Play voice 1|לנגן קול 1|Reproduciraj glas 1|Reproducir voz 1
+interface|Play voice 2|לנגן קול 2|Reproduciraj glas 2|Reproducir voz 2
+interface|Play voice 3|לנגן קול 3|Reproduciraj glas 3|Reproducir voz 3
+interface|Play voice 4|לנגן קול 4|Reproduciraj glas 4|Reproducir voz 4
+interface|Playback Controls|פקדי השמעה||
+interface|Playback MIDI note|תו MIDI להשמעה|MIDI nota reprodukcije|Nota MIDI de reprodución
+interface|Playback Tempo…|טמפו השמעה…|Tempo reprodukcije…|Tempo de reprodución…
+interface|Playback only|השמעה בלבד|Samo reprodukcija|Só reprodución
+interface|Playback tempo (25–200%)|טמפו השמעה (25–200%)|Tempo reprodukcije (25–200%)|Tempo de reprodución (25–200%)
+interface|Playback time|זמן השמעה|Vrijeme reprodukcije|Tempo de reprodución
+interface|Playback variant|גרסת השמעה|Varijanta reprodukcije|Variante de reprodución
+interface|Position of dynamics and hairpins|מיקום סימני דינמיקה ורגולטורים|Položaj dinamike i dinamičkih vilica|Posición das dinámicas e reguladores
+interface|Preferences…||Postavke…|
+interface|Press Ctrl + letter|להקיש Ctrl + אות|Pritisnite Ctrl + slovo|Preme Ctrl + letra
+interface|Press Ctrl or Ctrl+Shift with a letter|להקיש Ctrl או Ctrl+Shift עם אות|Pritisnite Ctrl ili Ctrl+Shift sa slovom|Preme Ctrl ou Ctrl+Shift cunha letra
+interface|Prev|הקודם|Preth.|Anterior
+interface|Preview incoming MIDI notes|תצוגה מקדימה של תווי MIDI נכנסים|Pretpregled dolaznih MIDI nota|Vista previa das notas MIDI entrantes
+interface|Preview percussion pads|תצוגה מקדימה של משטחי כלי הקשה|Pretpregled podloga udaraljki|Vista previa dos pads de percusión
+interface|Previous measure|תיבה קודמת|Prethodni takt|Compás anterior
+interface|Previous note|תו קודם|Prethodna nota|Nota anterior
+interface|Previous page|עמוד קודם|Prethodna stranica|Páxina anterior
+interface|Print (PDF)…|להדפיס (PDF)…|Ispiši (PDF)…|Imprimir (PDF)…
+interface|Professional range: highest pitch|טווח מקצועי: הצליל הגבוה ביותר|Profesionalni raspon: najviši ton|Ámbito profesional: altura máis aguda
+interface|Professional range: lowest pitch|טווח מקצועי: הצליל הנמוך ביותר|Profesionalni raspon: najniži ton|Ámbito profesional: altura máis grave
+interface|Project Properties…|מאפייני פרויקט…|Svojstva projekta…|Propiedades do proxecto…
+interface|Publish preview: export a file, then publish from the website.|תצוגה מקדימה לפרסום: יש לייצא קובץ ואז לפרסם באתר.|Pretpregled objave: izvezite datoteku, zatim objavite na web-stranici.|Vista previa de publicación: exporta un ficheiro e logo publica desde o sitio web.
+interface|Publish to MuseScore.com…|||Publicar en MuseScore.com…
+interface|Quadruple Dot|נקודה מרובעת|Četverostruka točka|Punto cuádruplo
+interface|Quadruple dot|נקודה מרובעת|Četverostruka točka|Punto cuádruplo
+interface|Quantization|קוונטיזציה|Kvantizacija|Cuantización
+interface|Quantization 1/16|קוונטיזציה 1/16|Kvantizacija 1/16|Cuantización 1/16
+interface|Quantization 1/32|קוונטיזציה 1/32|Kvantizacija 1/32|Cuantización 1/32
+interface|Quantization 1/64|קוונטיזציה 1/64|Kvantizacija 1/64|Cuantización 1/64
+interface|Quantization 1/8|קוונטיזציה 1/8|Kvantizacija 1/8|Cuantización 1/8
+interface|Quarter Grace Note|תו קישוט רבע|Četvrtinska ukrasna nota|Negra de adorno
+interface|Quick start|התחלה מהירה|Brzi početak|Inicio rápido
+interface|Raise Pitch by a Semitone|להגביה צליל בחצי טון|Povisi ton za poluton|Subir a altura un semitón
+interface|Range|טווח|Raspon|Intervalo
+interface|Range of measures and staves|טווח תיבות וחמשות|Raspon taktova i crtovlja|Intervalo de compases e pentagramas
+interface|Range selected|טווח נבחר|Raspon odabran|Intervalo seleccionado
+interface|Rasgueado — Common|רסגאדו — רגיל|Rasgueado — uobičajeno|Rasgueado — Normal
+interface|Rasgueado — Simple|רסגאדו — פשוט|Rasgueado — jednostavno|Rasgueado — Sinxelo
+interface|Read score|לקרוא פרטיטורה|Čitaj partituru|Ler partitura
+interface|Reading mode|מצב קריאה|Način čitanja|Modo de lectura
+interface|Real-time (automatic)|זמן אמת (אוטומטי)|Stvarno vrijeme (automatski)|Tempo real (automático)
+interface|Real-time (manual)|זמן אמת (ידני)|Stvarno vrijeme (ručno)|Tempo real (manual)
+interface|Realize Chord Symbols|לממש סמלי אקורדים||Realizar símbolos de acordes
+interface|Realize Chord Symbols…|||Realizar símbolos de acordes…
+interface|Recent|אחרונים|Nedavno|Recentes
+interface|Recent scores|פרטיטורות אחרונות|Nedavne partiture|Partituras recentes
+interface|Reduce window motion|להפחית תנועת חלונות|Smanji animacije prozora|Reducir o movemento das xanelas
+interface|Reflect transposition in linked tab|לשקף שחלוף בטבלטורה מקושרת|Odrazi transpoziciju u povezanoj tabulaturi|Reflectir a transposición na tablatura ligada
+interface|Rehearsal|סימון חזרה|Oznaka za probu|Ensaio
+interface|Remove bracket|להסיר סוגר|Ukloni zagradu|Retirar corchete
+interface|Remove from Library…|להסיר מהספרייה…|Ukloni iz Biblioteke…|Retirar da Biblioteca…
+interface|Remove instrument|להסיר כלי|Ukloni instrument|Retirar instrumento
+interface|Remove part|להסיר תפקיד|Ukloni dionicu|Retirar parte
+interface|Remove selected staff|להסיר חמשה נבחרת|Ukloni odabrano crtovlje|Retirar pentagrama seleccionado
+interface|Remove this Library copy?|להסיר עותק זה מהספרייה?|Ukloniti ovu kopiju iz Biblioteke?|Retirar esta copia da Biblioteca?
+interface|Removed from Library. The score is still open.|הוסר מהספרייה. הפרטיטורה עדיין פתוחה.|Uklonjeno iz Biblioteke. Partitura je još otvorena.|Retirada da Biblioteca. A partitura segue aberta.
+interface|Rename workspace|לשנות שם סביבת עבודה|Preimenuj radni prostor|Renomear espazo de traballo
+interface|Reorder chord diagrams|לשנות סדר תרשימי אקורדים|Promijeni redoslijed dijagrama akorda|Reordenar diagramas de acordes
+interface|Repeat barline to dots distance: (sp)|מרחק מקו חזרה לנקודות: (sp)|Razmak od taktnice ponavljanja do točaka: (sp)|Distancia da barra de repetición aos puntos: (sp)
+interface|Repeat display text|טקסט תצוגת חזרה|Tekst prikaza ponavljanja|Texto de visualización da repetición
+interface|Repeat duration symbols|לחזור על סמלי משך|Ponovi simbole trajanja|Repetir símbolos de duración
+interface|Repeat endings (comma-separated)|סיומות חזרה (מופרדות בפסיקים)|Završeci ponavljanja (odvojeni zarezima)|Voltas de repetición (separadas por comas)
+interface|Repeat number position|מיקום מספר החזרות|Položaj broja ponavljanja|Posición do número de repeticións
+interface|Repeats and Rehearsal Marks|חזרות וסימוני חזרה|Ponavljanja i oznake za probe|Repeticións e marcas de ensaio
+interface|Repeats and Rehearsal Marks…|חזרות וסימוני חזרה…|Ponavljanja i oznake za probe…|Repeticións e marcas de ensaio…
+interface|Repitch|לשנות גובה תווים|Promijeni visinu tonova|Cambiar altura
+interface|Replace the original score?|להחליף את הפרטיטורה המקורית?|Zamijeniti izvornu partituru?|Substituír a partitura orixinal?
+interface|Replay|לנגן שוב|Reproduciraj ponovno|Reproducir de novo
+interface|Resequence Rehearsal Marks|לסדר מחדש סימוני חזרה||
+interface|Reset Layout Stretch|||Restablecer o estiramento da disposición
+interface|Reset Score Positions|לאפס מיקומי אלמנטים בפרטיטורה|Vrati položaje elemenata partiture|Restablecer posicións da partitura
+interface|Reset current preset|לאפס את ההגדרה המוכנה הנוכחית|Vrati trenutačnu prethodno zadanu postavku|Restablecer a predefinición actual
+interface|Reset selected properties|לאפס מאפיינים שנבחרו|Vrati zadane vrijednosti odabranih svojstava|Restablecer propiedades seleccionadas
+interface|Respell pitches with flats|לשנות כתיב צלילים לבמולים|Prepiši tonove snizilicama|
+interface|Respell pitches with sharps|לשנות כתיב צלילים לדיאזים|Prepiši tonove povisilicama|
+interface|Restart measure numbering|להתחיל מחדש מספור תיבות|Ponovno započni numeriranje taktova|Reiniciar a numeración dos compases
+interface|Resume|להמשיך|Nastavi|Continuar
+interface|Return to start|לחזור להתחלה|Vrati se na početak|Volver ao inicio
+interface|Reverse string order|להפוך את סדר המיתרים|Obrni redoslijed žica|Inverter a orde das cordas
+interface|Review|סקירה|Pregled|Revisión
+interface|Rhythm|קצב|Ritam|Ritmo
+interface|Rhythm and Tuplets|קצב וקבוצות תווים חריגות|Ritam i tupleti|Ritmo e grupos irregulares
+interface|Rhythm and Tuplets…|קצב וקבוצות תווים חריגות…|Ritam i tupleti…|Ritmo e grupos irregulares…
+interface|Right bracket|סוגר ימני|Desna zagrada|Corchete dereito
+interface|Right divider alignment|יישור מפריד ימני|Poravnanje desnog razdjelnika|Aliñamento do separador dereito
+interface|Right divider scale (%)|קנה מידה של מפריד ימני (%)|Mjerilo desnog razdjelnika (%)|Escala do separador dereito (%)
+interface|Right divider symbol|סמל מפריד ימני|Simbol desnog razdjelnika|Símbolo do separador dereito
+interface|Right margin|שוליים ימניים|Desni rub|Marxe dereita
+interface|Right system divider|מפריד מערכות ימני|Desni razdjelnik sustava|Separador de sistema dereito
+interface|Rosette|רוזטה|Rozeta|Roseta
+interface|Round and square noteheads|ראשי תווים עגולים ומרובעים|Okrugle i četvrtaste glave nota|Cabezas de nota redondas e cadradas
+interface|Run|להפעיל|Pokreni|Executar
+interface|Russian|רוסית|Ruski|Ruso
+interface|SVG vector image (.svg)|תמונה וקטורית SVG ‏(.svg)|SVG vektorska slika (.svg)|Imaxe vectorial SVG (.svg)
+interface|Save .drm…|לשמור .drm…|Spremi .drm…|Gardar .drm…
+interface|Save As…|לשמור בשם…||
+interface|Save Style…|לשמור סגנון…|Spremi stil…|
+interface|Save changes to your score?|לשמור שינויים בפרטיטורה?|Spremiti promjene partiture?|Gardar os cambios da partitura?
+interface|Save with Repeats Unrolled…|לשמור עם חזרות פרושות…|Spremi s razvijenim ponavljanjima…|Gardar coas repeticións despregadas…
+interface|Save your work|לשמור את העבודה|Spremite svoj rad|Garda o teu traballo
+interface|Saved an unrolled copy|נשמר עותק עם חזרות פרושות|Spremljena kopija s razvijenim ponavljanjima|Gardouse unha copia coas repeticións despregadas
+interface|Sawtooth vibrato|ויברטו משונן|Pilasti vibrato|Vibrato de dente de serra
+interface|Scale (%)|קנה מידה (%)|Mjerilo (%)|Escala (%)
+interface|Scale text with staff|לשנות קנה מידה של טקסט עם החמשה|Skaliraj tekst s crtovljem|Escalar texto co pentagrama
+interface|Scale with staff|לשנות קנה מידה לפי החמשה|Skaliraj s crtovljem|Escalar co pentagrama
+interface|Score & parts|פרטיטורה ותפקידים|Partitura i dionice|Partitura e partes
+interface|Score Controls Toolbar|סרגל כלי בקרת פרטיטורה|Alatna traka kontrola partiture|Barra de ferramentas de control da partitura
+interface|Score Library…|ספריית פרטיטורות…|Biblioteka partitura…|Biblioteca de partituras…
+interface|Score details|פרטי פרטיטורה|Pojedinosti partiture|Detalles da partitura
+interface|Score zoom has its own control.|לשינוי קנה המידה של הפרטיטורה יש פקד משלו.|Zumiranje partiture ima vlastitu kontrolu.|O zoom da partitura ten o seu propio control.
+interface|Script alignment|יישור כתב|Poravnanje pisma|Aliñamento da escritura
+interface|Search instruments…|לחפש כלי נגינה…|Pretraži instrumente…|Buscar instrumentos…
+interface|Search palette elements|לחפש אלמנטים בלוחות|Pretraži elemente palete|Buscar elementos da paleta
+interface|Searching for a Bluetooth MIDI keyboard…|מחפש מקלדת MIDI ב־Bluetooth…|Traženje Bluetooth MIDI klavijature…|Buscando un teclado MIDI por Bluetooth…
+interface|Second Ending|סיום שני|Drugi završetak|Segunda volta
+interface|Second Ending (Open)|סיום שני (פתוח)|Drugi završetak (otvoren)|Segunda volta (aberta)
+interface|Second chord note|התו השני באקורד|Druga nota akorda|Segunda nota do acorde
+interface|Section|מקטע|Odjeljak|Sección
+interface|Segment duration|משך מקטע|Trajanje segmenta|Duración do segmento
+interface|Select Similar|לבחור דומים|Odaberi slične|Seleccionar similares
+interface|Select Similar on This Staff|לבחור דומים בחמשה זו|Odaberi slične na ovom crtovlju|Seleccionar similares neste pentagrama
+interface|Select a note or rest|לבחור תו או הפסקה|Odaberite notu ili pauzu|Selecciona unha nota ou pausa
+interface|Select a percussion staff|לבחור חמשת כלי הקשה|Odaberite crtovlje udaraljki|Selecciona un pentagrama de percusión
+interface|Select a range to loop|לבחור טווח ללולאה|Odaberite raspon za petlju|Selecciona un intervalo para o bucle
+interface|Select a score in Android’s file picker.|לבחור פרטיטורה בבורר הקבצים של Android.|Odaberite partituru u Androidovu biraču datoteka.|Selecciona unha partitura no selector de ficheiros de Android.
+interface|Select a single tremolo bar to edit its settings|לבחור סימן טרמולו יחיד כדי לערוך הגדרותיו|Odaberite jednu tremolo crtu za uređivanje njezinih postavki|Selecciona unha única barra de trémolo para editar os seus axustes
+interface|Select in Timeline|לבחור בציר הזמן|Odaberi na vremenskoj crti|Seleccionar na liña de tempo
+interface|Select one item first|לבחור תחילה פריט אחד|Najprije odaberite jednu stavku|Selecciona primeiro un elemento
+interface|Select one or more chord symbols|לבחור סמל אקורד אחד או יותר|Odaberite jedan ili više simbola akorda|Selecciona un ou máis símbolos de acordes
+interface|Select pages…|לבחור עמודים…|Odaberi stranice…|Seleccionar páxinas…
+interface|Select parts|לבחור תפקידים|Odaberi dionice|Seleccionar partes
+interface|Select the elements displayed in common and simple tablature staves|לבחור את האלמנטים המוצגים בחמשות טבלטורה רגילות ופשוטות|Odaberite elemente prikazane u uobičajenoj i jednostavnoj tabulaturi|Selecciona os elementos que se amosan nos pentagramas de tablatura normal e sinxela
+interface|Select tracks with up to four voices each|לבחור רצועות עם עד ארבעה קולות בכל אחת|Odaberite zapise s najviše četiri glasa u svakom|Selecciona pistas con ata catro voces en cada unha
+interface|Selected|נבחר||
+interface|Selected voice|קול נבחר|Odabrani glas|Voz seleccionada
+interface|Selection Actions|פעולות בחירה|Radnje odabira|Accións da selección
+interface|Selection Actions…|פעולות בחירה…|Radnje odabira…|Accións da selección…
+interface|Selection Filter…|מסנן בחירה…|Filtar odabira…|
+interface|Selection as one system|בחירה כמערכת אחת|Odabir kao jedan sustav|Selección como un sistema
+interface|Selection copied inside MuseScore|הבחירה הועתקה בתוך MuseScore|Odabir kopiran unutar MuseScorea|Selección copiada dentro de MuseScore
+interface|Selection copied to Android clipboard|הבחירה הועתקה ללוח הגזירים של Android|Odabir kopiran u Androidov međuspremnik|Selección copiada ao portapapeis de Android
+interface|Selection only|בחירה בלבד|Samo odabir|Só selección
+interface|Selection saved|בחירה נשמרה|Odabir spremljen|Selección gardada
+interface|Separate odd / even footers|כותרות תחתונות נפרדות לעמודים זוגיים/אי־זוגיים|Odvojena podnožja parnih/neparnih stranica|Pés de páxina pares e impares separados
+interface|Separate odd / even headers|כותרות עליונות נפרדות לעמודים זוגיים/אי־זוגיים|Odvojena zaglavlja parnih/neparnih stranica|Cabeceiras pares e impares separadas
+interface|Services|שירותים|Usluge|Servizos
+interface|Setup…|הגדרה…|Postavljanje…|Configurar…
+interface|Set…|להגדיר…|Postavi…|Establecer…
+interface|Seventh chord note|התו השביעי באקורד|Sedma nota akorda|Sétima nota do acorde
+interface|Sforzato|ספורצטו|Sforzato|Sforzato
+interface|Shape %1 of %2|צורה %1 מתוך %2|Oblik %1 od %2|Forma %1 de %2
+interface|Shape note noteheads|ראשי תווים צורניים|Glave nota po obliku|Cabezas de nota con formas
+interface|Shape note noteheads supplement|תוספת ראשי תווים צורניים|Dodatak glava nota po obliku|Suplemento de cabezas de nota con formas
+interface|Shape sustained notes|לעצב צלילים מוחזקים|Oblikuj zadržane note|Dar forma ás notas sostidas
+interface|Short stem|גבעול תו קצר|Kratki vrat note|Plica curta
+interface|Short values|ערכים קצרים|Kratka trajanja|Valores curtos
+interface|Shortcut in use|קיצור דרך בשימוש|Prečac je u upotrebi|Atallo en uso
+interface|Shortcut is reserved, in use, or could not be saved|קיצור הדרך שמור, בשימוש או שלא ניתן לשמור אותו|Prečac je rezerviran, u upotrebi ili nije spremljen|Atallo reservado, en uso ou non se puido gardar
+interface|Shortest stem (sp)|אורך גבעול מזערי (sp)|Najkraći vrat note (sp)|Plica máis curta (sp)
+interface|Show first measure number|להציג מספר תיבה ראשון|Prikaži prvi broj takta|Amosar o primeiro número de compás
+interface|Show first page number|להציג מספר עמוד ראשון|Prikaži prvi broj stranice|Amosar o primeiro número de páxina
+interface|Show footer|להציג כותרת תחתונה|Prikaži podnožje|Amosar pé de páxina
+interface|Show glissando text|להציג טקסט גליסנדו|Prikaži tekst glissanda|Amosar texto do glissando
+interface|Show header|להציג כותרת עליונה|Prikaži zaglavlje|Amosar cabeceira
+interface|Show hold line|להציג קו החזקה|Prikaži liniju zadržavanja|Amosar liña de sostemento
+interface|Show ornament accidental|להציג סימן היתק של קישוט|Prikaži predznak ukrasa|Amosar alteración do adorno
+interface|Show ornament cue note|להציג תו עזר של קישוט|Prikaži pomoćnu notu ukrasa|Amosar nota guía do adorno
+interface|Show page numbers|להציג מספרי עמודים|Prikaži brojeve stranica|Amosar números de páxina
+interface|Show selected staff|להציג חמשה נבחרת|Prikaži odabrano crtovlje|Amosar pentagrama seleccionado
+interface|Show staff properties|להציג מאפייני חמשה|Prikaži svojstva crtovlja|Amosar propiedades do pentagrama
+interface|Show tied fret marks|להציג מספרי סריגים מקושרים בקשת|Prikaži povezane brojeve pragova|Amosar marcas de traste ligadas
+interface|Show time signature|להציג סימן משקל||
+interface|Show unassigned MIDI notes|להציג תווי MIDI שלא שויכו|Prikaži nedodijeljene MIDI note|Amosar notas MIDI sen asignar
+interface|Show ‘H’ and ‘P’ on standard staves|להציג H ו־P בחמשות רגילות|Prikaži H i P na standardnim crtovljima|Amosar H e P nos pentagramas convencionais
+interface|Show ‘H’ and ‘P’ on tablature staves|להציג H ו־P בחמשות טבלטורה|Prikaži H i P u tabulaturi|Amosar H e P nos pentagramas de tablatura
+interface|Show/hide|להציג/להסתיר|Prikaži/sakrij|Amosar/agochar
+interface|Sight-reading mode|מצב קריאה מהדף|Način čitanja s lista|Modo de lectura á primeira vista
+interface|Sign in / My scores|כניסה / הפרטיטורות שלי|Prijava / Moje partiture|Iniciar sesión / As miñas partituras
+interface|Sign in or manage your MuseScore.com account in your browser. The port never reads your password, account cookies or tokens.|להתחבר או לנהל את חשבון MuseScore.com בדפדפן. הפורט לעולם אינו קורא את הסיסמה, עוגיות החשבון או האסימונים שלך.|Prijavite se ili upravljajte svojim računom MuseScore.com u pregledniku. Port nikad ne čita vašu lozinku, kolačiće računa ni tokene.|Inicia sesión ou xestiona a túa conta de MuseScore.com no navegador. O port nunca le o teu contrasinal, as cookies da conta nin os tokens.
+interface|Single notes in mixed chords|תווים יחידים באקורדים מעורבים|Pojedinačne note u mješovitim akordima|Notas individuais en acordes mixtos
+interface|Single selection|בחירה יחידה|Pojedinačni odabir|Selección única
+interface|Single system (fixed spacing)|מערכת יחידה (ריווח קבוע)|Jedan sustav (fiksni razmak)|Sistema único (espazado fixo)
+interface|Six notes|שישה תווים|Šest nota|Seis notas
+interface|Sixteenth note|תו שש־עשרית|Šesnaestinka|Semicorchea
+interface|Sixth chord note|התו השישי באקורד|Šesta nota akorda|Sexta nota do acorde
+interface|Size (pt)|גודל (pt)|Veličina (pt)|Tamaño (pt)
+interface|Slash noteheads|ראשי תווים בצורת קו אלכסוני|Kose glave nota|Cabezas de nota en raia oblicua
+interface|Slashed stem|גבעול תו עם קו אלכסוני|Precrtani vrat note|Plica riscada
+interface|Slide line|קו סלייד|Linija slidea|Liña de slide
+interface|Slide playback|השמעת סלייד|Reprodukcija slidea|Reprodución do slide
+interface|Slow|איטי|Sporo|Lento
+interface|Slur end width (sp)|רוחב קצה קשת (sp)|Širina kraja legata (sp)|Largura do extremo da ligadura (sp)
+interface|Slur middle width (sp)|רוחב אמצע קשת (sp)|Širina sredine legata (sp)|Largura do centro da ligadura (sp)
+interface|Slur or tie direction|כיוון קשת ביטוי או הארכה|Smjer legata ili ligature trajanja|Dirección da ligadura de expresión ou prolongación
+interface|Slur or tie line|קו קשת ביטוי או הארכה|Linija legata ili ligature trajanja|Liña da ligadura de expresión ou prolongación
+interface|Slurs — Common|קשתות ביטוי — רגיל|Legati — uobičajeno|Ligaduras de expresión — Normal
+interface|Slurs — Simple|קשתות ביטוי — פשוט|Legati — jednostavno|Ligaduras de expresión — Sinxelo
+interface|Small clef size (%)|גודל מפתח קטן (%)|Veličina malog ključa (%)|Tamaño da clave pequena (%)
+interface|Small note size (%)|גודל תו קטן (%)|Veličina male note (%)|Tamaño da nota pequena (%)
+interface|Small staff scale|קנה מידה של חמשה קטנה|Mjerilo malog crtovlja|Escala do pentagrama pequeno
+interface|Small staff size (%)|גודל חמשה קטנה (%)|Veličina malog crtovlja (%)|Tamaño do pentagrama pequeno (%)
+interface|Snap beams to grid|להצמיד קורות חיבור לרשת|Poravnaj grede prema mreži|Axustar barras de unión á grella
+interface|Some notes are out of range|חלק מהתווים מחוץ לטווח|Neke note izvan su raspona|Algunhas notas están fóra do ámbito
+interface|Spacer height (sp)|גובה מרווח (sp)|Visina razmaknice (sp)|Altura do espazador (sp)
+interface|Spacing density|צפיפות ריווח|Gustoća razmaka|Densidade do espazado
+interface|Spacing of symbols: (sp)|ריווח סמלים: (sp)|Razmak simbola: (sp)|Espazado dos símbolos: (sp)
+interface|Spread systems vertically|לפזר מערכות אנכית|Rasporedi sustave okomito|Distribuír sistemas verticalmente
+interface|Square bracket|סוגר מרובע|Uglata zagrada|Corchete cadrado
+interface|Square brackets|סוגרים מרובעים|Uglate zagrade|Corchetes cadrados
+interface|Staccatissimo|סטקטיסימו|Staccatissimo|Staccatissimo
+interface|Staccato — Common|סטקטו — רגיל|Staccato — uobičajeno|Staccato — Normal
+interface|Staccato — Simple|סטקטו — פשוט|Staccato — jednostavno|Staccato — Sinxelo
+interface|Staff %1 · Voice %2|חמשה %1 · קול %2|Crtovlje %1 · glas %2|Pentagrama %1 · Voz %2
+interface|Staff line color (hex)|צבע קווי חמשה (hex)|Boja crta crtovlja (hex)|Cor das liñas do pentagrama (hex)
+interface|Staff line width (sp)|רוחב קו חמשה (sp)|Širina crte crtovlja (sp)|Largura da liña do pentagrama (sp)
+interface|Staff lines|קווי חמשה|Crte crtovlja|Liñas do pentagrama
+interface|Staff offset|היסט חמשה|Pomak crtovlja|Desprazamento do pentagrama
+interface|Staff position (half steps)|מיקום בחמשה (חצאי צעדים)|Položaj na crtovlju (polukoraci)|Posición no pentagrama (medios pasos)
+interface|Staff settings|הגדרות חמשה|Postavke crtovlja|Axustes do pentagrama
+interface|Staff type name|שם סוג חמשה|Naziv vrste crtovlja|Nome do tipo de pentagrama
+interface|Standard notation|תיווי רגיל|Standardna notacija|Notación convencional
+interface|Start Beam|להתחיל קורת חיבור|Započni gredu|Iniciar barra de unión
+interface|Start Playback|להתחיל השמעה|Pokreni reprodukciju|Iniciar reprodución
+interface|Start a new score|להתחיל פרטיטורה חדשה|Započni novu partituru|Iniciar unha partitura nova
+interface|Start before key signature|להתחיל לפני סימן הסולם|Počni prije predznaka|Comezar antes da armadura
+interface|Start hook|קרס התחלה|Početna kuka|Gancho inicial
+interface|Start note input|להתחיל הזנת תווים|Započni unos nota|Iniciar entrada de notas
+interface|Start text|טקסט התחלה|Početni tekst|Texto inicial
+interface|Start text offset X (sp)|היסט X של טקסט התחלה (sp)|Pomak X početnog teksta (sp)|Desprazamento X do texto inicial (sp)
+interface|Start text offset Y (sp)|היסט Y של טקסט התחלה (sp)|Pomak Y početnog teksta (sp)|Desprazamento Y do texto inicial (sp)
+interface|Start with long instrument names|להתחיל בשמות כלים מלאים|Počni punim nazivima instrumenata|Comezar cos nomes longos dos instrumentos
+interface|Startup|אתחול|Pokretanje|Inicio
+interface|Stem length adjustment (sp)|התאמת אורך גבעול תו (sp)|Prilagodba duljine vrata note (sp)|Axuste da lonxitude da plica (sp)
+interface|Stem offset X|היסט X של גבעול תו|Pomak X vrata note|Desprazamento X da plica
+interface|Stem offset Y|היסט Y של גבעול תו|Pomak Y vrata note|Desprazamento Y da plica
+interface|Stem width (sp)|רוחב גבעול תו (sp)|Širina vrata note (sp)|Largura da plica (sp)
+interface|Stemless in this measure|ללא גבעולי תווים בתיבה זו|Bez vratova nota u ovom taktu|Sen plicas neste compás
+interface|Stemless staff|חמשה ללא גבעולי תווים|Crtovlje bez vratova nota|Pentagrama sen plicas
+interface|Stems|גבעולי תווים|Vratovi nota|Plicas
+interface|Stems below staff|גבעולי תווים מתחת לחמשה|Vratovi nota ispod crtovlja|Plicas baixo o pentagrama
+interface|Stems through staff|גבעולי תווים דרך החמשה|Vratovi nota kroz crtovlje|Plicas a través do pentagrama
+interface|Straight|ישר||
+interface|Straight flags|דגלי תווים ישרים|Ravne zastavice|Corchetes de plica rectos
+interface|Strikeout|קו חוצה|Precrtano|Riscado
+interface|String Tuning|כוונון מיתרים|Ugađanje žica|Afinación das cordas
+interface|String Tuning…|כוונון מיתרים…|Ugađanje žica…|Afinación das cordas…
+interface|String pitches (MIDI numbers)|גובה צלילי המיתרים (מספרי MIDI)|Visine tonova žica (MIDI brojevi)|Alturas das cordas (números MIDI)
+interface|String pitches (comma-separated notes or MIDI)|גובה צלילי המיתרים (תווים או MIDI מופרדים בפסיקים)|Visine tonova žica (note ili MIDI odvojeni zarezima)|Alturas das cordas (notas ou MIDI separados por comas)
+interface|String spacing: (sp)|מרווח בין מיתרים: (sp)|Razmak žica: (sp)|Espazado das cordas: (sp)
+interface|String tuning…|כוונון מיתרים…|Ugađanje žica…|Afinación das cordas…
+interface|Strings %1|מיתרים %1|Žice %1|Cordas %1
+interface|Style loaded|סגנון נטען|Stil učitan|Estilo cargado
+interface|Subtitle size (pt)|גודל כותרת משנה (pt)|Veličina podnaslova (pt)|Tamaño do subtítulo (pt)
+interface|Swap Dock Sides|להחליף צדדי עיגון|Zamijeni strane sidrenja|Intercambiar lados de acoplamento
+interface|Swipe tabs to close|להחליק על לשוניות לסגירה|Prijeđi prstom preko kartica za zatvaranje|Desliza as lapelas para pechalas
+interface|Swipe tabs to close  ·  Off|להחליק על לשוניות לסגירה  ·  כבוי|Prijeđi prstom preko kartica za zatvaranje  ·  Isključeno|Desliza as lapelas para pechalas  ·  Desactivado
+interface|Swipe tabs to close  ·  On|להחליק על לשוניות לסגירה  ·  פעיל|Prijeđi prstom preko kartica za zatvaranje  ·  Uključeno|Desliza as lapelas para pechalas  ·  Activado
+interface|Switch score|להחליף פרטיטורה|Promijeni partituru|Cambiar partitura
+interface|Symbol name (SMuFL)|שם סמל (SMuFL)|Naziv simbola (SMuFL)|Nome do símbolo (SMuFL)
+interface|Symbol rotation|סיבוב סמל|Rotacija simbola|Rotación do símbolo
+interface|Symbol scale|קנה מידה של סמל|Mjerilo simbola|Escala do símbolo
+interface|System Layout|פריסת מערכת|Raspored sustava|Disposición do sistema
+interface|System Layout…|פריסת מערכת…|Raspored sustava…|Disposición do sistema…
+interface|System distance (max.)|מרחק מערכות (מרבי)|Razmak sustava (maks.)|Distancia entre sistemas (máx.)
+interface|System distance (min.)|מרחק מערכות (מזערי)|Razmak sustava (min.)|Distancia entre sistemas (mín.)
+interface|T-hooked 90°|קרס בצורת T ‏90°|T-kuka 90°|Gancho en T de 90°
+interface|Tab fonts|גופני טבלטורה|Fontovi tabulature|Fontes de tablatura
+interface|Tabloid|Tabloid|Tabloid|Tabloid
+interface|Tantacrul|Tantacrul|Tantacrul|Tantacrul
+interface|Tap Play to hear your score. Downloaded|להקיש „נגן” כדי לשמוע את הפרטיטורה. צלילים שהורדו|Dodirnite Reproduciraj da biste čuli svoju partituru. Preuzeti|Toca Reproducir para escoitar a partitura. Os
+interface|Tap above or below a note to add a pitch|להקיש מעל או מתחת לתו להוספת גובה צליל|Dodirnite iznad ili ispod note za dodavanje tona|Toca por riba ou por baixo da nota para engadir unha altura
+interface|Tap items to add or remove them|להקיש על פריטים כדי להוסיף או להסיר אותם|Dodirnite stavke da biste ih dodali ili uklonili|Toca os elementos para engadilos ou retiralos
+interface|Tap the first and last measures|להקיש על התיבה הראשונה והאחרונה|Dodirnite prvi i zadnji takt|Toca o primeiro e o último compás

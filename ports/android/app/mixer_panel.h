@@ -3,6 +3,7 @@
 
 #include "editor_menus.h"
 #include "window_theme.h"
+#include "form_controls.h"
 #include "openal_playback.h"
 #include "project_mixer.h"
 
@@ -195,7 +196,9 @@ public:
                         }
                     }
                 }
-                key({left + 6., y, 96., 26.}, title, Action::MixerSound, -2 - int(i), true);
+                const RectF soundField(left+6.,y,96.,26.);
+                drawFormField(painter,soundField,title,true,FormAffordance::Choice);
+                formHit(buttons,soundField,Action::MixerSound,-2-int(i),title,true,view);
             }
             y += sound;
             for (size_t j = 0; j < slots && visible[Effects]; ++j) {
@@ -208,14 +211,13 @@ public:
                     iconButton(painter, buttons, toggle, ui::IconCode::Code::BYPASS, Action::MixerSlot, -1 - index,
                                effect == MixerFx::Reverb, true, view, uiText(u"Bypass"));
                     const RectF title(left + 30., y, 72., 24.);
-                    windowTheme::fill(painter, title, effect == MixerFx::Reverb ? blue : off);
-                    label(painter, title, u"Muse Reverb", 11, text, AlignCenter);
-                    if (title.intersected(view).isValid()) {
-                        buttons.push_back({ title.intersected(view), Action::MixerSlot, index, u"Muse Reverb" });
-                    }
+                    const auto reverb=uiText(u"Muse Reverb");
+                    drawFormField(painter,title,reverb,true,FormAffordance::Choice,effect==MixerFx::Reverb);
+                    formHit(buttons,title,Action::MixerSlot,index,reverb,true,view);
                 } else {
-                    key({left + 6., y, 96., 24.}, String(), Action::MixerSlot, index, false);
-                    label(painter, RectF(left + 83., y, 16., 24.), u"▾", 11, text, AlignCenter);
+                    const RectF slot(left+6.,y,96.,24.);
+                    drawFormField(painter,slot,String(),true,FormAffordance::Choice);
+                    formHit(buttons,slot,Action::MixerSlot,index,uiText(u"Mixer"),true,view);
                 }
                 y += 32.;
             }
@@ -232,8 +234,7 @@ public:
             if (visible[Pan]) {
                 knob(y, 1, strip.balance);
                 const RectF field(left + 58., y, 36., 24.);
-                windowTheme::field(painter, field, line, Color("#FFFFFF"));
-                label(painter, field, String::number(int(std::lround(strip.balance * 100))), 12, text, AlignCenter);
+                drawFormField(painter,field,String::number(int(std::lround(strip.balance*100))));
                 controls.push_back({ field.intersected(view), i, 1, strip.balance, {} });
             }
             if (travel > 0.) {

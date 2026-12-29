@@ -11,6 +11,7 @@
 #include "reset_arrow.h"
 #include "score_session.h"
 #include "window_theme.h"
+#include "form_controls.h"
 
 namespace muse::android {
 namespace {
@@ -22,7 +23,7 @@ using Control = ItemPropertyControl;
 // InspectorForm.qml uses 12 px margins and section spacing. Lay out once before
 // painting so closing a section at the bottom also clamps its hit rectangles.
 struct Cell {
-    enum Kind { TabLabel, Glyph, Paint, Header, Expandable, Check, Eye, Button, Caption, Value, Swatch, Symbol, GridBox, Spinner, BigIcon, RadioGlyph, TremoloCurve };
+    enum Kind { TabLabel, Glyph, Paint, Header, Expandable, Check, Eye, Button, Caption, Value, NumericValue, Swatch, Symbol, GridBox, Spinner, BigIcon, RadioGlyph, TremoloCurve };
     RectF bounds;
     String text;
     Action action;
@@ -90,13 +91,14 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     }
     auto area = rect;
     auto icon = cell.icon;
-    // Desktop Inspector dropdowns have the same gray field as other selection
-    // buttons, left-aligned text and a right-side disclosure arrow.
-    if (cell.action == Action::InspectorPick && cell.kind == Cell::Value && icon == Icon::SMALL_ARROW_DOWN) {
-        windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
-        const RectF arrow(rect.right() - 24., rect.top(), 24., rect.height());
-        drawEditorIcon(painter, arrow, icon, cell.enabled);
-        label(painter, rect.adjusted(11., 0., -25., 0.), cell.text, 12, cell.enabled ? title : Color("#868995"), AlignVCenter);
+    if (cell.kind==Cell::Value) {
+        drawFormField(painter,rect,cell.text,cell.enabled,
+                      icon==Icon::SMALL_ARROW_DOWN?FormAffordance::Choice:FormAffordance::Edit,
+                      cell.active);
+        return;
+    }
+    if (cell.kind==Cell::NumericValue) {
+        drawFormField(painter,rect,cell.text,cell.enabled);
         return;
     }
     bool centered = false;
@@ -112,8 +114,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         windowTheme::fill(painter, rect, Color::WHITE);
         return;
     case Cell::Spinner:
-        windowTheme::fill(painter, rect, Color::WHITE, Shape::Compact);
-        drawEditorIcon(painter, rect, icon, cell.enabled);
+        drawFormStepGlyph(painter,rect,cell.argument<0?-1:1,cell.enabled);
         return;
     case Cell::BigIcon:
         windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
@@ -154,10 +155,10 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         return;
     case Cell::Symbol:
     case Cell::Button:
-    case Cell::Value:
+    case Cell::Value: case Cell::NumericValue: return; // canonical fields above
     case Cell::Swatch:
-        if (cell.kind == Cell::Value || cell.kind == Cell::Swatch) {
-            windowTheme::field(painter, rect, stroke, Color::WHITE);
+        if (cell.kind == Cell::Swatch) {
+            drawFormFieldSurface(painter,rect,cell.enabled);
         } else if (cell.action != Action::InspectorReset && cell.action != Action::InspectorSaveStyle) {
             windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
         }
@@ -349,13 +350,13 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             const auto& value = values[size_t(field)];
             const auto& spec = itemPropertySpec(field);
             const int step = int(field) + 1;
-            const double arrow = 22.;
-            add(line.adjusted(0., 0., -arrow, 0.), value.mixed ? uiText(u"Mixed") : String::number(value.number, 2) + suffix,
-                Action::InspectorText, int(field), Cell::Value, false, value.supported && editable);
-            add(RectF(line.right() - arrow, line.top(), arrow, line.height() / 2.), u"Increase", Action::InspectorAdjust, step,
-                Cell::Spinner, false, value.supported && editable && (value.mixed || value.number < spec.maximum), false, Icon::SMALL_ARROW_UP);
-            add(RectF(line.right() - arrow, line.center().y(), arrow, line.height() / 2.), u"Decrease", Action::InspectorAdjust, -step,
-                Cell::Spinner, false, value.supported && editable && (value.mixed || value.number > spec.minimum), false, Icon::SMALL_ARROW_DOWN);
+            const auto r=formStepperRects(line);
+            add(r.value,value.mixed?uiText(u"Mixed"):String::number(value.number,2)+suffix,
+                Action::InspectorText,int(field),Cell::NumericValue,false,value.supported&&editable);
+            add(r.decrease,u"Decrease",Action::InspectorAdjust,-step,Cell::Spinner,false,
+                value.supported&&editable&&(value.mixed||value.number>spec.minimum));
+            add(r.increase,u"Increase",Action::InspectorAdjust,step,Cell::Spinner,false,
+                value.supported&&editable&&(value.mixed||value.number<spec.maximum));
         };
         auto propertyHeader = [&](RectF header, Field field, const String& title, bool saveStyle = false) {
             const auto& value = values[size_t(field)];

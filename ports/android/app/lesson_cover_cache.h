@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include <array>
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
@@ -20,6 +21,35 @@ inline bool validId(std::string_view id)
     if(id.size()!=11)return false;
     for(char c:id)if(!(c>='a'&&c<='z')&&!(c>='A'&&c<='Z')&&!(c>='0'&&c<='9')&&c!='-'&&c!='_')return false;
     return true;
+}
+// Keep the fallback policy independent of JNI/libcurl so the real
+// transport and cache integration test exercises the same official origins.
+enum class FetchResult { Complete, Unavailable, Retry, Cancelled };
+enum class CoverResult { Loaded, Missing, Retry, Cancelled };
+inline constexpr std::array<const char*,2> officialOrigins {
+    "https://i.ytimg.com/vi/", "https://img.youtube.com/vi/"
+};
+
+inline CoverResult fetchFromOfficialOrigins(std::string_view id, size_t& preferred,
+                                           std::vector<uint8_t>& bytes, const auto& fetch,
+                                           const auto& validate, const auto& cancelled)
+{
+    if (!validId(id)) return CoverResult::Missing;
+    bool allNetworkFailures = true;
+    for (size_t attempt=0; attempt<officialOrigins.size(); ++attempt) {
+        if (cancelled()) return CoverResult::Cancelled;
+        const size_t origin=(preferred+attempt)%officialOrigins.size();
+        const auto url=std::string(officialOrigins[origin])+std::string(id)+"/mqdefault.jpg";
+        bytes.clear();
+        const auto result=fetch(url,bytes);
+        if (result==FetchResult::Cancelled) return CoverResult::Cancelled;
+        allNetworkFailures &= result==FetchResult::Retry;
+        if (result==FetchResult::Complete && validate(bytes)) {
+            preferred=origin;
+            return CoverResult::Loaded;
+        }
+    }
+    return allNetworkFailures ? CoverResult::Retry : CoverResult::Missing;
 }
 inline bool validJpeg(std::span<const uint8_t> bytes)
 {

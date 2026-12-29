@@ -1,0 +1,184 @@
+source|he|hr|gl
+accidental type|סוג סימן היתק|vrsta predznaka|tipo de alteración
+actual notes|מספר תווים בפועל|stvarni broj nota|número real de notas
+actual time signature|משקל בפועל|stvarna mjera|compás real
+align with other rests in the same voice|יישור עם הפסקות אחרות באותו קול|poravnanje s drugim pauzama u istom glasu|aliñar cos outros silencios da mesma voz
+anchor|עוגן|sidro|áncora
+anchor to end of previous|עיגון לסוף הפריט הקודם|usidri na kraj prethodnog|ancorar ao final do anterior
+appearance linked to main score|מראה מקושר לפרטיטורה הראשית|izgled povezan s glavnom partiturom|aparencia ligada á partitura principal
+apply to all staves|החלה על כל החמשות|primijeni na sva crtovlja|aplicar a todos os pentagramas
+arpeggio span|טווח הארפג'ו|raspon arpeggia|extensión do arpexio
+arpeggio type|סוג ארפג'ו|vrsta arpeggia|tipo de arpexio
+aspect ratio locked|יחס ממדים נעול|omjer stranica zaključan|proporción bloqueada
+automatically generate text|יצירת טקסט אוטומטית|automatsko stvaranje teksta|xerar texto automaticamente
+autoplace minimum distance|מרווח מזערי במיקום אוטומטי|najmanji razmak pri automatskom smještaju|distancia mínima de colocación automática
+autoscale|קנה מידה אוטומטי|automatsko skaliranje|escala automática
+autosize frame|התאמת גודל המסגרת אוטומטית|automatska veličina okvira|tamaño automático do marco
+avoid barlines|הימנעות מקווי תיבה|izbjegavanje taktnih crta|evitar as barras de compás
+barline span|טווח קו תיבה|raspon taktne crte|extensión da barra de compás
+barline span from|תחילת טווח קו תיבה|početak raspona taktne crte|inicio da extensión da barra de compás
+barline span to|סוף טווח קו תיבה|kraj raspona taktne crte|fin da extensión da barra de compás
+barline type|סוג קו תיבה|vrsta taktne crte|tipo de barra de compás
+beam mode|מצב חיבור קורות|način spajanja gredama|modo de agrupamento con barras
+beam position|מיקום קורת תווים|položaj grede nota|posición da barra de agrupamento
+beam staff move|העברת קורה לחמשה אחרת|premještanje grede na drugo crtovlje|desprazamento da barra a outro pentagrama
+begin filled arrow height|גובה חץ מלא בתחילה|visina pune strelice na početku|altura da frecha chea inicial
+begin filled arrow width|רוחב חץ מלא בתחילה|širina pune strelice na početku|largura da frecha chea inicial
+begin font face|משפחת גופן בתחילה|vrsta fonta na početku|tipo de letra inicial
+begin font size|גודל גופן בתחילה|veličina fonta na početku|tamaño da letra inicial
+begin font style|סגנון גופן בתחילה|stil fonta na početku|estilo da letra inicial
+begin hook height|גובה קרס התחלה|visina početne kukice|altura do gancho inicial
+begin hook type|סוג קרס התחלה|vrsta početne kukice|tipo de gancho inicial
+begin line arrow height|גובה חץ קווי בתחילה|visina obrisne strelice na početku|altura da frecha de liña inicial
+begin line arrow width|רוחב חץ קווי בתחילה|širina obrisne strelice na početku|largura da frecha de liña inicial
+begin text|טקסט בתחילה|početni tekst|texto inicial
+begin text align|יישור טקסט בתחילה|poravnanje početnog teksta|aliñamento do texto inicial
+begin text music symbols size|גודל סמלים מוזיקליים בטקסט ההתחלה|veličina glazbenih simbola u početnom tekstu|tamaño dos símbolos musicais no texto inicial
+begin text musical symbols scale|קנה מידה של סמלים מוזיקליים בטקסט ההתחלה|mjerilo glazbenih simbola u početnom tekstu|escala dos símbolos musicais no texto inicial
+begin text offset|היסט טקסט בתחילה|pomak početnog teksta|desprazamento do texto inicial
+begin text place|הצבת טקסט בתחילה|smještaj početnog teksta|colocación do texto inicial
+begin text position|מיקום טקסט בתחילה|položaj početnog teksta|posición do texto inicial
+bend curve|עקומת מתיחת מיתר|krivulja savijanja žice|curva de bending
+bend end time factor|מקדם זמן סיום מתיחת מיתר|faktor vremena završetka savijanja žice|factor de tempo final da flexión
+bend show hold line|הצגת קו החזקת מתיחת מיתר|prikaz crte zadržavanja savijanja žice|mostrar liña de mantemento da flexión
+bend start time factor|מקדם זמן התחלת מתיחת מיתר|faktor vremena početka savijanja žice|factor de tempo inicial da flexión
+bend target time factor|מקדם זמן יעד מתיחת מיתר|faktor ciljnog vremena savijanja žice|factor de tempo de destino da flexión
+bend type|סוג מתיחת מיתר|vrsta savijanja žice|tipo de flexión de corda
+bend vertex offset|היסט קודקוד עקומת מתיחת מיתר|pomak vrha krivulje savijanja žice|desprazamento do vértice da flexión
+bottom gap|מרווח תחתון|donji razmak|separación inferior
+bottom padding|ריווח פנימי תחתון|donji unutarnji razmak|recheo inferior
+bracket|סוגר|zagrada|corchete
+bracket end offset|היסט קצה הסוגר|pomak kraja zagrade|desprazamento final do corchete
+bracket hook length|אורך קרס הסוגר|duljina kukice zagrade|lonxitude do gancho do corchete
+bracket hook position|מיקום קרס הסוגר|položaj kukice zagrade|posición do gancho do corchete
+bracket right side|סוגר בצד ימין|zagrada s desne strane|corchete no lado dereito
+bracket span|טווח הסוגר|raspon zagrade|extensión do corchete
+bracket start offset|היסט תחילת הסוגר|pomak početka zagrade|desprazamento inicial do corchete
+bracket type|סוג סוגר|vrsta zagrade|tipo de corchete
+breaking multimeasure rest|פיצול הפסקה רב־תיבתית|razdvajanje višestruke pauze|dividir silencio multicompás
+cent offset|היסט בסנטים|pomak u centima|desprazamento en cents
+center between staves|מרכוז בין החמשות|centriranje između crtovlja|centrar entre pentagramas
+change method|שיטת שינוי|način promjene|método de cambio
+chord line type|סוג קו אקורד|vrsta akordske crte|tipo de liña de acorde
+chord symbol bass scale|קנה מידה של הבס בסימן אקורד|mjerilo basa simbola akorda|escala do baixo no símbolo de acorde
+chord symbol do not stack modifiers|אין לערום סימני שינוי בסימן אקורד|ne slaži modifikatore simbola akorda|non apilar modificadores do símbolo de acorde
+chord symbol duration|משך סימן אקורד|trajanje simbola akorda|duración do símbolo de acorde
+chord symbol interpretation|פירוש סימן אקורד|tumačenje simbola akorda|interpretación do símbolo de acorde
+chord symbol voicing|חלוקת קולות סימן אקורד|raspored glasova simbola akorda|disposición das voces do símbolo de acorde
+chord symbols per row|סימני אקורד בשורה|simboli akorda po retku|símbolos de acorde por fila
+clef to barline position|מיקום מפתח ביחס לקו תיבה|položaj ključa prema taktnoj crti|posición da clave con respecto á barra de compás
+color|צבע|boja|cor
+column gap|מרווח בין עמודות|razmak stupaca|separación entre columnas
+combine voice|מיזוג קול|spajanje glasa|combinar voz
+concert clef type|סוג מפתח בגובה צליל קונצרטי|vrsta ključa u koncertnom zapisu|tipo de clave en afinación de concerto
+concert key|סולם בגובה צליל קונצרטי|koncertni tonalitet|tonalidade de concerto
+continuation line|קו המשך|crta nastavka|liña de continuación
+continue font face|משפחת גופן בהמשך|vrsta fonta u nastavku|tipo de letra de continuación
+continue font size|גודל גופן בהמשך|veličina fonta u nastavku|tamaño da letra de continuación
+continue font style|סגנון גופן בהמשך|stil fonta u nastavku|estilo da letra de continuación
+continue text|טקסט המשך|tekst nastavka|texto de continuación
+continue text align|יישור טקסט המשך|poravnanje teksta nastavka|aliñamento do texto de continuación
+continue text music symbols size|גודל סמלים מוזיקליים בטקסט ההמשך|veličina glazbenih simbola u tekstu nastavka|tamaño dos símbolos musicais no texto de continuación
+continue text musical symbols scale|קנה מידה של סמלים מוזיקליים בטקסט ההמשך|mjerilo glazbenih simbola u tekstu nastavka|escala dos símbolos musicais no texto de continuación
+continue text offset|היסט טקסט המשך|pomak teksta nastavka|desprazamento do texto de continuación
+continue text place|הצבת טקסט המשך|smještaj teksta nastavka|colocación do texto de continuación
+continue text position|מיקום טקסט המשך|položaj teksta nastavka|posición do texto de continuación
+creating system header|יצירת כותרת מערכת|stvaranje zaglavlja sustava|crear cabeceira do sistema
+cutaway|חיתוך חמשה|djelomično skrivanje crtovlja|pentagrama recortado
+dash gap length|אורך מרווח בין מקפים|duljina razmaka između crtica|lonxitude do espazo entre trazos
+dash line length|אורך מקף בקו|duljina crtice isprekidane crte|lonxitude do trazo da liña
+dead|תו מושתק|prigušena nota|nota apagada
+denominator string|מחרוזת המכנה|tekst nazivnika|cadea do denominador
+diagram scale|קנה מידה של תרשים|mjerilo dijagrama|escala do diagrama
+diagrams order|סדר התרשימים|redoslijed dijagrama|orde dos diagramas
+digit|ספרה|znamenka|díxito
+direction|כיוון|smjer|dirección
+distance offset|היסט מרחק|pomak udaljenosti|desprazamento da distancia
+dot position|מיקום נקודה|položaj točke|posición do punto
+duration|משך|trajanje|duración
+duration type|סוג משך|vrsta trajanja|tipo de duración
+dynamic size|גודל סימן דינמיקה|veličina oznake dinamike|tamaño da indicación dinámica
+dynamic type|סוג סימן דינמיקה|vrsta oznake dinamike|tipo de indicación dinámica
+ease in|התחלה הדרגתית|postupni početak|inicio gradual
+ease out|סיום הדרגתי|postupni završetak|final gradual
+end filled arrow height|גובה חץ מלא בסוף|visina pune strelice na kraju|altura da frecha chea final
+end filled arrow width|רוחב חץ מלא בסוף|širina pune strelice na kraju|largura da frecha chea final
+end font face|משפחת גופן בסוף|vrsta fonta na kraju|tipo de letra final
+end font size|גודל גופן בסוף|veličina fonta na kraju|tamaño da letra final
+end font style|סגנון גופן בסוף|stil fonta na kraju|estilo da letra final
+end hook type|סוג קרס סיום|vrsta završne kukice|tipo de gancho final
+end line arrow height|גובה חץ קווי בסוף|visina obrisne strelice na kraju|altura da frecha de liña final
+end line arrow width|רוחב חץ קווי בסוף|širina obrisne strelice na kraju|largura da frecha de liña final
+end of measure change|שינוי בסוף תיבה|promjena na kraju takta|cambio ao final do compás
+end offset|היסט סיום|pomak kraja|desprazamento final
+end text align|יישור טקסט סיום|poravnanje završnog teksta|aliñamento do texto final
+end text music symbols size|גודל סמלים מוזיקליים בטקסט הסיום|veličina glazbenih simbola u završnom tekstu|tamaño dos símbolos musicais no texto final
+end text musical symbols scale|קנה מידה של סמלים מוזיקליים בטקסט הסיום|mjerilo glazbenih simbola u završnom tekstu|escala dos símbolos musicais no texto final
+end text offset|היסט טקסט סיום|pomak završnog teksta|desprazamento do texto final
+end text place|הצבת טקסט סיום|smještaj završnog teksta|colocación do texto final
+end text position|מיקום טקסט סיום|položaj završnog teksta|posición do texto final
+end track|ערוץ סיום|završna traka|pista final
+endings|סיומים חלופיים|završeci|finais alternativos
+exclude from parts|החרגה מהתפקידים|izostavi iz dionica|excluír das partes
+exclude vertical align|החרגה מיישור אנכי|izostavi iz okomitog poravnanja|excluír do aliñamento vertical
+family|משפחה|obitelj|familia
+fixed|קבוע|fiksno|fixo
+fixed line|קו קבוע|fiksna crta|liña fixa
+following text|טקסט עוקב|sljedeći tekst|texto seguinte
+font style|סגנון גופן|stil fonta|estilo da letra
+frame background color|צבע רקע המסגרת|boja pozadine okvira|cor de fondo do marco
+frame foreground color|צבע קדמת המסגרת|boja prednjeg plana okvira|cor frontal do marco
+frame padding|ריווח פנימי של המסגרת|unutarnji razmak okvira|recheo do marco
+frame round|עיגול פינות המסגרת|zaobljenje okvira|redondeo do marco
+frame type|סוג מסגרת|vrsta okvira|tipo de marco
+frame width|רוחב המסגרת|širina okvira|largura do marco
+fret|סריג|prag|traste
+fret number position|מיקום מספר הסריג|položaj broja praga|posición do número de traste
+fret offset|היסט סריג|pomak praga|desprazamento do traste
+fret position|מיקום סריג|položaj praga|posición do traste
+fretboard diagram fingering|אצבוע בתרשים סריגים|prstomet dijagrama hvataljke|dixitación do diagrama de trastes
+fretboard diagram fingering visible|הצגת אצבוע בתרשים סריגים|vidljivost prstometa dijagrama hvataljke|visibilidade da dixitación do diagrama de trastes
+frets|סריגים|pragovi|trastes
+gap|מרווח|razmak|separación
+gap between text and line|מרווח בין טקסט לקו|razmak između teksta i crte|separación entre o texto e a liña
+generated|נוצר אוטומטית|generirano|xerado
+generating clefs|יצירת מפתחות|generiranje ključeva|xerar claves
+generating key signature|יצירת סימן סולם|generiranje predznaka tonaliteta|xerar armadura
+generating time signature|יצירת סימן משקל|generiranje oznake mjere|xerar indicación de compás
+ghost|תו רפאים|ghost nota|nota fantasma
+glissando shift|היסט גליסנדו|pomak glissanda|desprazamento do glissando
+glissando style|סגנון גליסנדו|stil glissanda|estilo do glissando
+glissando type|סוג גליסנדו|vrsta glissanda|tipo de glissando
+grace note index|אינדקס תו קישוט|indeks ukrasne note|índice da nota de adorno
+gradual tempo change type|סוג שינוי מפעם הדרגתי|vrsta postupne promjene tempa|tipo de cambio gradual de tempo
+groups|קבוצות|skupine|grupos
+grow left|התרחבות שמאלה|širenje ulijevo|expandir á esquerda
+grow right|התרחבות ימינה|širenje udesno|expandir á dereita
+guitar bend amount|מידת מתיחת מיתר בגיטרה|iznos savijanja žice gitare|amplitude da flexión de corda de guitarra
+guitar dip tremolo line|קו הנמכה בידית טרמולו|crta spuštanja tremolo ručicom|liña de descenso coa panca de trémolo
+guitar dive is slack|הנמכת גיטרה עד רפיון מיתר|spuštanje tona do olabavljenja žice|descenso de guitarra ata afrouxar a corda
+guitar dive tab pos|מיקום הנמכת גיטרה בטבלטורה|položaj spuštanja tona u tabulaturi|posición do descenso de guitarra na tablatura
+hairpin cont height|גובה המשך מזלג דינמי|visina nastavka dinamičke vilice|altura de continuación do regulador
+hairpin height|גובה מזלג דינמי|visina dinamičke vilice|altura do regulador
+hairpin type|סוג מזלג דינמי|vrsta dinamičke vilice|tipo de regulador
+hairpin with circled tip|מזלג דינמי עם קצה מסומן בעיגול|dinamička vilica s kružićem na vrhu|regulador con círculo na punta
+harmony type|סוג הרמוניה|vrsta harmonije|tipo de harmonía
+head|ראש תו|glava note|cabeza de nota
+head type|סוג ראש תו|vrsta glave note|tipo de cabeza de nota
+height|גובה|visina|altura
+hide generated parentheses|הסתרת סוגריים שנוצרו אוטומטית|sakrij generirane zagrade|ocultar parénteses xeradas
+hide staves when individually empty|הסתרת חמשות ריקות בנפרד|sakrij pojedinačna prazna crtovlja|ocultar pentagramas baleiros individualmente
+hide when empty|הסתרה כשאין תוכן|sakrij kada je prazno|ocultar se está baleiro
+horizontal alignment|יישור אופקי|vodoravno poravnanje|aliñamento horizontal
+horizontal direction|כיוון אופקי|vodoravni smjer|dirección horizontal
+horizontal placement|הצבה אופקית|vodoravni smještaj|colocación horizontal
+ignored strings|מיתרים שאינם בשימוש|zanemarene žice|cordas ignoradas
+image framed|תמונה עם מסגרת|slika u okviru|imaxe enmarcada
+image height|גובה תמונה|visina slike|altura da imaxe
+image width|רוחב תמונה|širina slike|largura da imaxe
+interval above|מרווח מעל|interval iznad|intervalo superior
+interval below|מרווח מתחת|interval ispod|intervalo inferior
+irregular|לא סדיר|nepravilan|irregular
+is courtesy|סימן תזכורת|znak upozorenja|é de cortesía
+is diagram|תרשים|jest dijagram|é un diagrama
+is header|כותרת|jest zaglavlje|é unha cabeceira

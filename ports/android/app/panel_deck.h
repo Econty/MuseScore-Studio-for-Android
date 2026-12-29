@@ -33,8 +33,10 @@ public:
     void restore(const PanelPlacements& layout);
     const PanelPlacements& layout() const { return m_layout; }
     void setStage(const RectF& stage);
-    void setReducedMotion(bool reduced) { m_reducedMotion = reduced; }
+    void setReducedMotion(bool reduced);
     bool reducedMotion() const { return m_reducedMotion; }
+    void setOutlineDrag(bool enabled) { m_outlineDrag=enabled; }
+    std::optional<RectF> outlineBounds() const;
     bool dockedToolbar() const;
     bool dockedScoreControls() const;
     void dockScoreControls(double now);
@@ -44,6 +46,8 @@ public:
     void selectSidebar(Panel panel, double now = -1.);
     static void closeFrame(PanelFrame& frame, double elapsed);
     void setOpen(Panel panel, bool open, double now);
+    // Only explicit reopen recalls an unreachable floating title.
+    void recoverTitle(Panel panel);
     bool isOpen(Panel panel) const { return m_layout[panelIndex(panel)].open; }
     void detach(Panel panel, double now);
     void swapSideEdges(double now);
@@ -51,11 +55,11 @@ public:
     bool nudge(const PointF& movement, double now);
 
     std::vector<PanelFrame> frames(double now) const;
-    std::optional<Panel> hit(const PointF& point) const;
+    std::optional<Panel> hit(const PointF& point, bool touch = false) const;
     RectF bounds(Panel panel) const { return m_windows[panelIndex(panel)].bounds; }
     const RectF& stage() const { return m_stage; }
     // The score tab strip and docked note-entry toolbar are fixed chrome.
-    // Floating panels use the workspace below both, not the whole deck.
+    // Dock destinations and clipped viewport, not floating movement limits.
     RectF floatingStage() const;
     RectF panelStage(Panel panel) const;
     RectF grip(Panel panel) const;
@@ -63,6 +67,8 @@ public:
     bool checkTouchGrip(const PointF& point);
     WindowEdges resizeEdges(Panel panel, const PointF& point, bool touch = false) const;
     static constexpr double edgeHoldMs = 230.;
+    static constexpr double touchEdgeBand = 21.;
+    static constexpr double touchEdgeOutside = 8.;
     static constexpr double resizeHighlightMs = 150.;
     void checkEdgeHold(const PointF& point, double now);
     void cancelEdgeHold();
@@ -72,7 +78,7 @@ public:
     bool animating(double now) const;
 
     enum class Mode { Raise, Body, Move, Resize, Pinch, Held };
-    Mode begin(Panel panel, const PointF& point, bool touch, double now, bool allowTitleDrag = true);
+    Mode begin(Panel panel, const PointF& point, bool touch, double now, bool allowTitleDrag = true, bool allowTouchResize = true);
     // The playback toolbar is docked in fixed header chrome, outside deck.stage().
     // Adopt a deliberate drag from that grip into the same floating window model.
     bool beginExternalDrag(Panel panel, const PointF& point, bool touch, double now);
@@ -127,6 +133,7 @@ private:
     void raise(Panel panel, double now);
     void reflowHeaderDependentWindows(std::optional<Panel> except = {});
     void remember(Panel panel);
+    RectF visibleBounds(Panel panel) const;
     RectF clampRect(Panel panel, const RectF& rect) const;
     RectF snap(Panel panel, const RectF& rect, DockEdge edge) const;
     RectF resize(Panel panel, const RectF& rect, double left, double right, double top, double bottom) const;
@@ -144,5 +151,6 @@ private:
     double m_lastFrame = 0.;
     bool m_dialog;
     bool m_reducedMotion = false;
+    bool m_outlineDrag = false;
 };
 }

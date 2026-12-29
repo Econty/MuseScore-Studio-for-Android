@@ -1,0 +1,5684 @@
+{
+  "%1, contains %Ln matching element(s)": {
+    "uk": [
+      "%1, містить %Ln відповідний елемент",
+      "%1, містить %Ln відповідні елементи",
+      "%1, містить %Ln відповідних елементів",
+      "%1, містить %Ln відповідного елемента"
+    ],
+    "bg": [
+      "%1, съдържа %Ln съответстващ елемент",
+      "%1, съдържа %Ln съответстващи елемента"
+    ],
+    "sk": [
+      "%1, obsahuje %Ln zodpovedajúci prvok",
+      "%1, obsahuje %Ln zodpovedajúce prvky",
+      "%1, obsahuje %Ln zodpovedajúceho prvku",
+      "%1, obsahuje %Ln zodpovedajúcich prvkov"
+    ]
+  },
+  "%1/%n file(s) max.": {
+    "uk": [
+      "%1/макс. %n файл",
+      "%1/макс. %n файли",
+      "%1/макс. %n файлів",
+      "%1/макс. %n файла"
+    ],
+    "bg": [
+      "%1/макс. %n файл",
+      "%1/макс. %n файла"
+    ],
+    "sk": [
+      "%1/max. %n súbor",
+      "%1/max. %n súbory",
+      "%1/max. %n súboru",
+      "%1/max. %n súborov"
+    ]
+  },
+  "%1; Duration: %Ln measure(s)": {
+    "uk": [
+      "%1; Тривалість: %Ln такт",
+      "%1; Тривалість: %Ln такти",
+      "%1; Тривалість: %Ln тактів",
+      "%1; Тривалість: %Ln такту"
+    ],
+    "bg": [
+      "%1; Продължителност: %Ln такт",
+      "%1; Продължителност: %Ln такта"
+    ],
+    "sk": [
+      "%1; Trvanie: %Ln takt",
+      "%1; Trvanie: %Ln takty",
+      "%1; Trvanie: %Ln taktu",
+      "%1; Trvanie: %Ln taktov"
+    ]
+  },
+  "%Ln byte(s)": {
+    "uk": [
+      "%Ln байт",
+      "%Ln байти",
+      "%Ln байтів",
+      "%Ln байта"
+    ],
+    "bg": [
+      "%Ln байт",
+      "%Ln байта"
+    ],
+    "sk": [
+      "%Ln bajt",
+      "%Ln bajty",
+      "%Ln bajtu",
+      "%Ln bajtov"
+    ]
+  },
+  "%Ln error(s) found, import may be incomplete.": {
+    "uk": [
+      "Знайдено %Ln помилку, імпорт може бути неповним.",
+      "Знайдено %Ln помилки, імпорт може бути неповним.",
+      "Знайдено %Ln помилок, імпорт може бути неповним.",
+      "Знайдено %Ln помилки, імпорт може бути неповним."
+    ],
+    "bg": [
+      "Открита е %Ln грешка, импортирането може да е непълно.",
+      "Открити са %Ln грешки, импортирането може да е непълно."
+    ],
+    "sk": [
+      "Našla sa %Ln chyba, import nemusí byť úplný.",
+      "Našli sa %Ln chyby, import nemusí byť úplný.",
+      "Našlo sa %Ln chyby, import nemusí byť úplný.",
+      "Našlo sa %Ln chýb, import nemusí byť úplný."
+    ]
+  },
+  "%Ln measure(s)": {
+    "uk": [
+      "%Ln такт",
+      "%Ln такти",
+      "%Ln тактів",
+      "%Ln такту"
+    ],
+    "bg": [
+      "%Ln такт",
+      "%Ln такта"
+    ],
+    "sk": [
+      "%Ln takt",
+      "%Ln takty",
+      "%Ln taktu",
+      "%Ln taktov"
+    ]
+  },
+  "%Ln measure(s),": {
+    "uk": [
+      "%Ln такт,",
+      "%Ln такти,",
+      "%Ln тактів,",
+      "%Ln такту,"
+    ],
+    "bg": [
+      "%Ln такт,",
+      "%Ln такта,"
+    ],
+    "sk": [
+      "%Ln takt,",
+      "%Ln takty,",
+      "%Ln taktu,",
+      "%Ln taktov,"
+    ]
+  },
+  "%Ln problem(s) occurred and the import may be incomplete.": {
+    "uk": [
+      "Виникла %Ln проблема, імпорт може бути неповним.",
+      "Виникли %Ln проблеми, імпорт може бути неповним.",
+      "Виникло %Ln проблем, імпорт може бути неповним.",
+      "Виникло %Ln проблеми, імпорт може бути неповним."
+    ],
+    "bg": [
+      "Възникна %Ln проблем и импортирането може да е непълно.",
+      "Възникнаха %Ln проблема и импортирането може да е непълно."
+    ],
+    "sk": [
+      "Vyskytol sa %Ln problém a import nemusí byť úplný.",
+      "Vyskytli sa %Ln problémy a import nemusí byť úplný.",
+      "Vyskytlo sa %Ln problému a import nemusí byť úplný.",
+      "Vyskytlo sa %Ln problémov a import nemusí byť úplný."
+    ]
+  },
+  "%n day(s) ago": {
+    "uk": [],
+    "bg": [
+      "Преди %n ден",
+      "Преди %n дни"
+    ],
+    "sk": []
+  },
+  "%n dot(s) on fret(s) %1": {
+    "uk": [
+      "%n точка на ладу %1",
+      "%n точки на ладах %1",
+      "%n точок на ладах %1",
+      "%n точки на ладу %1"
+    ],
+    "bg": [
+      "%n точка на праг %1",
+      "%n точки на прагове %1"
+    ],
+    "sk": []
+  },
+  "%n file(s) per conversion": {
+    "uk": [
+      "%n файл за перетворення",
+      "%n файли за перетворення",
+      "%n файлів за перетворення",
+      "%n файла за перетворення"
+    ],
+    "bg": [
+      "%n файл на преобразуване",
+      "%n файла на преобразуване"
+    ],
+    "sk": [
+      "%n súbor na konverziu",
+      "%n súbory na konverziu",
+      "%n súboru na konverziu",
+      "%n súborov na konverziu"
+    ]
+  },
+  "%n hour(s) remaining": {
+    "uk": [
+      "Залишилася %n година",
+      "Залишилося %n години",
+      "Залишилося %n годин",
+      "Залишилося %n години"
+    ],
+    "bg": [
+      "Остава %n час",
+      "Остават %n часа"
+    ],
+    "sk": [
+      "Zostáva %n hodina",
+      "Zostávajú %n hodiny",
+      "Zostáva %n hodiny",
+      "Zostáva %n hodín"
+    ]
+  },
+  "%n minute(s) remaining": {
+    "uk": [
+      "Залишилася %n хвилина",
+      "Залишилося %n хвилини",
+      "Залишилося %n хвилин",
+      "Залишилося %n хвилини"
+    ],
+    "bg": [
+      "Остава %n минута",
+      "Остават %n минути"
+    ],
+    "sk": [
+      "Zostáva %n minúta",
+      "Zostávajú %n minúty",
+      "Zostáva %n minúty",
+      "Zostáva %n minút"
+    ]
+  },
+  "%n month(s) ago": {
+    "uk": [],
+    "bg": [
+      "Преди %n месец",
+      "Преди %n месеца"
+    ],
+    "sk": []
+  },
+  "%n page(s) max.": {
+    "uk": [
+      "Макс. %n сторінка",
+      "Макс. %n сторінки",
+      "Макс. %n сторінок",
+      "Макс. %n сторінки"
+    ],
+    "bg": [
+      "Макс. %n страница",
+      "Макс. %n страници"
+    ],
+    "sk": [
+      "Max. %n strana",
+      "Max. %n strany",
+      "Max. %n strany",
+      "Max. %n strán"
+    ]
+  },
+  "%n second(s) remaining": {
+    "uk": [
+      "Залишилася %n секунда",
+      "Залишилося %n секунди",
+      "Залишилося %n секунд",
+      "Залишилося %n секунди"
+    ],
+    "bg": [
+      "Остава %n секунда",
+      "Остават %n секунди"
+    ],
+    "sk": [
+      "Zostáva %n sekunda",
+      "Zostávajú %n sekundy",
+      "Zostáva %n sekundy",
+      "Zostáva %n sekúnd"
+    ]
+  },
+  "%n space(s)": {
+    "uk": [
+      "%n пробіл",
+      "%n пробіли",
+      "%n пробілів",
+      "%n пробілу"
+    ],
+    "bg": [
+      "%n интервал",
+      "%n интервала"
+    ],
+    "sk": [
+      "%n medzera",
+      "%n medzery",
+      "%n medzery",
+      "%n medzier"
+    ]
+  },
+  "%n string(s)": {
+    "uk": [
+      "%n струна",
+      "%n струни",
+      "%n струн",
+      "%n струни"
+    ],
+    "bg": [
+      "%n струна",
+      "%n струни"
+    ],
+    "sk": []
+  },
+  "%n string(s) total": {
+    "uk": [
+      "Усього %n струна",
+      "Усього %n струни",
+      "Усього %n струн",
+      "Усього %n струни"
+    ],
+    "bg": [
+      "Общо %n струна",
+      "Общо %n струни"
+    ],
+    "sk": []
+  },
+  "%n week(s) ago": {
+    "uk": [],
+    "bg": [
+      "Преди %n седмица",
+      "Преди %n седмици"
+    ],
+    "sk": []
+  },
+  "%n year(s) ago": {
+    "uk": [],
+    "bg": [
+      "Преди %n година",
+      "Преди %n години"
+    ],
+    "sk": []
+  },
+  "Accidental(s)": {
+    "uk": [
+      "Знак альтерації",
+      "Знаки альтерації",
+      "Знаків альтерації",
+      "Знака альтерації"
+    ],
+    "bg": [
+      "Знак за алтерация",
+      "Знаци за алтерация"
+    ],
+    "sk": [
+      "Posuvka",
+      "Posuvky",
+      "Posuvky",
+      "Posuviek"
+    ]
+  },
+  "Add %Ln measure(s)": {
+    "uk": [
+      "Додати %Ln такт",
+      "Додати %Ln такти",
+      "Додати %Ln тактів",
+      "Додати %Ln такту"
+    ],
+    "bg": [
+      "Добавяне на %Ln такт",
+      "Добавяне на %Ln такта"
+    ],
+    "sk": [
+      "Pridať %Ln takt",
+      "Pridať %Ln takty",
+      "Pridať %Ln taktu",
+      "Pridať %Ln taktov"
+    ]
+  },
+  "Ambitus": {
+    "uk": [
+      "Амбітус",
+      "Амбітуси",
+      "Амбітусів",
+      "Амбітуса"
+    ],
+    "bg": [
+      "Амбитус",
+      "Амбитуси"
+    ],
+    "sk": [
+      "Ambitus",
+      "Ambity",
+      "Ambitu",
+      "Ambitov"
+    ]
+  },
+  "Are you sure you want to delete the selected instrument(s)?": {
+    "uk": [
+      "Ви впевнені, що хочете видалити вибраний інструмент?",
+      "Ви впевнені, що хочете видалити вибрані інструменти?",
+      "Ви впевнені, що хочете видалити вибрані інструменти?",
+      "Ви впевнені, що хочете видалити вибрані інструменти?"
+    ],
+    "bg": [
+      "Сигурни ли сте, че искате да изтриете избрания инструмент?",
+      "Сигурни ли сте, че искате да изтриете избраните инструменти?"
+    ],
+    "sk": [
+      "Naozaj chcete odstrániť vybraný nástroj?",
+      "Naozaj chcete odstrániť vybrané nástroje?",
+      "Naozaj chcete odstrániť vybrané nástroje?",
+      "Naozaj chcete odstrániť vybrané nástroje?"
+    ]
+  },
+  "Arpeggio(s)": {
+    "uk": [
+      "Арпеджіо",
+      "Арпеджіо",
+      "Арпеджіо",
+      "Арпеджіо"
+    ],
+    "bg": [
+      "Арпеж",
+      "Арпежи"
+    ],
+    "sk": [
+      "Arpeggio",
+      "Arpeggiá",
+      "Arpeggia",
+      "Arpeggií"
+    ]
+  },
+  "Articulation(s)": {
+    "uk": [
+      "Артикуляція",
+      "Артикуляції",
+      "Артикуляцій",
+      "Артикуляції"
+    ],
+    "bg": [
+      "Артикулация",
+      "Артикулации"
+    ],
+    "sk": [
+      "Artikulácia",
+      "Artikulácie",
+      "Artikulácie",
+      "Artikulácií"
+    ]
+  },
+  "Bagpipe embellishment(s)": {
+    "uk": [
+      "Прикраса для волинки",
+      "Прикраси для волинки",
+      "Прикрас для волинки",
+      "Прикраси для волинки"
+    ],
+    "bg": [
+      "Орнамент за гайда",
+      "Орнаменти за гайда"
+    ],
+    "sk": [
+      "Ozdoba pre gajdy",
+      "Ozdoby pre gajdy",
+      "Ozdoby pre gajdy",
+      "Ozdôb pre gajdy"
+    ]
+  },
+  "Barline(s)": {
+    "uk": [
+      "Тактова риска",
+      "Тактові риски",
+      "Тактових рисок",
+      "Тактової риски"
+    ],
+    "bg": [
+      "Тактова черта",
+      "Тактови черти"
+    ],
+    "sk": [
+      "Taktová čiara",
+      "Taktové čiary",
+      "Taktovej čiary",
+      "Taktových čiar"
+    ]
+  },
+  "Beam(s)": {
+    "uk": [
+      "Ребро",
+      "Ребра",
+      "Ребер",
+      "Ребра"
+    ],
+    "bg": [
+      "Ребро",
+      "Ребра"
+    ],
+    "sk": [
+      "Trámec",
+      "Trámce",
+      "Trámca",
+      "Trámcov"
+    ]
+  },
+  "Bend(s)": {
+    "uk": [
+      "Підтягування струни",
+      "Підтягування струни",
+      "Підтягувань струни",
+      "Підтягування струни"
+    ],
+    "bg": [
+      "Повдигане на тона",
+      "Повдигания на тона"
+    ],
+    "sk": [
+      "Vytiahnutie struny",
+      "Vytiahnutia struny",
+      "Vytiahnutia struny",
+      "Vytiahnutí struny"
+    ]
+  },
+  "Bracket(s)": {
+    "uk": [
+      "Дужка",
+      "Дужки",
+      "Дужок",
+      "Дужки"
+    ],
+    "bg": [
+      "Скоба",
+      "Скоби"
+    ],
+    "sk": [
+      "Zátvorka",
+      "Zátvorky",
+      "Zátvorky",
+      "Zátvoriek"
+    ]
+  },
+  "Breath(s)": {
+    "uk": [
+      "Знак дихання",
+      "Знаки дихання",
+      "Знаків дихання",
+      "Знака дихання"
+    ],
+    "bg": [
+      "Знак за дишане",
+      "Знаци за дишане"
+    ],
+    "sk": [
+      "Značka nádychu",
+      "Značky nádychu",
+      "Značky nádychu",
+      "Značiek nádychu"
+    ]
+  },
+  "Capo(s)": {
+    "uk": [
+      "Каподастр",
+      "Каподастри",
+      "Каподастрів",
+      "Каподастра"
+    ],
+    "bg": [
+      "Каподастър",
+      "Каподастри"
+    ],
+    "sk": [
+      "Kapodaster",
+      "Kapodastre",
+      "Kapodastra",
+      "Kapodastrov"
+    ]
+  },
+  "Chord bracket(s)": {
+    "uk": [
+      "Дужка акорду",
+      "Дужки акорду",
+      "Дужок акорду",
+      "Дужки акорду"
+    ],
+    "bg": [
+      "Скоба на акорд",
+      "Скоби на акорди"
+    ],
+    "sk": [
+      "Zátvorka akordu",
+      "Zátvorky akordu",
+      "Zátvorky akordu",
+      "Zátvoriek akordu"
+    ]
+  },
+  "Chord line(s)": {
+    "uk": [
+      "Лінія акорду",
+      "Лінії акорду",
+      "Ліній акорду",
+      "Лінії акорду"
+    ],
+    "bg": [
+      "Линия на акорд",
+      "Линии на акорди"
+    ],
+    "sk": [
+      "Čiara akordu",
+      "Čiary akordu",
+      "Čiary akordu",
+      "Čiar akordu"
+    ]
+  },
+  "Chord symbol(s)": {
+    "uk": [
+      "Символ акорду",
+      "Символи акорду",
+      "Символів акорду",
+      "Символа акорду"
+    ],
+    "bg": [
+      "Символ на акорд",
+      "Символи на акорди"
+    ],
+    "sk": [
+      "Symbol akordu",
+      "Symboly akordu",
+      "Symbolu akordu",
+      "Symbolov akordu"
+    ]
+  },
+  "Chord(s)": {
+    "uk": [
+      "Акорд",
+      "Акорди",
+      "Акордів",
+      "Акорду"
+    ],
+    "bg": [
+      "Акорд",
+      "Акорди"
+    ],
+    "sk": [
+      "Akord",
+      "Akordy",
+      "Akordu",
+      "Akordov"
+    ]
+  },
+  "Clef(s)": {
+    "uk": [
+      "Ключ",
+      "Ключі",
+      "Ключів",
+      "Ключа"
+    ],
+    "bg": [
+      "Ключ",
+      "Ключове"
+    ],
+    "sk": [
+      "Kľúč",
+      "Kľúče",
+      "Kľúča",
+      "Kľúčov"
+    ]
+  },
+  "Dead slapped": {
+    "uk": [
+      "Приглушений удар",
+      "Приглушені удари",
+      "Приглушених ударів",
+      "Приглушеного удару"
+    ],
+    "bg": [
+      "Приглушен удар",
+      "Приглушени удари"
+    ],
+    "sk": [
+      "Tlmený úder",
+      "Tlmené údery",
+      "Tlmeného úderu",
+      "Tlmených úderov"
+    ]
+  },
+  "Delete %Ln measure(s)": {
+    "uk": [
+      "Видалити %Ln такт",
+      "Видалити %Ln такти",
+      "Видалити %Ln тактів",
+      "Видалити %Ln такту"
+    ],
+    "bg": [
+      "Изтриване на %Ln такт",
+      "Изтриване на %Ln такта"
+    ],
+    "sk": [
+      "Odstrániť %Ln takt",
+      "Odstrániť %Ln takty",
+      "Odstrániť %Ln taktu",
+      "Odstrániť %Ln taktov"
+    ]
+  },
+  "Drag element(s)": {
+    "uk": [
+      "Перетягнути елемент",
+      "Перетягнути елементи",
+      "Перетягнути елементи",
+      "Перетягнути елементи"
+    ],
+    "bg": [
+      "Преместване на елемент",
+      "Преместване на елементи"
+    ],
+    "sk": []
+  },
+  "Dynamic(s)": {
+    "uk": [
+      "Динамічний знак",
+      "Динамічні знаки",
+      "Динамічних знаків",
+      "Динамічного знака"
+    ],
+    "bg": [
+      "Динамичен знак",
+      "Динамични знаци"
+    ],
+    "sk": [
+      "Dynamická značka",
+      "Dynamické značky",
+      "Dynamickej značky",
+      "Dynamických značiek"
+    ]
+  },
+  "Expression(s)": {
+    "uk": [
+      "Вираз",
+      "Вирази",
+      "Виразів",
+      "Виразу"
+    ],
+    "bg": [
+      "Израз",
+      "Изрази"
+    ],
+    "sk": [
+      "Výraz",
+      "Výrazy",
+      "Výrazu",
+      "Výrazov"
+    ]
+  },
+  "Extension line segment(s)": {
+    "uk": [
+      "Сегмент лінії продовження",
+      "Сегменти лінії продовження",
+      "Сегментів лінії продовження",
+      "Сегмента лінії продовження"
+    ],
+    "bg": [
+      "Сегмент на линия за продължение",
+      "Сегменти на линия за продължение"
+    ],
+    "sk": [
+      "Úsek predlžovacej čiary",
+      "Úseky predlžovacej čiary",
+      "Úseku predlžovacej čiary",
+      "Úsekov predlžovacej čiary"
+    ]
+  },
+  "Extension line(s)": {
+    "uk": [
+      "Лінія продовження",
+      "Лінії продовження",
+      "Ліній продовження",
+      "Лінії продовження"
+    ],
+    "bg": [
+      "Линия за продължение",
+      "Линии за продължение"
+    ],
+    "sk": [
+      "Predlžovacia čiara",
+      "Predlžovacie čiary",
+      "Predlžovacej čiary",
+      "Predlžovacích čiar"
+    ]
+  },
+  "Fermata(s)": {
+    "uk": [
+      "Фермата",
+      "Фермати",
+      "Фермат",
+      "Фермати"
+    ],
+    "bg": [
+      "Фермата",
+      "Фермати"
+    ],
+    "sk": [
+      "Fermáta",
+      "Fermáty",
+      "Fermáty",
+      "Fermát"
+    ]
+  },
+  "Figured bass": {
+    "uk": [
+      "Цифрований бас",
+      "Цифровані баси",
+      "Цифрованих басів",
+      "Цифрованого баса"
+    ],
+    "bg": [
+      "Цифрован бас",
+      "Цифровани баси"
+    ],
+    "sk": [
+      "Číslovaný bas",
+      "Číslované basy",
+      "Číslovaného basu",
+      "Číslovaných basov"
+    ]
+  },
+  "Figured bass item(s)": {
+    "uk": [
+      "Елемент цифрованого баса",
+      "Елементи цифрованого баса",
+      "Елементів цифрованого баса",
+      "Елемента цифрованого баса"
+    ],
+    "bg": [
+      "Елемент на цифрован бас",
+      "Елементи на цифрован бас"
+    ],
+    "sk": [
+      "Prvok číslovaného basu",
+      "Prvky číslovaného basu",
+      "Prvku číslovaného basu",
+      "Prvkov číslovaného basu"
+    ]
+  },
+  "Fingering(s)": {
+    "uk": [
+      "Аплікатура",
+      "Аплікатури",
+      "Аплікатур",
+      "Аплікатури"
+    ],
+    "bg": [
+      "Апликатура",
+      "Апликатури"
+    ],
+    "sk": [
+      "Prstoklad",
+      "Prstoklady",
+      "Prstokladu",
+      "Prstokladov"
+    ]
+  },
+  "Flag(s)": {
+    "uk": [
+      "Прапорець",
+      "Прапорці",
+      "Прапорців",
+      "Прапорця"
+    ],
+    "bg": [
+      "Опашка на нота",
+      "Опашки на ноти"
+    ],
+    "sk": [
+      "Zástavka",
+      "Zástavky",
+      "Zástavky",
+      "Zástaviek"
+    ]
+  },
+  "Font symbol(s)": {
+    "uk": [
+      "Символ шрифту",
+      "Символи шрифту",
+      "Символів шрифту",
+      "Символа шрифту"
+    ],
+    "bg": [
+      "Символ на шрифта",
+      "Символи на шрифта"
+    ],
+    "sk": [
+      "Symbol písma",
+      "Symboly písma",
+      "Symbolu písma",
+      "Symbolov písma"
+    ]
+  },
+  "Fretboard diagram frame(s)": {
+    "uk": [
+      "Рамка діаграми грифа",
+      "Рамки діаграми грифа",
+      "Рамок діаграми грифа",
+      "Рамки діаграми грифа"
+    ],
+    "bg": [
+      "Рамка на диаграма на грифа",
+      "Рамки на диаграми на грифа"
+    ],
+    "sk": [
+      "Rámec diagramu hmatníka",
+      "Rámce diagramu hmatníka",
+      "Rámca diagramu hmatníka",
+      "Rámcov diagramu hmatníka"
+    ]
+  },
+  "Fretboard diagram(s)": {
+    "uk": [
+      "Діаграма грифа",
+      "Діаграми грифа",
+      "Діаграм грифа",
+      "Діаграми грифа"
+    ],
+    "bg": [
+      "Диаграма на грифа",
+      "Диаграми на грифа"
+    ],
+    "sk": [
+      "Diagram hmatníka",
+      "Diagramy hmatníka",
+      "Diagramu hmatníka",
+      "Diagramov hmatníka"
+    ]
+  },
+  "Glissando segment(s)": {
+    "uk": [
+      "Сегмент глісандо",
+      "Сегменти глісандо",
+      "Сегментів глісандо",
+      "Сегмента глісандо"
+    ],
+    "bg": [
+      "Сегмент на глисандо",
+      "Сегменти на глисандо"
+    ],
+    "sk": [
+      "Úsek glissanda",
+      "Úseky glissanda",
+      "Úseku glissanda",
+      "Úsekov glissanda"
+    ]
+  },
+  "Glissando(s)": {
+    "uk": [
+      "Глісандо",
+      "Глісандо",
+      "Глісандо",
+      "Глісандо"
+    ],
+    "bg": [
+      "Глисандо",
+      "Глисанда"
+    ],
+    "sk": [
+      "Glissando",
+      "Glissandá",
+      "Glissanda",
+      "Glissánd"
+    ]
+  },
+  "Gradual tempo change segment(s)": {
+    "uk": [
+      "Сегмент поступової зміни темпу",
+      "Сегменти поступової зміни темпу",
+      "Сегментів поступової зміни темпу",
+      "Сегмента поступової зміни темпу"
+    ],
+    "bg": [
+      "Сегмент на постепенна промяна на темпото",
+      "Сегменти на постепенна промяна на темпото"
+    ],
+    "sk": [
+      "Úsek postupnej zmeny tempa",
+      "Úseky postupnej zmeny tempa",
+      "Úseku postupnej zmeny tempa",
+      "Úsekov postupnej zmeny tempa"
+    ]
+  },
+  "Gradual tempo change(s)": {
+    "uk": [
+      "Поступова зміна темпу",
+      "Поступові зміни темпу",
+      "Поступових змін темпу",
+      "Поступової зміни темпу"
+    ],
+    "bg": [
+      "Постепенна промяна на темпото",
+      "Постепенни промени на темпото"
+    ],
+    "sk": [
+      "Postupná zmena tempa",
+      "Postupné zmeny tempa",
+      "Postupnej zmeny tempa",
+      "Postupných zmien tempa"
+    ]
+  },
+  "Guitar bend hold segment(s)": {
+    "uk": [
+      "Сегмент утримання підтягування",
+      "Сегменти утримання підтягування",
+      "Сегментів утримання підтягування",
+      "Сегмента утримання підтягування"
+    ],
+    "bg": [
+      "Сегмент на задържане на повдигнат тон",
+      "Сегменти на задържане на повдигнат тон"
+    ],
+    "sk": [
+      "Úsek držania vytiahnutej struny",
+      "Úseky držania vytiahnutej struny",
+      "Úseku držania vytiahnutej struny",
+      "Úsekov držania vytiahnutej struny"
+    ]
+  },
+  "Guitar bend hold(s)": {
+    "uk": [
+      "Утримання підтягування",
+      "Утримання підтягування",
+      "Утримань підтягування",
+      "Утримання підтягування"
+    ],
+    "bg": [
+      "Задържане на повдигнат тон",
+      "Задържания на повдигнат тон"
+    ],
+    "sk": [
+      "Držanie vytiahnutej struny",
+      "Držania vytiahnutej struny",
+      "Držania vytiahnutej struny",
+      "Držaní vytiahnutej struny"
+    ]
+  },
+  "Guitar bend segment(s)": {
+    "uk": [
+      "Сегмент підтягування струни",
+      "Сегменти підтягування струни",
+      "Сегментів підтягування струни",
+      "Сегмента підтягування струни"
+    ],
+    "bg": [
+      "Сегмент на повдигане на тона",
+      "Сегменти на повдигане на тона"
+    ],
+    "sk": [
+      "Úsek vytiahnutia struny",
+      "Úseky vytiahnutia struny",
+      "Úseku vytiahnutia struny",
+      "Úsekov vytiahnutia struny"
+    ]
+  },
+  "Guitar bend text(s)": {
+    "uk": [
+      "Текст підтягування струни",
+      "Тексти підтягування струни",
+      "Текстів підтягування струни",
+      "Тексту підтягування струни"
+    ],
+    "bg": [
+      "Текст на повдигане на тона",
+      "Текстове на повдигане на тона"
+    ],
+    "sk": [
+      "Text vytiahnutia struny",
+      "Texty vytiahnutia struny",
+      "Textu vytiahnutia struny",
+      "Textov vytiahnutia struny"
+    ]
+  },
+  "Guitar bend(s)": {
+    "uk": [
+      "Підтягування гітарної струни",
+      "Підтягування гітарної струни",
+      "Підтягувань гітарної струни",
+      "Підтягування гітарної струни"
+    ],
+    "bg": [
+      "Повдигане на тона на китара",
+      "Повдигания на тона на китара"
+    ],
+    "sk": [
+      "Vytiahnutie gitarovej struny",
+      "Vytiahnutia gitarovej struny",
+      "Vytiahnutia gitarovej struny",
+      "Vytiahnutí gitarovej struny"
+    ]
+  },
+  "Hairpin segment(s)": {
+    "uk": [
+      "Сегмент динамічної вилки",
+      "Сегменти динамічної вилки",
+      "Сегментів динамічної вилки",
+      "Сегмента динамічної вилки"
+    ],
+    "bg": [
+      "Сегмент на динамична вилка",
+      "Сегменти на динамична вилка"
+    ],
+    "sk": [
+      "Úsek dynamickej vidlice",
+      "Úseky dynamickej vidlice",
+      "Úseku dynamickej vidlice",
+      "Úsekov dynamickej vidlice"
+    ]
+  },
+  "Hairpin(s)": {
+    "uk": [
+      "Динамічна вилка",
+      "Динамічні вилки",
+      "Динамічних вилок",
+      "Динамічної вилки"
+    ],
+    "bg": [
+      "Динамична вилка",
+      "Динамични вилки"
+    ],
+    "sk": [
+      "Dynamická vidlica",
+      "Dynamické vidlice",
+      "Dynamickej vidlice",
+      "Dynamických vidlíc"
+    ]
+  },
+  "Hammer-on / pull-off segment(s)": {
+    "uk": [
+      "Сегмент хамер-она/пул-офа",
+      "Сегменти хамер-она/пул-офа",
+      "Сегментів хамер-она/пул-офа",
+      "Сегмента хамер-она/пул-офа"
+    ],
+    "bg": [
+      "Сегмент на hammer-on/pull-off",
+      "Сегменти на hammer-on/pull-off"
+    ],
+    "sk": [
+      "Úsek hammer-on/pull-off",
+      "Úseky hammer-on/pull-off",
+      "Úseku hammer-on/pull-off",
+      "Úsekov hammer-on/pull-off"
+    ]
+  },
+  "Hammer-on / pull-off text(s)": {
+    "uk": [
+      "Текст хамер-она/пул-офа",
+      "Тексти хамер-она/пул-офа",
+      "Текстів хамер-она/пул-офа",
+      "Тексту хамер-она/пул-офа"
+    ],
+    "bg": [
+      "Текст на hammer-on/pull-off",
+      "Текстове на hammer-on/pull-off"
+    ],
+    "sk": [
+      "Text hammer-on/pull-off",
+      "Texty hammer-on/pull-off",
+      "Textu hammer-on/pull-off",
+      "Textov hammer-on/pull-off"
+    ]
+  },
+  "Hammer-on / pull-off(s)": {
+    "uk": [
+      "Хамер-он/пул-оф",
+      "Хамер-они/пул-офи",
+      "Хамер-онів/пул-офів",
+      "Хамер-она/пул-офа"
+    ],
+    "bg": [
+      "Hammer-on/pull-off",
+      "Hammer-on/pull-off"
+    ],
+    "sk": [
+      "Hammer-on/pull-off",
+      "Hammer-on/pull-off",
+      "Hammer-on/pull-off",
+      "Hammer-on/pull-off"
+    ]
+  },
+  "Harmonic mark segment(s)": {
+    "uk": [
+      "Сегмент позначки флажолета",
+      "Сегменти позначки флажолета",
+      "Сегментів позначки флажолета",
+      "Сегмента позначки флажолета"
+    ],
+    "bg": [
+      "Сегмент на знак за флажолет",
+      "Сегменти на знак за флажолет"
+    ],
+    "sk": [
+      "Úsek značky flažoletu",
+      "Úseky značky flažoletu",
+      "Úseku značky flažoletu",
+      "Úsekov značky flažoletu"
+    ]
+  },
+  "Harmonic mark(s)": {
+    "uk": [
+      "Позначка флажолета",
+      "Позначки флажолета",
+      "Позначок флажолета",
+      "Позначки флажолета"
+    ],
+    "bg": [
+      "Знак за флажолет",
+      "Знаци за флажолет"
+    ],
+    "sk": [
+      "Značka flažoletu",
+      "Značky flažoletu",
+      "Značky flažoletu",
+      "Značiek flažoletu"
+    ]
+  },
+  "Harp pedal diagram(s)": {
+    "uk": [
+      "Діаграма педалей арфи",
+      "Діаграми педалей арфи",
+      "Діаграм педалей арфи",
+      "Діаграми педалей арфи"
+    ],
+    "bg": [
+      "Диаграма на педалите на арфа",
+      "Диаграми на педалите на арфа"
+    ],
+    "sk": [
+      "Diagram pedálov harfy",
+      "Diagramy pedálov harfy",
+      "Diagramu pedálov harfy",
+      "Diagramov pedálov harfy"
+    ]
+  },
+  "Horizontal frame(s)": {
+    "uk": [
+      "Горизонтальна рамка",
+      "Горизонтальні рамки",
+      "Горизонтальних рамок",
+      "Горизонтальної рамки"
+    ],
+    "bg": [
+      "Хоризонтална рамка",
+      "Хоризонтални рамки"
+    ],
+    "sk": [
+      "Vodorovný rámec",
+      "Vodorovné rámce",
+      "Vodorovného rámca",
+      "Vodorovných rámcov"
+    ]
+  },
+  "Image(s)": {
+    "uk": [
+      "Зображення",
+      "Зображення",
+      "Зображень",
+      "Зображення"
+    ],
+    "bg": [
+      "Изображение",
+      "Изображения"
+    ],
+    "sk": [
+      "Obrázok",
+      "Obrázky",
+      "Obrázka",
+      "Obrázkov"
+    ]
+  },
+  "Instrument change(s)": {
+    "uk": [
+      "Зміна інструмента",
+      "Зміни інструмента",
+      "Змін інструмента",
+      "Зміни інструмента"
+    ],
+    "bg": [
+      "Смяна на инструмент",
+      "Смени на инструмент"
+    ],
+    "sk": [
+      "Zmena nástroja",
+      "Zmeny nástroja",
+      "Zmeny nástroja",
+      "Zmien nástroja"
+    ]
+  },
+  "Instrument name(s)": {
+    "uk": [
+      "Назва інструмента",
+      "Назви інструмента",
+      "Назв інструментів",
+      "Назви інструмента"
+    ],
+    "bg": [
+      "Име на инструмент",
+      "Имена на инструменти"
+    ],
+    "sk": [
+      "Názov nástroja",
+      "Názvy nástrojov",
+      "Názvu nástroja",
+      "Názvov nástrojov"
+    ]
+  },
+  "Invalid": {
+    "uk": [
+      "Недійсний",
+      "Недійсні",
+      "Недійсних",
+      "Недійсного"
+    ],
+    "bg": [
+      "Невалиден",
+      "Невалидни"
+    ],
+    "sk": [
+      "Neplatný",
+      "Neplatné",
+      "Neplatného",
+      "Neplatných"
+    ]
+  },
+  "Jump(s)": {
+    "uk": [
+      "Перехід",
+      "Переходи",
+      "Переходів",
+      "Переходу"
+    ],
+    "bg": [
+      "Скок",
+      "Скокове"
+    ],
+    "sk": [
+      "Skok",
+      "Skoky",
+      "Skoku",
+      "Skokov"
+    ]
+  },
+  "Key signature(s)": {
+    "uk": [
+      "Ключовий знак",
+      "Ключові знаки",
+      "Ключових знаків",
+      "Ключового знака"
+    ],
+    "bg": [
+      "Ключов знак",
+      "Ключови знаци"
+    ],
+    "sk": [
+      "Predznamenanie",
+      "Predznamenania",
+      "Predznamenania",
+      "Predznamenaní"
+    ]
+  },
+  "Laissez vibrer segment(s)": {
+    "uk": [
+      "Сегмент ліги laissez vibrer",
+      "Сегменти ліги laissez vibrer",
+      "Сегментів ліги laissez vibrer",
+      "Сегмента ліги laissez vibrer"
+    ],
+    "bg": [
+      "Сегмент на laissez vibrer",
+      "Сегменти на laissez vibrer"
+    ],
+    "sk": [
+      "Úsek laissez vibrer",
+      "Úseky laissez vibrer",
+      "Úseku laissez vibrer",
+      "Úsekov laissez vibrer"
+    ]
+  },
+  "Laissez vibrer(s)": {
+    "uk": [
+      "Ліга laissez vibrer",
+      "Ліги laissez vibrer",
+      "Ліг laissez vibrer",
+      "Ліги laissez vibrer"
+    ],
+    "bg": [
+      "Лигатура laissez vibrer",
+      "Лигатури laissez vibrer"
+    ],
+    "sk": [
+      "Väzba laissez vibrer",
+      "Väzby laissez vibrer",
+      "Väzby laissez vibrer",
+      "Väzieb laissez vibrer"
+    ]
+  },
+  "Lasso(s)": {
+    "uk": [
+      "Ласо",
+      "Ласо",
+      "Ласо",
+      "Ласо"
+    ],
+    "bg": [
+      "Ласо",
+      "Ласа"
+    ],
+    "sk": [
+      "Laso",
+      "Lasá",
+      "Lasa",
+      "Lás"
+    ]
+  },
+  "Layout break(s)": {
+    "uk": [
+      "Розрив компонування",
+      "Розриви компонування",
+      "Розривів компонування",
+      "Розриву компонування"
+    ],
+    "bg": [
+      "Прекъсване на оформлението",
+      "Прекъсвания на оформлението"
+    ],
+    "sk": [
+      "Zlom rozloženia",
+      "Zlomy rozloženia",
+      "Zlomu rozloženia",
+      "Zlomov rozloženia"
+    ]
+  },
+  "Ledger line(s)": {
+    "uk": [
+      "Додаткова лінійка",
+      "Додаткові лінійки",
+      "Додаткових лінійок",
+      "Додаткової лінійки"
+    ],
+    "bg": [
+      "Допълнителна нотна линийка",
+      "Допълнителни нотни линийки"
+    ],
+    "sk": [
+      "Pomocná čiara",
+      "Pomocné čiary",
+      "Pomocnej čiary",
+      "Pomocných čiar"
+    ]
+  },
+  "Let ring": {
+    "uk": [
+      "Дати звучати",
+      "Дати звучати",
+      "Дати звучати",
+      "Дати звучати"
+    ],
+    "bg": [
+      "Остави да звучи",
+      "Остави да звучи"
+    ],
+    "sk": [
+      "Nechať znieť",
+      "Nechať znieť",
+      "Nechať znieť",
+      "Nechať znieť"
+    ]
+  },
+  "Let ring segment(s)": {
+    "uk": [
+      "Сегмент let ring",
+      "Сегменти let ring",
+      "Сегментів let ring",
+      "Сегмента let ring"
+    ],
+    "bg": [
+      "Сегмент на оставяне да звучи",
+      "Сегменти на оставяне да звучи"
+    ],
+    "sk": [
+      "Úsek let ring",
+      "Úseky let ring",
+      "Úseku let ring",
+      "Úsekov let ring"
+    ]
+  },
+  "Lyrics": {
+    "uk": [
+      "Текст пісні",
+      "Тексти пісні",
+      "Текстів пісні",
+      "Тексту пісні"
+    ],
+    "bg": [
+      "Текст на песен",
+      "Текстове на песни"
+    ],
+    "sk": [
+      "Text piesne",
+      "Texty piesní",
+      "Textu piesne",
+      "Textov piesní"
+    ]
+  },
+  "Marker(s)": {
+    "uk": [
+      "Маркер",
+      "Маркери",
+      "Маркерів",
+      "Маркера"
+    ],
+    "bg": [
+      "Маркер",
+      "Маркери"
+    ],
+    "sk": [
+      "Značka",
+      "Značky",
+      "Značky",
+      "Značiek"
+    ]
+  },
+  "Max. %n image(s)": {
+    "uk": [
+      "Макс. %n зображення",
+      "Макс. %n зображення",
+      "Макс. %n зображень",
+      "Макс. %n зображення"
+    ],
+    "bg": [
+      "Макс. %n изображение",
+      "Макс. %n изображения"
+    ],
+    "sk": [
+      "Max. %n obrázok",
+      "Max. %n obrázky",
+      "Max. %n obrázka",
+      "Max. %n obrázkov"
+    ]
+  },
+  "Measure number(s)": {
+    "uk": [
+      "Номер такту",
+      "Номери тактів",
+      "Номерів тактів",
+      "Номера такту"
+    ],
+    "bg": [
+      "Номер на такт",
+      "Номера на тактове"
+    ],
+    "sk": [
+      "Číslo taktu",
+      "Čísla taktov",
+      "Čísla taktu",
+      "Čísel taktov"
+    ]
+  },
+  "Measure repeat(s)": {
+    "uk": [
+      "Повтор такту",
+      "Повтори тактів",
+      "Повторів тактів",
+      "Повтору такту"
+    ],
+    "bg": [
+      "Повторение на такт",
+      "Повторения на тактове"
+    ],
+    "sk": [
+      "Opakovanie taktu",
+      "Opakovania taktov",
+      "Opakovania taktu",
+      "Opakovaní taktov"
+    ]
+  },
+  "Measure(s)": {
+    "uk": [
+      "Такт",
+      "Такти",
+      "Тактів",
+      "Такту"
+    ],
+    "bg": [
+      "Такт",
+      "Тактове"
+    ],
+    "sk": [
+      "Takt",
+      "Takty",
+      "Taktu",
+      "Taktov"
+    ]
+  },
+  "Multimeasure rest range(s)": {
+    "uk": [
+      "Діапазон багатотактової паузи",
+      "Діапазони багатотактових пауз",
+      "Діапазонів багатотактових пауз",
+      "Діапазону багатотактової паузи"
+    ],
+    "bg": [
+      "Диапазон на многотактова пауза",
+      "Диапазони на многотактови паузи"
+    ],
+    "sk": [
+      "Rozsah viactaktovej pauzy",
+      "Rozsahy viactaktových páuz",
+      "Rozsahu viactaktovej pauzy",
+      "Rozsahov viactaktových páuz"
+    ]
+  },
+  "Multimeasure rest(s)": {
+    "uk": [
+      "Багатотактова пауза",
+      "Багатотактові паузи",
+      "Багатотактових пауз",
+      "Багатотактової паузи"
+    ],
+    "bg": [
+      "Многотактова пауза",
+      "Многотактови паузи"
+    ],
+    "sk": [
+      "Viactaktová pauza",
+      "Viactaktové pauzy",
+      "Viactaktovej pauzy",
+      "Viactaktových páuz"
+    ]
+  },
+  "Note dot(s)": {
+    "uk": [
+      "Крапка ноти",
+      "Крапки ноти",
+      "Крапок нот",
+      "Крапки ноти"
+    ],
+    "bg": [
+      "Точка на нота",
+      "Точки на ноти"
+    ],
+    "sk": [
+      "Bodka noty",
+      "Bodky nôt",
+      "Bodky noty",
+      "Bodiek nôt"
+    ]
+  },
+  "Note(s)": {
+    "uk": [
+      "Нота",
+      "Ноти",
+      "Нот",
+      "Ноти"
+    ],
+    "bg": [
+      "Нота",
+      "Ноти"
+    ],
+    "sk": [
+      "Nota",
+      "Noty",
+      "Noty",
+      "Nôt"
+    ]
+  },
+  "Note-anchored line segment(s)": {
+    "uk": [
+      "Сегмент лінії, прив'язаної до ноти",
+      "Сегменти лінії, прив'язаної до ноти",
+      "Сегментів лінії, прив'язаної до ноти",
+      "Сегмента лінії, прив'язаної до ноти"
+    ],
+    "bg": [
+      "Сегмент на линия, закрепена към нота",
+      "Сегменти на линия, закрепена към нота"
+    ],
+    "sk": [
+      "Úsek čiary ukotvenej k note",
+      "Úseky čiary ukotvenej k note",
+      "Úseku čiary ukotvenej k note",
+      "Úsekov čiary ukotvenej k note"
+    ]
+  },
+  "Note-anchored line(s)": {
+    "uk": [
+      "Лінія, прив'язана до ноти",
+      "Лінії, прив'язані до нот",
+      "Ліній, прив'язаних до нот",
+      "Лінії, прив'язаної до ноти"
+    ],
+    "bg": [
+      "Линия, закрепена към нота",
+      "Линии, закрепени към ноти"
+    ],
+    "sk": [
+      "Čiara ukotvená k note",
+      "Čiary ukotvené k notám",
+      "Čiary ukotvenej k note",
+      "Čiar ukotvených k notám"
+    ]
+  },
+  "Notehead(s)": {
+    "uk": [
+      "Головка ноти",
+      "Головки нот",
+      "Головок нот",
+      "Головки ноти"
+    ],
+    "bg": [
+      "Главичка на нота",
+      "Главички на ноти"
+    ],
+    "sk": [
+      "Hlavička noty",
+      "Hlavičky nôt",
+      "Hlavičky noty",
+      "Hlavičiek nôt"
+    ]
+  },
+  "Ornament(s)": {
+    "uk": [
+      "Мелізм",
+      "Мелізми",
+      "Мелізмів",
+      "Мелізму"
+    ],
+    "bg": [
+      "Орнамент",
+      "Орнаменти"
+    ],
+    "sk": [
+      "Ozdoba",
+      "Ozdoby",
+      "Ozdoby",
+      "Ozdôb"
+    ]
+  },
+  "Ottava segment(s)": {
+    "uk": [
+      "Сегмент октавної лінії",
+      "Сегменти октавної лінії",
+      "Сегментів октавної лінії",
+      "Сегмента октавної лінії"
+    ],
+    "bg": [
+      "Сегмент на октавова линия",
+      "Сегменти на октавова линия"
+    ],
+    "sk": [
+      "Úsek oktávovej čiary",
+      "Úseky oktávovej čiary",
+      "Úseku oktávovej čiary",
+      "Úsekov oktávovej čiary"
+    ]
+  },
+  "Ottava(s)": {
+    "uk": [
+      "Октавна лінія",
+      "Октавні лінії",
+      "Октавних ліній",
+      "Октавної лінії"
+    ],
+    "bg": [
+      "Октавова линия",
+      "Октавови линии"
+    ],
+    "sk": [
+      "Oktávová čiara",
+      "Oktávové čiary",
+      "Oktávovej čiary",
+      "Oktávových čiar"
+    ]
+  },
+  "Page(s)": {
+    "uk": [
+      "Сторінка",
+      "Сторінки",
+      "Сторінок",
+      "Сторінки"
+    ],
+    "bg": [
+      "Страница",
+      "Страници"
+    ],
+    "sk": [
+      "Strana",
+      "Strany",
+      "Strany",
+      "Strán"
+    ]
+  },
+  "Palm mute segment(s)": {
+    "uk": [
+      "Сегмент приглушення долонею",
+      "Сегменти приглушення долонею",
+      "Сегментів приглушення долонею",
+      "Сегмента приглушення долонею"
+    ],
+    "bg": [
+      "Сегмент на заглушаване с длан",
+      "Сегменти на заглушаване с длан"
+    ],
+    "sk": [
+      "Úsek tlmenia dlaňou",
+      "Úseky tlmenia dlaňou",
+      "Úseku tlmenia dlaňou",
+      "Úsekov tlmenia dlaňou"
+    ]
+  },
+  "Palm mute(s)": {
+    "uk": [
+      "Приглушення долонею",
+      "Приглушення долонею",
+      "Приглушень долонею",
+      "Приглушення долонею"
+    ],
+    "bg": [
+      "Заглушаване с длан",
+      "Заглушавания с длан"
+    ],
+    "sk": [
+      "Tlmenie dlaňou",
+      "Tlmenia dlaňou",
+      "Tlmenia dlaňou",
+      "Tlmení dlaňou"
+    ]
+  },
+  "Parenthesis": {
+    "uk": [
+      "Кругла дужка",
+      "Круглі дужки",
+      "Круглих дужок",
+      "Круглої дужки"
+    ],
+    "bg": [
+      "Кръгла скоба",
+      "Кръгли скоби"
+    ],
+    "sk": [
+      "Okrúhla zátvorka",
+      "Okrúhle zátvorky",
+      "Okrúhlej zátvorky",
+      "Okrúhlych zátvoriek"
+    ]
+  },
+  "Part(s)": {
+    "uk": [
+      "Партія",
+      "Партії",
+      "Партій",
+      "Партії"
+    ],
+    "bg": [
+      "Партия",
+      "Партии"
+    ],
+    "sk": [
+      "Part",
+      "Party",
+      "Partu",
+      "Partov"
+    ]
+  },
+  "Partial extension line segment(s)": {
+    "uk": [
+      "Сегмент часткової лінії продовження",
+      "Сегменти часткової лінії продовження",
+      "Сегментів часткової лінії продовження",
+      "Сегмента часткової лінії продовження"
+    ],
+    "bg": [
+      "Сегмент на частична линия за продължение",
+      "Сегменти на частична линия за продължение"
+    ],
+    "sk": [
+      "Úsek čiastočnej predlžovacej čiary",
+      "Úseky čiastočnej predlžovacej čiary",
+      "Úseku čiastočnej predlžovacej čiary",
+      "Úsekov čiastočnej predlžovacej čiary"
+    ]
+  },
+  "Partial extension line(s)": {
+    "uk": [
+      "Часткова лінія продовження",
+      "Часткові лінії продовження",
+      "Часткових ліній продовження",
+      "Часткової лінії продовження"
+    ],
+    "bg": [
+      "Частична линия за продължение",
+      "Частични линии за продължение"
+    ],
+    "sk": [
+      "Čiastočná predlžovacia čiara",
+      "Čiastočné predlžovacie čiary",
+      "Čiastočnej predlžovacej čiary",
+      "Čiastočných predlžovacích čiar"
+    ]
+  },
+  "Partial tie segment(s)": {
+    "uk": [
+      "Сегмент часткової ліги",
+      "Сегменти часткової ліги",
+      "Сегментів часткової ліги",
+      "Сегмента часткової ліги"
+    ],
+    "bg": [
+      "Сегмент на частична лига",
+      "Сегменти на частична лига"
+    ],
+    "sk": [
+      "Úsek čiastočnej ligatúry",
+      "Úseky čiastočnej ligatúry",
+      "Úseku čiastočnej ligatúry",
+      "Úsekov čiastočnej ligatúry"
+    ]
+  },
+  "Partial tie(s)": {
+    "uk": [
+      "Часткова ліга",
+      "Часткові ліги",
+      "Часткових ліг",
+      "Часткової ліги"
+    ],
+    "bg": [
+      "Частична лига",
+      "Частични лиги"
+    ],
+    "sk": [
+      "Čiastočná ligatúra",
+      "Čiastočné ligatúry",
+      "Čiastočnej ligatúry",
+      "Čiastočných ligatúr"
+    ]
+  },
+  "Pedal segment(s)": {
+    "uk": [
+      "Сегмент педалі",
+      "Сегменти педалі",
+      "Сегментів педалі",
+      "Сегмента педалі"
+    ],
+    "bg": [
+      "Сегмент на педал",
+      "Сегменти на педал"
+    ],
+    "sk": [
+      "Úsek pedála",
+      "Úseky pedála",
+      "Úseku pedála",
+      "Úsekov pedála"
+    ]
+  },
+  "Pedal(s)": {
+    "uk": [
+      "Педаль",
+      "Педалі",
+      "Педалей",
+      "Педалі"
+    ],
+    "bg": [
+      "Педал",
+      "Педали"
+    ],
+    "sk": [
+      "Pedál",
+      "Pedále",
+      "Pedála",
+      "Pedálov"
+    ]
+  },
+  "Pick scrape out(s)": {
+    "uk": [
+      "Ковзання медіатором назовні",
+      "Ковзання медіатором назовні",
+      "Ковзань медіатором назовні",
+      "Ковзання медіатором назовні"
+    ],
+    "bg": [
+      "Плъзгане с перце навън",
+      "Плъзгания с перце навън"
+    ],
+    "sk": [
+      "Skĺznutie brnkadlom von",
+      "Skĺznutia brnkadlom von",
+      "Skĺznutia brnkadlom von",
+      "Skĺznutí brnkadlom von"
+    ]
+  },
+  "Pick scrape segment(s)": {
+    "uk": [
+      "Сегмент ковзання медіатором",
+      "Сегменти ковзання медіатором",
+      "Сегментів ковзання медіатором",
+      "Сегмента ковзання медіатором"
+    ],
+    "bg": [
+      "Сегмент на плъзгане с перце",
+      "Сегменти на плъзгане с перце"
+    ],
+    "sk": [
+      "Úsek skĺznutia brnkadlom",
+      "Úseky skĺznutia brnkadlom",
+      "Úseku skĺznutia brnkadlom",
+      "Úsekov skĺznutia brnkadlom"
+    ]
+  },
+  "Play count text(s)": {
+    "uk": [
+      "Текст кількості відтворень",
+      "Тексти кількості відтворень",
+      "Текстів кількості відтворень",
+      "Тексту кількості відтворень"
+    ],
+    "bg": [
+      "Текст за броя повторения",
+      "Текстове за броя повторения"
+    ],
+    "sk": [
+      "Text počtu prehratí",
+      "Texty počtu prehratí",
+      "Textu počtu prehratí",
+      "Textov počtu prehratí"
+    ]
+  },
+  "Playing technique annotation(s)": {
+    "uk": [
+      "Позначка техніки гри",
+      "Позначки техніки гри",
+      "Позначок техніки гри",
+      "Позначки техніки гри"
+    ],
+    "bg": [
+      "Указание за техника на свирене",
+      "Указания за техника на свирене"
+    ],
+    "sk": [
+      "Poznámka techniky hry",
+      "Poznámky techniky hry",
+      "Poznámky techniky hry",
+      "Poznámok techniky hry"
+    ]
+  },
+  "Rasgueado segment(s)": {
+    "uk": [
+      "Сегмент расгеадо",
+      "Сегменти расгеадо",
+      "Сегментів расгеадо",
+      "Сегмента расгеадо"
+    ],
+    "bg": [
+      "Сегмент на расгеадо",
+      "Сегменти на расгеадо"
+    ],
+    "sk": [
+      "Úsek rasgueada",
+      "Úseky rasgueada",
+      "Úseku rasgueada",
+      "Úsekov rasgueada"
+    ]
+  },
+  "Rasgueado(s)": {
+    "uk": [
+      "Расгеадо",
+      "Расгеадо",
+      "Расгеадо",
+      "Расгеадо"
+    ],
+    "bg": [
+      "Расгеадо",
+      "Расгеадо"
+    ],
+    "sk": [
+      "Rasgueado",
+      "Rasgueadá",
+      "Rasgueada",
+      "Rasgueád"
+    ]
+  },
+  "Rehearsal mark(s)": {
+    "uk": [
+      "Репетиційна позначка",
+      "Репетиційні позначки",
+      "Репетиційних позначок",
+      "Репетиційної позначки"
+    ],
+    "bg": [
+      "Репетиционен знак",
+      "Репетиционни знаци"
+    ],
+    "sk": [
+      "Skúšobná značka",
+      "Skúšobné značky",
+      "Skúšobnej značky",
+      "Skúšobných značiek"
+    ]
+  },
+  "Rest(s)": {
+    "uk": [
+      "Пауза",
+      "Паузи",
+      "Пауз",
+      "Паузи"
+    ],
+    "bg": [
+      "Пауза",
+      "Паузи"
+    ],
+    "sk": [
+      "Pauza",
+      "Pauzy",
+      "Pauzy",
+      "Páuz"
+    ]
+  },
+  "Score(s)": {
+    "uk": [
+      "Партитура",
+      "Партитури",
+      "Партитур",
+      "Партитури"
+    ],
+    "bg": [
+      "Партитура",
+      "Партитури"
+    ],
+    "sk": [
+      "Partitúra",
+      "Partitúry",
+      "Partitúry",
+      "Partitúr"
+    ]
+  },
+  "Segment(s)": {
+    "uk": [
+      "Сегмент",
+      "Сегменти",
+      "Сегментів",
+      "Сегмента"
+    ],
+    "bg": [
+      "Сегмент",
+      "Сегменти"
+    ],
+    "sk": [
+      "Úsek",
+      "Úseky",
+      "Úseku",
+      "Úsekov"
+    ]
+  },
+  "Selection(s)": {
+    "uk": [
+      "Виділення",
+      "Виділення",
+      "Виділень",
+      "Виділення"
+    ],
+    "bg": [
+      "Селекция",
+      "Селекции"
+    ],
+    "sk": [
+      "Výber",
+      "Výbery",
+      "Výberu",
+      "Výberov"
+    ]
+  },
+  "Shadow note(s)": {
+    "uk": [
+      "Тіньова нота",
+      "Тіньові ноти",
+      "Тіньових нот",
+      "Тіньової ноти"
+    ],
+    "bg": [
+      "Сенчеста нота",
+      "Сенчести ноти"
+    ],
+    "sk": [
+      "Tieňová nota",
+      "Tieňové noty",
+      "Tieňovej noty",
+      "Tieňových nôt"
+    ]
+  },
+  "Slur segment(s)": {
+    "uk": [
+      "Сегмент фразувальної ліги",
+      "Сегменти фразувальної ліги",
+      "Сегментів фразувальної ліги",
+      "Сегмента фразувальної ліги"
+    ],
+    "bg": [
+      "Сегмент на фразировъчна лига",
+      "Сегменти на фразировъчна лига"
+    ],
+    "sk": [
+      "Úsek oblúčika",
+      "Úseky oblúčika",
+      "Úseku oblúčika",
+      "Úsekov oblúčika"
+    ]
+  },
+  "Slur(s)": {
+    "uk": [
+      "Фразувальна ліга",
+      "Фразувальні ліги",
+      "Фразувальних ліг",
+      "Фразувальної ліги"
+    ],
+    "bg": [
+      "Фразировъчна лига",
+      "Фразировъчни лиги"
+    ],
+    "sk": [
+      "Oblúčik",
+      "Oblúčiky",
+      "Oblúčika",
+      "Oblúčikov"
+    ]
+  },
+  "Sound flag(s)": {
+    "uk": [
+      "Звуковий прапорець",
+      "Звукові прапорці",
+      "Звукових прапорців",
+      "Звукового прапорця"
+    ],
+    "bg": [
+      "Звуков флаг",
+      "Звукови флагове"
+    ],
+    "sk": [
+      "Zvukový príznak",
+      "Zvukové príznaky",
+      "Zvukového príznaku",
+      "Zvukových príznakov"
+    ]
+  },
+  "Spacer(s)": {
+    "uk": [
+      "Розпірка",
+      "Розпірки",
+      "Розпірок",
+      "Розпірки"
+    ],
+    "bg": [
+      "Разделител",
+      "Разделители"
+    ],
+    "sk": [
+      "Rozpera",
+      "Rozpery",
+      "Rozpery",
+      "Rozpier"
+    ]
+  },
+  "Staff lines": {
+    "uk": [
+      "Лінійка нотного стану",
+      "Лінійки нотного стану",
+      "Лінійок нотного стану",
+      "Лінійки нотного стану"
+    ],
+    "bg": [
+      "Нотна линийка",
+      "Нотни линийки"
+    ],
+    "sk": [
+      "Čiara notovej osnovy",
+      "Čiary notovej osnovy",
+      "Čiary notovej osnovy",
+      "Čiar notovej osnovy"
+    ]
+  },
+  "Staff state(s)": {
+    "uk": [
+      "Стан нотного стану",
+      "Стани нотного стану",
+      "Станів нотного стану",
+      "Стану нотного стану"
+    ],
+    "bg": [
+      "Състояние на петолиние",
+      "Състояния на петолиние"
+    ],
+    "sk": [
+      "Stav notovej osnovy",
+      "Stavy notovej osnovy",
+      "Stavu notovej osnovy",
+      "Stavov notovej osnovy"
+    ]
+  },
+  "Staff text(s)": {
+    "uk": [
+      "Текст нотного стану",
+      "Тексти нотного стану",
+      "Текстів нотного стану",
+      "Тексту нотного стану"
+    ],
+    "bg": [
+      "Текст на петолиние",
+      "Текстове на петолиние"
+    ],
+    "sk": [
+      "Text notovej osnovy",
+      "Texty notovej osnovy",
+      "Textu notovej osnovy",
+      "Textov notovej osnovy"
+    ]
+  },
+  "Staff type change(s)": {
+    "uk": [
+      "Зміна типу нотного стану",
+      "Зміни типу нотного стану",
+      "Змін типу нотного стану",
+      "Зміни типу нотного стану"
+    ],
+    "bg": [
+      "Смяна на вида петолиние",
+      "Смени на вида петолиние"
+    ],
+    "sk": [
+      "Zmena typu notovej osnovy",
+      "Zmeny typu notovej osnovy",
+      "Zmeny typu notovej osnovy",
+      "Zmien typu notovej osnovy"
+    ]
+  },
+  "Staff visibility icon(s)": {
+    "uk": [
+      "Піктограма видимості нотного стану",
+      "Піктограми видимості нотного стану",
+      "Піктограм видимості нотного стану",
+      "Піктограми видимості нотного стану"
+    ],
+    "bg": [
+      "Икона за видимост на петолиние",
+      "Икони за видимост на петолиние"
+    ],
+    "sk": [
+      "Ikona viditeľnosti notovej osnovy",
+      "Ikony viditeľnosti notovej osnovy",
+      "Ikony viditeľnosti notovej osnovy",
+      "Ikon viditeľnosti notovej osnovy"
+    ]
+  },
+  "Staff/Staves": {
+    "uk": [
+      "Нотний стан",
+      "Нотні стани",
+      "Нотних станів",
+      "Нотного стану"
+    ],
+    "bg": [
+      "Петолиние",
+      "Петолиния"
+    ],
+    "sk": [
+      "Notová osnova",
+      "Notové osnovy",
+      "Notovej osnovy",
+      "Notových osnov"
+    ]
+  },
+  "Stem slash(es)": {
+    "uk": [
+      "Риска на штилі",
+      "Риски на штилях",
+      "Рисок на штилях",
+      "Риски на штилі"
+    ],
+    "bg": [
+      "Чертичка на щила",
+      "Чертички на щиловете"
+    ],
+    "sk": [
+      "Preškrtnutie nožičky",
+      "Preškrtnutia nožičiek",
+      "Preškrtnutia nožičky",
+      "Preškrtnutí nožičiek"
+    ]
+  },
+  "Stem(s)": {
+    "uk": [
+      "Штиль",
+      "Штилі",
+      "Штилів",
+      "Штиля"
+    ],
+    "bg": [
+      "Щил",
+      "Щилове"
+    ],
+    "sk": [
+      "Nožička",
+      "Nožičky",
+      "Nožičky",
+      "Nožičiek"
+    ]
+  },
+  "Sticking(s)": {
+    "uk": [
+      "Позначка удару паличкою",
+      "Позначки удару паличкою",
+      "Позначок удару паличкою",
+      "Позначки удару паличкою"
+    ],
+    "bg": [
+      "Означение за удар с палка",
+      "Означения за удари с палки"
+    ],
+    "sk": [
+      "Označenie úderu paličkou",
+      "Označenia úderov paličkou",
+      "Označenia úderu paličkou",
+      "Označení úderov paličkou"
+    ]
+  },
+  "String tunings": {
+    "uk": [
+      "Налаштування струн",
+      "Налаштування струн",
+      "Налаштувань струн",
+      "Налаштування струн"
+    ],
+    "bg": [
+      "Настройка на струни",
+      "Настройки на струни"
+    ],
+    "sk": [
+      "Ladenie strún",
+      "Ladenia strún",
+      "Ladenia strún",
+      "Ladení strún"
+    ]
+  },
+  "Symbol(s)": {
+    "uk": [
+      "Символ",
+      "Символи",
+      "Символів",
+      "Символа"
+    ],
+    "bg": [
+      "Символ",
+      "Символи"
+    ],
+    "sk": [
+      "Symbol",
+      "Symboly",
+      "Symbolu",
+      "Symbolov"
+    ]
+  },
+  "System divider(s)": {
+    "uk": [
+      "Роздільник систем",
+      "Роздільники систем",
+      "Роздільників систем",
+      "Роздільника систем"
+    ],
+    "bg": [
+      "Разделител на системи",
+      "Разделители на системи"
+    ],
+    "sk": [
+      "Oddeľovač systémov",
+      "Oddeľovače systémov",
+      "Oddeľovača systémov",
+      "Oddeľovačov systémov"
+    ]
+  },
+  "System lock(s)": {
+    "uk": [
+      "Блокування системи",
+      "Блокування систем",
+      "Блокувань систем",
+      "Блокування системи"
+    ],
+    "bg": [
+      "Заключване на система",
+      "Заключвания на системи"
+    ],
+    "sk": [
+      "Zámok systému",
+      "Zámky systémov",
+      "Zámku systému",
+      "Zámkov systémov"
+    ]
+  },
+  "System text(s)": {
+    "uk": [
+      "Текст системи",
+      "Тексти системи",
+      "Текстів системи",
+      "Тексту системи"
+    ],
+    "bg": [
+      "Текст на система",
+      "Текстове на системи"
+    ],
+    "sk": [
+      "Text systému",
+      "Texty systému",
+      "Textu systému",
+      "Textov systému"
+    ]
+  },
+  "System(s)": {
+    "uk": [
+      "Система",
+      "Системи",
+      "Систем",
+      "Системи"
+    ],
+    "bg": [
+      "Система",
+      "Системи"
+    ],
+    "sk": [
+      "Systém",
+      "Systémy",
+      "Systému",
+      "Systémov"
+    ]
+  },
+  "Tab duration symbol(s)": {
+    "uk": [
+      "Символ тривалості табулатури",
+      "Символи тривалості табулатури",
+      "Символів тривалості табулатури",
+      "Символа тривалості табулатури"
+    ],
+    "bg": [
+      "Символ за трайност в табулатура",
+      "Символи за трайност в табулатура"
+    ],
+    "sk": [
+      "Symbol trvania tabulatúry",
+      "Symboly trvania tabulatúry",
+      "Symbolu trvania tabulatúry",
+      "Symbolov trvania tabulatúry"
+    ]
+  },
+  "Tapping": {
+    "uk": [
+      "Тепінг",
+      "Тепінг",
+      "Тепінг",
+      "Тепінг"
+    ],
+    "bg": [
+      "Тапинг",
+      "Тапинг"
+    ],
+    "sk": [
+      "Tapping",
+      "Tapping",
+      "Tapping",
+      "Tapping"
+    ]
+  },
+  "Tapping half slur segment(s)": {
+    "uk": [
+      "Сегмент напівліги тепінгу",
+      "Сегменти напівліги тепінгу",
+      "Сегментів напівліги тепінгу",
+      "Сегмента напівліги тепінгу"
+    ],
+    "bg": [
+      "Сегмент на половин лига за тапинг",
+      "Сегменти на половин лига за тапинг"
+    ],
+    "sk": [
+      "Úsek poloblúčika tappingu",
+      "Úseky poloblúčika tappingu",
+      "Úseku poloblúčika tappingu",
+      "Úsekov poloblúčika tappingu"
+    ]
+  },
+  "Tapping half slur(s)": {
+    "uk": [
+      "Напівліга тепінгу",
+      "Напівліги тепінгу",
+      "Напівліг тепінгу",
+      "Напівліги тепінгу"
+    ],
+    "bg": [
+      "Половин лига за тапинг",
+      "Половин лиги за тапинг"
+    ],
+    "sk": [
+      "Poloblúčik tappingu",
+      "Poloblúčiky tappingu",
+      "Poloblúčika tappingu",
+      "Poloblúčikov tappingu"
+    ]
+  },
+  "Tapping text(s)": {
+    "uk": [
+      "Текст тепінгу",
+      "Тексти тепінгу",
+      "Текстів тепінгу",
+      "Тексту тепінгу"
+    ],
+    "bg": [
+      "Текст за тапинг",
+      "Текстове за тапинг"
+    ],
+    "sk": [
+      "Text tappingu",
+      "Texty tappingu",
+      "Textu tappingu",
+      "Textov tappingu"
+    ]
+  },
+  "Tempo(s)": {
+    "uk": [
+      "Темп",
+      "Темпи",
+      "Темпів",
+      "Темпу"
+    ],
+    "bg": [
+      "Темпо",
+      "Темпа"
+    ],
+    "sk": [
+      "Tempo",
+      "Tempá",
+      "Tempa",
+      "Temp"
+    ]
+  },
+  "Text": {
+    "uk": [
+      "Текст",
+      "Тексти",
+      "Текстів",
+      "Тексту"
+    ],
+    "bg": [
+      "Текст",
+      "Текстове"
+    ],
+    "sk": [
+      "Text",
+      "Texty",
+      "Textu",
+      "Textov"
+    ]
+  },
+  "Text frame(s)": {
+    "uk": [
+      "Текстова рамка",
+      "Текстові рамки",
+      "Текстових рамок",
+      "Текстової рамки"
+    ],
+    "bg": [
+      "Текстова рамка",
+      "Текстови рамки"
+    ],
+    "sk": [
+      "Textový rámec",
+      "Textové rámce",
+      "Textového rámca",
+      "Textových rámcov"
+    ]
+  },
+  "Text line base(s)": {
+    "uk": [
+      "Основа текстової лінії",
+      "Основи текстової лінії",
+      "Основ текстової лінії",
+      "Основи текстової лінії"
+    ],
+    "bg": [
+      "Основа на текстова линия",
+      "Основи на текстови линии"
+    ],
+    "sk": [
+      "Základ textovej čiary",
+      "Základy textovej čiary",
+      "Základu textovej čiary",
+      "Základov textovej čiary"
+    ]
+  },
+  "Text line segment(s)": {
+    "uk": [
+      "Сегмент текстової лінії",
+      "Сегменти текстової лінії",
+      "Сегментів текстової лінії",
+      "Сегмента текстової лінії"
+    ],
+    "bg": [
+      "Сегмент на текстова линия",
+      "Сегменти на текстова линия"
+    ],
+    "sk": [
+      "Úsek textovej čiary",
+      "Úseky textovej čiary",
+      "Úseku textovej čiary",
+      "Úsekov textovej čiary"
+    ]
+  },
+  "Text line(s)": {
+    "uk": [
+      "Текстова лінія",
+      "Текстові лінії",
+      "Текстових ліній",
+      "Текстової лінії"
+    ],
+    "bg": [
+      "Текстова линия",
+      "Текстови линии"
+    ],
+    "sk": [
+      "Textová čiara",
+      "Textové čiary",
+      "Textovej čiary",
+      "Textových čiar"
+    ]
+  },
+  "This will remove the instrument(s) from the full score and all part scores.": {
+    "uk": [
+      "Це видалить інструмент із повної партитури та всіх партій.",
+      "Це видалить інструменти з повної партитури та всіх партій.",
+      "Це видалить інструменти з повної партитури та всіх партій.",
+      "Це видалить інструменти з повної партитури та всіх партій."
+    ],
+    "bg": [
+      "Това ще премахне инструмента от пълната партитура и всички партии.",
+      "Това ще премахне инструментите от пълната партитура и всички партии."
+    ],
+    "sk": [
+      "Tým sa odstráni nástroj z celej partitúry a všetkých partov.",
+      "Tým sa odstránia nástroje z celej partitúry a všetkých partov.",
+      "Tým sa odstránia nástroje z celej partitúry a všetkých partov.",
+      "Tým sa odstránia nástroje z celej partitúry a všetkých partov."
+    ]
+  },
+  "Tie segment(s)": {
+    "uk": [
+      "Сегмент зв'язувальної ліги",
+      "Сегменти зв'язувальної ліги",
+      "Сегментів зв'язувальної ліги",
+      "Сегмента зв'язувальної ліги"
+    ],
+    "bg": [
+      "Сегмент на свързваща лига",
+      "Сегменти на свързваща лига"
+    ],
+    "sk": [
+      "Úsek ligatúry",
+      "Úseky ligatúry",
+      "Úseku ligatúry",
+      "Úsekov ligatúry"
+    ]
+  },
+  "Tie(s)": {
+    "uk": [
+      "Зв'язувальна ліга",
+      "Зв'язувальні ліги",
+      "Зв'язувальних ліг",
+      "Зв'язувальної ліги"
+    ],
+    "bg": [
+      "Свързваща лига",
+      "Свързващи лиги"
+    ],
+    "sk": [
+      "Ligatúra",
+      "Ligatúry",
+      "Ligatúry",
+      "Ligatúr"
+    ]
+  },
+  "Time signature(s)": {
+    "uk": [
+      "Музичний розмір",
+      "Музичні розміри",
+      "Музичних розмірів",
+      "Музичного розміру"
+    ],
+    "bg": [
+      "Тактов размер",
+      "Тактови размери"
+    ],
+    "sk": [
+      "Taktové predznamenanie",
+      "Taktové predznamenania",
+      "Taktového predznamenania",
+      "Taktových predznamenaní"
+    ]
+  },
+  "Time tick anchor(s)": {
+    "uk": [
+      "Часова точка прив'язки",
+      "Часові точки прив'язки",
+      "Часових точок прив'язки",
+      "Часової точки прив'язки"
+    ],
+    "bg": [
+      "Времева опорна точка",
+      "Времеви опорни точки"
+    ],
+    "sk": [
+      "Časová kotva",
+      "Časové kotvy",
+      "Časovej kotvy",
+      "Časových kotiev"
+    ]
+  },
+  "Tremolo bar(s)": {
+    "uk": [
+      "Важіль тремоло",
+      "Важелі тремоло",
+      "Важелів тремоло",
+      "Важеля тремоло"
+    ],
+    "bg": [
+      "Ръчка за тремоло",
+      "Ръчки за тремоло"
+    ],
+    "sk": [
+      "Tremolová páka",
+      "Tremolové páky",
+      "Tremolovej páky",
+      "Tremolových pák"
+    ]
+  },
+  "Tremolo(s)": {
+    "uk": [
+      "Тремоло",
+      "Тремоло",
+      "Тремоло",
+      "Тремоло"
+    ],
+    "bg": [
+      "Тремоло",
+      "Тремола"
+    ],
+    "sk": [
+      "Tremolo",
+      "Tremolá",
+      "Tremola",
+      "Tremol"
+    ]
+  },
+  "Trill segment(s)": {
+    "uk": [
+      "Сегмент трелі",
+      "Сегменти трелі",
+      "Сегментів трелі",
+      "Сегмента трелі"
+    ],
+    "bg": [
+      "Сегмент на трилер",
+      "Сегменти на трилер"
+    ],
+    "sk": [
+      "Úsek trilku",
+      "Úseky trilku",
+      "Úseku trilku",
+      "Úsekov trilku"
+    ]
+  },
+  "Trill(s)": {
+    "uk": [
+      "Трель",
+      "Трелі",
+      "Трелей",
+      "Трелі"
+    ],
+    "bg": [
+      "Трилер",
+      "Трилери"
+    ],
+    "sk": [
+      "Trilok",
+      "Trilky",
+      "Trilku",
+      "Trilkov"
+    ]
+  },
+  "Triplet feel": {
+    "uk": [
+      "Тріольне відчуття",
+      "Тріольне відчуття",
+      "Тріольне відчуття",
+      "Тріольне відчуття"
+    ],
+    "bg": [
+      "Триолно усещане",
+      "Триолно усещане"
+    ],
+    "sk": [
+      "Triolové cítenie",
+      "Triolové cítenie",
+      "Triolové cítenie",
+      "Triolové cítenie"
+    ]
+  },
+  "Tuplet(s)": {
+    "uk": [
+      "Нерегулярна група",
+      "Нерегулярні групи",
+      "Нерегулярних груп",
+      "Нерегулярної групи"
+    ],
+    "bg": [
+      "Нестандартна ритмична група",
+      "Нестандартни ритмични групи"
+    ],
+    "sk": [
+      "Nepravidelná rytmická skupina",
+      "Nepravidelné rytmické skupiny",
+      "Nepravidelnej rytmickej skupiny",
+      "Nepravidelných rytmických skupín"
+    ]
+  },
+  "Vertical frame(s)": {
+    "uk": [
+      "Вертикальна рамка",
+      "Вертикальні рамки",
+      "Вертикальних рамок",
+      "Вертикальної рамки"
+    ],
+    "bg": [
+      "Вертикална рамка",
+      "Вертикални рамки"
+    ],
+    "sk": [
+      "Zvislý rámec",
+      "Zvislé rámce",
+      "Zvislého rámca",
+      "Zvislých rámcov"
+    ]
+  },
+  "Vibrato segment(s)": {
+    "uk": [
+      "Сегмент вібрато",
+      "Сегменти вібрато",
+      "Сегментів вібрато",
+      "Сегмента вібрато"
+    ],
+    "bg": [
+      "Сегмент на вибрато",
+      "Сегменти на вибрато"
+    ],
+    "sk": [
+      "Úsek vibrata",
+      "Úseky vibrata",
+      "Úseku vibrata",
+      "Úsekov vibrata"
+    ]
+  },
+  "Vibrato(s)": {
+    "uk": [
+      "Вібрато",
+      "Вібрато",
+      "Вібрато",
+      "Вібрато"
+    ],
+    "bg": [
+      "Вибрато",
+      "Вибрата"
+    ],
+    "sk": [
+      "Vibrato",
+      "Vibratá",
+      "Vibrata",
+      "Vibrat"
+    ]
+  },
+  "Volta segment(s)": {
+    "uk": [
+      "Сегмент вольти",
+      "Сегменти вольти",
+      "Сегментів вольти",
+      "Сегмента вольти"
+    ],
+    "bg": [
+      "Сегмент на волта",
+      "Сегменти на волта"
+    ],
+    "sk": [
+      "Úsek volty",
+      "Úseky volty",
+      "Úseku volty",
+      "Úsekov volty"
+    ]
+  },
+  "Volta(s)": {
+    "uk": [
+      "Вольта",
+      "Вольти",
+      "Вольт",
+      "Вольти"
+    ],
+    "bg": [
+      "Волта",
+      "Волти"
+    ],
+    "sk": [
+      "Volta",
+      "Volty",
+      "Volty",
+      "Volt"
+    ]
+  },
+  "Whammy bar segment(s)": {
+    "uk": [
+      "Сегмент важеля вібрато",
+      "Сегменти важеля вібрато",
+      "Сегментів важеля вібрато",
+      "Сегмента важеля вібрато"
+    ],
+    "bg": [
+      "Сегмент на ръчка за вибрато",
+      "Сегменти на ръчка за вибрато"
+    ],
+    "sk": [
+      "Úsek páky vibrata",
+      "Úseky páky vibrata",
+      "Úseku páky vibrata",
+      "Úsekov páky vibrata"
+    ]
+  },
+  "Whammy bar(s)": {
+    "uk": [
+      "Важіль вібрато",
+      "Важелі вібрато",
+      "Важелів вібрато",
+      "Важеля вібрато"
+    ],
+    "bg": [
+      "Ръчка за вибрато",
+      "Ръчки за вибрато"
+    ],
+    "sk": [
+      "Páka vibrata",
+      "Páky vibrata",
+      "Páky vibrata",
+      "Pák vibrata"
+    ]
+  },
+  "You can convert up to %n audio file(s) at a time. Remove some files and try again.": {
+    "uk": [
+      "Ви можете перетворити до %n аудіофайла за раз. Видаліть зайві файли й спробуйте знову.",
+      "Ви можете перетворити до %n аудіофайлів за раз. Видаліть зайві файли й спробуйте знову.",
+      "Ви можете перетворити до %n аудіофайлів за раз. Видаліть зайві файли й спробуйте знову.",
+      "Ви можете перетворити до %n аудіофайла за раз. Видаліть зайві файли й спробуйте знову."
+    ],
+    "bg": [
+      "Можете да преобразувате до %n аудиофайл наведнъж. Премахнете излишните файлове и опитайте отново.",
+      "Можете да преобразувате до %n аудиофайла наведнъж. Премахнете излишните файлове и опитайте отново."
+    ],
+    "sk": [
+      "Naraz môžete konvertovať najviac %n zvukový súbor. Odstráňte niektoré súbory a skúste znova.",
+      "Naraz môžete konvertovať najviac %n zvukové súbory. Odstráňte niektoré súbory a skúste znova.",
+      "Naraz môžete konvertovať najviac %n zvukového súboru. Odstráňte niektoré súbory a skúste znova.",
+      "Naraz môžete konvertovať najviac %n zvukových súborov. Odstráňte niektoré súbory a skúste znova."
+    ]
+  },
+  "You can convert up to %n image(s) at a time. Remove some images and try again.": {
+    "uk": [
+      "Ви можете перетворити до %n зображення за раз. Видаліть зайві зображення й спробуйте знову.",
+      "Ви можете перетворити до %n зображень за раз. Видаліть зайві зображення й спробуйте знову.",
+      "Ви можете перетворити до %n зображень за раз. Видаліть зайві зображення й спробуйте знову.",
+      "Ви можете перетворити до %n зображення за раз. Видаліть зайві зображення й спробуйте знову."
+    ],
+    "bg": [
+      "Можете да преобразувате до %n изображение наведнъж. Премахнете излишните изображения и опитайте отново.",
+      "Можете да преобразувате до %n изображения наведнъж. Премахнете излишните изображения и опитайте отново."
+    ],
+    "sk": [
+      "Naraz môžete konvertovať najviac %n obrázok. Odstráňte niektoré obrázky a skúste znova.",
+      "Naraz môžete konvertovať najviac %n obrázky. Odstráňte niektoré obrázky a skúste znova.",
+      "Naraz môžete konvertovať najviac %n obrázka. Odstráňte niektoré obrázky a skúste znova.",
+      "Naraz môžete konvertovať najviac %n obrázkov. Odstráňte niektoré obrázky a skúste znova."
+    ]
+  },
+  "accidental(s)": {
+    "uk": [
+      "знак альтерації",
+      "знаки альтерації",
+      "знаків альтерації",
+      "знака альтерації"
+    ],
+    "bg": [
+      "знак за алтерация",
+      "знаци за алтерация"
+    ],
+    "sk": [
+      "posuvka",
+      "posuvky",
+      "posuvky",
+      "posuviek"
+    ]
+  },
+  "ambitus": {
+    "uk": [
+      "амбітус",
+      "амбітуси",
+      "амбітусів",
+      "амбітуса"
+    ],
+    "bg": [
+      "амбитус",
+      "амбитуси"
+    ],
+    "sk": [
+      "ambitus",
+      "ambity",
+      "ambitu",
+      "ambitov"
+    ]
+  },
+  "arpeggio(s)": {
+    "uk": [
+      "арпеджіо",
+      "арпеджіо",
+      "арпеджіо",
+      "арпеджіо"
+    ],
+    "bg": [
+      "арпеж",
+      "арпежи"
+    ],
+    "sk": [
+      "arpeggio",
+      "arpeggiá",
+      "arpeggia",
+      "arpeggií"
+    ]
+  },
+  "articulation(s)": {
+    "uk": [
+      "артикуляція",
+      "артикуляції",
+      "артикуляцій",
+      "артикуляції"
+    ],
+    "bg": [
+      "артикулация",
+      "артикулации"
+    ],
+    "sk": [
+      "artikulácia",
+      "artikulácie",
+      "artikulácie",
+      "artikulácií"
+    ]
+  },
+  "bagpipe embellishment(s)": {
+    "uk": [
+      "прикраса для волинки",
+      "прикраси для волинки",
+      "прикрас для волинки",
+      "прикраси для волинки"
+    ],
+    "bg": [
+      "орнамент за гайда",
+      "орнаменти за гайда"
+    ],
+    "sk": [
+      "ozdoba pre gajdy",
+      "ozdoby pre gajdy",
+      "ozdoby pre gajdy",
+      "ozdôb pre gajdy"
+    ]
+  },
+  "barline(s)": {
+    "uk": [
+      "тактова риска",
+      "тактові риски",
+      "тактових рисок",
+      "тактової риски"
+    ],
+    "bg": [
+      "тактова черта",
+      "тактови черти"
+    ],
+    "sk": [
+      "taktová čiara",
+      "taktové čiary",
+      "taktovej čiary",
+      "taktových čiar"
+    ]
+  },
+  "beam(s)": {
+    "uk": [
+      "ребро",
+      "ребра",
+      "ребер",
+      "ребра"
+    ],
+    "bg": [
+      "ребро",
+      "ребра"
+    ],
+    "sk": [
+      "trámec",
+      "trámce",
+      "trámca",
+      "trámcov"
+    ]
+  },
+  "bend(s)": {
+    "uk": [
+      "підтягування струни",
+      "підтягування струни",
+      "підтягувань струни",
+      "підтягування струни"
+    ],
+    "bg": [
+      "повдигане на тона",
+      "повдигания на тона"
+    ],
+    "sk": [
+      "vytiahnutie struny",
+      "vytiahnutia struny",
+      "vytiahnutia struny",
+      "vytiahnutí struny"
+    ]
+  },
+  "bracket(s)": {
+    "uk": [
+      "дужка",
+      "дужки",
+      "дужок",
+      "дужки"
+    ],
+    "bg": [
+      "скоба",
+      "скоби"
+    ],
+    "sk": [
+      "zátvorka",
+      "zátvorky",
+      "zátvorky",
+      "zátvoriek"
+    ]
+  },
+  "breath(s)": {
+    "uk": [
+      "знак дихання",
+      "знаки дихання",
+      "знаків дихання",
+      "знака дихання"
+    ],
+    "bg": [
+      "знак за дишане",
+      "знаци за дишане"
+    ],
+    "sk": [
+      "značka nádychu",
+      "značky nádychu",
+      "značky nádychu",
+      "značiek nádychu"
+    ]
+  },
+  "capo(s)": {
+    "uk": [
+      "каподастр",
+      "каподастри",
+      "каподастрів",
+      "каподастра"
+    ],
+    "bg": [
+      "каподастър",
+      "каподастри"
+    ],
+    "sk": [
+      "kapodaster",
+      "kapodastre",
+      "kapodastra",
+      "kapodastrov"
+    ]
+  },
+  "chord bracket(s)": {
+    "uk": [
+      "дужка акорду",
+      "дужки акорду",
+      "дужок акорду",
+      "дужки акорду"
+    ],
+    "bg": [
+      "скоба на акорд",
+      "скоби на акорди"
+    ],
+    "sk": [
+      "zátvorka akordu",
+      "zátvorky akordu",
+      "zátvorky akordu",
+      "zátvoriek akordu"
+    ]
+  },
+  "chord line(s)": {
+    "uk": [
+      "лінія акорду",
+      "лінії акорду",
+      "ліній акорду",
+      "лінії акорду"
+    ],
+    "bg": [
+      "линия на акорд",
+      "линии на акорди"
+    ],
+    "sk": [
+      "čiara akordu",
+      "čiary akordu",
+      "čiary akordu",
+      "čiar akordu"
+    ]
+  },
+  "chord symbol(s)": {
+    "uk": [
+      "символ акорду",
+      "символи акорду",
+      "символів акорду",
+      "символа акорду"
+    ],
+    "bg": [
+      "символ на акорд",
+      "символи на акорди"
+    ],
+    "sk": [
+      "symbol akordu",
+      "symboly akordu",
+      "symbolu akordu",
+      "symbolov akordu"
+    ]
+  },
+  "chord(s)": {
+    "uk": [
+      "акорд",
+      "акорди",
+      "акордів",
+      "акорду"
+    ],
+    "bg": [
+      "акорд",
+      "акорди"
+    ],
+    "sk": [
+      "akord",
+      "akordy",
+      "akordu",
+      "akordov"
+    ]
+  },
+  "clef(s)": {
+    "uk": [
+      "ключ",
+      "ключі",
+      "ключів",
+      "ключа"
+    ],
+    "bg": [
+      "ключ",
+      "ключове"
+    ],
+    "sk": [
+      "kľúč",
+      "kľúče",
+      "kľúča",
+      "kľúčov"
+    ]
+  },
+  "dead slapped": {
+    "uk": [
+      "приглушений удар",
+      "приглушені удари",
+      "приглушених ударів",
+      "приглушеного удару"
+    ],
+    "bg": [
+      "приглушен удар",
+      "приглушени удари"
+    ],
+    "sk": [
+      "tlmený úder",
+      "tlmené údery",
+      "tlmeného úderu",
+      "tlmených úderov"
+    ]
+  },
+  "dynamic(s)": {
+    "uk": [
+      "динамічний знак",
+      "динамічні знаки",
+      "динамічних знаків",
+      "динамічного знака"
+    ],
+    "bg": [
+      "динамичен знак",
+      "динамични знаци"
+    ],
+    "sk": [
+      "dynamická značka",
+      "dynamické značky",
+      "dynamickej značky",
+      "dynamických značiek"
+    ]
+  },
+  "expression(s)": {
+    "uk": [
+      "вираз",
+      "вирази",
+      "виразів",
+      "виразу"
+    ],
+    "bg": [
+      "израз",
+      "изрази"
+    ],
+    "sk": [
+      "výraz",
+      "výrazy",
+      "výrazu",
+      "výrazov"
+    ]
+  },
+  "extension line segment(s)": {
+    "uk": [
+      "сегмент лінії продовження",
+      "сегменти лінії продовження",
+      "сегментів лінії продовження",
+      "сегмента лінії продовження"
+    ],
+    "bg": [
+      "сегмент на линия за продължение",
+      "сегменти на линия за продължение"
+    ],
+    "sk": [
+      "úsek predlžovacej čiary",
+      "úseky predlžovacej čiary",
+      "úseku predlžovacej čiary",
+      "úsekov predlžovacej čiary"
+    ]
+  },
+  "extension line(s)": {
+    "uk": [
+      "лінія продовження",
+      "лінії продовження",
+      "ліній продовження",
+      "лінії продовження"
+    ],
+    "bg": [
+      "линия за продължение",
+      "линии за продължение"
+    ],
+    "sk": [
+      "predlžovacia čiara",
+      "predlžovacie čiary",
+      "predlžovacej čiary",
+      "predlžovacích čiar"
+    ]
+  },
+  "fermata(s)": {
+    "uk": [
+      "фермата",
+      "фермати",
+      "фермат",
+      "фермати"
+    ],
+    "bg": [
+      "фермата",
+      "фермати"
+    ],
+    "sk": [
+      "fermáta",
+      "fermáty",
+      "fermáty",
+      "fermát"
+    ]
+  },
+  "figured bass": {
+    "uk": [
+      "цифрований бас",
+      "цифровані баси",
+      "цифрованих басів",
+      "цифрованого баса"
+    ],
+    "bg": [
+      "цифрован бас",
+      "цифровани баси"
+    ],
+    "sk": [
+      "číslovaný bas",
+      "číslované basy",
+      "číslovaného basu",
+      "číslovaných basov"
+    ]
+  },
+  "figured bass item(s)": {
+    "uk": [
+      "елемент цифрованого баса",
+      "елементи цифрованого баса",
+      "елементів цифрованого баса",
+      "елемента цифрованого баса"
+    ],
+    "bg": [
+      "елемент на цифрован бас",
+      "елементи на цифрован бас"
+    ],
+    "sk": [
+      "prvok číslovaného basu",
+      "prvky číslovaného basu",
+      "prvku číslovaného basu",
+      "prvkov číslovaného basu"
+    ]
+  },
+  "fingering(s)": {
+    "uk": [
+      "аплікатура",
+      "аплікатури",
+      "аплікатур",
+      "аплікатури"
+    ],
+    "bg": [
+      "апликатура",
+      "апликатури"
+    ],
+    "sk": [
+      "prstoklad",
+      "prstoklady",
+      "prstokladu",
+      "prstokladov"
+    ]
+  },
+  "flag(s)": {
+    "uk": [
+      "прапорець",
+      "прапорці",
+      "прапорців",
+      "прапорця"
+    ],
+    "bg": [
+      "опашка на нота",
+      "опашки на ноти"
+    ],
+    "sk": [
+      "zástavka",
+      "zástavky",
+      "zástavky",
+      "zástaviek"
+    ]
+  },
+  "font symbol(s)": {
+    "uk": [
+      "символ шрифту",
+      "символи шрифту",
+      "символів шрифту",
+      "символа шрифту"
+    ],
+    "bg": [
+      "символ на шрифта",
+      "символи на шрифта"
+    ],
+    "sk": [
+      "symbol písma",
+      "symboly písma",
+      "symbolu písma",
+      "symbolov písma"
+    ]
+  },
+  "fretboard diagram frame(s)": {
+    "uk": [
+      "рамка діаграми грифа",
+      "рамки діаграми грифа",
+      "рамок діаграми грифа",
+      "рамки діаграми грифа"
+    ],
+    "bg": [
+      "рамка на диаграма на грифа",
+      "рамки на диаграми на грифа"
+    ],
+    "sk": [
+      "rámec diagramu hmatníka",
+      "rámce diagramu hmatníka",
+      "rámca diagramu hmatníka",
+      "rámcov diagramu hmatníka"
+    ]
+  },
+  "fretboard diagram(s)": {
+    "uk": [
+      "діаграма грифа",
+      "діаграми грифа",
+      "діаграм грифа",
+      "діаграми грифа"
+    ],
+    "bg": [
+      "диаграма на грифа",
+      "диаграми на грифа"
+    ],
+    "sk": [
+      "diagram hmatníka",
+      "diagramy hmatníka",
+      "diagramu hmatníka",
+      "diagramov hmatníka"
+    ]
+  },
+  "glissando segment(s)": {
+    "uk": [
+      "сегмент глісандо",
+      "сегменти глісандо",
+      "сегментів глісандо",
+      "сегмента глісандо"
+    ],
+    "bg": [
+      "сегмент на глисандо",
+      "сегменти на глисандо"
+    ],
+    "sk": [
+      "úsek glissanda",
+      "úseky glissanda",
+      "úseku glissanda",
+      "úsekov glissanda"
+    ]
+  },
+  "glissando(s)": {
+    "uk": [
+      "глісандо",
+      "глісандо",
+      "глісандо",
+      "глісандо"
+    ],
+    "bg": [
+      "глисандо",
+      "глисанда"
+    ],
+    "sk": [
+      "glissando",
+      "glissandá",
+      "glissanda",
+      "glissánd"
+    ]
+  },
+  "gradual tempo change segment(s)": {
+    "uk": [
+      "сегмент поступової зміни темпу",
+      "сегменти поступової зміни темпу",
+      "сегментів поступової зміни темпу",
+      "сегмента поступової зміни темпу"
+    ],
+    "bg": [
+      "сегмент на постепенна промяна на темпото",
+      "сегменти на постепенна промяна на темпото"
+    ],
+    "sk": [
+      "úsek postupnej zmeny tempa",
+      "úseky postupnej zmeny tempa",
+      "úseku postupnej zmeny tempa",
+      "úsekov postupnej zmeny tempa"
+    ]
+  },
+  "gradual tempo change(s)": {
+    "uk": [
+      "поступова зміна темпу",
+      "поступові зміни темпу",
+      "поступових змін темпу",
+      "поступової зміни темпу"
+    ],
+    "bg": [
+      "постепенна промяна на темпото",
+      "постепенни промени на темпото"
+    ],
+    "sk": [
+      "postupná zmena tempa",
+      "postupné zmeny tempa",
+      "postupnej zmeny tempa",
+      "postupných zmien tempa"
+    ]
+  },
+  "guitar bend hold segment(s)": {
+    "uk": [
+      "сегмент утримання підтягування",
+      "сегменти утримання підтягування",
+      "сегментів утримання підтягування",
+      "сегмента утримання підтягування"
+    ],
+    "bg": [
+      "сегмент на задържане на повдигнат тон",
+      "сегменти на задържане на повдигнат тон"
+    ],
+    "sk": [
+      "úsek držania vytiahnutej struny",
+      "úseky držania vytiahnutej struny",
+      "úseku držania vytiahnutej struny",
+      "úsekov držania vytiahnutej struny"
+    ]
+  },
+  "guitar bend hold(s)": {
+    "uk": [
+      "утримання підтягування",
+      "утримання підтягування",
+      "утримань підтягування",
+      "утримання підтягування"
+    ],
+    "bg": [
+      "задържане на повдигнат тон",
+      "задържания на повдигнат тон"
+    ],
+    "sk": [
+      "držanie vytiahnutej struny",
+      "držania vytiahnutej struny",
+      "držania vytiahnutej struny",
+      "držaní vytiahnutej struny"
+    ]
+  },
+  "guitar bend segment(s)": {
+    "uk": [
+      "сегмент підтягування струни",
+      "сегменти підтягування струни",
+      "сегментів підтягування струни",
+      "сегмента підтягування струни"
+    ],
+    "bg": [
+      "сегмент на повдигане на тона",
+      "сегменти на повдигане на тона"
+    ],
+    "sk": [
+      "úsek vytiahnutia struny",
+      "úseky vytiahnutia struny",
+      "úseku vytiahnutia struny",
+      "úsekov vytiahnutia struny"
+    ]
+  },
+  "guitar bend text(s)": {
+    "uk": [
+      "текст підтягування струни",
+      "тексти підтягування струни",
+      "текстів підтягування струни",
+      "тексту підтягування струни"
+    ],
+    "bg": [
+      "текст на повдигане на тона",
+      "текстове на повдигане на тона"
+    ],
+    "sk": [
+      "text vytiahnutia struny",
+      "texty vytiahnutia struny",
+      "textu vytiahnutia struny",
+      "textov vytiahnutia struny"
+    ]
+  },
+  "guitar bend(s)": {
+    "uk": [
+      "підтягування гітарної струни",
+      "підтягування гітарної струни",
+      "підтягувань гітарної струни",
+      "підтягування гітарної струни"
+    ],
+    "bg": [
+      "повдигане на тона на китара",
+      "повдигания на тона на китара"
+    ],
+    "sk": [
+      "vytiahnutie gitarovej struny",
+      "vytiahnutia gitarovej struny",
+      "vytiahnutia gitarovej struny",
+      "vytiahnutí gitarovej struny"
+    ]
+  },
+  "hairpin segment(s)": {
+    "uk": [
+      "сегмент динамічної вилки",
+      "сегменти динамічної вилки",
+      "сегментів динамічної вилки",
+      "сегмента динамічної вилки"
+    ],
+    "bg": [
+      "сегмент на динамична вилка",
+      "сегменти на динамична вилка"
+    ],
+    "sk": [
+      "úsek dynamickej vidlice",
+      "úseky dynamickej vidlice",
+      "úseku dynamickej vidlice",
+      "úsekov dynamickej vidlice"
+    ]
+  },
+  "hairpin(s)": {
+    "uk": [
+      "динамічна вилка",
+      "динамічні вилки",
+      "динамічних вилок",
+      "динамічної вилки"
+    ],
+    "bg": [
+      "динамична вилка",
+      "динамични вилки"
+    ],
+    "sk": [
+      "dynamická vidlica",
+      "dynamické vidlice",
+      "dynamickej vidlice",
+      "dynamických vidlíc"
+    ]
+  },
+  "hammer-on / pull-off segment(s)": {
+    "uk": [
+      "сегмент хамер-она/пул-офа",
+      "сегменти хамер-она/пул-офа",
+      "сегментів хамер-она/пул-офа",
+      "сегмента хамер-она/пул-офа"
+    ],
+    "bg": [
+      "сегмент на hammer-on/pull-off",
+      "сегменти на hammer-on/pull-off"
+    ],
+    "sk": [
+      "úsek hammer-on/pull-off",
+      "úseky hammer-on/pull-off",
+      "úseku hammer-on/pull-off",
+      "úsekov hammer-on/pull-off"
+    ]
+  },
+  "hammer-on / pull-off text(s)": {
+    "uk": [
+      "текст хамер-она/пул-офа",
+      "тексти хамер-она/пул-офа",
+      "текстів хамер-она/пул-офа",
+      "тексту хамер-она/пул-офа"
+    ],
+    "bg": [
+      "текст на hammer-on/pull-off",
+      "текстове на hammer-on/pull-off"
+    ],
+    "sk": [
+      "text hammer-on/pull-off",
+      "texty hammer-on/pull-off",
+      "textu hammer-on/pull-off",
+      "textov hammer-on/pull-off"
+    ]
+  },
+  "hammer-on / pull-off(s)": {
+    "uk": [
+      "хамер-он/пул-оф",
+      "хамер-они/пул-офи",
+      "хамер-онів/пул-офів",
+      "хамер-она/пул-офа"
+    ],
+    "bg": [
+      "hammer-on/pull-off",
+      "hammer-on/pull-off"
+    ],
+    "sk": [
+      "hammer-on/pull-off",
+      "hammer-on/pull-off",
+      "hammer-on/pull-off",
+      "hammer-on/pull-off"
+    ]
+  },
+  "harmonic mark segment(s)": {
+    "uk": [
+      "сегмент позначки флажолета",
+      "сегменти позначки флажолета",
+      "сегментів позначки флажолета",
+      "сегмента позначки флажолета"
+    ],
+    "bg": [
+      "сегмент на знак за флажолет",
+      "сегменти на знак за флажолет"
+    ],
+    "sk": [
+      "úsek značky flažoletu",
+      "úseky značky flažoletu",
+      "úseku značky flažoletu",
+      "úsekov značky flažoletu"
+    ]
+  },
+  "harmonic mark(s)": {
+    "uk": [
+      "позначка флажолета",
+      "позначки флажолета",
+      "позначок флажолета",
+      "позначки флажолета"
+    ],
+    "bg": [
+      "знак за флажолет",
+      "знаци за флажолет"
+    ],
+    "sk": [
+      "značka flažoletu",
+      "značky flažoletu",
+      "značky flažoletu",
+      "značiek flažoletu"
+    ]
+  },
+  "harp pedal diagram(s)": {
+    "uk": [
+      "діаграма педалей арфи",
+      "діаграми педалей арфи",
+      "діаграм педалей арфи",
+      "діаграми педалей арфи"
+    ],
+    "bg": [
+      "диаграма на педалите на арфа",
+      "диаграми на педалите на арфа"
+    ],
+    "sk": [
+      "diagram pedálov harfy",
+      "diagramy pedálov harfy",
+      "diagramu pedálov harfy",
+      "diagramov pedálov harfy"
+    ]
+  },
+  "horizontal frame(s)": {
+    "uk": [
+      "горизонтальна рамка",
+      "горизонтальні рамки",
+      "горизонтальних рамок",
+      "горизонтальної рамки"
+    ],
+    "bg": [
+      "хоризонтална рамка",
+      "хоризонтални рамки"
+    ],
+    "sk": [
+      "vodorovný rámec",
+      "vodorovné rámce",
+      "vodorovného rámca",
+      "vodorovných rámcov"
+    ]
+  },
+  "image(s)": {
+    "uk": [
+      "зображення",
+      "зображення",
+      "зображень",
+      "зображення"
+    ],
+    "bg": [
+      "изображение",
+      "изображения"
+    ],
+    "sk": [
+      "obrázok",
+      "obrázky",
+      "obrázka",
+      "obrázkov"
+    ]
+  },
+  "instrument change(s)": {
+    "uk": [
+      "зміна інструмента",
+      "зміни інструмента",
+      "змін інструмента",
+      "зміни інструмента"
+    ],
+    "bg": [
+      "смяна на инструмент",
+      "смени на инструмент"
+    ],
+    "sk": [
+      "zmena nástroja",
+      "zmeny nástroja",
+      "zmeny nástroja",
+      "zmien nástroja"
+    ]
+  },
+  "instrument name(s)": {
+    "uk": [
+      "назва інструмента",
+      "назви інструмента",
+      "назв інструментів",
+      "назви інструмента"
+    ],
+    "bg": [
+      "име на инструмент",
+      "имена на инструменти"
+    ],
+    "sk": [
+      "názov nástroja",
+      "názvy nástrojov",
+      "názvu nástroja",
+      "názvov nástrojov"
+    ]
+  },
+  "invalid": {
+    "uk": [
+      "недійсний",
+      "недійсні",
+      "недійсних",
+      "недійсного"
+    ],
+    "bg": [
+      "невалиден",
+      "невалидни"
+    ],
+    "sk": [
+      "neplatný",
+      "neplatné",
+      "neplatného",
+      "neplatných"
+    ]
+  },
+  "jump(s)": {
+    "uk": [
+      "перехід",
+      "переходи",
+      "переходів",
+      "переходу"
+    ],
+    "bg": [
+      "скок",
+      "скокове"
+    ],
+    "sk": [
+      "skok",
+      "skoky",
+      "skoku",
+      "skokov"
+    ]
+  },
+  "key signature(s)": {
+    "uk": [
+      "ключовий знак",
+      "ключові знаки",
+      "ключових знаків",
+      "ключового знака"
+    ],
+    "bg": [
+      "ключов знак",
+      "ключови знаци"
+    ],
+    "sk": [
+      "predznamenanie",
+      "predznamenania",
+      "predznamenania",
+      "predznamenaní"
+    ]
+  },
+  "laissez vibrer segment(s)": {
+    "uk": [
+      "сегмент ліги laissez vibrer",
+      "сегменти ліги laissez vibrer",
+      "сегментів ліги laissez vibrer",
+      "сегмента ліги laissez vibrer"
+    ],
+    "bg": [
+      "сегмент на laissez vibrer",
+      "сегменти на laissez vibrer"
+    ],
+    "sk": [
+      "úsek laissez vibrer",
+      "úseky laissez vibrer",
+      "úseku laissez vibrer",
+      "úsekov laissez vibrer"
+    ]
+  },
+  "laissez vibrer(s)": {
+    "uk": [
+      "ліга laissez vibrer",
+      "ліги laissez vibrer",
+      "ліг laissez vibrer",
+      "ліги laissez vibrer"
+    ],
+    "bg": [
+      "лигатура laissez vibrer",
+      "лигатури laissez vibrer"
+    ],
+    "sk": [
+      "väzba laissez vibrer",
+      "väzby laissez vibrer",
+      "väzby laissez vibrer",
+      "väzieb laissez vibrer"
+    ]
+  },
+  "lasso(s)": {
+    "uk": [
+      "ласо",
+      "ласо",
+      "ласо",
+      "ласо"
+    ],
+    "bg": [
+      "ласо",
+      "ласа"
+    ],
+    "sk": [
+      "laso",
+      "lasá",
+      "lasa",
+      "lás"
+    ]
+  },
+  "layout break(s)": {
+    "uk": [
+      "розрив компонування",
+      "розриви компонування",
+      "розривів компонування",
+      "розриву компонування"
+    ],
+    "bg": [
+      "прекъсване на оформлението",
+      "прекъсвания на оформлението"
+    ],
+    "sk": [
+      "zlom rozloženia",
+      "zlomy rozloženia",
+      "zlomu rozloženia",
+      "zlomov rozloženia"
+    ]
+  },
+  "ledger line(s)": {
+    "uk": [
+      "додаткова лінійка",
+      "додаткові лінійки",
+      "додаткових лінійок",
+      "додаткової лінійки"
+    ],
+    "bg": [
+      "допълнителна нотна линийка",
+      "допълнителни нотни линийки"
+    ],
+    "sk": [
+      "pomocná čiara",
+      "pomocné čiary",
+      "pomocnej čiary",
+      "pomocných čiar"
+    ]
+  },
+  "let ring": {
+    "uk": [
+      "дати звучати",
+      "дати звучати",
+      "дати звучати",
+      "дати звучати"
+    ],
+    "bg": [
+      "остави да звучи",
+      "остави да звучи"
+    ],
+    "sk": [
+      "nechať znieť",
+      "nechať znieť",
+      "nechať znieť",
+      "nechať znieť"
+    ]
+  },
+  "let ring segment(s)": {
+    "uk": [
+      "сегмент let ring",
+      "сегменти let ring",
+      "сегментів let ring",
+      "сегмента let ring"
+    ],
+    "bg": [
+      "сегмент на оставяне да звучи",
+      "сегменти на оставяне да звучи"
+    ],
+    "sk": [
+      "úsek let ring",
+      "úseky let ring",
+      "úseku let ring",
+      "úsekov let ring"
+    ]
+  },
+  "lyrics": {
+    "uk": [
+      "текст пісні",
+      "тексти пісні",
+      "текстів пісні",
+      "тексту пісні"
+    ],
+    "bg": [
+      "текст на песен",
+      "текстове на песни"
+    ],
+    "sk": [
+      "text piesne",
+      "texty piesní",
+      "textu piesne",
+      "textov piesní"
+    ]
+  },
+  "marker(s)": {
+    "uk": [
+      "маркер",
+      "маркери",
+      "маркерів",
+      "маркера"
+    ],
+    "bg": [
+      "маркер",
+      "маркери"
+    ],
+    "sk": [
+      "značka",
+      "značky",
+      "značky",
+      "značiek"
+    ]
+  },
+  "measure number(s)": {
+    "uk": [
+      "номер такту",
+      "номери тактів",
+      "номерів тактів",
+      "номера такту"
+    ],
+    "bg": [
+      "номер на такт",
+      "номера на тактове"
+    ],
+    "sk": [
+      "číslo taktu",
+      "čísla taktov",
+      "čísla taktu",
+      "čísel taktov"
+    ]
+  },
+  "measure repeat(s)": {
+    "uk": [
+      "повтор такту",
+      "повтори тактів",
+      "повторів тактів",
+      "повтору такту"
+    ],
+    "bg": [
+      "повторение на такт",
+      "повторения на тактове"
+    ],
+    "sk": [
+      "opakovanie taktu",
+      "opakovania taktov",
+      "opakovania taktu",
+      "opakovaní taktov"
+    ]
+  },
+  "measure(s)": {
+    "uk": [
+      "такт",
+      "такти",
+      "тактів",
+      "такту"
+    ],
+    "bg": [
+      "такт",
+      "тактове"
+    ],
+    "sk": [
+      "takt",
+      "takty",
+      "taktu",
+      "taktov"
+    ]
+  },
+  "multimeasure rest range(s)": {
+    "uk": [
+      "діапазон багатотактової паузи",
+      "діапазони багатотактових пауз",
+      "діапазонів багатотактових пауз",
+      "діапазону багатотактової паузи"
+    ],
+    "bg": [
+      "диапазон на многотактова пауза",
+      "диапазони на многотактови паузи"
+    ],
+    "sk": [
+      "rozsah viactaktovej pauzy",
+      "rozsahy viactaktových páuz",
+      "rozsahu viactaktovej pauzy",
+      "rozsahov viactaktových páuz"
+    ]
+  },
+  "multimeasure rest(s)": {
+    "uk": [
+      "багатотактова пауза",
+      "багатотактові паузи",
+      "багатотактових пауз",
+      "багатотактової паузи"
+    ],
+    "bg": [
+      "многотактова пауза",
+      "многотактови паузи"
+    ],
+    "sk": [
+      "viactaktová pauza",
+      "viactaktové pauzy",
+      "viactaktovej pauzy",
+      "viactaktových páuz"
+    ]
+  },
+  "note dot(s)": {
+    "uk": [
+      "крапка ноти",
+      "крапки ноти",
+      "крапок нот",
+      "крапки ноти"
+    ],
+    "bg": [
+      "точка на нота",
+      "точки на ноти"
+    ],
+    "sk": [
+      "bodka noty",
+      "bodky nôt",
+      "bodky noty",
+      "bodiek nôt"
+    ]
+  },
+  "note(s)": {
+    "uk": [
+      "нота",
+      "ноти",
+      "нот",
+      "ноти"
+    ],
+    "bg": [
+      "нота",
+      "ноти"
+    ],
+    "sk": [
+      "nota",
+      "noty",
+      "noty",
+      "nôt"
+    ]
+  },
+  "note-anchored line segment(s)": {
+    "uk": [
+      "сегмент лінії, прив'язаної до ноти",
+      "сегменти лінії, прив'язаної до ноти",
+      "сегментів лінії, прив'язаної до ноти",
+      "сегмента лінії, прив'язаної до ноти"
+    ],
+    "bg": [
+      "сегмент на линия, закрепена към нота",
+      "сегменти на линия, закрепена към нота"
+    ],
+    "sk": [
+      "úsek čiary ukotvenej k note",
+      "úseky čiary ukotvenej k note",
+      "úseku čiary ukotvenej k note",
+      "úsekov čiary ukotvenej k note"
+    ]
+  },
+  "note-anchored line(s)": {
+    "uk": [
+      "лінія, прив'язана до ноти",
+      "лінії, прив'язані до нот",
+      "ліній, прив'язаних до нот",
+      "лінії, прив'язаної до ноти"
+    ],
+    "bg": [
+      "линия, закрепена към нота",
+      "линии, закрепени към ноти"
+    ],
+    "sk": [
+      "čiara ukotvená k note",
+      "čiary ukotvené k notám",
+      "čiary ukotvenej k note",
+      "čiar ukotvených k notám"
+    ]
+  },
+  "notehead(s)": {
+    "uk": [
+      "головка ноти",
+      "головки нот",
+      "головок нот",
+      "головки ноти"
+    ],
+    "bg": [
+      "главичка на нота",
+      "главички на ноти"
+    ],
+    "sk": [
+      "hlavička noty",
+      "hlavičky nôt",
+      "hlavičky noty",
+      "hlavičiek nôt"
+    ]
+  },
+  "ornament(s)": {
+    "uk": [
+      "мелізм",
+      "мелізми",
+      "мелізмів",
+      "мелізму"
+    ],
+    "bg": [
+      "орнамент",
+      "орнаменти"
+    ],
+    "sk": [
+      "ozdoba",
+      "ozdoby",
+      "ozdoby",
+      "ozdôb"
+    ]
+  },
+  "ottava segment(s)": {
+    "uk": [
+      "сегмент октавної лінії",
+      "сегменти октавної лінії",
+      "сегментів октавної лінії",
+      "сегмента октавної лінії"
+    ],
+    "bg": [
+      "сегмент на октавова линия",
+      "сегменти на октавова линия"
+    ],
+    "sk": [
+      "úsek oktávovej čiary",
+      "úseky oktávovej čiary",
+      "úseku oktávovej čiary",
+      "úsekov oktávovej čiary"
+    ]
+  },
+  "ottava(s)": {
+    "uk": [
+      "октавна лінія",
+      "октавні лінії",
+      "октавних ліній",
+      "октавної лінії"
+    ],
+    "bg": [
+      "октавова линия",
+      "октавови линии"
+    ],
+    "sk": [
+      "oktávová čiara",
+      "oktávové čiary",
+      "oktávovej čiary",
+      "oktávových čiar"
+    ]
+  },
+  "page(s)": {
+    "uk": [
+      "сторінка",
+      "сторінки",
+      "сторінок",
+      "сторінки"
+    ],
+    "bg": [
+      "страница",
+      "страници"
+    ],
+    "sk": [
+      "strana",
+      "strany",
+      "strany",
+      "strán"
+    ]
+  },
+  "palm mute segment(s)": {
+    "uk": [
+      "сегмент приглушення долонею",
+      "сегменти приглушення долонею",
+      "сегментів приглушення долонею",
+      "сегмента приглушення долонею"
+    ],
+    "bg": [
+      "сегмент на заглушаване с длан",
+      "сегменти на заглушаване с длан"
+    ],
+    "sk": [
+      "úsek tlmenia dlaňou",
+      "úseky tlmenia dlaňou",
+      "úseku tlmenia dlaňou",
+      "úsekov tlmenia dlaňou"
+    ]
+  },
+  "palm mute(s)": {
+    "uk": [
+      "приглушення долонею",
+      "приглушення долонею",
+      "приглушень долонею",
+      "приглушення долонею"
+    ],
+    "bg": [
+      "заглушаване с длан",
+      "заглушавания с длан"
+    ],
+    "sk": [
+      "tlmenie dlaňou",
+      "tlmenia dlaňou",
+      "tlmenia dlaňou",
+      "tlmení dlaňou"
+    ]
+  },
+  "parenthesis": {
+    "uk": [
+      "кругла дужка",
+      "круглі дужки",
+      "круглих дужок",
+      "круглої дужки"
+    ],
+    "bg": [
+      "кръгла скоба",
+      "кръгли скоби"
+    ],
+    "sk": [
+      "okrúhla zátvorka",
+      "okrúhle zátvorky",
+      "okrúhlej zátvorky",
+      "okrúhlych zátvoriek"
+    ]
+  },
+  "part(s)": {
+    "uk": [
+      "партія",
+      "партії",
+      "партій",
+      "партії"
+    ],
+    "bg": [
+      "партия",
+      "партии"
+    ],
+    "sk": [
+      "part",
+      "party",
+      "partu",
+      "partov"
+    ]
+  },
+  "partial extension line segment(s)": {
+    "uk": [
+      "сегмент часткової лінії продовження",
+      "сегменти часткової лінії продовження",
+      "сегментів часткової лінії продовження",
+      "сегмента часткової лінії продовження"
+    ],
+    "bg": [
+      "сегмент на частична линия за продължение",
+      "сегменти на частична линия за продължение"
+    ],
+    "sk": [
+      "úsek čiastočnej predlžovacej čiary",
+      "úseky čiastočnej predlžovacej čiary",
+      "úseku čiastočnej predlžovacej čiary",
+      "úsekov čiastočnej predlžovacej čiary"
+    ]
+  },
+  "partial extension line(s)": {
+    "uk": [
+      "часткова лінія продовження",
+      "часткові лінії продовження",
+      "часткових ліній продовження",
+      "часткової лінії продовження"
+    ],
+    "bg": [
+      "частична линия за продължение",
+      "частични линии за продължение"
+    ],
+    "sk": [
+      "čiastočná predlžovacia čiara",
+      "čiastočné predlžovacie čiary",
+      "čiastočnej predlžovacej čiary",
+      "čiastočných predlžovacích čiar"
+    ]
+  },
+  "partial tie segment(s)": {
+    "uk": [
+      "сегмент часткової ліги",
+      "сегменти часткової ліги",
+      "сегментів часткової ліги",
+      "сегмента часткової ліги"
+    ],
+    "bg": [
+      "сегмент на частична лига",
+      "сегменти на частична лига"
+    ],
+    "sk": [
+      "úsek čiastočnej ligatúry",
+      "úseky čiastočnej ligatúry",
+      "úseku čiastočnej ligatúry",
+      "úsekov čiastočnej ligatúry"
+    ]
+  },
+  "partial tie(s)": {
+    "uk": [
+      "часткова ліга",
+      "часткові ліги",
+      "часткових ліг",
+      "часткової ліги"
+    ],
+    "bg": [
+      "частична лига",
+      "частични лиги"
+    ],
+    "sk": [
+      "čiastočná ligatúra",
+      "čiastočné ligatúry",
+      "čiastočnej ligatúry",
+      "čiastočných ligatúr"
+    ]
+  },
+  "pedal segment(s)": {
+    "uk": [
+      "сегмент педалі",
+      "сегменти педалі",
+      "сегментів педалі",
+      "сегмента педалі"
+    ],
+    "bg": [
+      "сегмент на педал",
+      "сегменти на педал"
+    ],
+    "sk": [
+      "úsek pedála",
+      "úseky pedála",
+      "úseku pedála",
+      "úsekov pedála"
+    ]
+  },
+  "pedal(s)": {
+    "uk": [
+      "педаль",
+      "педалі",
+      "педалей",
+      "педалі"
+    ],
+    "bg": [
+      "педал",
+      "педали"
+    ],
+    "sk": [
+      "pedál",
+      "pedále",
+      "pedála",
+      "pedálov"
+    ]
+  },
+  "pick scrape out(s)": {
+    "uk": [
+      "ковзання медіатором назовні",
+      "ковзання медіатором назовні",
+      "ковзань медіатором назовні",
+      "ковзання медіатором назовні"
+    ],
+    "bg": [
+      "плъзгане с перце навън",
+      "плъзгания с перце навън"
+    ],
+    "sk": [
+      "skĺznutie brnkadlom von",
+      "skĺznutia brnkadlom von",
+      "skĺznutia brnkadlom von",
+      "skĺznutí brnkadlom von"
+    ]
+  },
+  "pick scrape segment(s)": {
+    "uk": [
+      "сегмент ковзання медіатором",
+      "сегменти ковзання медіатором",
+      "сегментів ковзання медіатором",
+      "сегмента ковзання медіатором"
+    ],
+    "bg": [
+      "сегмент на плъзгане с перце",
+      "сегменти на плъзгане с перце"
+    ],
+    "sk": [
+      "úsek skĺznutia brnkadlom",
+      "úseky skĺznutia brnkadlom",
+      "úseku skĺznutia brnkadlom",
+      "úsekov skĺznutia brnkadlom"
+    ]
+  },
+  "play count text(s)": {
+    "uk": [
+      "текст кількості відтворень",
+      "тексти кількості відтворень",
+      "текстів кількості відтворень",
+      "тексту кількості відтворень"
+    ],
+    "bg": [
+      "текст за броя повторения",
+      "текстове за броя повторения"
+    ],
+    "sk": [
+      "text počtu prehratí",
+      "texty počtu prehratí",
+      "textu počtu prehratí",
+      "textov počtu prehratí"
+    ]
+  },
+  "playing technique annotation(s)": {
+    "uk": [
+      "позначка техніки гри",
+      "позначки техніки гри",
+      "позначок техніки гри",
+      "позначки техніки гри"
+    ],
+    "bg": [
+      "указание за техника на свирене",
+      "указания за техника на свирене"
+    ],
+    "sk": [
+      "poznámka techniky hry",
+      "poznámky techniky hry",
+      "poznámky techniky hry",
+      "poznámok techniky hry"
+    ]
+  },
+  "rasgueado segment(s)": {
+    "uk": [
+      "сегмент расгеадо",
+      "сегменти расгеадо",
+      "сегментів расгеадо",
+      "сегмента расгеадо"
+    ],
+    "bg": [
+      "сегмент на расгеадо",
+      "сегменти на расгеадо"
+    ],
+    "sk": [
+      "úsek rasgueada",
+      "úseky rasgueada",
+      "úseku rasgueada",
+      "úsekov rasgueada"
+    ]
+  },
+  "rasgueado(s)": {
+    "uk": [
+      "расгеадо",
+      "расгеадо",
+      "расгеадо",
+      "расгеадо"
+    ],
+    "bg": [
+      "расгеадо",
+      "расгеадо"
+    ],
+    "sk": [
+      "rasgueado",
+      "rasgueadá",
+      "rasgueada",
+      "rasgueád"
+    ]
+  },
+  "rehearsal mark(s)": {
+    "uk": [
+      "репетиційна позначка",
+      "репетиційні позначки",
+      "репетиційних позначок",
+      "репетиційної позначки"
+    ],
+    "bg": [
+      "репетиционен знак",
+      "репетиционни знаци"
+    ],
+    "sk": [
+      "skúšobná značka",
+      "skúšobné značky",
+      "skúšobnej značky",
+      "skúšobných značiek"
+    ]
+  },
+  "rest(s)": {
+    "uk": [
+      "пауза",
+      "паузи",
+      "пауз",
+      "паузи"
+    ],
+    "bg": [
+      "пауза",
+      "паузи"
+    ],
+    "sk": [
+      "pauza",
+      "pauzy",
+      "pauzy",
+      "páuz"
+    ]
+  },
+  "score(s)": {
+    "uk": [
+      "партитура",
+      "партитури",
+      "партитур",
+      "партитури"
+    ],
+    "bg": [
+      "партитура",
+      "партитури"
+    ],
+    "sk": [
+      "partitúra",
+      "partitúry",
+      "partitúry",
+      "partitúr"
+    ]
+  },
+  "segment(s)": {
+    "uk": [
+      "сегмент",
+      "сегменти",
+      "сегментів",
+      "сегмента"
+    ],
+    "bg": [
+      "сегмент",
+      "сегменти"
+    ],
+    "sk": [
+      "úsek",
+      "úseky",
+      "úseku",
+      "úsekov"
+    ]
+  },
+  "selection(s)": {
+    "uk": [
+      "виділення",
+      "виділення",
+      "виділень",
+      "виділення"
+    ],
+    "bg": [
+      "селекция",
+      "селекции"
+    ],
+    "sk": [
+      "výber",
+      "výbery",
+      "výberu",
+      "výberov"
+    ]
+  },
+  "shadow note(s)": {
+    "uk": [
+      "тіньова нота",
+      "тіньові ноти",
+      "тіньових нот",
+      "тіньової ноти"
+    ],
+    "bg": [
+      "сенчеста нота",
+      "сенчести ноти"
+    ],
+    "sk": [
+      "tieňová nota",
+      "tieňové noty",
+      "tieňovej noty",
+      "tieňových nôt"
+    ]
+  },
+  "slur segment(s)": {
+    "uk": [
+      "сегмент фразувальної ліги",
+      "сегменти фразувальної ліги",
+      "сегментів фразувальної ліги",
+      "сегмента фразувальної ліги"
+    ],
+    "bg": [
+      "сегмент на фразировъчна лига",
+      "сегменти на фразировъчна лига"
+    ],
+    "sk": [
+      "úsek oblúčika",
+      "úseky oblúčika",
+      "úseku oblúčika",
+      "úsekov oblúčika"
+    ]
+  },
+  "slur(s)": {
+    "uk": [
+      "фразувальна ліга",
+      "фразувальні ліги",
+      "фразувальних ліг",
+      "фразувальної ліги"
+    ],
+    "bg": [
+      "фразировъчна лига",
+      "фразировъчни лиги"
+    ],
+    "sk": [
+      "oblúčik",
+      "oblúčiky",
+      "oblúčika",
+      "oblúčikov"
+    ]
+  },
+  "sound flag(s)": {
+    "uk": [
+      "звуковий прапорець",
+      "звукові прапорці",
+      "звукових прапорців",
+      "звукового прапорця"
+    ],
+    "bg": [
+      "звуков флаг",
+      "звукови флагове"
+    ],
+    "sk": [
+      "zvukový príznak",
+      "zvukové príznaky",
+      "zvukového príznaku",
+      "zvukových príznakov"
+    ]
+  },
+  "spacer(s)": {
+    "uk": [
+      "розпірка",
+      "розпірки",
+      "розпірок",
+      "розпірки"
+    ],
+    "bg": [
+      "разделител",
+      "разделители"
+    ],
+    "sk": [
+      "rozpera",
+      "rozpery",
+      "rozpery",
+      "rozpier"
+    ]
+  },
+  "staff lines": {
+    "uk": [
+      "лінійка нотного стану",
+      "лінійки нотного стану",
+      "лінійок нотного стану",
+      "лінійки нотного стану"
+    ],
+    "bg": [
+      "нотна линийка",
+      "нотни линийки"
+    ],
+    "sk": [
+      "čiara notovej osnovy",
+      "čiary notovej osnovy",
+      "čiary notovej osnovy",
+      "čiar notovej osnovy"
+    ]
+  },
+  "staff state(s)": {
+    "uk": [
+      "стан нотного стану",
+      "стани нотного стану",
+      "станів нотного стану",
+      "стану нотного стану"
+    ],
+    "bg": [
+      "състояние на петолиние",
+      "състояния на петолиние"
+    ],
+    "sk": [
+      "stav notovej osnovy",
+      "stavy notovej osnovy",
+      "stavu notovej osnovy",
+      "stavov notovej osnovy"
+    ]
+  },
+  "staff text(s)": {
+    "uk": [
+      "текст нотного стану",
+      "тексти нотного стану",
+      "текстів нотного стану",
+      "тексту нотного стану"
+    ],
+    "bg": [
+      "текст на петолиние",
+      "текстове на петолиние"
+    ],
+    "sk": [
+      "text notovej osnovy",
+      "texty notovej osnovy",
+      "textu notovej osnovy",
+      "textov notovej osnovy"
+    ]
+  },
+  "staff type change(s)": {
+    "uk": [
+      "зміна типу нотного стану",
+      "зміни типу нотного стану",
+      "змін типу нотного стану",
+      "зміни типу нотного стану"
+    ],
+    "bg": [
+      "смяна на вида петолиние",
+      "смени на вида петолиние"
+    ],
+    "sk": [
+      "zmena typu notovej osnovy",
+      "zmeny typu notovej osnovy",
+      "zmeny typu notovej osnovy",
+      "zmien typu notovej osnovy"
+    ]
+  },
+  "staff visibility icon(s)": {
+    "uk": [
+      "піктограма видимості нотного стану",
+      "піктограми видимості нотного стану",
+      "піктограм видимості нотного стану",
+      "піктограми видимості нотного стану"
+    ],
+    "bg": [
+      "икона за видимост на петолиние",
+      "икони за видимост на петолиние"
+    ],
+    "sk": [
+      "ikona viditeľnosti notovej osnovy",
+      "ikony viditeľnosti notovej osnovy",
+      "ikony viditeľnosti notovej osnovy",
+      "ikon viditeľnosti notovej osnovy"
+    ]
+  },
+  "staff/staves": {
+    "uk": [
+      "нотний стан",
+      "нотні стани",
+      "нотних станів",
+      "нотного стану"
+    ],
+    "bg": [
+      "петолиние",
+      "петолиния"
+    ],
+    "sk": [
+      "notová osnova",
+      "notové osnovy",
+      "notovej osnovy",
+      "notových osnov"
+    ]
+  },
+  "stem slash(es)": {
+    "uk": [
+      "риска на штилі",
+      "риски на штилях",
+      "рисок на штилях",
+      "риски на штилі"
+    ],
+    "bg": [
+      "чертичка на щила",
+      "чертички на щиловете"
+    ],
+    "sk": [
+      "preškrtnutie nožičky",
+      "preškrtnutia nožičiek",
+      "preškrtnutia nožičky",
+      "preškrtnutí nožičiek"
+    ]
+  },
+  "stem(s)": {
+    "uk": [
+      "штиль",
+      "штилі",
+      "штилів",
+      "штиля"
+    ],
+    "bg": [
+      "щил",
+      "щилове"
+    ],
+    "sk": [
+      "nožička",
+      "nožičky",
+      "nožičky",
+      "nožičiek"
+    ]
+  },
+  "sticking(s)": {
+    "uk": [
+      "позначка удару паличкою",
+      "позначки удару паличкою",
+      "позначок удару паличкою",
+      "позначки удару паличкою"
+    ],
+    "bg": [
+      "означение за удар с палка",
+      "означения за удари с палки"
+    ],
+    "sk": [
+      "označenie úderu paličkou",
+      "označenia úderov paličkou",
+      "označenia úderu paličkou",
+      "označení úderov paličkou"
+    ]
+  },
+  "string tunings": {
+    "uk": [
+      "налаштування струн",
+      "налаштування струн",
+      "налаштувань струн",
+      "налаштування струн"
+    ],
+    "bg": [
+      "настройка на струни",
+      "настройки на струни"
+    ],
+    "sk": [
+      "ladenie strún",
+      "ladenia strún",
+      "ladenia strún",
+      "ladení strún"
+    ]
+  },
+  "symbol(s)": {
+    "uk": [
+      "символ",
+      "символи",
+      "символів",
+      "символа"
+    ],
+    "bg": [
+      "символ",
+      "символи"
+    ],
+    "sk": [
+      "symbol",
+      "symboly",
+      "symbolu",
+      "symbolov"
+    ]
+  },
+  "system divider(s)": {
+    "uk": [
+      "роздільник систем",
+      "роздільники систем",
+      "роздільників систем",
+      "роздільника систем"
+    ],
+    "bg": [
+      "разделител на системи",
+      "разделители на системи"
+    ],
+    "sk": [
+      "oddeľovač systémov",
+      "oddeľovače systémov",
+      "oddeľovača systémov",
+      "oddeľovačov systémov"
+    ]
+  },
+  "system lock(s)": {
+    "uk": [
+      "блокування системи",
+      "блокування систем",
+      "блокувань систем",
+      "блокування системи"
+    ],
+    "bg": [
+      "заключване на система",
+      "заключвания на системи"
+    ],
+    "sk": [
+      "zámok systému",
+      "zámky systémov",
+      "zámku systému",
+      "zámkov systémov"
+    ]
+  },
+  "system text(s)": {
+    "uk": [
+      "текст системи",
+      "тексти системи",
+      "текстів системи",
+      "тексту системи"
+    ],
+    "bg": [
+      "текст на система",
+      "текстове на системи"
+    ],
+    "sk": [
+      "text systému",
+      "texty systému",
+      "textu systému",
+      "textov systému"
+    ]
+  },
+  "system(s)": {
+    "uk": [
+      "система",
+      "системи",
+      "систем",
+      "системи"
+    ],
+    "bg": [
+      "система",
+      "системи"
+    ],
+    "sk": [
+      "systém",
+      "systémy",
+      "systému",
+      "systémov"
+    ]
+  },
+  "tab duration symbol(s)": {
+    "uk": [
+      "символ тривалості табулатури",
+      "символи тривалості табулатури",
+      "символів тривалості табулатури",
+      "символа тривалості табулатури"
+    ],
+    "bg": [
+      "символ за трайност в табулатура",
+      "символи за трайност в табулатура"
+    ],
+    "sk": [
+      "symbol trvania tabulatúry",
+      "symboly trvania tabulatúry",
+      "symbolu trvania tabulatúry",
+      "symbolov trvania tabulatúry"
+    ]
+  },
+  "tapping": {
+    "uk": [
+      "тепінг",
+      "тепінг",
+      "тепінг",
+      "тепінг"
+    ],
+    "bg": [
+      "тапинг",
+      "тапинг"
+    ],
+    "sk": [
+      "tapping",
+      "tapping",
+      "tapping",
+      "tapping"
+    ]
+  },
+  "tapping half slur segment(s)": {
+    "uk": [
+      "сегмент напівліги тепінгу",
+      "сегменти напівліги тепінгу",
+      "сегментів напівліги тепінгу",
+      "сегмента напівліги тепінгу"
+    ],
+    "bg": [
+      "сегмент на половин лига за тапинг",
+      "сегменти на половин лига за тапинг"
+    ],
+    "sk": [
+      "úsek poloblúčika tappingu",
+      "úseky poloblúčika tappingu",
+      "úseku poloblúčika tappingu",
+      "úsekov poloblúčika tappingu"
+    ]
+  },
+  "tapping half slur(s)": {
+    "uk": [
+      "напівліга тепінгу",
+      "напівліги тепінгу",
+      "напівліг тепінгу",
+      "напівліги тепінгу"
+    ],
+    "bg": [
+      "половин лига за тапинг",
+      "половин лиги за тапинг"
+    ],
+    "sk": [
+      "poloblúčik tappingu",
+      "poloblúčiky tappingu",
+      "poloblúčika tappingu",
+      "poloblúčikov tappingu"
+    ]
+  },
+  "tapping text(s)": {
+    "uk": [
+      "текст тепінгу",
+      "тексти тепінгу",
+      "текстів тепінгу",
+      "тексту тепінгу"
+    ],
+    "bg": [
+      "текст за тапинг",
+      "текстове за тапинг"
+    ],
+    "sk": [
+      "text tappingu",
+      "texty tappingu",
+      "textu tappingu",
+      "textov tappingu"
+    ]
+  },
+  "tempo(s)": {
+    "uk": [
+      "темп",
+      "темпи",
+      "темпів",
+      "темпу"
+    ],
+    "bg": [
+      "темпо",
+      "темпа"
+    ],
+    "sk": [
+      "tempo",
+      "tempá",
+      "tempa",
+      "temp"
+    ]
+  },
+  "text": {
+    "uk": [
+      "текст",
+      "тексти",
+      "текстів",
+      "тексту"
+    ],
+    "bg": [
+      "текст",
+      "текстове"
+    ],
+    "sk": [
+      "text",
+      "texty",
+      "textu",
+      "textov"
+    ]
+  },
+  "text frame(s)": {
+    "uk": [
+      "текстова рамка",
+      "текстові рамки",
+      "текстових рамок",
+      "текстової рамки"
+    ],
+    "bg": [
+      "текстова рамка",
+      "текстови рамки"
+    ],
+    "sk": [
+      "textový rámec",
+      "textové rámce",
+      "textového rámca",
+      "textových rámcov"
+    ]
+  },
+  "text line base(s)": {
+    "uk": [
+      "основа текстової лінії",
+      "основи текстової лінії",
+      "основ текстової лінії",
+      "основи текстової лінії"
+    ],
+    "bg": [
+      "основа на текстова линия",
+      "основи на текстови линии"
+    ],
+    "sk": [
+      "základ textovej čiary",
+      "základy textovej čiary",
+      "základu textovej čiary",
+      "základov textovej čiary"
+    ]
+  },
+  "text line segment(s)": {
+    "uk": [
+      "сегмент текстової лінії",
+      "сегменти текстової лінії",
+      "сегментів текстової лінії",
+      "сегмента текстової лінії"
+    ],
+    "bg": [
+      "сегмент на текстова линия",
+      "сегменти на текстова линия"
+    ],
+    "sk": [
+      "úsek textovej čiary",
+      "úseky textovej čiary",
+      "úseku textovej čiary",
+      "úsekov textovej čiary"
+    ]
+  },
+  "text line(s)": {
+    "uk": [
+      "текстова лінія",
+      "текстові лінії",
+      "текстових ліній",
+      "текстової лінії"
+    ],
+    "bg": [
+      "текстова линия",
+      "текстови линии"
+    ],
+    "sk": [
+      "textová čiara",
+      "textové čiary",
+      "textovej čiary",
+      "textových čiar"
+    ]
+  },
+  "tie segment(s)": {
+    "uk": [
+      "сегмент зв'язувальної ліги",
+      "сегменти зв'язувальної ліги",
+      "сегментів зв'язувальної ліги",
+      "сегмента зв'язувальної ліги"
+    ],
+    "bg": [
+      "сегмент на свързваща лига",
+      "сегменти на свързваща лига"
+    ],
+    "sk": [
+      "úsek ligatúry",
+      "úseky ligatúry",
+      "úseku ligatúry",
+      "úsekov ligatúry"
+    ]
+  },
+  "tie(s)": {
+    "uk": [
+      "зв'язувальна ліга",
+      "зв'язувальні ліги",
+      "зв'язувальних ліг",
+      "зв'язувальної ліги"
+    ],
+    "bg": [
+      "свързваща лига",
+      "свързващи лиги"
+    ],
+    "sk": [
+      "ligatúra",
+      "ligatúry",
+      "ligatúry",
+      "ligatúr"
+    ]
+  },
+  "time signature(s)": {
+    "uk": [
+      "музичний розмір",
+      "музичні розміри",
+      "музичних розмірів",
+      "музичного розміру"
+    ],
+    "bg": [
+      "тактов размер",
+      "тактови размери"
+    ],
+    "sk": [
+      "taktové predznamenanie",
+      "taktové predznamenania",
+      "taktového predznamenania",
+      "taktových predznamenaní"
+    ]
+  },
+  "time tick anchor(s)": {
+    "uk": [
+      "часова точка прив'язки",
+      "часові точки прив'язки",
+      "часових точок прив'язки",
+      "часової точки прив'язки"
+    ],
+    "bg": [
+      "времева опорна точка",
+      "времеви опорни точки"
+    ],
+    "sk": [
+      "časová kotva",
+      "časové kotvy",
+      "časovej kotvy",
+      "časových kotiev"
+    ]
+  },
+  "tremolo bar(s)": {
+    "uk": [
+      "важіль тремоло",
+      "важелі тремоло",
+      "важелів тремоло",
+      "важеля тремоло"
+    ],
+    "bg": [
+      "ръчка за тремоло",
+      "ръчки за тремоло"
+    ],
+    "sk": [
+      "tremolová páka",
+      "tremolové páky",
+      "tremolovej páky",
+      "tremolových pák"
+    ]
+  },
+  "tremolo(s)": {
+    "uk": [
+      "тремоло",
+      "тремоло",
+      "тремоло",
+      "тремоло"
+    ],
+    "bg": [
+      "тремоло",
+      "тремола"
+    ],
+    "sk": [
+      "tremolo",
+      "tremolá",
+      "tremola",
+      "tremol"
+    ]
+  },
+  "trill segment(s)": {
+    "uk": [
+      "сегмент трелі",
+      "сегменти трелі",
+      "сегментів трелі",
+      "сегмента трелі"
+    ],
+    "bg": [
+      "сегмент на трилер",
+      "сегменти на трилер"
+    ],
+    "sk": [
+      "úsek trilku",
+      "úseky trilku",
+      "úseku trilku",
+      "úsekov trilku"
+    ]
+  },
+  "trill(s)": {
+    "uk": [
+      "трель",
+      "трелі",
+      "трелей",
+      "трелі"
+    ],
+    "bg": [
+      "трилер",
+      "трилери"
+    ],
+    "sk": [
+      "trilok",
+      "trilky",
+      "trilku",
+      "trilkov"
+    ]
+  },
+  "triplet feel": {
+    "uk": [
+      "тріольне відчуття",
+      "тріольне відчуття",
+      "тріольне відчуття",
+      "тріольне відчуття"
+    ],
+    "bg": [
+      "триолно усещане",
+      "триолно усещане"
+    ],
+    "sk": [
+      "triolové cítenie",
+      "triolové cítenie",
+      "triolové cítenie",
+      "triolové cítenie"
+    ]
+  },
+  "tuplet(s)": {
+    "uk": [
+      "нерегулярна група",
+      "нерегулярні групи",
+      "нерегулярних груп",
+      "нерегулярної групи"
+    ],
+    "bg": [
+      "нестандартна ритмична група",
+      "нестандартни ритмични групи"
+    ],
+    "sk": [
+      "nepravidelná rytmická skupina",
+      "nepravidelné rytmické skupiny",
+      "nepravidelnej rytmickej skupiny",
+      "nepravidelných rytmických skupín"
+    ]
+  },
+  "vertical frame(s)": {
+    "uk": [
+      "вертикальна рамка",
+      "вертикальні рамки",
+      "вертикальних рамок",
+      "вертикальної рамки"
+    ],
+    "bg": [
+      "вертикална рамка",
+      "вертикални рамки"
+    ],
+    "sk": [
+      "zvislý rámec",
+      "zvislé rámce",
+      "zvislého rámca",
+      "zvislých rámcov"
+    ]
+  },
+  "vibrato segment(s)": {
+    "uk": [
+      "сегмент вібрато",
+      "сегменти вібрато",
+      "сегментів вібрато",
+      "сегмента вібрато"
+    ],
+    "bg": [
+      "сегмент на вибрато",
+      "сегменти на вибрато"
+    ],
+    "sk": [
+      "úsek vibrata",
+      "úseky vibrata",
+      "úseku vibrata",
+      "úsekov vibrata"
+    ]
+  },
+  "vibrato(s)": {
+    "uk": [
+      "вібрато",
+      "вібрато",
+      "вібрато",
+      "вібрато"
+    ],
+    "bg": [
+      "вибрато",
+      "вибрата"
+    ],
+    "sk": [
+      "vibrato",
+      "vibratá",
+      "vibrata",
+      "vibrat"
+    ]
+  },
+  "volta segment(s)": {
+    "uk": [
+      "сегмент вольти",
+      "сегменти вольти",
+      "сегментів вольти",
+      "сегмента вольти"
+    ],
+    "bg": [
+      "сегмент на волта",
+      "сегменти на волта"
+    ],
+    "sk": [
+      "úsek volty",
+      "úseky volty",
+      "úseku volty",
+      "úsekov volty"
+    ]
+  },
+  "volta(s)": {
+    "uk": [
+      "вольта",
+      "вольти",
+      "вольт",
+      "вольти"
+    ],
+    "bg": [
+      "волта",
+      "волти"
+    ],
+    "sk": [
+      "volta",
+      "volty",
+      "volty",
+      "volt"
+    ]
+  },
+  "whammy bar segment(s)": {
+    "uk": [
+      "сегмент важеля вібрато",
+      "сегменти важеля вібрато",
+      "сегментів важеля вібрато",
+      "сегмента важеля вібрато"
+    ],
+    "bg": [
+      "сегмент на ръчка за вибрато",
+      "сегменти на ръчка за вибрато"
+    ],
+    "sk": [
+      "úsek páky vibrata",
+      "úseky páky vibrata",
+      "úseku páky vibrata",
+      "úsekov páky vibrata"
+    ]
+  },
+  "whammy bar(s)": {
+    "uk": [
+      "важіль вібрато",
+      "важелі вібрато",
+      "важелів вібрато",
+      "важеля вібрато"
+    ],
+    "bg": [
+      "ръчка за вибрато",
+      "ръчки за вибрато"
+    ],
+    "sk": [
+      "páka vibrata",
+      "páky vibrata",
+      "páky vibrata",
+      "pák vibrata"
+    ]
+  }
+}

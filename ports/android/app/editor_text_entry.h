@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "window_theme.h"
+#include "form_controls.h"
 #include "editor_controls.h"
 #include "interface_preferences.h"
 #include "multiline_text.h"
@@ -192,7 +193,7 @@ public:
         const double fieldHeight = std::min(preferredFieldHeight(width - 20.), std::max(26., height - reservedHeight));
         const RectF field(panel.left() + 10., panel.top() + 30., width - 20., fieldHeight);
         m_field = field;
-        windowTheme::fill(painter, field, Color::WHITE);
+        drawFormFieldSurface(painter,field);
         painter.save();
         painter.setClipRect(field);
         m_textBounds = field.adjusted(6., 4., -6., -4.);

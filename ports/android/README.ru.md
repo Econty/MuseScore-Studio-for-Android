@@ -1,12 +1,16 @@
-# MuseScore Studio для Android и Linux · v2026.12.65
+# MuseScore Studio для Android и Linux · v2026.12.66
 
 [Английская версия](README.md) · [Общий чек-лист](PORTING_CHECKLIST.ru.md) · [Проверки выпуска](RELEASE_CHECKLIST.ru.md)
 
 Порт на базе `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). Интерфейс, файловая логика и редактор работают на C++20. Класс `FileActivity` на Java передаёт в C++ результат системного выбора файлов и текст с экранной клавиатуры Android. Цель `musescore_android` собирает штатное ядро нотной вёрстки без Qt. EGL и OpenGL ES 2.0 выводят интерфейс и партитуру, FreeType и HarfBuzz готовят глифы, OpenAL Soft выводит звук через Android OpenSL ES. Для выбранного вручную аудиовыхода OpenAL передаёт звук в AAudio.
 
-**Релиз v2026.12.65** · [APK Android 11+ (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Android-v2026.12.65-arm64-v8a.apk) · [архив Linux x86-64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.65/MuseScore-Linux-v2026.12.65-x86_64.tar.gz) · [Страница релиза](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.65) · [Список изменений](releases/v2026.12.65.ru.md) · [Новые снимки](docs/release65/README.md) · [Чек-лист выпуска](RELEASE_CHECKLIST.ru.md)
+**Релиз v2026.12.66** · [APK Android 11+ (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Android-v2026.12.66-arm64-v8a.apk) · [архив Linux x86-64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Linux-v2026.12.66-x86_64.tar.gz) · [Страница релиза](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.66) · [Список изменений](releases/v2026.12.66.ru.md) · [Новые снимки](docs/release65/README.md) · [Чек-лист выпуска](RELEASE_CHECKLIST.ru.md)
 
 Windows Preview остаётся отдельным выпуском v2026.12.63. Установка и обновление финальной версии на физическом Android ещё требуют подтверждения. Перед обновлением сохраните важные партитуры отдельно.
+
+## Новое в v2026.12.66 — свободные окна и E-Ink
+
+Плавающие окна свободно выходят за края экрана с сохранением магнитного закрепления. Две независимые настройки отключают анимации и перемещают окна только рамкой. В выпуске 34 заполненные локали (33 скачиваемых пакета), центрирование партитуры, отключаемое следование камеры и адаптивные превью обучения. [Все 17 улучшений](releases/v2026.12.66.ru.md).
 
 ## Новое в v2026.12.65 — международное обновление
 

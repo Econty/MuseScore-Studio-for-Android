@@ -2,6 +2,7 @@
 #include "list_scrollbar.h"
 #include "home_screen.h"
 #include "window_theme.h"
+#include "form_controls.h"
 #include "draw/types/fontstypes.h"
 #include "interface_preferences.h"
 
@@ -10,10 +11,9 @@
 #include <cstdio>
 #include <ctime>
 #include <utility>
-#ifndef MUSE_LINUX_UI
 #include "gles_image_provider.h"
 #include "sound_download.h"
-#endif
+#include "learning_grid.h"
 
 namespace muse::android {
 using namespace draw;
@@ -141,6 +141,8 @@ String dateLabel(std::filesystem::file_time_type date)
 }
 }
 
+size_t HomeScreen::lessonVideoCount() { return std::size(videos); }
+
 std::string HomeScreen::videoUrl(int index)
 {
     if (index < 0 || size_t(index) >= std::size(videos)) {
@@ -149,8 +151,7 @@ std::string HomeScreen::videoUrl(int index)
     return std::string("https://www.youtube.com/watch?v=") + videos[index].id;
 }
 
-#ifndef MUSE_LINUX_UI
-void HomeScreen::prepareLessonCovers(JavaVM* vm, int frameFd, const std::filesystem::path& cache, bool learnVisible)
+bool HomeScreen::prepareLessonCovers(JavaVM* vm, int frameFd, const std::filesystem::path& cache, bool learnVisible)
 {
     const auto now=std::chrono::steady_clock::now();
     // At most one retry, only when the user actually opens Learn and
@@ -179,12 +180,18 @@ void HomeScreen::prepareLessonCovers(JavaVM* vm, int frameFd, const std::filesys
             m_covers[index] = Pixmap(data, size);
         }
     }
+    return !m_download->finished();
 }
-#endif
 
 void HomeScreen::show(Tab tab)
 {
     if (m_tab != tab) {
+        // A user returning to Learn after recovering connectivity can make
+        // another bounded attempt; do not start endless background retries.
+        if (tab==Tab::Help && m_coverAttempts>=2 && m_covers.size()<std::size(videos)
+            && std::chrono::steady_clock::now()-m_coverAttemptAt>=std::chrono::seconds(30)) {
+            m_coverAttempts=1;
+        }
         m_tab = tab;
         m_libraryQuery.clear();
         m_offset = 0.;
@@ -255,9 +262,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     heading(painter, RectF(left, top, width - searchWidth - 4., 40.), uiText(learn ? u"Learn" : u"Scores"),
             width < 300. ? 17 : compact ? 22 : 30);
     if (!cloud) {
-        windowTheme::field(painter, search, track, Color::WHITE);
-        drawEditorIcon(painter, RectF(search.left(), search.top(), 30., 30.), Icon::SEARCH, true);
-        label(painter, search.adjusted(30., 0., -4., 0.), m_libraryQuery.empty() ? uiText(u"Search") : m_libraryQuery, 13, secondary);
+        drawFormSearch(painter,search,m_libraryQuery.empty()?uiText(u"Search"):m_libraryQuery,m_libraryQuery.empty());
         buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
     }
 
@@ -405,10 +410,11 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         }
     }
     const bool grid = m_grid || learn;
-    const double gap = compact ? 14. : learn ? 52. : 60.;
     const double available = std::max(1., width - scrollRailInset);
-    const int columns = grid ? std::max(1, int((available + gap) / ((learn ? 244. : compact ? 118. : 172.) + gap))) : 1;
-    const double tile = std::min(learn ? 252. : 172., (available + gap) / columns - gap);
+    const auto lessonGrid = learningGrid(available, compact);
+    const double gap = learn ? lessonGrid.gap : compact ? 14. : 60.;
+    const int columns = learn ? lessonGrid.columns : grid ? std::max(1, int((available + gap) / ((compact ? 118. : 172.) + gap))) : 1;
+    const double tile = learn ? lessonGrid.tile : std::min(172., (available + gap) / columns - gap);
     const double cover = tile * (learn ? 9. / 16. : 1.30);
     const double rowHeight = !grid ? 49. : cover + (learn ? 112. : 80.);
     const double contentHeight = course.empty() ? ((matches.size() + columns - 1) / columns) * rowHeight

@@ -14,6 +14,7 @@
 #include <thread>
 #include <unistd.h>
 #ifdef MUSE_LINUX_UI
+#include "lesson_cover_linux.h"
 #include <curl/curl.h>
 #include <openssl/evp.h>
 #include <strings.h>
@@ -24,6 +25,7 @@ namespace {
 constexpr jint timeoutMillis = 8000;
 constexpr jint bufferSize = 128 * 1024;
 constexpr size_t concurrentPacks = 4;
+constexpr size_t concurrentCovers = 4;
 using Status = SoundDownload::Status;
 using namespace std::chrono_literals;
 
@@ -437,11 +439,13 @@ std::shared_ptr<LessonCovers> LessonCovers::start(JavaVM* vm, std::vector<std::s
                     wake();
                 }
             };
+#ifndef MUSE_LINUX_UI
             struct VmAttachment {
                 JavaVM* vm;
                 bool attached=false;
                 ~VmAttachment(){if(attached)vm->DetachCurrentThread();}
-            } attachment{vm};
+            };
+#endif
             try {
             // Deliver ALL cached images first, even if the connection is
             // offline or blocked. Disk reads and image validation stay off UI.
@@ -452,26 +456,68 @@ std::shared_ptr<LessonCovers> LessonCovers::start(JavaVM* vm, std::vector<std::s
                 if (validImage(bytes)) deliver(i,std::move(bytes));
                 else missing.push_back(i);
             }
-            if (missing.empty() || owner.expired() || !vm) { finish(); return; }
-            JNIEnv* env = nullptr;
-            if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) { finish(); return; }
-            attachment.attached=true;
-            std::atomic<bool> cancelled = false;
-            std::atomic<uint64_t> received = 0;
-            int failures = 0;
-            for (size_t i : missing) {
-                if(owner.expired()||failures>=3)break;
-                const auto url = "https://i.ytimg.com/vi/" + ids[i] + "/mqdefault.jpg";
-                std::vector<uint8_t> bytes;
-                if (receive(env, url, File { -1 }, 0, lessonCover::maxBytes, cancelled, received, [](bool) {}, &bytes) != TransferResult::Complete
-                    || !validImage(bytes)) {
-                    ++failures;
-                    continue;
+            if (missing.empty() || owner.expired()) { finish(); return; }
+#ifndef MUSE_LINUX_UI
+            if (!vm) { finish(); return; }
+#endif
+            // Cache hits have all been delivered. Bound HTTPS concurrency to
+            // four small JPEGs so slow individual requests cannot leave an
+            // entire first row blank. Every JNI lane attaches its own context.
+            std::atomic<size_t> next{0}, preferredOrigin{0};
+            std::atomic<int> consecutiveFailures{0};
+            const auto cancelledCover=[&]{ return owner.expired(); };
+            const auto downloadLane=[&] {
+                try {
+#ifndef MUSE_LINUX_UI
+                    VmAttachment attachment{vm};
+                    JNIEnv* env=nullptr;
+                    if(vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)return;
+                    attachment.attached=true;
+                    std::atomic<bool> cancelled=false;
+                    std::atomic<uint64_t> received=0;
+#endif
+                    const auto fetch=[&](const std::string& url,std::vector<uint8_t>& bytes) {
+#ifdef MUSE_LINUX_UI
+                        return lessonCover::fetchLinux(url,bytes,cancelledCover);
+#else
+                        const auto status=receive(env,url,File { -1 },0,lessonCover::maxBytes,
+                                                  cancelled,received,[](bool) {},&bytes);
+                        using Result=lessonCover::FetchResult;
+                        return status==TransferResult::Complete ? Result::Complete
+                               : status==TransferResult::Retry ? Result::Retry
+                               : status==TransferResult::Cancelled ? Result::Cancelled
+                               : Result::Unavailable;
+#endif
+                    };
+                    while(!cancelledCover() && consecutiveFailures.load()<3) {
+                        const size_t job=next.fetch_add(1);
+                        if(job>=missing.size())break;
+                        const size_t i=missing[job];
+                        size_t preferred=preferredOrigin.load();
+                        std::vector<uint8_t> bytes;
+                        const auto result=lessonCover::fetchFromOfficialOrigins(ids[i],preferred,bytes,fetch,validImage,cancelledCover);
+                        if(result==lessonCover::CoverResult::Cancelled)break;
+                        if(result!=lessonCover::CoverResult::Loaded) {
+                            if(result==lessonCover::CoverResult::Retry)++consecutiveFailures;
+                            else consecutiveFailures=0;
+                            continue;
+                        }
+                        consecutiveFailures=0;
+                        preferredOrigin=preferred;
+                        (void)lessonCover::write(cache,ids[i],bytes);
+                        deliver(i,std::move(bytes));
+                    }
+                } catch (...) {
+                    // An optional thumbnail lane cannot take down the editor.
                 }
-                failures = 0;
-                (void)lessonCover::write(cache,ids[i],bytes);
-                deliver(i,std::move(bytes));
+            };
+            std::array<std::thread,concurrentCovers-1> lanes;
+            for(size_t i=0;i<lanes.size() && i+1<missing.size();++i) {
+                try { lanes[i]=std::thread(downloadLane); }
+                catch (...) { break; } // fewer threads still make progress
             }
+            downloadLane();
+            for(auto& lane:lanes)if(lane.joinable())lane.join();
             } catch (...) {
                 // Preview loading is optional and cannot take down the editor.
             }

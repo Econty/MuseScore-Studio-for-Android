@@ -1,0 +1,301 @@
+domain|source|he|hr|gl
+interface|Choose Open on Home or File → Open.|לבחור „פתיחה” במסך הבית או „קובץ → פתיחה”.|Odaberite Otvori na početnoj stranici ili Datoteka → Otvori.|Escolle Abrir no Inicio ou Ficheiro → Abrir.
+interface|Choose a cloud storage provider in the Android file picker, if installed. Its document provider manages uploads and synchronization.|לבחור ספק אחסון בענן בבורר הקבצים של Android, אם מותקן. ספק המסמכים שלו מנהל העלאה וסנכרון.|Odaberite pružatelja pohrane u oblaku u Androidovu biraču datoteka, ako je instaliran. Njegov pružatelj dokumenata upravlja prijenosom i sinkronizacijom.|Escolle un provedor de almacenamento na nube no selector de ficheiros de Android, se está instalado. O seu provedor de documentos xestiona as cargas e a sincronización.
+interface|Choose a duration on the toolbar.|לבחור משך בסרגל הכלים.|Odaberite trajanje na alatnoj traci.|Escolle unha duración na barra de ferramentas.
+interface|Choose a ratio such as 5:4 that fits the duration|לבחור יחס כמו 5:4 המתאים למשך|Odaberite omjer poput 5:4 koji odgovara trajanju|Escolle unha proporción como 5:4 que se axuste á duración
+interface|Choose an unused Ctrl shortcut|לבחור קיצור Ctrl שאינו בשימוש|Odaberite nekorišteni Ctrl prečac|Escolle un atallo Ctrl que non estea en uso
+interface|Choose chord shape|לבחור צורת אקורד|Odaberi oblik akorda|Escoller forma do acorde
+interface|Choose instrument|לבחור כלי|Odaberi instrument|Escoller instrumento
+interface|Choose template|לבחור תבנית|Odaberi predložak|Escoller modelo
+interface|Choose…|לבחור…|Odaberi…|Escoller…
+interface|Chord diagram alignment|יישור תרשימי אקורדים|Poravnanje dijagrama akorda|Aliñamento dos diagramas de acordes
+interface|Chord label…|תווית אקורד…|Oznaka akorda…|Etiqueta do acorde…
+interface|Chord symbol playback duration|משך השמעת סמל אקורד|Trajanje reprodukcije simbola akorda|Duración da reprodución do símbolo de acorde
+interface|Clear MIDI remote assignments|לנקות שיוכי שלט MIDI|Obriši MIDI daljinske dodjele|Limpar asignacións de control remoto MIDI
+interface|Clear cell|לנקות תא|Obriši ćeliju|Limpar cela
+interface|Clear dots|לנקות נקודות|Obriši točke|Limpar puntos
+interface|Clef relative to barline|מיקום המפתח ביחס לקו התיבה|Ključ u odnosu na taktnicu|Clave respecto da barra de compás
+interface|Clef to barline: (sp)|ממפתח לקו תיבה: (sp)|Od ključa do taktnice: (sp)|Da clave á barra de compás: (sp)
+interface|Clef to key signature: (sp)|ממפתח לסימן סולם: (sp)|Od ključa do predznaka ljestvice: (sp)|Da clave á armadura: (sp)
+interface|Clef to note: (sp)|ממפתח לתו: (sp)|Od ključa do note: (sp)|Da clave á nota: (sp)
+interface|Clef to time signature: (sp)|ממפתח לסימן משקל: (sp)|Od ključa do oznake mjere: (sp)|Da clave á indicación de compás: (sp)
+interface|Clef/key signature to first note: (sp)|ממפתח/סימן סולם לתו הראשון: (sp)|Od ključa/predznaka do prve note: (sp)|Da clave ou armadura á primeira nota: (sp)
+interface|Close Score|לסגור פרטיטורה|Zatvori partituru|Pechar partitura
+interface|Close score…|לסגור פרטיטורה…|Zatvori partituru…|Pechar partitura…
+interface|Closed|סגור|Zatvoreno|Pechado
+interface|Cloud|ענן|Oblak|Nube
+interface|Cloud scores|פרטיטורות בענן|Partiture u oblaku|Partituras na nube
+interface|Cloud storage providers|ספקי אחסון בענן|Pružatelji pohrane u oblaku|Provedores de almacenamento na nube
+interface|Coda variation|גרסת קודה|Varijanta kode|Variante de coda
+interface|Codetta|קודטה|Kodeta|Codetta
+interface|Combine voices|לשלב קולות|Kombiniraj glasove|Combinar voces
+interface|Combined PDF…|PDF משולב…|Kombinirani PDF…|PDF combinado…
+interface|Common time|||Compás común
+interface|Compose to video in MuseScore Studio: Introducing Vienna Video Pro|הלחנה לווידאו ב־MuseScore Studio: היכרות עם Vienna Video Pro|Skladanje za video u MuseScore Studio: predstavljamo Vienna Video Pro|Compoñer para vídeo en MuseScore Studio: presentación de Vienna Video Pro
+interface|Composer size (pt)|גודל שם המלחין (pt)|Veličina imena skladatelja (pt)|Tamaño do compositor (pt)
+interface|Confirm|לאשר|Potvrdi|Confirmar
+interface|Connect USB MIDI|לחבר MIDI ב־USB|Poveži USB MIDI|Conectar MIDI por USB
+interface|Connect barline to next staff|מחבר קו תיבה לחמשה הבאה|Spoji taktnicu sa sljedećim crtovljem|Conectar barra de compás ao seguinte pentagrama
+interface|Connected · %1|מחובר · %1|Povezano · %1|Conectado · %1
+interface|Continuation text|טקסט המשך|Tekst nastavka|Texto de continuación
+interface|Continuation text offset X (sp)|היסט X של טקסט המשך (sp)|Pomak X teksta nastavka (sp)|Desprazamento X do texto de continuación (sp)
+interface|Continuation text offset Y (sp)|היסט Y של טקסט המשך (sp)|Pomak Y teksta nastavka (sp)|Desprazamento Y do texto de continuación (sp)
+interface|Continue at label|להמשיך בסימון|Nastavi na oznaci|Continuar na etiqueta
+interface|Continue height: (sp)|גובה ההמשך: (sp)|Visina nastavka: (sp)|Altura da continuación: (sp)
+interface|Continuous|רציף|Neprekidno|
+interface|Copy diagnostics|להעתיק אבחון|Kopiraj dijagnostiku|Copiar diagnóstico
+interface|Copy…|להעתיק…|Kopiraj…|Copiar…
+interface|Corner rounding|עיגול פינות|Zaobljenje uglova|Redondeo das esquinas
+interface|Could not back up the original. Use Save As.|לא ניתן לגבות את המקור. יש להשתמש ב„שמירה בשם”.|Sigurnosna kopija izvornika nije uspjela. Upotrijebite Spremi kao.|Non se puido facer unha copia de seguranza do orixinal. Usa Gardar como.
+interface|Could not change the instrument name|לא ניתן לשנות את שם הכלי|Nije moguće promijeniti naziv instrumenta|Non se puido cambiar o nome do instrumento
+interface|Could not check GitHub|לא ניתן לבדוק את GitHub|Nije moguće provjeriti GitHub|Non se puido comprobar GitHub
+interface|Could not copy lyrics|לא ניתן להעתיק את מילות השיר|Nije moguće kopirati tekst pjesme|Non se puideron copiar as letras
+interface|Could not create a recovery copy|לא ניתן ליצור עותק שחזור|Nije moguće stvoriti kopiju za oporavak|Non se puido crear unha copia de recuperación
+interface|Could not create the PDF. Check available storage.|לא ניתן ליצור PDF. יש לבדוק את שטח האחסון הזמין.|Nije moguće stvoriti PDF. Provjerite dostupan prostor za pohranu.|Non se puido crear o PDF. Comproba o almacenamento dispoñible.
+interface|Could not edit project properties|לא ניתן לערוך את מאפייני הפרויקט|Nije moguće urediti svojstva projekta|Non se puideron editar as propiedades do proxecto
+interface|Could not export all parts|לא ניתן לייצא את כל התפקידים|Nije moguće izvesti sve dionice|Non se puideron exportar todas as partes
+interface|Could not export the page. Check available storage or use 150 dpi for PNG.|לא ניתן לייצא את העמוד. יש לבדוק מקום פנוי או להשתמש ב־150 dpi עבור PNG.|Nije moguće izvesti stranicu. Provjerite dostupan prostor ili koristite 150 dpi za PNG.|Non se puido exportar a páxina. Comproba o espazo dispoñible ou usa 150 dpi para PNG.
+interface|Could not import the selected palette|לא ניתן לייבא את לוח הסמלים שנבחר|Nije moguće uvesti odabranu paletu|Non se puido importar a paleta seleccionada
+interface|Could not load extension settings|לא ניתן לטעון הגדרות הרחבה|Nije moguće učitati postavke proširenja|Non se puideron cargar os axustes da extensión
+interface|Could not paste at the selected position|לא ניתן להדביק במיקום שנבחר|Nije moguće zalijepiti na odabranom položaju|Non se puido pegar na posición seleccionada
+interface|Could not read the selected wallpaper|לא ניתן לקרוא את תמונת הרקע שנבחרה|Nije moguće pročitati odabranu pozadinsku sliku|Non se puido ler o fondo seleccionado
+interface|Could not read this drumset|לא ניתן לקרוא מערכת תופים זו|Nije moguće pročitati ovaj komplet bubnjeva|Non se puido ler esta batería
+interface|Could not remove the Library copy|לא ניתן להסיר את העותק מהספרייה|Nije moguće ukloniti kopiju iz Biblioteke|Non se puido retirar a copia da Biblioteca
+interface|Could not reopen the score|לא ניתן לפתוח מחדש את הפרטיטורה|Nije moguće ponovno otvoriti partituru|Non se puido reabrir a partitura
+interface|Could not save MIDI bindings|לא ניתן לשמור שיוכי MIDI|Nije moguće spremiti MIDI dodjele|Non se puideron gardar as asignacións MIDI
+interface|Could not save the drumset|לא ניתן לשמור את מערכת התופים|Nije moguće spremiti komplet bubnjeva|Non se puido gardar a batería
+interface|Could not save the selection|לא ניתן לשמור את הבחירה|Nije moguće spremiti odabir|Non se puido gardar a selección
+interface|Could not save the unrolled score|לא ניתן לשמור פרטיטורה עם חזרות פרושות|Nije moguće spremiti partituru s razvijenim ponavljanjima|Non se puido gardar a partitura coas repeticións despregadas
+interface|Could not save to Library. Check available storage.|לא ניתן לשמור בספרייה. יש לבדוק שטח אחסון זמין.|Nije moguće spremiti u Biblioteku. Provjerite dostupan prostor za pohranu.|Non se puido gardar na Biblioteca. Comproba o almacenamento dispoñible.
+interface|Could not swap with clipboard|לא ניתן להחליף עם לוח הגזירים|Nije moguće zamijeniti sadržajem međuspremnika|Non se puido intercambiar co portapapeis
+interface|Count-in|ספירה מקדימה|Odbrojavanje|Conta previa
+interface|Courtesy Accidentals · Add|סימני היתק מקדימים · הוספה|Pripremni predznaci · Dodaj|Alteracións de cortesía · Engadir
+interface|Courtesy clefs|מפתחות מקדימים|Pripremni ključevi|Claves de cortesía
+interface|Courtesy key signatures|סימני סולם מקדימים|Pripremni predznaci|Armaduras de cortesía
+interface|Courtesy time signatures|סימני משקל מקדימים|Pripremne oznake mjere|Indicacións de compás de cortesía
+interface|Create all|ליצור הכול|Stvori sve|Crear todo
+interface|Create system from selection|ליצור מערכת מהבחירה||
+interface|Create system header|ליצור כותרת מערכת|Stvori zaglavlje sustava|Crear cabeceira do sistema
+interface|Create time signature|ליצור סימן משקל||
+interface|Creation date (YYYY-MM-DD)|תאריך יצירה (YYYY-MM-DD)|Datum izrade (YYYY-MM-DD)|Data de creación (YYYY-MM-DD)
+interface|Crescendo and diminuendo lines — Common|קווי קרשנדו ודימינואנדו — רגיל|Linije crescenda i diminuenda — uobičajeno|Liñas de crescendo e diminuendo — Normal
+interface|Crescendo and diminuendo lines — Simple|קווי קרשנדו ודימינואנדו — פשוט|Linije crescenda i diminuenda — jednostavno|Liñas de crescendo e diminuendo — Sinxelo
+interface|Cross|צלב||
+interface|Current category|קטגוריה נוכחית|Trenutačna kategorija|Categoría actual
+interface|Current page|עמוד נוכחי|Trenutačna stranica|Páxina actual
+interface|Custom Tuplet…|קבוצת תווים חריגה מותאמת…|Prilagođeni tuplet…|Grupo irregular personalizado…
+interface|Custom beam position|מיקום מותאם של קורת חיבור|Prilagođeni položaj grede|Posición personalizada da barra de unión
+interface|Custom fields|שדות מותאמים אישית|Prilagođena polja|Campos personalizados
+interface|Custom fields…|שדות מותאמים אישית…|Prilagođena polja…|Campos personalizados…
+interface|Custom image|תמונה מותאמת אישית|Prilagođena slika|Imaxe personalizada
+interface|Custom label|תווית מותאמת אישית|Prilagođena oznaka|Etiqueta personalizada
+interface|Custom noteheads|ראשי תווים מותאמים אישית|Prilagođene glave nota|Cabezas de nota personalizadas
+interface|Custom repeat play count|מספר חזרות מותאם אישית|Prilagođeni broj ponavljanja|Número personalizado de reproducións da repetición
+interface|Customize Note Input Toolbar…|התאמת סרגל כלי הזנת תווים…|Prilagodi alatnu traku unosa nota…|Personalizar a barra de ferramentas de entrada de notas…
+interface|Customize kit||Prilagodi komplet|
+interface|Customize note input toolbar|להתאים סרגל כלי הזנת תווים|Prilagodi alatnu traku unosa nota|Personalizar a barra de ferramentas de entrada de notas
+interface|Customize the editor|להתאים את העורך|Prilagodi uređivač|Personalizar o editor
+interface|Cut time|משקל אלה ברווה||Compás partido
+interface|Cut time (Bach)|משקל אלה ברווה (באך)|Alla breve (Bach)|
+interface|Cutaway staff|חמשה מקוטעת|Isprekidano crtovlje|Pentagrama recortado
+interface|Da double coda|דא קודה כפולה|Da double coda|Da coda dobre
+interface|Dash before first syllable|מקף לפני ההברה הראשונה|Spojnica prije prvog sloga|Guión antes da primeira sílaba
+interface|Dash height ratio|יחס גובה המקף|Omjer visine spojnice|Proporción de altura do guión
+interface|Dash length|אורך מקף|Duljina spojnice|Lonxitude do guión
+interface|Dash length (note line)|אורך מקף (קו תו)|Duljina crtice (linija note)|Lonxitude do trazo (liña de nota)
+interface|Dash length:|אורך מקף:|Duljina spojnice:|Lonxitude do guión:
+interface|Dash spacing|מרווח בין מקפים|Razmak spojnica|Espazado de guións
+interface|Dash spacing (note line)|מרווח בין מקפים (קו תו)|Razmak crtica (linija note)|Espazado de trazos (liña de nota)
+interface|Dash thickness: (sp)|עובי מקף: (sp)|Debljina crtice: (sp)|Grosor do guión: (sp)
+interface|Decrease|להקטין|Smanji|Diminuír
+interface|Decrease Layout Stretch|להקטין מתיחת פריסה|Smanji rastezanje rasporeda|Diminuír o estiramento da disposición
+interface|Delete selection|למחוק בחירה|Izbriši odabir|Eliminar selección
+interface|Delete this variant|למחוק גרסה זו|Izbriši ovu varijantu|Eliminar esta variante
+interface|Desktop size (1:1 pixels)|גודל שולחן עבודה (פיקסלים 1:1)|Veličina radne površine (pikseli 1:1)|Tamaño de escritorio (píxeles 1:1)
+interface|Detach Palettes|לנתק לוחות סמלים|Odvoji palete|Desacoplar paletas
+interface|Detach Properties|לנתק מאפיינים|Odvoji svojstva|Desacoplar propiedades
+interface|Diagnostics copied|נתוני אבחון הועתקו|Dijagnostika kopirana|Diagnóstico copiado
+interface|Dip vibrato|ויברטו בהנמכת צליל|Vibrato spuštanjem tona|Vibrato descendente
+interface|Discard|לבטל||
+interface|Disconnect MIDI|לנתק MIDI|Odspoji MIDI|Desconectar MIDI
+interface|Display Mode|מצב תצוגה|Način prikaza|Modo de visualización
+interface|Display Mode…|מצב תצוגה…|Način prikaza…|Modo de visualización…
+interface|Distance after head of last note: (sp)|מרחק אחרי ראש התו האחרון: (sp)|Razmak nakon glave zadnje note: (sp)|Distancia despois da cabeza da última nota: (sp)
+interface|Distance after stem of last note: (sp)|מרחק אחרי גבעול התו האחרון: (sp)|Razmak nakon vrata zadnje note: (sp)|Distancia despois da plica da última nota: (sp)
+interface|Distance before head of first note: (sp)|מרחק לפני ראש התו הראשון: (sp)|Razmak prije glave prve note: (sp)|Distancia antes da cabeza da primeira nota: (sp)
+interface|Distance before stem of first note: (sp)|מרחק לפני גבעול התו הראשון: (sp)|Razmak prije vrata prve note: (sp)|Distancia antes da plica da primeira nota: (sp)
+interface|Distance from notehead: (sp)|מרחק מראש התו: (sp)|Razmak od glave note: (sp)|Distancia desde a cabeza da nota: (sp)
+interface|Distance from staff: (sp)|מרחק מהחמשה: (sp)|Razmak od crtovlja: (sp)|Distancia desde o pentagrama: (sp)
+interface|Distance from stem: (sp)|מרחק מגבעול התו: (sp)|Razmak od vrata note: (sp)|Distancia desde a plica: (sp)
+interface|Distance to note: (sp)|מרחק לתו: (sp)|Razmak do note: (sp)|Distancia ata a nota: (sp)
+interface|Dive line thickness (TAB) (sp)|עובי קו הנמכת טון (טבלטורה) (sp)|Debljina linije spuštanja tona (TAB) (sp)|Grosor da liña de descenso de ton (TAB) (sp)
+interface|Dive line thickness (sp)|עובי קו הנמכת טון (sp)|Debljina linije spuštanja tona (sp)|Grosor da liña de descenso de ton (sp)
+interface|Dive position on tablature|מיקום הנמכת טון בטבלטורה|Položaj spuštanja tona u tabulaturi|Posición do descenso de ton na tablatura
+interface|Dives above staff|הנמכות טון מעל החמשה|Spuštanja tona iznad crtovlja|Descensos de ton sobre o pentagrama
+interface|Dock bottom|לעגן למטה|Usidri dolje|Acoplar abaixo
+interface|Dock bottom left|לעגן למטה משמאל|Usidri dolje lijevo|Acoplar abaixo á esquerda
+interface|Dock bottom right|לעגן למטה מימין|Usidri dolje desno|Acoplar abaixo á dereita
+interface|Dock left|לעגן משמאל|Usidri lijevo|Acoplar á esquerda
+interface|Dock right|לעגן מימין|Usidri desno|Acoplar á dereita
+interface|Dock top|לעגן למעלה|Usidri gore|Acoplar arriba
+interface|Dock top left|לעגן למעלה משמאל|Usidri gore lijevo|Acoplar arriba á esquerda
+interface|Dock top right|לעגן למעלה מימין|Usidri gore desno|Acoplar arriba á dereita
+interface|Don’t hide empty staves in first system|||Non agochar pentagramas baleiros no primeiro sistema
+interface|Dot|נקודה|Točka|Punto
+interface|Dot size: (sp)|גודל נקודה: (sp)|Veličina točke: (sp)|Tamaño do punto: (sp)
+interface|Dot to dot distance: (sp)|מרחק בין נקודות: (sp)|Razmak između točaka: (sp)|Distancia entre puntos: (sp)
+interface|Dotted tempo beat|פעמת טמפו מנוקדת|Doba tempa s točkom|Pulso de tempo con punto
+interface|Double Dot|נקודה כפולה|Dvostruka točka|Punto dobre
+interface|Double barline distance: (sp)|מרווח בקו תיבה כפול: (sp)|Razmak dvostruke taktnice: (sp)|Distancia da barra de compás dobre: (sp)
+interface|Double barline thickness: (sp)|עובי קו תיבה כפול: (sp)|Debljina dvostruke taktnice: (sp)|Grosor da barra de compás dobre: (sp)
+interface|Double before courtesy|קו כפול לפני סימן מקדים|Dvostruka taktnica prije pripremne oznake|Barra dobre antes da indicación de cortesía
+interface|Double dot|נקודה כפולה|Dvostruka točka|Punto dobre
+interface|Double heavy barline|קו תיבה כפול עבה|Dvostruka debela taktnica|Barra de compás dobre grosa
+interface|Double-tap title to close|הקשה כפולה בכותרת לסגירה|Dvaput dodirni naslov za zatvaranje|Toca dúas veces no título para pechar
+interface|Download your own MSCZ or MSCX from My scores, then open it below. Changes are local; upload the revised file through MuseScore.com to update the online score.|להוריד קובץ MSCZ או MSCX משלך מתוך „הפרטיטורות שלי” ולפתוח אותו למטה. השינויים מקומיים; כדי לעדכן את הפרטיטורה המקוונת יש להעלות את הקובץ המתוקן באמצעות MuseScore.com.|Preuzmite vlastiti MSCZ ili MSCX iz Mojih partitura, potom ga otvorite ispod. Promjene su lokalne; prenesite izmijenjenu datoteku preko MuseScore.com za ažuriranje mrežne partiture.|Descarga o teu propio MSCZ ou MSCX desde As miñas partituras e ábreo abaixo. Os cambios son locais; carga o ficheiro revisado en MuseScore.com para actualizar a partitura en liña.
+interface|Drag title to an edge or corner to dock|לגרור כותרת לקצה או לפינה כדי לעגן|Povuci naslov do ruba ili ugla za sidrenje|Arrastra o título a un bordo ou esquina para acoplar
+interface|Drag to move and pinch to zoom.|לגרור כדי להזיז ולצבוט באצבעות לשינוי קנה מידה.|Povuci za pomicanje i razmakni ili približi prste za povećanje/smanjenje.|Arrastra para mover e usa o xesto de pinza para ampliar ou reducir.
+interface|Draw lines through frets|לצייר קווים דרך מספרי הסריגים|Crtaj linije kroz brojeve pragova|Debuxar liñas a través dos trastes
+interface|Drop 2|Drop 2|Drop 2|Drop 2
+interface|Drum %1|תוף %1|Bubanj %1|Tambor %1
+interface|Drum sound name|שם צליל תוף|Naziv zvuka bubnja|Nome do son de tambor
+interface|Drum sound shortcut|קיצור לצליל תוף|Prečac zvuka bubnja|Atallo do son de tambor
+interface|Drumset saved|מערכת תופים נשמרה|Komplet bubnjeva spremljen|Batería gardada
+interface|Duration font size (pt)|גודל גופן משך (pt)|Veličina fonta trajanja (pt)|Tamaño da fonte de duración (pt)
+interface|Duration symbol font|גופן סמלי משך|Font simbola trajanja|Fonte de símbolos de duración
+interface|Duration vertical offset (sp)|היסט אנכי של משך (sp)|Okomiti pomak trajanja (sp)|Desprazamento vertical da duración (sp)
+interface|Dynamic change speed|מהירות שינוי דינמיקה|Brzina promjene dinamike|Velocidade de cambio dinámico
+interface|Dynamic symbol scale|קנה מידה של סמל דינמיקה|Mjerilo simbola dinamike|Escala do símbolo dinámico
+interface|Dynamic velocity|עוצמת MIDI של הדינמיקה|MIDI dinamika (velocity)|Velocidade MIDI da dinámica
+interface|Dynamics font|גופן דינמיקה|Font dinamike|Fonte de dinámicas
+interface|Dynamics scale (%)|קנה מידה של דינמיקה (%)|Mjerilo dinamike (%)|Escala de dinámicas (%)
+interface|Dynamics · Offset above (sp)|דינמיקה · היסט מעל (sp)|Dinamika · pomak iznad (sp)|Dinámicas · desprazamento superior (sp)
+interface|Dynamics · Offset below (sp)|דינמיקה · היסט מתחת (sp)|Dinamika · pomak ispod (sp)|Dinámicas · desprazamento inferior (sp)
+interface|Dynamics — Common|דינמיקה — רגיל|Dinamika — uobičajeno|Dinámicas — Normal
+interface|Dynamics — Simple|דינמיקה — פשוט|Dinamika — jednostavno|Dinámicas — Sinxelo
+interface|Ease in and out|האצה והאטה הדרגתיות|Postupno ubrzavanje i usporavanje|Aceleración e desaceleración suaves
+interface|Edit Rehearsal Mark…|לערוך סימן חזרה…|Uredi oznaku za probu…|Editar marca de ensaio…
+interface|Edit Selected Text|לערוך טקסט נבחר|Uredi odabrani tekst|Editar texto seleccionado
+interface|Edit mine|לערוך את שלי|Uredi moje|Editar os meus
+interface|Edit score|לערוך פרטיטורה|Uredi partituru|Editar partitura
+interface|Editing|עריכה|Uređivanje|Edición
+interface|Editing and Review save panel layouts.|מצבי עריכה וסקירה שומרים פריסות חלוניות.|Uređivanje i pregled spremaju rasporede ploča.|Edición e revisión gardan as disposicións dos paneis.
+interface|Editing enabled|עריכה מופעלת|Uređivanje omogućeno|Edición activada
+interface|Editor controls|פקדי עורך|Kontrole uređivača|Controis do editor
+interface|Eighth Grace Note After|תו קישוט שמינית אחרי|Osminska ukrasna nota nakon|Corchea de adorno posterior
+interface|Element Properties|מאפייני אלמנט|Svojstva elementa|Propiedades do elemento
+interface|Element Properties…|מאפייני אלמנט…|Svojstva elementa…|Propiedades do elemento…
+interface|Elements|אלמנטים|Elementi|Elementos
+interface|Enable editing on the note input toolbar|לאפשר עריכה בסרגל כלי הזנת תווים|Omogući uređivanje alatne trake unosa nota|Activar a edición na barra de entrada de notas
+interface|Enable video lessons in Preferences|לאפשר שיעורי וידאו בהעדפות|Omogući videolekcije u Postavkama|Activar as leccións de vídeo nas Preferencias
+interface|End Beam|לסיים קורת חיבור|Završi gredu|Finalizar barra de unión
+interface|End and start repeat|סיום ותחילת חזרה|Kraj i početak ponavljanja|Final e inicio de repetición
+interface|End beam|לסיים קורת חיבור|Završi gredu|Finalizar barra de unión
+interface|End hook|קרס סיום|Završna kuka|Gancho final
+interface|End left of barline|לסיים משמאל לקו התיבה|Završi lijevo od taktnice|Rematar á esquerda da barra de compás
+interface|End repeat|סיום חזרה|Kraj ponavljanja|Final da repetición
+interface|End text offset X (sp)|היסט X של טקסט סיום (sp)|Pomak X završnog teksta (sp)|Desprazamento X do texto final (sp)
+interface|End text offset Y (sp)|היסט Y של טקסט סיום (sp)|Pomak Y završnog teksta (sp)|Desprazamento Y do texto final (sp)
+interface|Ending numbers (1,2…)|מספרי סיומות חזרה (1,2…)|Brojevi završetaka (1,2…)|Números das voltas (1,2…)
+interface|Engine 4.7.7   §   Port %1|מנוע 4.7.7   §   פורט %1|Pogon 4.7.7   §   Port %1|Motor 4.7.7   §   Port %1
+interface|English|אנגלית|Engleski|Inglés
+interface|Engraving Improvements in MuseScore 4: How They Affect Your Older Scores|שיפורי תיווי ב־MuseScore 4: כיצד הם משפיעים על פרטיטורות ישנות|Poboljšanja notografije u MuseScore 4: kako utječu na starije partiture|Melloras de gravado musical en MuseScore 4: como afectan ás partituras antigas
+interface|Engraving font|גופן תיווי|Notografski font|Fonte de notación
+interface|Enhanced LRC|LRC מורחב|Prošireni LRC|LRC mellorado
+interface|Enter a date in YYYY-MM-DD format|להזין תאריך בתבנית YYYY-MM-DD|Unesite datum u formatu YYYY-MM-DD|Introduce a data no formato YYYY-MM-DD
+interface|Enter a label for the selected measure or mark|להזין תווית לתיבה או לסימון שנבחרו|Unesite oznaku za odabrani takt ili znak|Introduce unha etiqueta para o compás ou marca seleccionados
+interface|Enter a name for the part|להזין שם לתפקיד|Unesite naziv dionice|Introduce un nome para a parte
+interface|Enter a number from 1 to 256|להזין מספר בין 1 ל־256|Unesite broj od 1 do 256|Introduce un número do 1 ao 256
+interface|Enter a unique workspace name|להזין שם ייחודי לסביבת עבודה|Unesite jedinstveni naziv radnog prostora|Introduce un nome único para o espazo de traballo
+interface|Enter a whole number from 25 to 200|להזין מספר שלם בין 25 ל־200|Unesite cijeli broj od 25 do 200|Introduce un número enteiro do 25 ao 200
+interface|Enter notes|להזין תווים|Unesi note|Introducir notas
+interface|Enter one MIDI pitch (0–127) per string|להזין גובה MIDI אחד (0–127) לכל מיתר|Unesite jednu MIDI visinu tona (0–127) po žici|Introduce unha altura MIDI (0–127) por corda
+interface|Even bottom margin|שוליים תחתונים בעמודים זוגיים|Donji rub parnih stranica|Marxe inferior das páxinas pares
+interface|Even footer · Center|כותרת תחתונה זוגית · מרכז|Podnožje parnih stranica · sredina|Pé de páxina par · Centro
+interface|Even footer · Left|כותרת תחתונה זוגית · שמאל|Podnožje parnih stranica · lijevo|Pé de páxina par · Esquerda
+interface|Even footer · Right|כותרת תחתונה זוגית · ימין|Podnožje parnih stranica · desno|Pé de páxina par · Dereita
+interface|Even header · Center|כותרת עליונה זוגית · מרכז|Zaglavlje parnih stranica · sredina|Cabeceira par · Centro
+interface|Even header · Left|כותרת עליונה זוגית · שמאל|Zaglavlje parnih stranica · lijevo|Cabeceira par · Esquerda
+interface|Even header · Right|כותרת עליונה זוגית · ימין|Zaglavlje parnih stranica · desno|Cabeceira par · Dereita
+interface|Even left margin|שוליים שמאליים בעמודים זוגיים|Lijevi rub parnih stranica|Marxe esquerda das páxinas pares
+interface|Even right margin|שוליים ימניים בעמודים זוגיים|Desni rub parnih stranica|Marxe dereita das páxinas pares
+interface|Even top margin|שוליים עליונים בעמודים זוגיים|Gornji rub parnih stranica|Marxe superior das páxinas pares
+interface|Exclude from numbering|להחריג ממספור|Izuzmi iz numeriranja|Excluír da numeración
+interface|Executive|Executive|Executive|Executive
+interface|Exit reading mode|לצאת ממצב קריאה|Izađi iz načina čitanja|Saír do modo de lectura
+interface|Exponential|מעריכי|Eksponencijalno|Exponencial
+interface|Export Audio|לייצא שמע|Izvezi zvuk|Exportar audio
+interface|Export MIDI RPNs|לייצא הודעות MIDI RPN|Izvezi MIDI RPN poruke|Exportar RPN de MIDI
+interface|Export Part as MSCZ…|לייצא תפקיד כ־MSCZ…|Izvezi dionicu kao MSCZ…|Exportar parte como MSCZ…
+interface|Export audio…|לייצא שמע…|Izvezi zvuk…|Exportar audio…
+interface|Export drumset|לייצא מערכת תופים|Izvezi komplet bubnjeva|Exportar batería
+interface|Export pages|לייצא עמודים|Izvezi stranice|Exportar páxinas
+interface|Extend|להאריך|Produži|Estender
+interface|Extend barline to next staff|להאריך קו תיבה עד לחמשה הבאה|Produži taktnicu do sljedećeg crtovlja|Estender a barra de compás ata o seguinte pentagrama
+interface|Extend barlines to next staff|להאריך קווי תיבה עד לחמשה הבאה|Produži taktnice do sljedećeg crtovlja|Estender as barras de compás ata o seguinte pentagrama
+interface|Extension library is full|ספריית ההרחבות מלאה|Biblioteka proširenja je puna|A biblioteca de extensións está chea
+interface|Extension replaced|הרחבה הוחלפה|Proširenje zamijenjeno|Extensión substituída
+interface|Extra distance (sp)|מרחק נוסף (sp)|Dodatni razmak (sp)|Distancia adicional (sp)
+interface|FLAC audio (.flac)|שמע FLAC ‏(.flac)|FLAC zvuk (.flac)|Audio FLAC (.flac)
+interface|Fast|מהיר|Brzo|Rápido
+interface|Fermata duration multiplier|מכפיל משך פרמטה|Množitelj trajanja korone|Multiplicador da duración do caldeirón
+interface|Fermatas — Common|פרמטות — רגיל|Korone — uobičajeno|Caldeiróns — Normal
+interface|Fermatas — Simple|פרמטות — פשוט|Korone — jednostavno|Caldeiróns — Sinxelo
+interface|Field name…|שם שדה…|Naziv polja…|Nome do campo…
+interface|Fifth chord note|התו החמישי באקורד|Peta nota akorda|Quinta nota do acorde
+interface|Figured bass style|סגנון בס ממוספר|Stil generalbasa|Estilo de baixo cifrado
+interface|Final barline width (sp)|רוחב קו תיבה סופי (sp)|Širina završne taktnice (sp)|Largura da barra de compás final (sp)
+interface|Find Bluetooth MIDI|לחפש MIDI ב־Bluetooth|Pronađi Bluetooth MIDI|Buscar MIDI por Bluetooth
+interface|Find instructions under Getting started.|הוראות נמצאות ב„צעדים ראשונים”.|Upute potražite u odjeljku Početak rada.|Atopa instrucións en Primeiros pasos.
+interface|Find notehead|לחפש ראש תו|Pronađi glavu note|Buscar cabeza de nota
+interface|Find rehearsal mark|לחפש סימן חזרה|Pronađi oznaku za probu|Buscar marca de ensaio
+interface|Find text style|לחפש סגנון טקסט|Pronađi stil teksta|Buscar estilo de texto
+interface|Find…|לחפש…|Pronađi…|Buscar…
+interface|First Ending|סיום ראשון|Prvi završetak|Primeira volta
+interface|First fret %1|סריג ראשון %1|Prvi prag %1|Primeiro traste %1
+interface|First system indentation: (sp)|הזחת מערכת ראשונה: (sp)|Uvlaka prvog sustava: (sp)|Sangría do primeiro sistema: (sp)
+interface|Fit|להתאים|Prilagodi|Axustar
+interface|Fit reading page|להתאים לעמוד קריאה|Prilagodi stranicu za čitanje|Axustar á páxina de lectura
+interface|Fixed width|רוחב קבוע|Fiksna širina|Largura fixa
+interface|Fixed width based on time signature of (n/4)|רוחב קבוע לפי משקל של (n/4)|Fiksna širina prema oznaci mjere (n/4)|Largura fixa segundo a indicación de compás (n/4)
+interface|Flag offset X|היסט X של דגל תו|Pomak X zastavice|Desprazamento X do corchete da plica
+interface|Flag offset Y|היסט Y של דגל תו|Pomak Y zastavice|Desprazamento Y do corchete da plica
+interface|Flag style|||Estilo dos corchetes de plica
+interface|Flip|להפוך|Preokreni|Inverter
+interface|Folder|תיקייה|Mapa|Cartafol
+interface|Folio|Folio|Folio|Folio
+interface|Follow Playback|לעקוב אחר השמעה|Prati reprodukciju|Seguir a reprodución
+interface|Follow playback|לעקוב אחר השמעה|Prati reprodukciju|Seguir a reprodución
+interface|Font family|משפחת גופנים|Obitelj fonta|Familia de fontes
+interface|Font size (pt)|גודל גופן (pt)|Veličina fonta (pt)|Tamaño de fonte (pt)
+interface|Footer|כותרת תחתונה||
+interface|Footer on first page|כותרת תחתונה בעמוד הראשון|Podnožje na prvoj stranici|Pé de páxina na primeira páxina
+interface|Four notes|ארבעה תווים|Četiri note|Catro notas
+interface|Fourth chord note|התו הרביעי באקורד|Četvrta nota akorda|Cuarta nota do acorde
+interface|Frame Text|טקסט מסגרת|Tekst okvira|Texto do marco
+interface|Frame border (sp)|גבול מסגרת (sp)|Obrub okvira (sp)|Bordo do marco (sp)
+interface|Frame border color (hex)|צבע גבול המסגרת (hex)|Boja obruba okvira (hex)|Cor do bordo do marco (hex)
+interface|Frame fill color (hex)|צבע מילוי המסגרת (hex)|Boja ispune okvira (hex)|Cor de recheo do marco (hex)
+interface|Frame height|גובה מסגרת|Visina okvira|Altura do marco
+interface|Frame image|תמונת מסגרת|Slika okvira|Imaxe do marco
+interface|Frame padding (sp)|ריפוד מסגרת (sp)|Unutarnji razmak okvira (sp)|Recheo do marco (sp)
+interface|Frame rounding|עיגול פינות מסגרת|Zaobljenje okvira|Redondeo do marco
+interface|Frame shape|צורת מסגרת|Oblik okvira|Forma do marco
+interface|Fret diagrams|תרשימי אצבוע|Dijagrami hvata|Diagramas de dixitación
+interface|Fret font|גופן מספרי סריגים|Font brojeva pragova|Fonte dos números de traste
+interface|Fret font size (pt)|גודל גופן סריגים (pt)|Veličina fonta pragova (pt)|Tamaño da fonte de trastes (pt)
+interface|Fret spacing: (sp)|מרווח סריגים: (sp)|Razmak pragova: (sp)|Espazado dos trastes: (sp)
+interface|Fret vertical offset (sp)|היסט אנכי של סריגים (sp)|Okomiti pomak pragova (sp)|Desprazamento vertical dos trastes (sp)
+interface|Fretboard Diagram Legend|מקרא תרשים אצבוע||
+interface|Fretboard Diagram Legend…|מקרא תרשים אצבוע…||
+interface|Fretboard fingerings (comma-separated)|אצבוע על צוואר הכלי (מופרד בפסיקים)|Prstomet na hvataljci (odvojen zarezima)|Dixitación no diapasón (separada por comas)
+interface|Frets %1|סריגים %1|Pragovi %1|Trastes %1
+interface|Gap length:|אורך רווח:|Duljina razmaka:|Lonxitude do espazo:
+interface|GitHub ↗|GitHub ↗|GitHub ↗|GitHub ↗
+interface|Glissando text|טקסט גליסנדו|Tekst glissanda|Texto do glissando
+interface|Go|לעבור|Idi|Ir
+interface|Go to Measure|לעבור לתיבה|Idi na takt|Ir ao compás
+interface|Go to Measure…|לעבור לתיבה…|Idi na takt…|Ir ao compás…
+interface|Go to Rehearsal Mark|לעבור לסימן חזרה|Idi na oznaku za probu|Ir á marca de ensaio
+interface|Go to Rehearsal Mark…|לעבור לסימן חזרה…|Idi na oznaku za probu…|Ir á marca de ensaio…
+interface|Go to measure|לעבור לתיבה|Idi na takt|Ir ao compás

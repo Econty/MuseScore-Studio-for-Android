@@ -16,6 +16,11 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(MUSE_CURL REQUIRED IMPORTED_TARGET libcurl)
 find_package(OpenSSL REQUIRED)
 
+add_executable(android_lesson_cover_linux_test ../tests/lesson_cover_linux.cpp)
+target_compile_options(android_lesson_cover_linux_test PRIVATE -UNDEBUG)
+target_include_directories(android_lesson_cover_linux_test PRIVATE "${MUSE_STB_HEADERS}")
+target_link_libraries(android_lesson_cover_linux_test PRIVATE PkgConfig::MUSE_CURL)
+
 add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp native_activity.cpp splash_renderer.cpp splash_audio.cpp
     editor_controls.cpp inspector_panel.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
     gles_image_provider.cpp gles_raster.cpp openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp
@@ -30,6 +35,12 @@ target_compile_options(musescore_linux PRIVATE -include "${CMAKE_CURRENT_SOURCE_
     -idirafter "${MUSE_NDK_HEADERS}")
 target_link_libraries(musescore_linux PRIVATE android_score android_soundfont OpenAL::OpenAL PkgConfig::MUSE_CURL OpenSSL::Crypto
     "${MUSE_SDL2_LIBRARY}" "${MUSE_EGL_LIBRARY}" "${MUSE_GLES_LIBRARY}")
+
+# Verify the actual buffered painter title after runtime language switching.
+add_executable(android_window_overview_title_test ../tests/window_overview_title.cpp window_controls.cpp editor_controls.cpp)
+target_compile_options(android_window_overview_title_test PRIVATE -UNDEBUG
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui/ndk_compat.h" -idirafter "${MUSE_NDK_HEADERS}")
+target_link_libraries(android_window_overview_title_test PRIVATE android_score)
 
 # Exercise seek generation handover and real OpenAL streaming on a null device.
 add_executable(android_openal_seek_test ../tests/openal_seek.cpp openal_playback.cpp)

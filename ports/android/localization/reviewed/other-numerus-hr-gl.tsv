@@ -1,0 +1,26 @@
+context|source|hr-one|hr-few|hr-other|gl-one|gl-other
+engraving|%n dot(s) on fret(s) %1|%n točka na pragu %1|%n točke na pragu %1|%n točaka na pragu %1|%n punto no traste %1|%n puntos nos trastes %1
+engraving|%n string(s) total|Ukupno %n žica|Ukupno %n žice|Ukupno %n žica|%n corda en total|%n cordas en total
+engraving|%1; Duration: %Ln measure(s)|%1; Trajanje: %Ln takt|%1; Trajanje: %Ln takta|%1; Trajanje: %Ln taktova|%1; Duración: %Ln compás|%1; Duración: %Ln compases
+engraving|%Ln measure(s)|%Ln takt|%Ln takta|%Ln taktova|%Ln compás|%Ln compases
+global|%Ln byte(s)|%Ln bajt|%Ln bajta|%Ln bajtova|%Ln byte|%Ln bytes
+iex_mei|%Ln problem(s) occurred and the import may be incomplete.|Dogodio se %Ln problem i uvoz može biti nepotpun.|Dogodila su se %Ln problema i uvoz može biti nepotpun.|Dogodilo se %Ln problema i uvoz može biti nepotpun.|Produciuse %Ln problema e a importación pode estar incompleta.|Producíronse %Ln problemas e a importación pode estar incompleta.
+iex_musicxml|%Ln error(s) found, import may be incomplete.|Pronađena je %Ln pogreška, uvoz može biti nepotpun.|Pronađene su %Ln pogreške, uvoz može biti nepotpun.|Pronađeno je %Ln pogrešaka, uvoz može biti nepotpun.|Atopouse %Ln erro, a importación pode estar incompleta.|Atopáronse %Ln erros, a importación pode estar incompleta.
+layoutpanel|Are you sure you want to delete the selected instrument(s)?|Želite li doista ukloniti odabrani instrument?|Želite li doista ukloniti odabrane instrumente?|Želite li doista ukloniti odabrane instrumente?|Tes a certeza de que queres eliminar o instrumento seleccionado?|Tes a certeza de que queres eliminar os instrumentos seleccionados?
+layoutpanel|This will remove the instrument(s) from the full score and all part scores.|Time će se instrument ukloniti iz cijele partiture i svih dionica.|Time će se instrumenti ukloniti iz cijele partiture i svih dionica.|Time će se instrumenti ukloniti iz cijele partiture i svih dionica.|Isto eliminará o instrumento da partitura completa e de todas as partes.|Isto eliminará os instrumentos da partitura completa e de todas as partes.
+notation|%n string(s)|%n žica|%n žice|%n žica|%n corda|%n cordas
+palette|%1, contains %Ln matching element(s)|%1, sadrži %Ln odgovarajući element|%1, sadrži %Ln odgovarajuća elementa|%1, sadrži %Ln odgovarajućih elemenata|%1, contén %Ln elemento coincidente|%1, contén %Ln elementos coincidentes
+project/convert|You can convert up to %n audio file(s) at a time. Remove some files and try again.|Možete pretvoriti do %n audiodatoteke odjednom. Uklonite neke datoteke i pokušajte ponovno.|Možete pretvoriti do %n audiodatoteke odjednom. Uklonite neke datoteke i pokušajte ponovno.|Možete pretvoriti do %n audiodatoteka odjednom. Uklonite neke datoteke i pokušajte ponovno.|Podes converter ata %n ficheiro de son á vez. Elimina algúns ficheiros e téntao de novo.|Podes converter ata %n ficheiros de son á vez. Elimina algúns ficheiros e téntao de novo.
+project/convert|You can convert up to %n image(s) at a time. Remove some images and try again.|Možete pretvoriti do %n slike odjednom. Uklonite neke slike i pokušajte ponovno.|Možete pretvoriti do %n slike odjednom. Uklonite neke slike i pokušajte ponovno.|Možete pretvoriti do %n slika odjednom. Uklonite neke slike i pokušajte ponovno.|Podes converter ata %n imaxe á vez. Elimina algunhas imaxes e téntao de novo.|Podes converter ata %n imaxes á vez. Elimina algunhas imaxes e téntao de novo.
+project/convert|%n page(s) max.|Najviše %n stranica|Najviše %n stranice|Najviše %n stranica|%n páxina como máximo|%n páxinas como máximo
+project/convert|%n file(s) per conversion|%n datoteka po pretvorbi|%n datoteke po pretvorbi|%n datoteka po pretvorbi|%n ficheiro por conversión|%n ficheiros por conversión
+project/convert|Max. %n image(s)|Najviše %n slika|Najviše %n slike|Najviše %n slika|Máx. %n imaxe|Máx. %n imaxes
+project/convert|%1/%n file(s) max.|Najviše %1/%n datoteka|Najviše %1/%n datoteke|Najviše %1/%n datoteka|%1/%n ficheiro como máximo|%1/%n ficheiros como máximo
+project/export|%n space(s)|%n razmak|%n razmaka|%n razmaka|%n espazo|%n espazos
+project/newscore|%Ln measure(s),|%Ln takt,|%Ln takta,|%Ln taktova,|%Ln compás,|%Ln compases,
+toast|%n hour(s) remaining|Preostao je %n sat|Preostala su %n sata|Preostalo je %n sati|Queda %n hora|Quedan %n horas
+toast|%n minute(s) remaining|Preostala je %n minuta|Preostale su %n minute|Preostalo je %n minuta|Queda %n minuto|Quedan %n minutos
+toast|%n second(s) remaining|Preostala je %n sekunda|Preostale su %n sekunde|Preostalo je %n sekundi|Queda %n segundo|Quedan %n segundos
+undoableAction|Drag element(s)|Povuci element|Povuci elemente|Povuci elemente|Arrastrar elemento|Arrastrar elementos
+undoableAction|Add %Ln measure(s)|Dodaj %Ln takt|Dodaj %Ln takta|Dodaj %Ln taktova|Engadir %Ln compás|Engadir %Ln compases
+undoableAction|Delete %Ln measure(s)|Izbriši %Ln takt|Izbriši %Ln takta|Izbriši %Ln taktova|Eliminar %Ln compás|Eliminar %Ln compases

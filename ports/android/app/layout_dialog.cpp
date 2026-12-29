@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
+#include "form_controls.h"
 #include "layout_dialog.h"
 #include "list_scrollbar.h"
 #include "multiline_text.h"
@@ -1247,20 +1248,13 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         hit(r,action,id,text,enabled);
     };
     auto spin=[&](const RectF& r,int id,String suffix={}) {
-        windowTheme::field(painter,r,border,windowTheme::secondary);
-        label(painter,r.adjusted(4.,0.,-18.,0.),textValue(id)+suffix,12,ink);
-        hit(r.adjusted(0.,0.,-18.,0.),Action::LayoutText,id,textLabel(id));
-        for(int sign:{1,-1}) {
-            const RectF arrow(r.right()-17.,r.top()+(sign<0?r.height()/2.:0.),16.,r.height()/2.);
-            label(painter,arrow,sign>0?u"▲":u"▼",8,ink,AlignCenter);
-            hit(arrow,Action::LayoutAdjust,sign*(id+1));
-        }
+        drawFormStepper(painter,buttons,r,textValue(id)+suffix,Action::LayoutAdjust,-(id+1),id+1,
+                        true,true,true,FormEditBinding{Action::LayoutText,id,textLabel(id)},false,view);
     };
     auto check=[&](const RectF& r,const String& text,int id,bool state,bool radio=false) {
         const RectF mark(r.left(),r.center().y()-10.,20.,20.);
         if(radio) {
-            painter.setPen(Pen(border));painter.setBrush(Brush(Color::WHITE));painter.drawEllipse(mark);
-            if(state){painter.setBrush(Brush(windowTheme::link));painter.drawEllipse(mark.adjusted(4.,4.,-4.,-4.));}
+            drawFormRadio(painter,mark,state);
         } else {
             drawCheckbox(painter,mark,state);
         }
@@ -1268,8 +1262,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         hit(r,Action::LayoutPick,id,text,true,state);
     };
     auto dropdown=[&](const RectF& r,const String& text,int id) {
-        windowTheme::fill(painter,r,fill);label(painter,r.adjusted(6.,0.,-22.,0.),text,12,ink);
-        drawEditorIcon(painter,RectF(r.right()-22.,r.top(),22.,r.height()),ui::IconCode::Code::SMALL_ARROW_DOWN,true);
+        drawFormField(painter,r,text,true,FormAffordance::Choice,m_popup==id);
         hit(r,Action::LayoutPick,id,text);if(m_popup==id)dropdownAnchor=r;
     };
     group(y0,staffH,u"Staff properties");
@@ -1278,7 +1271,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
     const double c2=wide?body*.30:body;
     const double c3=wide?body-c1-c2:body;
     const double fx=inset, fy=y0+34., sx=wide?fx+c1+3.:fx, sy=wide?fy:fy+166., tx=wide?sx+c2:fx, ty=wide?fy:sy+132.;
-    const double spinW=std::min(102.,c1*.36), stepX=fx+c1-spinW-12.;
+    const double spinW=std::min(140.,c1*.46), stepX=fx+c1-spinW-12.;
     label(painter,RectF(fx,fy,c1-spinW,26.),u"Style group:",12,ink);
     label(painter,RectF(stepX,fy,spinW+5.,26.),m_staff.tablature?u"Tablature":m_staff.noteHeadScheme?u"Standard":u"Percussion",12,ink);
     const int staffNums[]={StaffLines,StaffLineSpacing,StaffDistance,StaffScale};
@@ -1313,7 +1306,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             const double nx=inset+(namesBeside?i*(nameW+8.):0.);
             label(painter,RectF(nx,y,nameW,21.),i?u"Short instrument name:":u"Long instrument name:",12,ink);
             const RectF box(nx,y+23.,nameW,nameH);
-            windowTheme::field(painter,box,border,fill);
+            drawFormFieldSurface(painter,box);
             multilineLabel(painter,box.adjusted(6.,5.,-6.,-5.),i?m_shortName:m_longName,13,ink,draw::AlignTop);
             hit(box,Action::LayoutText,i?StaffShortName:StaffLongName,i?m_shortName:m_longName);
             if(!namesBeside)y+=nameH+29.;
@@ -1329,8 +1322,7 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
             for(int j=0;j<2;++j) {
                 const int id=StaffMinAmateur+2*i+j;
                 const RectF field(rx+rangeLabel+j*(fieldW+34.),y+2.,fieldW,26.);
-                windowTheme::field(painter,field,border,Color::WHITE);
-                label(painter,field.adjusted(3.,0.,0.,0.),textValue(id),12,ink);
+                drawFormField(painter,field,textValue(id));
                 hit(field,Action::LayoutText,id,textLabel(id));
                 const RectF pencil(field.right()+3.,field.top(),24.,26.);
                 windowTheme::fill(painter,pencil,fill);drawEditorIcon(painter,pencil,ui::IconCode::Code::EDIT,true);
@@ -1340,14 +1332,16 @@ RectF LayoutDialog::paintStaffPart(Painter& painter,std::vector<EditorButton>& b
         }
         if(wide)y+=34.;
         painter.fillRect(RectF(inset,y,body,1.),border);y+=6.;
-        const double transpLabel=std::max(94.,localizedWidth(u"Transposition:",12)+8.);
+        const double transpLabel=std::min(std::max(94.,localizedWidth(u"Transposition:",12)+8.),std::max(94.,body*.38));
         label(painter,RectF(inset,y,transpLabel-2.,28.),u"Transposition:",12,ink);
-        spin(RectF(inset+transpLabel,y+2.,53.,24.),StaffTransposeOctaves);
-        label(painter,RectF(inset+transpLabel+57.,y,76.,28.),u"Octave(s) +",12,ink);
+        const double octaveW=std::clamp(body-transpLabel-80.,60.,100.);
+        spin(RectF(inset+transpLabel,y+2.,octaveW,24.),StaffTransposeOctaves);
+        const double intervalX=transpLabel+octaveW+80.;
+        label(painter,RectF(inset+transpLabel+octaveW+4.,y,76.,28.),u"Octave(s) +",12,ink);
         if(wide) {
-            const double dropdownW=std::min(std::max(182.,localizedWidth(staffIntervals[m_instrumentPart->interval],12)+32.),body-transpLabel-300.);
-            dropdown(RectF(inset+transpLabel+133.,y,dropdownW,28.),uiText(staffIntervals[m_instrumentPart->interval]),StaffTransposeInterval);
-            const double rx=inset+transpLabel+133.+dropdownW+9.;
+            const double dropdownW=std::max(48.,std::min(std::max(140.,localizedWidth(staffIntervals[m_instrumentPart->interval],12)+32.),body-intervalX-165.));
+            dropdown(RectF(inset+intervalX,y,dropdownW,28.),uiText(staffIntervals[m_instrumentPart->interval]),StaffTransposeInterval);
+            const double rx=inset+intervalX+dropdownW+9.;
             check(RectF(rx,y,76.,28.),uiText(u"Up"),StaffTransposeUp,m_instrumentPart->up,true);
             check(RectF(rx+78.,y,76.,28.),uiText(u"Down"),StaffTransposeDown,!m_instrumentPart->up,true);
             y+=33.;
@@ -2035,13 +2029,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         const auto check = [&](RectF r, bool checked, bool radio, bool enabled) {
             const RectF mark(r.left() + 6., r.top() + (r.height() - 18.) / 2., 18., 18.);
             if (radio) {
-                painter.setPen(Pen(border));
-                painter.setBrush(Brush(Color::WHITE));
-                painter.drawEllipse(mark);
-                if (checked) {
-                    painter.setBrush(Brush(windowTheme::link));
-                    painter.drawEllipse(mark.adjusted(4., 4., -4., -4.));
-                }
+                drawFormRadio(painter,mark,checked,enabled);
             } else {
                 drawCheckbox(painter,RectF(mark.center().x()-10.,mark.center().y()-10.,20.,20.),checked,false,enabled);
             }
@@ -2060,17 +2048,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             };
             const auto spinBox = [&](double x0, double y, double w, int id, bool enabled = true) {
                 const RectF r(x0, y, w, unit * .78);
-                box(r, windowTheme::secondary);
                 String value = textValue(id);
                 if (id != 10) { value += m_inches ? uiText(u" in") : uiText(u" (mm)"); }
-                label(painter, r.adjusted(5., 0., -26., 0.), value, 12, enabled ? ink : muted);
-                if (!enabled) { return; }
-                buttons.push_back({ r.adjusted(0., 0., -26., 0.), Action::LayoutText, id, textLabel(id) });
-                for (int dir : { 1, -1 }) {
-                    RectF step(r.right() - 25., r.top() + (dir > 0 ? 0. : r.height() * .5), 24., r.height() * .5);
-                    label(painter, step, dir > 0 ? u"▲" : u"▼", 9, ink, AlignCenter);
-                    buttons.push_back({ step, Action::LayoutAdjust, dir * (id + 1) });
-                }
+                drawFormStepper(painter,buttons,r,value,Action::LayoutAdjust,-(id+1),id+1,enabled,true,true,
+                                FormEditBinding{Action::LayoutText,id,textLabel(id)});
             };
             const auto option = [&](double x0, double line, const char16_t* name, bool active, int id) {
                 const RectF r(x0, top + line * unit, half * .49, unit * .78);
@@ -2080,11 +2061,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             };
             group(left, 0., 5.4, u"Page size");
             const RectF format(left + 10., top + unit, half - 20., unit * .9);
-            windowTheme::fill(painter, format, Color("#DDE1E7"));
             const size_t index = paperIndex(m_page);
-            textButton(painter, buttons, format, index < std::size(papers) ? papers[index].name : u"Custom",
-                       Action::LayoutPick, 0, false, true, true);
-            label(painter, { format.right() - 26., format.top(), 24., format.height() }, u"▼", 10, ink, AlignCenter);
+            const auto formatName=uiText(index < std::size(papers) ? papers[index].name : u"Custom");
+            drawFormField(painter,format,formatName,true,FormAffordance::Choice,m_popup==0);
+            formHit(buttons,format,Action::LayoutPick,0,formatName);
             group(left, 5.5, 7.6, u"Scaling");
             for (int id = 0; id < 3; ++id) {
                 const double y = top + (id == 2 ? 6.5 : 2.1 + id) * unit;
@@ -2112,9 +2092,10 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         const bool sidebar = (isStyle || isText) && panel.width() >= 610. && panel.height() >= 320.;
         if (isText && sidebar && m_textStyle && m_tab != 0) {
             const double side = std::min(260., width * .32);
-            box({ left, top, side, footer - top - 6. }, listBackground);
-            textButton(painter, buttons, { left + 2., top + 1., side - 4., 30. },
-                       m_filter.empty() ? uiText(u"Find text style") : m_filter, Action::LayoutText, int(textStyleSearch), false, true, true);
+            windowTheme::fill(painter,{ left, top, side, footer - top - 6. },windowTheme::secondary);
+            const RectF find(left+2.,top+1.,side-4.,30.);
+            drawFormSearch(painter,find,m_filter.empty()?uiText(u"Find text style"):m_filter,m_filter.empty());
+            formHit(buttons,find,Action::LayoutText,int(textStyleSearch),uiText(u"Find text style"));
             painter.fillRect({ left, top + 32., side, 1. }, border);
             const auto& styles = scoreTextStyles();
             std::vector<int> filtered;
@@ -2152,7 +2133,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             const double side = std::min(260., width * .29);
             const double h = isStyle ? (panel.width() >= 900. ? 24. : 29.) : 28.;
             const double available = footer - top - 8.;
-            box({ left, top, side, available + 2. }, listBackground);
+            windowTheme::fill(painter,{ left, top, side, available + 2. },windowTheme::secondary);
             const RectF view(left + 1., top + 1., side - 2., available);
             m_sidebar.layout(view, tabs.size() * h);
             const double reserve = listScrollReserve(view, m_sidebar.content);
@@ -2234,8 +2215,9 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         }
         const bool continuous = !pageSpread;
         const bool staffGrid = isStaff && m_tab == 0 && panel.width() >= 700.;
-        const bool compact = (isStyle || isText || isStaff || isMeasure) && panel.width() >= 610.;
-        const double step = twin ? 28. : compact ? 29. : systems && m_tab == 0 ? 30. : 34.;
+        // Grid/column layout may adapt, but every ordinary form row uses the
+        // same full-height numeric, text and selection controls.
+        const double step = twin ? 30. : 34.;
         const RectF contentView(x, top, right - x, std::max(0., footer - top - 3.));
         size_t rowCount = twin ? std::max<size_t>(split, rows.size() > size_t(split) ? rows.size() - split : 0) : rows.size();
         std::vector<std::pair<int, int>> staffCells;
@@ -2255,7 +2237,6 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             rowCount = size_t(line);
         }
         if (continuous) m_content.layout(contentView, rowCount * step);
-        if (compact && contentView.isValid()) box(contentView, windowTheme::background);
         const double reserve = continuous ? listScrollReserve(contentView, m_content.content) : 0.;
         const double col = (twin || staffGrid) ? (right - x - 12. - reserve) * .5 : right - x - reserve;
         const int capacity = continuous ? int(rows.size()) : twin ? int(rows.size()) : std::max(1, int((footer - top - 3.) / step));
@@ -2312,21 +2293,14 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 continue;
             }
             if (row.control == Control::StylePoint) {
-                const double itemWidth = std::min(130., r.width() * .32);
+                const double itemWidth = std::min(150., r.width() * .38);
                 caption(r.adjusted(5., 0., -2. * (itemWidth + 2.), 0.), uiMessage(row.label), row.enabled ? ink : muted);
                 for (int axis = 0; axis < 2; ++axis) {
                     const int field = row.id + (axis ? styleYBase : 0);
                     const RectF input(r.right() - (2 - axis) * (itemWidth + 2.), r.top() + 1., itemWidth, r.height() - 2.);
-                    box(input, windowTheme::secondary);
-                    label(painter, { input.left() + 2., input.top(), 15., input.height() }, axis ? u"Y" : u"X", 11, row.enabled ? ink : muted);
-                    RectF value = input.adjusted(18., 0., -17., 0.);
-                    label(painter, value, textValue(field), 12, row.enabled ? ink : muted, AlignVCenter);
-                    if (row.enabled) {
-                        buttons.push_back({ value, Action::LayoutText, field, textLabel(field) });
-                        const double half = input.height() * .5;
-                        button({ input.right() - 17., input.top(), 17., half }, u"▲", Action::LayoutAdjust, field + 1);
-                        button({ input.right() - 17., input.top() + half, 17., half }, u"▼", Action::LayoutAdjust, -field - 1);
-                    }
+                    drawFormStepper(painter,buttons,input,String(axis?u"Y ":u"X ")+textValue(field),
+                                    Action::LayoutAdjust,-(field+1),field+1,row.enabled,true,true,
+                                    FormEditBinding{Action::LayoutText,field,textLabel(field)});
                 }
                 continue;
             }
@@ -2345,7 +2319,7 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                     const auto& value = m_textStyle->fields[size_t(field)];
                     const bool active = value && (fontStyle ? value->number != 0. : int(value->number) == i);
                     const RectF option(r.right() - (4 - i) * itemWidth, r.top(), itemWidth - 2., r.height());
-                    if (active) windowTheme::fill(painter, option, selected);
+                    windowTheme::segmentedSurface(painter,option,active,value.has_value());
                     drawEditorIcon(painter, option, icons[i], value.has_value());
                     if (value) {
                         const auto name = fontStyle ? uiText(textStyleFieldSpec(TextStyleField(field)).label)
@@ -2380,13 +2354,9 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 if (row.enabled) { buttons.push_back({ r, row.action, row.id, name, row.value == u"On" }); }
                 if (inlineInterval && row.id == 0) {
                     const RectF entry(r.left() + 198., r.top() + 1., 78., 26.);
-                    box(entry, windowTheme::secondary);
-                    label(painter, entry, row.value == u"On" ? textValue(0) : String(u"–"), 12, ink, AlignCenter);
-                    if (m_lockMode == LockMode::Interval) {
-                        button({ entry.left(), entry.top(), 23., 26. }, u"−", Action::LayoutAdjust, -1);
-                        button({ entry.right() - 23., entry.top(), 23., 26. }, u"+", Action::LayoutAdjust, 1);
-                        buttons.push_back({ entry.adjusted(23., 0., -23., 0.), Action::LayoutText, 0, name });
-                    }
+                    drawFormStepper(painter,buttons,entry,row.value==u"On"?textValue(0):String(u"–"),
+                                    Action::LayoutAdjust,-1,1,m_lockMode==LockMode::Interval,true,true,
+                                    FormEditBinding{Action::LayoutText,0,name});
                     label(painter, r.adjusted(282., 0., -1., 0.), u"measure(s) per system", 12, ink);
                 }
                 continue;
@@ -2397,42 +2367,25 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
                 continue;
             }
             const bool spin = row.control == Control::Step;
-            const double w = spin ? std::min(compact ? 145. : 155., col * .44) : std::min(255., col * .48);
-            const double controlX = compact && isStyle ? std::min(r.right() - w, r.left() + std::max(170., r.width() * .40)) : r.right() - w;
-            const RectF control(controlX, r.top() + 1., w, r.height() - 2.);
-            caption(r.adjusted(5., 0., control.left() - r.right() - 4., 0.), name, color);
-            box(control, row.enabled ? (compact ? listBackground : Color::WHITE) : windowTheme::secondary);
+            const RectF control=formRowField(r,spin);
+            caption(r.adjusted(5.,0.,control.left()-r.right()-4.,0.),name,color);
             if (spin) {
-                const int field = row.id - 1;
-                const double scale = control.width() < 115. ? 22. : 28.;
-                const bool adjacent = isMeasure && field == AdjacentMeasure;
-                RectF value;
-                if (compact && !adjacent) {
-                    const double arrows = 17.;
-                    const double half = control.height() / 2.;
-                    button({ control.right() - arrows, control.top(), arrows, half }, u"▲", row.action, row.id, false, row.enabled);
-                    button({ control.right() - arrows, control.top() + half, arrows, half }, u"▼", row.action, -row.id, false, row.enabled);
-                    value = control.adjusted(4., 0., -arrows, 0.);
-                } else {
-                    button({ control.left(), control.top(), scale, control.height() }, adjacent ? u"‹" : u"−", row.action, -row.id,
-                           false, row.enabled && (!adjacent || m_measure.hasPrevious));
-                    button({ control.right() - scale, control.top(), scale, control.height() }, adjacent ? u"›" : u"+", row.action, row.id,
-                           false, row.enabled && (!adjacent || m_measure.hasNext));
-                    value = control.adjusted(scale, 0., -scale, 0.);
-                }
-                label(painter, value, row.value, 12, color, compact ? AlignVCenter : AlignCenter);
-                if (row.enabled && !textLabel(field).empty()) { buttons.push_back({ value, Action::LayoutText, field, name }); }
+                const int field=row.id-1;
+                const bool adjacent=isMeasure&&field==AdjacentMeasure;
+                const auto edit=textLabel(field).empty()?std::optional<FormEditBinding>{}
+                    :std::optional<FormEditBinding>{FormEditBinding{Action::LayoutText,field,name}};
+                drawFormStepper(painter,buttons,control,row.value,row.action,-row.id,row.id,row.enabled,
+                                !adjacent||m_measure.hasPrevious,!adjacent||m_measure.hasNext,edit,adjacent);
             } else {
-                const bool literal = row.action == Action::LayoutText && !textValue(row.id).empty();
-                const String value = literal ? row.value : uiMessage(row.value);
-                const bool swatch = literal && value.startsWith(u"#") && (value.size() == 7 || value.size() == 9);
-                if (swatch) windowTheme::fill(painter, control.adjusted(2., 2., -20., -2.), Color::fromString(value), windowTheme::Shape::Compact);
-                else label(painter, control.adjusted(5., 0., -18., 0.), value, 12, color, compact ? AlignVCenter : AlignCenter);
-                if (row.enabled) {
-                    label(painter, { control.right() - 21., control.top(), 20., control.height() },
-                          row.action == Action::LayoutText ? u"…" : u"▾", 12, color, AlignCenter);
-                    buttons.push_back({ r, row.action, row.id, name });
-                }
+                const bool literal=row.action==Action::LayoutText&&!textValue(row.id).empty();
+                const String value=literal?row.value:uiMessage(row.value);
+                const bool swatch=literal&&value.startsWith(u"#")&&(value.size()==7||value.size()==9);
+                drawFormField(painter,control,swatch?String():value,row.enabled,
+                              row.action==Action::LayoutText?FormAffordance::Edit:FormAffordance::Choice);
+                if(swatch)windowTheme::fill(painter,formFieldRects(control,true).text.adjusted(1.,2.,-1.,-2.),
+                                             Color::fromString(value),windowTheme::Shape::Compact);
+                // The entire labeled row remains the original activation target.
+                formHit(buttons,r,row.action,row.id,name,row.enabled);
             }
         }
         if (continuous) {
@@ -2553,24 +2506,31 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
         const double y = body + i * rowHeight;
         const RectF area(left, y, column, rowHeight - 2.);
         if (row.control == Control::Step) {
-            const double valueWidth = std::min(108., column * .29);
-            const double step = right - valueWidth - 60.;
-            label(painter, area.adjusted(7., 0., step - right - 3., 0.), row.label, 13, Color("#111132"));
-            textButton(painter, buttons, RectF(step, y, 28., rowHeight - 2.), u"−", row.action, -row.id, false, row.enabled);
-            label(painter, RectF(step + 28., y, valueWidth, rowHeight - 2.), row.value, 13, Color("#365DB6"), AlignCenter);
-            textButton(painter, buttons, RectF(right - 30., y, 29., rowHeight - 2.), u"+", row.action, row.id, false, row.enabled);
+            const RectF control=formRowField(area,true);
+            label(painter,area.adjusted(7.,0.,control.left()-area.right()-3.,0.),row.label,13,windowTheme::title);
+            drawFormStepper(painter,buttons,control,row.value,row.action,-row.id,row.id,row.enabled);
         } else {
             const double split = left + column * .57;
             const bool hasGlyph = row.glyph != SymId::noSym;
             if (hasGlyph) {
                 score.paintEngravingSymbol(painter, row.glyph, RectF(left + 6., y + 4., 25., rowHeight - 10.));
             }
-            label(painter, area.adjusted(hasGlyph ? 38. : 7., 0., split - right, 0.), row.label, 13, Color("#111132"));
-            textButton(painter, buttons, RectF(split, y, right - split, rowHeight - 2.), row.value, row.action, row.id,
-                       row.control == Control::Toggle && row.value == u"On", row.enabled);
-            if (row.enabled) {
-                buttons.push_back({ area.adjusted(0., 0., split - right, 0.), row.action, row.id });
+            label(painter, area.adjusted(hasGlyph ? 38. : 7., 0., split - right, 0.), row.label, 13, windowTheme::title);
+            const RectF field(split,y,right-split,rowHeight-2.);
+            if(row.control==Control::Toggle||row.control==Control::Radio) {
+                const RectF mark(field.center().x()-10.,field.center().y()-10.,20.,20.);
+                if(row.control==Control::Toggle)drawCheckbox(painter,mark,row.value==u"On",false,row.enabled);
+                else drawFormRadio(painter,mark,row.value==u"On",row.enabled);
+                formHit(buttons,field,row.action,row.id,uiMessage(row.label),row.enabled,{},row.value==u"On");
+            } else if(row.action==Action::LayoutText||row.action==Action::LayoutPick) {
+                const auto value=row.action==Action::LayoutText&&!textValue(row.id).empty()?row.value:uiMessage(row.value);
+                drawFormField(painter,field,value,row.enabled,
+                              row.action==Action::LayoutText?FormAffordance::Edit:FormAffordance::Choice);
+                formHit(buttons,field,row.action,row.id,uiMessage(row.label),row.enabled);
+            } else {
+                textButton(painter,buttons,field,row.value,row.action,row.id,false,row.enabled);
             }
+            formHit(buttons,area.adjusted(0.,0.,split-right,0.),row.action,row.id,uiMessage(row.label),row.enabled);
         }
         painter.fillRect(RectF(left, y + rowHeight - 1., column, 1.), Color("#DDE1E8"));
     }

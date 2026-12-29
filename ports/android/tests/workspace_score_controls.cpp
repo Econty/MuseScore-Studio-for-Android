@@ -19,28 +19,30 @@ int main()
     assert(work.panels && (*work.panels)[panelIndex(Panel::ScoreControls)].open);
     (*work.panels)[panelIndex(Panel::Palettes)].width = 327.;
     auto& controls = (*work.panels)[panelIndex(Panel::ScoreControls)];
-    controls = {false, DockEdge::None, .3, .4, 350., 111., 33};
+    controls = {false, DockEdge::None, -185., 1800., 350., 111., 33, true};
     layouts.remember(work);
     assert(layouts.save());
     WorkspaceLayouts restored(current);
     const auto& panel = (*restored.current().panels)[panelIndex(Panel::ScoreControls)];
-    assert(!panel.open && panel.edge == DockEdge::None && panel.width == 350. && panel.layer == 33);
+    assert(!panel.open && panel.edge == DockEdge::None && panel.width == 350. && panel.layer == 33 && panel.absolute && panel.x == -185. && panel.y == 1800.);
     assert((*restored.current().panels)[panelIndex(Panel::NoteInput)].open);
 
-    // Recreate a v6 profile by removing the appended seven placement fields,
+    // Recreate a v6 profile by removing new absolute flags and appended ScoreControls fields,
     // leaving the previous workspaces and final status-bar field untouched.
     std::ifstream in(current);
     std::ofstream out(legacy);
     std::string line;
     std::getline(in, line);
-    line.replace(line.find("-v7"), 3, "-v6");
+    line.replace(line.find("-v8"), 3, "-v6");
     out << line << '\n';
     while (std::getline(in, line)) {
         std::istringstream stream(line);
         std::vector<std::string> tokens;
         std::string token;
         while (stream >> token) tokens.push_back(token);
-        assert(tokens.size() > 8);
+        assert(tokens.size() > panelIndex(Panel::Count) * 8 + 1);
+        const size_t placements = tokens.size() - panelIndex(Panel::Count) * 8 - 1;
+        for (size_t i = panelIndex(Panel::Count); i-- > 0;) tokens.erase(tokens.begin() + placements + 8 * i + 7);
         tokens.erase(tokens.end() - 8, tokens.end() - 1);
         for (const auto& value : tokens) out << value << ' ';
         out << '\n';

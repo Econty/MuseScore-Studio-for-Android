@@ -1,0 +1,300 @@
+domain|source|he|hr|gl
+interface|Golpe — Common|גולפה — רגיל|Golpe — uobičajeno|Golpe — Normal
+interface|Golpe — Simple|גולפה — פשוט|Golpe — jednostavno|Golpe — Sinxelo
+interface|Grace note size (%)|גודל תו קישוט (%)|Veličina ukrasne note (%)|Tamaño da nota de adorno (%)
+interface|Grace note stem slash|קו אלכסוני על גבעול תו קישוט|Kosa crta na vratu ukrasne note|Raia na plica da nota de adorno
+interface|Grace to try editing an example.|גרייס כדי לנסות לערוך דוגמה.|Grace kako biste isprobali uređivanje primjera.|Grace para probar a edición dun exemplo.
+interface|Grand staff distance: (sp)|מרחק חמשה כפולה: (sp)|Razmak dvostrukog crtovlja: (sp)|Distancia do dobre pentagrama: (sp)
+interface|Grid|רשת|Mreža|Grella
+interface|Guitar Left Hand Fingering|אצבוע יד שמאל בגיטרה|Prstomet lijeve ruke na gitari|Dixitación da man esquerda da guitarra
+interface|Guitar Right Hand Fingering|אצבוע יד ימין בגיטרה|Prstomet desne ruke na gitari|Dixitación da man dereita da guitarra
+interface|Hairpin continuation height (sp)|גובה המשך סימן דינמיקה (sp)|Visina nastavka dinamičke vilice (sp)|Altura da continuación do regulador (sp)
+interface|Hairpin height (sp)|גובה סימן דינמיקה (sp)|Visina dinamičke vilice (sp)|Altura do regulador (sp)
+interface|Hairpin line width (sp)|רוחב קו דינמיקה (sp)|Širina linije dinamičke vilice (sp)|Largura da liña do regulador (sp)
+interface|Hairpin velocity curve|עקומת עוצמת MIDI של סימן דינמיקה|Krivulja MIDI jačine dinamičke vilice|Curva de velocidade MIDI do regulador
+interface|Hairpins · Offset above (sp)|סימני דינמיקה · היסט מעל (sp)|Dinamičke vilice · pomak iznad (sp)|Reguladores · desprazamento superior (sp)
+interface|Hairpins · Offset below (sp)|סימני דינמיקה · היסט מתחת (sp)|Dinamičke vilice · pomak ispod (sp)|Reguladores · desprazamento inferior (sp)
+interface|Half gaps at both ends|חצי מרווח בשני הקצוות|Polovični razmak na oba kraja|Medio espazo nos dous extremos
+interface|Handbook|מדריך|Priručnik|Manual
+interface|Harmonic marks — Common|סימני הרמוניות — רגיל|Oznake harmonika — uobičajeno|Marcas de harmónicos — Normal
+interface|Harmonic marks — Simple|סימני הרמוניות — פשוט|Oznake harmonika — jednostavno|Marcas de harmónicos — Sinxelo
+interface|Harp Pedals|דוושות נבל|Pedale harfe|Pedais de arpa
+interface|Harp Pedals…|דוושות נבל…|Pedale harfe…|Pedais de arpa…
+interface|Header on first page|כותרת עליונה בעמוד הראשון|Zaglavlje na prvoj stranici|Cabeceira na primeira páxina
+interface|Headers|כותרות עליונות|Zaglavlja|Cabeceiras
+interface|Hear Spitfire Audio's stunning Felt Piano § MuseSounds|להאזין לפסנתר Felt Piano המרהיב של Spitfire Audio § MuseSounds|Poslušajte zadivljujući Felt Piano tvrtke Spitfire Audio § MuseSounds|Escoita o impresionante Felt Piano de Spitfire Audio § MuseSounds
+interface|Heavy barline|קו תיבה עבה||
+interface|Height:|גובה:||
+interface|Height: (sp)|גובה: (sp)|Visina: (sp)|Altura: (sp)
+interface|Hide empty measures|להסתיר תיבות ריקות|Sakrij prazne taktove|Agochar compases baleiros
+interface|Hide empty staves settings|הגדרות הסתרת חמשות ריקות|Postavke skrivanja praznih crtovlja|Axustes para agochar pentagramas baleiros
+interface|Hide initial system barline|להסתיר קו תיבה בתחילת מערכת|Sakrij početnu taktnicu sustava|Agochar a barra de compás inicial do sistema
+interface|Hide staff if empty|להסתיר חמשה אם היא ריקה|Sakrij crtovlje ako je prazno|Agochar o pentagrama se está baleiro
+interface|Hide staff lines|להסתיר קווי חמשה|Sakrij crte crtovlja|Agochar as liñas do pentagrama
+interface|High contrast|ניגודיות גבוהה|Visoki kontrast|Alto contraste
+interface|Hook height above: (sp)|גובה הקרס מעל: (sp)|Visina kuke iznad: (sp)|Altura do gancho superior: (sp)
+interface|Hook height below: (sp)|גובה הקרס מתחת: (sp)|Visina kuke ispod: (sp)|Altura do gancho inferior: (sp)
+interface|Hook height: (sp)|גובה קרס: (sp)|Visina kuke: (sp)|Altura do gancho: (sp)
+interface|Hook length: (sp)|אורך קרס: (sp)|Duljina kuke: (sp)|Lonxitude do gancho: (sp)
+interface|Horizontal alignment||Vodoravno poravnanje|Aliñamento horizontal
+interface|Horizontal beams|קורות חיבור אופקיות|Vodoravne grede|Barras de unión horizontais
+interface|Horizontal offset (sp)|היסט אופקי (sp)|Vodoravni pomak (sp)|Desprazamento horizontal (sp)
+interface|Horizontal offset: (sp)|היסט אופקי: (sp)|Vodoravni pomak: (sp)|Desprazamento horizontal: (sp)
+interface|Horizontal page scrolling|גלילת עמודים אופקית|Vodoravno pomicanje stranica|Desprazamento horizontal das páxinas
+interface|Horizontal scale|קנה מידה אופקי|Vodoravno mjerilo|Escala horizontal
+interface|Horizontal stroke thickness: (sp)|עובי קו אופקי: (sp)|Debljina vodoravne crte: (sp)|Grosor do trazo horizontal: (sp)
+interface|How I Designed a Free Music Font for 5 Million Musicians (MuseScore 3.6)|איך עיצבתי גופן מוזיקלי חינמי לחמישה מיליון מוזיקאים (MuseScore 3.6)|Kako sam dizajnirao besplatni glazbeni font za 5 milijuna glazbenika (MuseScore 3.6)|Como deseñei unha fonte musical gratuíta para 5 millóns de músicos (MuseScore 3.6)
+interface|How we made MuseScore Studio 4.2 (with Bradley Kunda)|איך יצרנו את MuseScore Studio 4.2 (עם בראדלי קונדה)|Kako smo izradili MuseScore Studio 4.2 (s Bradleyjem Kundom)|Como fixemos MuseScore Studio 4.2 (con Bradley Kunda)
+interface|Hyphen|מקף|Spojnica|Guión
+interface|Import drumset|לייבא מערכת תופים|Uvezi komplet bubnjeva|Importar batería
+interface|Import lyrics|לייבא מילות שיר|Uvezi tekst pjesme|Importar letras
+interface|Important Differences Between MuseScore 3 & MuseScore 4|הבדלים חשובים בין MuseScore 3 ל־MuseScore 4|Važne razlike između MuseScore 3 i MuseScore 4|Diferenzas importantes entre MuseScore 3 e MuseScore 4
+interface|Import…|לייבא…||
+interface|Increase|להגדיל|Povećaj|Aumentar
+interface|Increase Layout Stretch|להגדיל מתיחת פריסה|Povećaj rastezanje rasporeda|Aumentar o estiramento da disposición
+interface|Indent first system|להזיח מערכת ראשונה|Uvuci prvi sustav|Aplicar sangría ao primeiro sistema
+interface|Initial state|מצב התחלתי|Početno stanje|Estado inicial
+interface|Insert Measures After…|להוסיף תיבות אחרי…|Umetni taktove nakon…|Inserir compases despois de…
+interface|Insert Measures Before…|להוסיף תיבות לפני…|Umetni taktove prije…|Inserir compases antes de…
+interface|Insert Measures at Start…|להוסיף תיבות בהתחלה…|Umetni taktove na početku…|Inserir compases ao inicio…
+interface|Insert cell|להוסיף תא|Umetni ćeliju|Inserir cela
+interface|Instrument Change at Selection…|שינוי כלי בבחירה…|Promjena instrumenta na odabiru…|Cambio de instrumento na selección…
+interface|Instrument order|סדר כלים|Redoslijed instrumenata|Orde dos instrumentos
+interface|Instrument settings|הגדרות כלי|Postavke instrumenta|Axustes do instrumento
+interface|Instrument setup|הגדרת כלי|Konfiguracija instrumenta|Configuración do instrumento
+interface|Interface scale|קנה מידה של ממשק|Mjerilo sučelja|Escala da interface
+interface|Interval quality|סוג מרווח|Vrsta intervala|Calidade do intervalo
+interface|Invisible staff|חמשה בלתי נראית|Nevidljivo crtovlje|Pentagrama invisible
+interface|Irregular measures|תיבות לא סדירות|Nepravilni taktovi|Compases irregulares
+interface|It appears in Recent scores.|היא מופיעה בפרטיטורות אחרונות.|Pojavljuje se u nedavnim partiturama.|Aparece nas partituras recentes.
+interface|Join Beam|לחבר קורת חיבור|Spoji gredu|Unir barra de unión
+interface|Jump to label|לקפוץ לסימון|Skoči na oznaku|Saltar á etiqueta
+interface|Keep articulations together|לשמור סימני ארטיקולציה יחד|Zadrži artikulacije zajedno|Manter xuntas as articulacións
+interface|Keep at least one visible staff|להשאיר לפחות חמשה אחת גלויה|Zadrži barem jedno vidljivo crtovlje|Manter polo menos un pentagrama visible
+interface|Keep at least one visible voice|להשאיר לפחות קול אחד גלוי|Zadrži barem jedan vidljiv glas|Manter polo menos unha voz visible
+interface|Keep scores in Library|לשמור פרטיטורות בספרייה|Zadrži partiture u Biblioteci|Manter partituras na Biblioteca
+interface|Keep template settings|לשמור את הגדרות התבנית|Zadrži postavke predloška|Manter os axustes do modelo
+interface|Key mode|מצב סולם|Modus tonaliteta|Modo da tonalidade
+interface|Key signature to barline: (sp)|מסימן סולם לקו תיבה: (sp)|Od predznaka do taktnice: (sp)|Da armadura á barra de compás: (sp)
+interface|Key signature to time signature: (sp)|מסימן סולם לסימן משקל: (sp)|Od predznaka do oznake mjere: (sp)|Da armadura á indicación de compás: (sp)
+interface|Kit|מערכת תופים|Komplet bubnjeva|Batería
+interface|Laissez Vibrer|לתת לצליל להדהד (laissez vibrer)|Pusti da vibrira (laissez vibrer)|Deixar vibrar (laissez vibrer)
+interface|Leading space (sp)|מרווח לפני (sp)|Početni razmak (sp)|Espazo anterior (sp)
+interface|Ledger line extension|הארכת קו עזר|Produžetak pomoćne crte|Extensión da liña adicional
+interface|Ledger line width (sp)|רוחב קו עזר (sp)|Širina pomoćne crte (sp)|Largura da liña adicional (sp)
+interface|Left divider alignment|יישור מפריד שמאלי|Poravnanje lijevog razdjelnika|Aliñamento do separador esquerdo
+interface|Left divider scale (%)|קנה מידה של מפריד שמאלי (%)|Mjerilo lijevog razdjelnika (%)|Escala do separador esquerdo (%)
+interface|Left divider symbol|סמל מפריד שמאלי|Simbol lijevog razdjelnika|Símbolo do separador esquerdo
+interface|Left margin|שוליים שמאליים|Lijevi rub|Marxe esquerda
+interface|Left system divider|מפריד מערכות שמאלי|Lijevi razdjelnik sustava|Separador de sistema esquerdo
+interface|Legal|Legal|Legal|Legal
+interface|Let ring — Common|לתת לצליל לצלצל — רגיל|Pusti da zvoni — uobičajeno|Deixar soar — Normal
+interface|Let ring — Simple|לתת לצליל לצלצל — פשוט|Pusti da zvoni — jednostavno|Deixar soar — Sinxelo
+interface|Letter|Letter|Letter|Letter
+interface|Level meters|מדי עוצמה|Mjerači razine|Medidores de nivel
+interface|Line bracket|סוגר קווי|Linijska zagrada|Corchete de liña
+interface|Line distance:|מרחק בין קווים:|Razmak crta:|
+interface|Line gap: (sp)|מרווח בין קווים: (sp)|Razmak linija: (sp)|Espazo entre liñas: (sp)
+interface|Line spacing (sp)|ריווח קווים (sp)|Razmak crta (sp)|Espazado de liñas (sp)
+interface|Line thickness: (sp)|עובי קו: (sp)|Debljina linije: (sp)|Grosor da liña: (sp)
+interface|Linear|לינארי|Linearno|Lineal
+interface|Lines:||Crte:|
+interface|List|רשימה|Popis|Lista
+interface|Literal chord voicing|מימוש אקורד מילולי|Doslovna realizacija akorda|Disposición literal do acorde
+interface|Load Style…|לטעון סגנון…|Učitaj stil…|
+interface|Load standard chord definitions before custom XML|לטעון הגדרות אקורדים רגילות לפני XML מותאם|Učitaj standardne definicije akorda prije prilagođenog XML-a|Cargar as definicións de acordes estándar antes do XML personalizado
+interface|Lock aspect ratio|לנעול יחס רוחב־גובה|Zaključaj omjer širine i visine|Bloquear a relación de aspecto
+interface|Lock layout with|לנעול פריסה עם|Zaključaj raspored s|Bloquear disposición con
+interface|Loop Selection (A–B)|השמע בחירה בלולאה (A–B)|Petlja odabira (A–B)|Bucle da selección (A–B)
+interface|Lower Pitch by a Semitone|להנמיך צליל בחצי טון|Snizi ton za poluton|Baixar a altura un semitón
+interface|Lower ornament interval|מרווח קישוט תחתון|Donji interval ukrasa|Intervalo inferior do adorno
+interface|Lower ornament interval quality|סוג מרווח הקישוט התחתון|Vrsta donjeg intervala ukrasa|Calidade do intervalo inferior do adorno
+interface|Lyrics (.lrc)|מילות שיר (.lrc)|Tekst pjesme (.lrc)|Letras (.lrc)
+interface|Lyrics copied to clipboard|מילות השיר הועתקו ללוח הגזירים|Tekst pjesme kopiran u međuspremnik|Letras copiadas ao portapapeis
+interface|Lyrics size (pt)|גודל מילות שיר (pt)|Veličina teksta pjesme (pt)|Tamaño das letras (pt)
+interface|MEI (.mei)|MEI (.mei)|MEI (.mei)|MEI (.mei)
+interface|MIDI %1  ·  Edit…|MIDI %1  ·  עריכה…|MIDI %1  ·  Uredi…|MIDI %1  ·  Editar…
+interface|MIDI (.mid)|MIDI (.mid)|MIDI (.mid)|MIDI (.mid)
+interface|MIDI Input and Remote…|קלט MIDI ושליטה מרחוק…|MIDI unos i daljinsko upravljanje…|Entrada e control remoto MIDI…
+interface|MIDI and KAR|MIDI ו־KAR|MIDI i KAR|MIDI e KAR
+interface|MIDI input connected|קלט MIDI מחובר|MIDI ulaz povezan|Entrada MIDI conectada
+interface|MIDI input disconnected|קלט MIDI נותק|MIDI ulaz odspojen|Entrada MIDI desconectada
+interface|MP3 audio (.mp3)|שמע MP3 ‏(.mp3)|MP3 zvuk (.mp3)|Audio MP3 (.mp3)
+interface|MSCZ files…|קובצי MSCZ…|MSCZ datoteke…|Ficheiros MSCZ…
+interface|Manage Built-in Extensions…|לנהל הרחבות מובנות…|Upravljaj ugrađenim proširenjima…|Xestionar extensións incorporadas…
+interface|Manage Extensions…|לנהל הרחבות…|Upravljaj proširenjima…|Xestionar extensións…
+interface|Manage workspaces…|לנהל סביבות עבודה…|Upravljaj radnim prostorima…|Xestionar espazos de traballo…
+interface|Marcato and staccato|מרקטו וסטקטו|Marcato i staccato|Marcato e staccato
+interface|Marcato and tenuto|מרקטו וטנוטו|Marcato i tenuto|Marcato e tenuto
+interface|Margin within barlines: (sp)|שוליים בתוך קווי תיבה: (sp)|Rub unutar taktnica: (sp)|Marxe dentro das barras de compás: (sp)
+interface|Margins|שוליים|Rubovi|Marxes
+interface|Marker label|תווית סמן|Oznaka markera|Etiqueta do marcador
+interface|Marker position|מיקום סמן|Položaj markera|Posición do marcador
+interface|Marks|סימונים|Oznake|Marcas
+interface|Master channel|ערוץ ראשי|Glavni kanal|Canle mestra
+interface|Max. chord symbol shift above staff (sp)|הזזה מרבית של סמל אקורד מעל החמשה (sp)|Najveći pomak simbola akorda iznad crtovlja (sp)|Desprazamento máx. do símbolo de acorde sobre o pentagrama (sp)
+interface|Max. chord symbol shift below staff (sp)|הזזה מרבית של סמל אקורד מתחת לחמשה (sp)|Najveći pomak simbola akorda ispod crtovlja (sp)|Desprazamento máx. do símbolo de acorde baixo o pentagrama (sp)
+interface|Max. dash length: (sp)|אורך מקף מרבי: (sp)|Najveća duljina spojnice: (sp)|Lonxitude máx. do guión: (sp)
+interface|Max. distance from chord symbol to barline (sp)|מרחק מרבי מסמל אקורד לקו תיבה (sp)|Najveći razmak od simbola akorda do taktnice (sp)|Distancia máx. do símbolo de acorde á barra de compás (sp)
+interface|Max. grand staff distance: (sp)|מרחק מרבי בחמשה כפולה: (sp)|Najveći razmak dvostrukog crtovlja: (sp)|Distancia máx. do dobre pentagrama: (sp)
+interface|Max. page fill distance: (sp)|מרחק מילוי עמוד מרבי: (sp)|Najveći razmak za popunjavanje stranice: (sp)|Distancia máx. de recheo da páxina: (sp)
+interface|Max. space between dashes: (sp)|מרווח מרבי בין מקפים: (sp)|Najveći razmak između spojnica: (sp)|Espazo máx. entre guións: (sp)
+interface|Max. staff distance: (sp)|מרחק מרבי בין חמשות: (sp)|Najveći razmak crtovlja: (sp)|Distancia máx. entre pentagramas: (sp)
+interface|Max. system distance: (sp)|מרחק מרבי בין מערכות: (sp)|Najveći razmak sustava: (sp)|Distancia máx. entre sistemas: (sp)
+interface|Maximum slope (%)|שיפוע מרבי (%)|Najveći nagib (%)|Pendente máxima (%)
+interface|Measure Properties…|מאפייני תיבה…|Svojstva takta…|Propiedades do compás…
+interface|Measure and beat|תיבה ופעמה|Takt i doba|Compás e pulso
+interface|Measure number interval|מרווח בין מספרי תיבות|Interval brojeva taktova|Intervalo dos números de compás
+interface|Measure number offset|היסט מספור תיבות|Pomak broja takta|Desprazamento do número de compás
+interface|Measure range on multimeasure rests|טווח מספרי תיבות בהפסקות מרובות תיבות|Raspon taktova kod višetaktnih pauza|Intervalo de compases nas pausas multicompás
+interface|Measure spacing|ריווח תיבות|Razmak taktova|Espazado dos compases
+interface|Measures per system||Taktova po sustavu|Compases por sistema
+interface|Min. dash length: (sp)|אורך מקף מזערי: (sp)|Najmanja duljina spojnice: (sp)|Lonxitude mín. do guión: (sp)
+interface|Min. distance at the start of system (sp)|מרחק מזערי בתחילת מערכת (sp)|Najmanji razmak na početku sustava (sp)|Distancia mín. ao inicio do sistema (sp)
+interface|Min. distance from chord symbol to staff (sp)|מרחק מזערי מסמל אקורד לחמשה (sp)|Najmanji razmak od simbola akorda do crtovlja (sp)|Distancia mín. do símbolo de acorde ao pentagrama (sp)
+interface|Min. line length (sp)|אורך קו מזערי (sp)|Najmanja duljina linije (sp)|Lonxitude mín. da liña (sp)
+interface|Min. margin to current staff: (sp)|שוליים מזעריים לחמשה הנוכחית: (sp)|Najmanji rub do trenutačnog crtovlja: (sp)|Marxe mín. ao pentagrama actual: (sp)
+interface|Min. margin to other staves: (sp)|שוליים מזעריים לחמשות אחרות: (sp)|Najmanji rub do ostalih crtovlja: (sp)|Marxe mín. aos outros pentagramas: (sp)
+interface|Min. space between chord symbols: (sp)|מרווח מזערי בין סמלי אקורדים: (sp)|Najmanji razmak između simbola akorda: (sp)|Espazo mín. entre símbolos de acordes: (sp)
+interface|Min. space between dash and text: (sp)|מרווח מזערי בין מקף לטקסט: (sp)|Najmanji razmak između spojnice i teksta: (sp)|Espazo mín. entre o guión e o texto: (sp)
+interface|Min. space between lyrics: (sp)|מרווח מזערי בין מילות שיר: (sp)|Najmanji razmak između tekstova pjesme: (sp)|Espazo mín. entre as letras: (sp)
+interface|Min. space to fretboard diagram: (sp)|מרווח מזערי לתרשים אצבוע: (sp)|Najmanji razmak do dijagrama hvata: (sp)|Espazo mín. ata o diagrama de dixitación: (sp)
+interface|Min. space to notation: (sp)|מרווח מזערי לתיווי: (sp)|Najmanji razmak do notnog zapisa: (sp)|Espazo mín. ata a notación: (sp)
+interface|Min. staff distance: (sp)|מרחק מזערי בין חמשות: (sp)|Najmanji razmak crtovlja: (sp)|Distancia mín. entre pentagramas: (sp)
+interface|Min. system distance: (sp)|מרחק מזערי בין מערכות: (sp)|Najmanji razmak sustava: (sp)|Distancia mín. entre sistemas: (sp)
+interface|Min. vertical distance: (sp)|מרחק אנכי מזערי: (sp)|Najmanji okomiti razmak: (sp)|Distancia vertical mín.: (sp)
+interface|Minimum beam length (sp)|אורך מזערי של קורת חיבור (sp)|Najmanja duljina grede (sp)|Lonxitude mínima da barra de unión (sp)
+interface|Minimum distance (sp)|מרחק מזערי (sp)|Najmanji razmak (sp)|Distancia mínima (sp)
+interface|Minimum fill of last system (%)|מילוי מזערי של המערכת האחרונה (%)|Najmanja popunjenost zadnjeg sustava (%)|Recheo mínimo do último sistema (%)
+interface|Minimum line length (sp)|אורך קו מזערי (sp)|Najmanja duljina linije (sp)|Lonxitude mínima da liña (sp)
+interface|Minimum measure width (sp)|רוחב תיבה מזערי (sp)|Najmanja širina takta (sp)|Largura mínima do compás (sp)
+interface|Minimum note distance (sp)|מרחק מזערי בין תווים (sp)|Najmanji razmak nota (sp)|Distancia mínima entre notas (sp)
+interface|Minimum vertical distance (sp)|מרחק אנכי מזערי (sp)|Najmanji okomiti razmak (sp)|Distancia vertical mínima (sp)
+interface|Minimum width: (sp)|רוחב מזערי: (sp)|Najmanja širina: (sp)|Largura mínima: (sp)
+interface|Mixed|מעורב|Miješano|Mesturado
+interface|Mordents — Common|מורדנטים — רגיל|Mordenti — uobičajeno|Mordentes — Normal
+interface|Mordents — Simple|מורדנטים — פשוט|Mordenti — jednostavno|Mordentes — Sinxelo
+interface|More commands|פקודות נוספות|Više naredbi|Máis ordes
+interface|More elements…|אלמנטים נוספים…|Više elemenata…|Máis elementos…
+interface|Move|להזיז|Pomakni|Mover
+interface|Move selection to next system|להעביר בחירה למערכת הבאה|Premjesti odabir u sljedeći sustav|Mover a selección ao seguinte sistema
+interface|Move selection to previous system|להעביר בחירה למערכת הקודמת|Premjesti odabir u prethodni sustav|Mover a selección ao sistema anterior
+interface|Multimeasure rest width|רוחב הפסקה מרובת תיבות|Širina višetaktne pauze|Largura da pausa multicompás
+interface|Muse|Muse|Muse|Muse
+interface|Muse Reverb|Muse Reverb|Muse Reverb|Muse Reverb
+interface|MuseScore 4.1: Live Braille Features|MuseScore 4.1: תכונות ברייל בזמן אמת|MuseScore 4.1: značajke brajice uživo|MuseScore 4.1: funcións de braille en directo
+interface|MuseScore 4.1: New Features & Hundreds of Improvements|MuseScore 4.1: תכונות חדשות ומאות שיפורים|MuseScore 4.1: nove značajke i stotine poboljšanja|MuseScore 4.1: novas funcións e centos de melloras
+interface|MuseScore 4.1: New Harp Pedal Diagrams|MuseScore 4.1: תרשימי דוושות נבל חדשים|MuseScore 4.1: novi dijagrami pedala harfe|MuseScore 4.1: novos diagramas de pedais de arpa
+interface|MuseScore 4.1: Ornament Engraving & Playback Improvements|MuseScore 4.1: שיפורים בתיווי ובהשמעת קישוטים|MuseScore 4.1: poboljšanja notografije i reprodukcije ukrasa|MuseScore 4.1: melloras na notación e reprodución dos adornos
+interface|MuseScore 4.2: A milestone update for guitarists, plus much more|MuseScore 4.2: עדכון משמעותי לגיטריסטים ועוד|MuseScore 4.2: prekretnica za gitariste i još mnogo toga|MuseScore 4.2: unha actualización histórica para guitarristas e moito máis
+interface|MuseScore 4: Installing Our FREE Orchestral Plugin: MuseSounds|MuseScore 4: התקנת תוסף התזמורת החינמי שלנו, MuseSounds|MuseScore 4: instaliranje našeg besplatnog orkestralnog dodatka MuseSounds|MuseScore 4: instalar o noso complemento orquestral GRATUÍTO, MuseSounds
+interface|MuseScore Studio 4.3: A new name, new Muse Sounds enhancements & more|MuseScore Studio 4.3: שם חדש, שיפורי Muse Sounds ועוד|MuseScore Studio 4.3: novi naziv, poboljšanja Muse Sounds i više|MuseScore Studio 4.3: novo nome, melloras de Muse Sounds e máis
+interface|MuseScore Studio 4.4: Drumline, engraving upgrades & more|MuseScore Studio 4.4: תופים צועדים, שיפורי תיווי ועוד|MuseScore Studio 4.4: udaraljke za koračnice, poboljšanja notografije i više|MuseScore Studio 4.4: percusión de marcha, melloras de notación e máis
+interface|MuseScore Studio 4.4: Dynamics & Voices|MuseScore Studio 4.4: דינמיקה וקולות|MuseScore Studio 4.4: dinamika i glasovi|MuseScore Studio 4.4: dinámicas e voces
+interface|MuseScore Studio 4.5: A Huge Workflow Upgrade|MuseScore Studio 4.5: שיפור עצום בתהליך העבודה|MuseScore Studio 4.5: veliko poboljšanje tijeka rada|MuseScore Studio 4.5: unha gran mellora do fluxo de traballo
+interface|MuseScore Studio 4.6: Fretboard diagrams tutorial|MuseScore Studio 4.6: מדריך לתרשימי אצבוע|MuseScore Studio 4.6: vodič za dijagrame hvata|MuseScore Studio 4.6: titorial de diagramas de dixitación
+interface|MuseScore Studio 4.6: How to hide empty staves|MuseScore Studio 4.6: כיצד להסתיר חמשות ריקות|MuseScore Studio 4.6: kako sakriti prazna crtovlja|MuseScore Studio 4.6: como agochar pentagramas baleiros
+interface|MuseScore Studio 4.6: New playback and engraving features, plus a new way to hide empty staves|MuseScore Studio 4.6: תכונות השמעה ותיווי חדשות ודרך חדשה להסתיר חמשות ריקות|MuseScore Studio 4.6: nove značajke reprodukcije i notografije te novi način skrivanja praznih crtovlja|MuseScore Studio 4.6: novas funcións de reprodución e notación, e un novo xeito de agochar pentagramas baleiros
+interface|MuseScore Studio 4.7: New engraving tools, video export, and community-driven features|MuseScore Studio 4.7: כלי תיווי חדשים, ייצוא וידאו ותכונות לפי בקשות הקהילה|MuseScore Studio 4.7: novi alati za notografiju, izvoz videa i značajke na prijedlog zajednice|MuseScore Studio 4.7: novas ferramentas de notación, exportación de vídeo e funcións impulsadas pola comunidade
+interface|MuseScore Studio Accessibility: Creating Scores from Templates|נגישות ב־MuseScore Studio: יצירת פרטיטורות מתבניות|Pristupačnost MuseScore Studio: izrada partitura iz predložaka|Accesibilidade de MuseScore Studio: crear partituras a partir de modelos
+interface|MuseScore Studio Android %1|MuseScore Studio Android %1|MuseScore Studio Android %1|MuseScore Studio Android %1
+interface|MuseScore Studio Android %1 · Linux|MuseScore Studio Android %1 · Linux|MuseScore Studio Android %1 · Linux|MuseScore Studio Android %1 · Linux
+interface|MuseScore Studio Handbook|מדריך MuseScore Studio|Priručnik MuseScore Studio|Manual de MuseScore Studio
+interface|MuseScore Studio Tutorial: New Percussion Input System (with Drum Pads!)|מדריך MuseScore Studio: מערכת חדשה להזנת כלי הקשה (עם משטחי תופים!)|Vodič MuseScore Studio: novi sustav unosa udaraljki (s podlogama za bubnjeve!)|Titorial de MuseScore Studio: novo sistema de entrada de percusión (con pads de batería!)
+interface|MuseScore Studio Tutorial: Our New Note Input Mode (& Welcome Finale Users!)|מדריך MuseScore Studio: מצב הזנת התווים החדש שלנו (וברוכים הבאים משתמשי Finale!)|Vodič MuseScore Studio: naš novi način unosa nota (i dobrodošli korisnici Finalea!)|Titorial de MuseScore Studio: o noso novo modo de entrada de notas (e benvidos os usuarios de Finale!)
+interface|MuseScore in Minutes: Dynamics, Articulations, Tempo & Text|MuseScore בדקות: דינמיקה, ארטיקולציה, טמפו וטקסט|MuseScore u minutama: dinamika, artikulacije, tempo i tekst|MuseScore en minutos: dinámicas, articulacións, tempo e texto
+interface|MuseScore in Minutes: Guitar & Percussion|MuseScore בדקות: גיטרה וכלי הקשה|MuseScore u minutama: gitara i udaraljke|MuseScore en minutos: guitarra e percusión
+interface|MuseScore in Minutes: Layouts & Parts|MuseScore בדקות: פריסות ותפקידים|MuseScore u minutama: rasporedi i dionice|MuseScore en minutos: disposicións e partes
+interface|MuseScore in Minutes: Publishing and Saving to the Cloud|MuseScore בדקות: פרסום ושמירה בענן|MuseScore u minutama: objavljivanje i spremanje u oblak|MuseScore en minutos: publicar e gardar na nube
+interface|MuseScore in Minutes: Repeats & Jumps|MuseScore בדקות: חזרות וקפיצות|MuseScore u minutama: ponavljanja i skokovi|MuseScore en minutos: repeticións e saltos
+interface|MuseScore in Minutes: Setting up your Score|MuseScore בדקות: הגדרת הפרטיטורה שלך|MuseScore u minutama: postavljanje partiture|MuseScore en minutos: configurar a túa partitura
+interface|MuseScore in Minutes: Text, Lyrics & Chords|MuseScore בדקות: טקסט, מילות שיר ואקורדים|MuseScore u minutama: tekst, tekst pjesme i akordi|MuseScore en minutos: texto, letras e acordes
+interface|MuseScore in Minutes: The Basics of Score Writing|MuseScore בדקות: יסודות כתיבת פרטיטורה|MuseScore u minutama: osnove pisanja partitura|MuseScore en minutos: fundamentos da escritura de partituras
+interface|MuseScore in Minutes: Using MIDI Keyboards|MuseScore בדקות: שימוש במקלדות MIDI|MuseScore u minutama: upotreba MIDI klavijatura|MuseScore en minutos: usar teclados MIDI
+interface|MuseScore.com account|חשבון MuseScore.com|Račun MuseScore.com|Conta de MuseScore.com
+interface|MuseScore.org ↗|MuseScore.org ↗|MuseScore.org ↗|MuseScore.org ↗
+interface|Music bottom margin: (sp)|שוליים תחתונים של המוזיקה: (sp)|Donji rub glazbe: (sp)|Marxe inferior da música: (sp)
+interface|Music top margin: (sp)|שוליים עליונים של המוזיקה: (sp)|Gornji rub glazbe: (sp)|Marxe superior da música: (sp)
+interface|MusicXML (.musicxml)|MusicXML (.musicxml)|MusicXML (.musicxml)|MusicXML (.musicxml)
+interface|MusicXML compressed (.mxl)|MusicXML דחוס (.mxl)|Komprimirani MusicXML (.mxl)|MusicXML comprimido (.mxl)
+interface|Musical symbol font|גופן סמלים מוזיקליים|Font glazbenih simbola|Fonte de símbolos musicais
+interface|Mute|להשתיק||
+interface|My palette|לוח הסמלים שלי|Moja paleta|A miña paleta
+interface|Name the part copy|לתת שם לעותק התפקיד|Imenuj kopiju dionice|Poñer nome á copia da parte
+interface|Native MuseScore.com sign-in and automatic score synchronization are not available in this community port.|התחברות מובנית ל־MuseScore.com וסנכרון אוטומטי של פרטיטורות אינם זמינים בפורט קהילתי זה.|Izvorna prijava na MuseScore.com i automatska sinkronizacija partitura nisu dostupne u ovom portu zajednice.|O inicio de sesión nativo en MuseScore.com e a sincronización automática de partituras non están dispoñibles neste port da comunidade.
+interface|Native macro|מאקרו מובנה|Izvorna makronaredba|Macro nativa
+interface|Navigate and play|לנווט ולנגן|Navigiraj i reproduciraj|Navegar e reproducir
+interface|Never hide|||Non agochar nunca
+interface|New MuseSounds from Spitfire Audio, Orchestral Tools, Tapspace & more!|MuseSounds חדשים מ־Spitfire Audio, Orchestral Tools, Tapspace ועוד!|Novi MuseSounds iz Spitfire Audio, Orchestral Tools, Tapspace i više!|Novos MuseSounds de Spitfire Audio, Orchestral Tools, Tapspace e máis!
+interface|New measure|תיבה חדשה|Novi takt|Novo compás
+interface|New part name|שם תפקיד חדש|Novi naziv dionice|Novo nome da parte
+interface|New system|מערכת חדשה|Novi sustav|Novo sistema
+interface|New workspace|סביבת עבודה חדשה|Novi radni prostor|Novo espazo de traballo
+interface|New…|חדש…|Novo…|Novo…
+interface|Next measure|התיבה הבאה|Sljedeći takt|Seguinte compás
+interface|Next page|העמוד הבא|Sljedeća stranica|Seguinte páxina
+interface|Next staff for voice controls|החמשה הבאה לפקדי קול|Sljedeće crtovlje za kontrole glasova|Seguinte pentagrama para os controis de voces
+interface|No Beam||Bez grede|
+interface|No Bluetooth MIDI keyboard found|לא נמצאה מקלדת MIDI ב־Bluetooth|Nije pronađena Bluetooth MIDI klavijatura|Non se atopou ningún teclado MIDI por Bluetooth
+interface|No courtesy accidentals needed|אין צורך בסימני היתק מקדימים|Nisu potrebni pripremni predznaci|Non se precisan alteracións de cortesía
+interface|No custom fields|אין שדות מותאמים אישית|Nema prilagođenih polja|Non hai campos personalizados
+interface|No editable properties in this tab|אין מאפיינים הניתנים לעריכה בלשונית זו|U ovoj kartici nema svojstava za uređivanje|Non hai propiedades editables nesta lapela
+interface|No instruments found|לא נמצאו כלי נגינה|Nisu pronađeni instrumenti|Non se atoparon instrumentos
+interface|No lyrics in the score|אין מילות שיר בפרטיטורה|U partituri nema teksta pjesme|Non hai letras na partitura
+interface|No lyrics in this score or part|אין מילות שיר בפרטיטורה או בתפקיד זה|U ovoj partituri ili dionici nema teksta pjesme|Non hai letras nesta partitura ou parte
+interface|No matches|אין התאמות|Nema podudaranja|Sen coincidencias
+interface|No matching MIDI notes|אין תווי MIDI תואמים|Nema odgovarajućih MIDI nota|Non hai notas MIDI coincidentes
+interface|No matching elements|אין אלמנטים תואמים|Nema odgovarajućih elemenata|Non hai elementos coincidentes
+interface|No matching noteheads|אין ראשי תווים תואמים|Nema odgovarajućih glava nota|Non hai cabezas de nota coincidentes
+interface|No more elements|אין עוד אלמנטים|Nema više elemenata|Non hai máis elementos
+interface|No notes to color|אין תווים לצביעה|Nema nota za bojanje|Non hai notas para colorear
+interface|No rehearsal marks|אין סימני חזרה|Nema oznaka za probe|Non hai marcas de ensaio
+interface|No scores saved by this app in Downloads.|אין פרטיטורות שנשמרו על ידי יישום זה בתיקיית ההורדות.|U Preuzimanjima nema partitura spremljenih ovom aplikacijom.|Non hai partituras gardadas por esta aplicación en Descargas.
+interface|No supported Braille cell|אין תא ברייל נתמך|Nema podržane brajične ćelije|Non hai cela braille compatible
+interface|No videos found|לא נמצאו סרטונים|Nisu pronađeni videozapisi|Non se atoparon vídeos
+interface|None||Nijedno|
+interface|Note Input Modes|מצבי הזנת תווים|Načini unosa nota|Modos de entrada de notas
+interface|Note Input Modes…|מצבי הזנת תווים…|Načini unosa nota…|Modos de entrada de notas…
+interface|Note to barline: (sp)|מתו לקו תיבה: (sp)|Od note do taktnice: (sp)|Da nota á barra de compás: (sp)
+interface|Note to dot distance: (sp)|מרחק מתו לנקודה: (sp)|Razmak od note do točke: (sp)|Distancia da nota ao punto: (sp)
+interface|Note tuning (cents)|כוונון תו (סנטים)|Ugađanje note (centi)|Afinación da nota (cents)
+interface|Note velocity override|עקיפת עוצמת MIDI של תו|Nadjačavanje MIDI jačine note|Sobrescribir a velocidade MIDI da nota
+interface|Notehead shape|צורת ראש תו|Oblik glave note|Forma da cabeza da nota
+interface|Notehead side|צד ראש תו|Strana glave note|Lado da cabeza da nota
+interface|Notehead system|שיטת ראשי תווים|Sustav glava nota|Sistema de cabezas de nota
+interface|Notes in chords|תווים באקורדים|Note u akordima|Notas nos acordes
+interface|Number at start of system|מספר בתחילת מערכת|Broj na početku sustava|Número ao inicio do sistema
+interface|Number position: (sp)|מיקום מספר: (sp)|Položaj broja: (sp)|Posición do número: (sp)
+interface|Nut line thickness: (sp)|עובי קו הסף בגיטרה: (sp)|Debljina linije gornjeg sedla: (sp)|Grosor da liña da porca superior: (sp)
+interface|Odd footer · Center|כותרת תחתונה אי־זוגית · מרכז|Podnožje neparnih stranica · sredina|Pé de páxina impar · Centro
+interface|Odd footer · Left|כותרת תחתונה אי־זוגית · שמאל|Podnožje neparnih stranica · lijevo|Pé de páxina impar · Esquerda
+interface|Odd footer · Right|כותרת תחתונה אי־זוגית · ימין|Podnožje neparnih stranica · desno|Pé de páxina impar · Dereita
+interface|Odd header · Center|כותרת עליונה אי־זוגית · מרכז|Zaglavlje neparnih stranica · sredina|Cabeceira impar · Centro
+interface|Odd header · Left|כותרת עליונה אי־זוגית · שמאל|Zaglavlje neparnih stranica · lijevo|Cabeceira impar · Esquerda
+interface|Odd header · Right|כותרת עליונה אי־זוגית · ימין|Zaglavlje neparnih stranica · desno|Cabeceira impar · Dereita
+interface|Offset X|היסט X|Pomak X|Desprazamento X
+interface|Offset Y|היסט Y|Pomak Y|Desprazamento Y
+interface|Offset above (sp)|היסט מעל (sp)|Pomak iznad (sp)|Desprazamento superior (sp)
+interface|Offset below (sp)|היסט מתחת (sp)|Pomak ispod (sp)|Desprazamento inferior (sp)
+interface|Ogg Opus (.ogg)|Ogg Opus (.ogg)|Ogg Opus (.ogg)|Ogg Opus (.ogg)
+interface|Older score. Save as a new MSCZ file.|פרטיטורה ישנה יותר. לשמור כקובץ MSCZ חדש.|Starija partitura. Spremite kao novu MSCZ datoteku.|Partitura antiga. Garda como novo ficheiro MSCZ.
+interface|Open .drm…|לפתוח .drm…|Otvori .drm…|Abrir .drm…
+interface|Open Percussion|לפתוח כלי הקשה|Otvori udaraljke|Abrir percusión
+interface|Open View → Timeline (F12). Tap an|לפתוח „תצוגה → ציר זמן” (F12). להקיש על|Otvorite Prikaz → Vremenska crta (F12). Dodirnite|Abre Ver → Liña de tempo (F12). Toca un
+interface|Open a score with the file picker.|לפתוח פרטיטורה בעזרת בורר הקבצים.|Otvorite partituru biračem datoteka.|Abre unha partitura co selector de ficheiros.
+interface|OpenGL ES · %1|OpenGL ES · %1|OpenGL ES · %1|OpenGL ES · %1
+interface|Open…|לפתוח…|Otvori…|Abrir…
+interface|Optimize enharmonic spelling|לייעל כתיב אנהרמוני||
+interface|Order: %1|סדר: %1|Redoslijed: %1|Orde: %1
+interface|Order: A–Z|סדר: A–Z|Redoslijed: A–Z|Orde: A–Z
+interface|Order: Custom|סדר: מותאם אישית|Redoslijed: prilagođen|Orde: personalizada
+interface|Order: Recent|סדר: אחרונים|Redoslijed: nedavni|Orde: recentes
+interface|Original changed or unavailable. Use Save As.|המקור השתנה או אינו זמין. יש להשתמש ב„שמירה בשם”.|Izvornik je izmijenjen ili nedostupan. Upotrijebite Spremi kao.|O orixinal cambiou ou non está dispoñible. Usa Gardar como.
+interface|Other settings…|הגדרות נוספות…|Ostale postavke…|Outros axustes…
+interface|PDF document (.pdf)|מסמך PDF ‏(.pdf)|PDF dokument (.pdf)|Documento PDF (.pdf)
+interface|PNG image (.png)|תמונת PNG ‏(.png)|PNG slika (.png)|Imaxe PNG (.png)
+interface|Pad column|עמודת משטח|Stupac podloge|Columna do pad
+interface|Pad row|שורת משטח|Red podloge|Fila do pad
+interface|Padding (sp)|ריפוד (sp)|Unutarnji razmak (sp)|Recheo (sp)
+interface|Padding above notation (sp)|ריפוד מעל התיווי (sp)|Razmak iznad notnog zapisa (sp)|Recheo sobre a notación (sp)
+interface|Padding below notation (sp)|ריפוד מתחת לתיווי (sp)|Razmak ispod notnog zapisa (sp)|Recheo baixo a notación (sp)

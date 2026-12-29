@@ -4,9 +4,7 @@
 #include "editor_controls.h"
 #include <map>
 #include <chrono>
-#ifndef MUSE_LINUX_UI
 #include <jni.h>
-#endif
 #include "recent_scores.h"
 
 namespace muse::android {
@@ -18,14 +16,14 @@ public:
     const String& libraryQuery() const { return m_libraryQuery; }
     void setLibraryQuery(const String& query);
     void toggleLibraryOrder();
-#ifndef MUSE_LINUX_UI
-    void prepareLessonCovers(JavaVM* vm, int frameFd, const std::filesystem::path& cache, bool learnVisible);
+    bool prepareLessonCovers(JavaVM* vm, int frameFd, const std::filesystem::path& cache, bool learnVisible);
     void stopLessonPrefetch() { m_download.reset(); m_coverAttempts=0; }
-#endif
     draw::Pixmap instructor;
     void setGrid(bool grid) { m_grid = grid; m_offset = 0.; }
     void learnTab(int index) { m_advanced = index != 0; m_offset = 0.; }
     static std::string videoUrl(int index);
+    static size_t lessonVideoCount();
+    size_t loadedLessonCoverCount() const { return m_covers.size(); }
     Tab tab() const { return m_tab; }
     bool scroll(const PointF& start, double delta);
     void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
@@ -33,11 +31,9 @@ public:
                bool scoreOperationsAvailable, bool scoreAvailable, const String& notice);
 
 private:
-#ifndef MUSE_LINUX_UI
     std::shared_ptr<class LessonCovers> m_download;
     int m_coverAttempts = 0;
     std::chrono::steady_clock::time_point m_coverAttemptAt {};
-#endif
     std::map<int, draw::Pixmap> m_covers;
     RectF m_viewport;
     double m_offset = 0.;

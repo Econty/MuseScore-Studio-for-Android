@@ -471,11 +471,17 @@ int main(int argc, char** argv)
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     ANativeWindow window {};
+    int testWidth=1280,testHeight=800;
+#ifdef MUSE_PACKAGE_FIXTURE_TEST
+    if(std::getenv("MUSE_LINUX_UI_VERIFY_STYLE")) {
+        if(const char* width=std::getenv("MUSE_STYLE_TEST_WIDTH"))testWidth=std::clamp(std::atoi(width),480,1600);
+    }
+#endif
     for (int samples : { 4, 2, 0 }) {
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, samples ? 1 : 0);
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, samples);
         window.window = SDL_CreateWindow("MuseScore Studio Android port · Linux", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                            1280, 800, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+                                            testWidth, testHeight, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
         if (window.window) {
             break;
         }
@@ -506,7 +512,16 @@ int main(int argc, char** argv)
     }
 #ifdef MUSE_PACKAGE_FIXTURE_TEST
     if (running) {
-        if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_PACKAGES")) {
+        if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_LEARN")) {
+            exitCode = muse::android::linux_ui::verifyLearnUi(&activity, output) ? 0 : 1;
+            running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_STYLE")) {
+            exitCode = muse::android::linux_ui::verifyStyleUi(&activity, output) ? 0 : 1;
+            running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_MOTION")) {
+            exitCode = muse::android::linux_ui::verifyMotionUi(&activity, output) ? 0 : 1;
+            running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_PACKAGES")) {
             exitCode = muse::android::linux_ui::verifyPackageUi(&activity, output) ? 0 : 1;
             running = false;
         }

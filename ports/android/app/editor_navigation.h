@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "window_theme.h"
+#include "form_controls.h"
 #include "editor_controls.h"
 #include "interface_preferences.h"
 #include "gles_painter.h"
@@ -127,8 +128,7 @@ inline void renderMeasureDialog(draw::Painter& painter, std::vector<EditorButton
     const Color ink("#111132");
     label(painter, RectF(panel.left() + 12., panel.top() + 4., width - 24., 28.), u"Go to measure", 17, ink);
     const String current = number ? String::number(number) : String(u"—");
-    label(painter, RectF(panel.left() + 12., panel.top() + 33., width - 24., 26.),
-          current, 15, ink, AlignCenter);
+    drawFormField(painter,RectF(panel.left()+12.,panel.top()+33.,width-24.,26.),current);
     const double keyWidth = (width - 38.) / 3.;
     const double keyHeight = (height - 112.) / 4.;
     for (int digit = 1; digit <= 9; ++digit) {

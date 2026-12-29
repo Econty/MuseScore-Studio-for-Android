@@ -64,6 +64,8 @@ struct CanvasFill {
 struct InterfacePreferences {
     int scale = defaultInterfaceScale;
     bool windowGestures = true;
+    bool disableAnimations = false;
+    bool outlineWindowDrag = false;
     int splashSeconds = defaultSplashSeconds;
     InterfaceLanguage language = InterfaceLanguage::System;
     InterfaceTheme theme = InterfaceTheme::Light;

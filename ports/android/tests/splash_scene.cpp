@@ -144,6 +144,14 @@ int main(){
     s.resize(540,900);s.reset(false,42);assert(s.layout.portrait&&s.layout.logo.w>0&&s.layout.github.w>0);
     s.beginFlight();for(int i=0;i<100;++i)s.update(.01);assert(!s.mesh().empty());
     while(!s.finished()){s.update(.016f);s.mesh();}assert(s.finished());
+    // Static startup mode never asks Scene to begin a flight, and repeats
+    // the same frozen geometry while progress data changes independently.
+    s.reset(true,42);
+    const auto staticPose=s.mesh(); const auto staticT=s.t;
+    for(int i=0;i<12;++i){s.update(0.f);const auto frame=s.mesh();
+        assert(s.frozen&&!s.flying&&s.t==staticT&&s.departures.empty()&&frame.size()==staticPose.size());
+        for(size_t j=0;j<frame.size();++j)assert(frame[j].x==staticPose[j].x&&frame[j].y==staticPose[j].y&&frame[j].dx==staticPose[j].dx&&frame[j].dy==staticPose[j].dy);
+    }
     s.reset(true);s.beginFlight();s.update(.1f);s.update(.1f);assert(s.finished());
     for(int n=0;n<15;++n){
         const auto pcm=stringPcm(n,33+unsigned(n));assert(pcm.size()>10000);

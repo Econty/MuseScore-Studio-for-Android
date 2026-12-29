@@ -1,0 +1,282 @@
+locale	id	source	translated_label	tooltip
+gl	4cf84ea9c0997a12	Reset 'Factor for distance between systems' value	Factor para a distancia entre sistemas	Restablecer o valor de «Factor para a distancia entre sistemas»
+gl	8edce0a44f61b1de	Reset 'Bracket distance' value	Distancia dos corchetes	Restablecer o valor de «Distancia dos corchetes»
+gl	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Grosor das chaves	Restablecer o valor de «Grosor das chaves»
+gl	ad3226be4e482a0d	Reset 'Brace distance' value	Distancia ás chaves	Restablecer o valor de «Distancia ás chaves»
+gl	61edce4a6183bc62	Reset 'Show repeat barline tips (“winged” repeats)' value	Mostrar dobras na barra de ritornello	Restablecer o valor de «Mostrar dobras na barra de ritornello»
+uk	264bf920bb4a181f	Reset 'First system indentation' value	Відступ першої системи	Скинути значення «Відступ першої системи»
+uk	53c9571454ff5b8a	Reset 'Min. vertical distance' value	Мінімальна вертикальна відстань	Скинути значення «Мінімальна вертикальна відстань»
+uk	9b76d9b54c789f85	Reset 'Music bottom margin' value	Нижнє музичне поле	Скинути значення «Нижнє музичне поле»
+uk	774b23586c97e95d	Reset 'Music top margin' value	Верхнє музичне поле	Скинути значення «Верхнє музичне поле»
+uk	de06716f2e8aee71	Reset 'Factor for distance above/below bracket' value	Коеф. відстані над/під прямою аколадою	Скинути значення «Коеф. відстані над/під прямою аколадою»
+uk	de531ceba13cbfb0	Reset 'Factor for distance above/below brace' value	Коеф. відстані над/під фігурною аколадою	Скинути значення «Коеф. відстані над/під фігурною аколадою»
+uk	4ae69ea1c96191d7	Reset 'Max. system distance' value	Максимальна відстань між системами	Скинути значення «Максимальна відстань між системами»
+uk	b7e0333867cd9b25	Reset 'Min. system distance' value	Мінімальна відстань між системами	Скинути значення «Мінімальна відстань між системами»
+uk	eeeb985f6f061a08	Reset 'Max. grand staff distance' value	Максимальна відстань між нотоносцями	Скинути значення «Максимальна відстань між нотоносцями»
+uk	a6b1383806378358	Reset 'Staff distance' value	Проміжок між нотними станами	Скинути значення «Проміжок між нотними станами»
+uk	d714d253991a7f5e	Reset 'Grand staff distance' value	Відстань подвійного нотного стану	Скинути значення «Відстань подвійного нотного стану»
+uk	4bdadddfbca4b80b	Reset 'Vertical frame top margin' value	Верхнє поле вертикальної рамки	Скинути значення «Верхнє поле вертикальної рамки»
+uk	8fe42a8017e49a17	Reset 'Vertical frame bottom margin' value	Нижнє поле вертикальної рамки	Скинути значення «Нижнє поле вертикальної рамки»
+uk	0b98127470bc4481	Reset 'Minimum measure width' value	Мінімальна ширина такту	Скинути значення «Мінімальна ширина такту»
+uk	5499b34e3f39ab60	Reset 'Last system fill threshold' value	Поріг заповнення останньої системи (кінцевий проміжок)	Скинути значення «Поріг заповнення останньої системи (кінцевий проміжок)»
+uk	092d2e1301a73211	Reset 'Small staff size' value	Розмір зменшеного нотного стану	Скинути значення «Розмір зменшеного нотного стану»
+uk	af12bbba1eae5237	Reset 'Small note size' value	Розмір зменшеної ноти	Скинути значення «Розмір зменшеної ноти»
+uk	ce9a017cbe2a4b2b	Reset 'Small clef size' value	Розмір зменшеного ключа	Скинути значення «Розмір зменшеного ключа»
+uk	8edce0a44f61b1de	Reset 'Bracket distance' value	Відступ аколад	Скинути значення «Відступ аколад»
+uk	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Товщина фігурної	Скинути значення «Товщина фігурної»
+uk	ad3226be4e482a0d	Reset 'Brace distance' value	Проміжок між фігурною	Скинути значення «Проміжок між фігурною»
+uk	8d67fcc79189aa62	Reset 'Double barline distance' value	Проміжок подвійної тактової риски	Скинути значення «Проміжок подвійної тактової риски»
+uk	75efb0271778c8f9	Reset 'Thin barline thickness' value	Товщина тонкої тактової риски	Скинути значення «Товщина тонкої тактової риски»
+uk	d099b0d482de0fe3	Reset 'Double barline thickness' value	Товщина подвійної тактової риски	Скинути значення «Товщина подвійної тактової риски»
+uk	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Тактова риска на початку поодинокого нотного стану	Скинути значення «Тактова риска на початку поодинокого нотного стану»
+uk	028bde4113c3b919	Reset 'Scale barlines to staff size' value	Масштабувати тактові риски до розміру нотоносця	Скинути значення «Масштабувати тактові риски до розміру нотоносця»
+uk	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Тактова риска на початку декількох нотних станів	Скинути значення «Тактова риска на початку декількох нотних станів»
+uk	d5be466907df022a	Reset 'Maximum slope' value	Максимальний нахил	Скинути значення «Максимальний нахил»
+uk	4bb6ad2d3b662cc9	Reset 'Vertical distance from stem' value	Вертикальна відстань від штилю	Скинути значення «Вертикальна відстань від штилю»
+uk	ac0cca49ddf4bea4	Reset 'Number type' value	Тип числа	Скинути значення «Тип числа»
+uk	d7a956338163cd53	Reset 'Bracket type' value	Тип аколади	Скинути значення «Тип аколади»
+uk	894c937abfee281d	Reset 'Distance before stem of first note' value	Відстань перед штилем першої ноти	Скинути значення «Відстань перед штилем першої ноти»
+uk	9f4ebbc5f2d3bb9a	Reset 'Distance after stem of last note' value	Відстань після штилю останньої ноти	Скинути значення «Відстань після штилю останньої ноти»
+uk	34933247568c9529	Reset 'Continue height' value	Висота продовження	Скинути значення «Висота продовження»
+uk	e59ff8651bf3da0e	Reset 'Line style' value	Стиль лінії	Скинути значення «Стиль лінії»
+uk	3a4bafc18828e4fb	Reset 'Numbers only' value	Тільки число	Скинути значення «Тільки число»
+uk	703e561e3efe1683	Reset 'Articulation size' value	Розмір артикуляції	Скинути значення «Розмір артикуляції»
+uk	2ee171fd670011ba	Reset 'Line height' value	Висота лінії	Скинути значення «Висота лінії»
+uk	5ca52297d161f4ec	Reset 'Snap to dynamics' value	Прив’язка до динаміки	Скинути значення «Прив’язка до динаміки»
+el	8edce0a44f61b1de	Reset 'Bracket distance' value	Απόσταση αγκύλης	Επαναφορά τιμής «Απόσταση αγκύλης»
+el	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Πάχος αγκύλης συστήματος	Επαναφορά τιμής «Πάχος αγκύλης συστήματος»
+el	ad3226be4e482a0d	Reset 'Brace distance' value	Απόσταση αγκύλης συστήματος	Επαναφορά τιμής «Απόσταση αγκύλης συστήματος»
+el	028bde4113c3b919	Reset 'Scale barlines to staff size' value	Κλιμάκωση διαστολών στο μέγεθος του πενταγράμμου	Επαναφορά τιμής «Κλιμάκωση διαστολών στο μέγεθος του πενταγράμμου»
+el	d5be466907df022a	Reset 'Maximum slope' value	Μέγιστη κλίση	Επαναφορά τιμής «Μέγιστη κλίση»
+ar	5499b34e3f39ab60	Reset 'Last system fill threshold' value	حدّ امتلاء آخر مجموعة	إعادة تعيين قيمة «حدّ امتلاء آخر مجموعة»
+ar	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	خط فى بداية مدرج وحيد	إعادة تعيين قيمة «خط فى بداية مدرج وحيد»
+ar	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	خط فى بداية مدرجات متعددة	إعادة تعيين قيمة «خط فى بداية مدرجات متعددة»
+ar	e59ff8651bf3da0e	Reset 'Line style' value	طراز الخط	إعادة تعيين قيمة «طراز الخط»
+bg	5499b34e3f39ab60	Reset 'Last system fill threshold' value	Ниво на запълняемост на последната система	Възстановяване на стойността „Ниво на запълняемост на последната система“
+bg	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Тактова черта в началото на единично петолиние	Възстановяване на стойността „Тактова черта в началото на единично петолиние“
+bg	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Тактова черта в началото на система	Възстановяване на стойността „Тактова черта в началото на система“
+bg	e59ff8651bf3da0e	Reset 'Line style' value	Стил	Възстановяване на стойността „Стил“
+bg	3a4bafc18828e4fb	Reset 'Numbers only' value	Само числа	Възстановяване на стойността „Само числа“
+sk	2379d80ba85e7424	Reset 'Max. page fill distance' value	Max. vzdialenosť vyplnenia strany	Obnoviť hodnotu „Max. vzdialenosť vyplnenia strany“
+sk	8edce0a44f61b1de	Reset 'Bracket distance' value	Vzdialenosť svorky	Obnoviť hodnotu „Vzdialenosť svorky“
+sk	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Hrúbka zložených zátvoriek	Obnoviť hodnotu „Hrúbka zložených zátvoriek“
+sk	ad3226be4e482a0d	Reset 'Brace distance' value	Vzdialenosť zložených zátvoriek	Obnoviť hodnotu „Vzdialenosť zložených zátvoriek“
+vi	8edce0a44f61b1de	Reset 'Bracket distance' value	Kh/cách ngoặc vuông	Đặt lại giá trị “Kh/cách ngoặc vuông”
+vi	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Độ dày ngoặc nhọn	Đặt lại giá trị “Độ dày ngoặc nhọn”
+vi	ad3226be4e482a0d	Reset 'Brace distance' value	Kh/cách ngoặc nhọn	Đặt lại giá trị “Kh/cách ngoặc nhọn”
+vi	cc8b48291a150978	Reset 'Bracket thickness' value	Độ dày ngoặc vuông	Đặt lại giá trị “Độ dày ngoặc vuông”
+vi	8d67fcc79189aa62	Reset 'Double barline distance' value	Khoảng cách vạch nhịp kép	Đặt lại giá trị “Khoảng cách vạch nhịp kép”
+vi	75efb0271778c8f9	Reset 'Thin barline thickness' value	Độ dày vạch nhịp mỏng	Đặt lại giá trị “Độ dày vạch nhịp mỏng”
+vi	d099b0d482de0fe3	Reset 'Double barline thickness' value	Độ dày vạch nhịp kép	Đặt lại giá trị “Độ dày vạch nhịp kép”
+vi	090ed44fd8bae4a5	Reset 'Thick barline thickness' value	Độ dày vạch nhịp đậm	Đặt lại giá trị “Độ dày vạch nhịp đậm”
+vi	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Hiện vạch nhịp ở đầu dòng nhạc đơn khuông	Đặt lại giá trị “Hiện vạch nhịp ở đầu dòng nhạc đơn khuông”
+vi	028bde4113c3b919	Reset 'Scale barlines to staff size' value	Giãn vạch nhịp theo kích cỡ khuông nhạc	Đặt lại giá trị “Giãn vạch nhịp theo kích cỡ khuông nhạc”
+vi	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Hiện vạch nhịp ở đầu dòng nhạc đa khuông	Đặt lại giá trị “Hiện vạch nhịp ở đầu dòng nhạc đa khuông”
+vi	f96dbb0fb4d5e243	Reset 'Repeat barline to dots distance' value	Kh/cách vạch-nhịp-lặp tới chấm dôi	Đặt lại giá trị “Kh/cách vạch-nhịp-lặp tới chấm dôi”
+vi	9d493b21d08f6d68	Reset 'Thick barline distance' value	Kh/cách vạch nhịp đậm	Đặt lại giá trị “Kh/cách vạch nhịp đậm”
+vi	d5be466907df022a	Reset 'Maximum slope' value	Độ dốc tối đa	Đặt lại giá trị “Độ dốc tối đa”
+vi	4bb6ad2d3b662cc9	Reset 'Vertical distance from stem' value	Kh/cách dọc so với thân nốt	Đặt lại giá trị “Kh/cách dọc so với thân nốt”
+vi	0435c5322405882c	Reset 'Vertical distance from notehead' value	Kh/cách dọc từ đầu nốt	Đặt lại giá trị “Kh/cách dọc từ đầu nốt”
+vi	f1c99f4f878af111	Reset 'Bracket thickness' value	Độ dày ngoặc vuông	Đặt lại giá trị “Độ dày ngoặc vuông”
+vi	8ea6e412f261a03f	Reset 'Bracket hook height' value	Độ cao móc của ngoặc vuông	Đặt lại giá trị “Độ cao móc của ngoặc vuông”
+vi	80591d4f6a10e081	Reset 'Distance after head of last note' value	Kh/cách sau đầu của nốt cuối cùng	Đặt lại giá trị “Kh/cách sau đầu của nốt cuối cùng”
+vi	af73cfe6caea2488	Reset 'Distance before head of first note' value	Kh/cách trước đầu của nốt đầu tiên	Đặt lại giá trị “Kh/cách trước đầu của nốt đầu tiên”
+vi	894c937abfee281d	Reset 'Distance before stem of first note' value	Kh/cách phía trước thân nốt đầu tiên	Đặt lại giá trị “Kh/cách phía trước thân nốt đầu tiên”
+vi	9f4ebbc5f2d3bb9a	Reset 'Distance after stem of last note' value	Kh/cách sau thân của nốt cuối cùng	Đặt lại giá trị “Kh/cách sau thân của nốt cuối cùng”
+vi	703e561e3efe1683	Reset 'Articulation size' value	Độ lớn dấu chỉ dẫn	Đặt lại giá trị “Độ lớn dấu chỉ dẫn”
+vi	2ee171fd670011ba	Reset 'Line height' value	Chiều cao dòng chữ	Đặt lại giá trị “Chiều cao dòng chữ”
+vi	c7971b3cf55657bd	Reset 'Min. dash length' value	Độ dài tối thiểu gạch ngang	Đặt lại giá trị “Độ dài tối thiểu gạch ngang”
+vi	a6550d8fcd44e447	Reset 'Max. dash length' value	Độ dài gạch ngang tối đa	Đặt lại giá trị “Độ dài gạch ngang tối đa”
+vi	554731024d7f4ef1	Reset 'Dash thickness' value	Độ dày gạch nối	Đặt lại giá trị “Độ dày gạch nối”
+id	cf5873112754aced	Reset 'Staff line thickness' value	Ketebalan garis paranada	Atur ulang nilai “Ketebalan garis paranada”
+id	a6b1383806378358	Reset 'Staff distance' value	Jarak paranada	Atur ulang nilai “Jarak paranada”
+id	d714d253991a7f5e	Reset 'Grand staff distance' value	Jarak paranada besar	Atur ulang nilai “Jarak paranada besar”
+id	0b98127470bc4481	Reset 'Minimum measure width' value	Lebar minimal ruas birama	Atur ulang nilai “Lebar minimal ruas birama”
+id	092d2e1301a73211	Reset 'Small staff size' value	Ukuran paranada kecil	Atur ulang nilai “Ukuran paranada kecil”
+id	af12bbba1eae5237	Reset 'Small note size' value	Ukuran not kecil	Atur ulang nilai “Ukuran not kecil”
+id	ce9a017cbe2a4b2b	Reset 'Small clef size' value	Ukuran klef kecil	Atur ulang nilai “Ukuran klef kecil”
+id	85b89657bc04cd62	Reset 'Grace note size' value	Ukuran not singkat	Atur ulang nilai “Ukuran not singkat”
+id	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Garis birama di awal paranada tunggal	Atur ulang nilai “Garis birama di awal paranada tunggal”
+id	028bde4113c3b919	Reset 'Scale barlines to staff size' value	Skala garis birama ke ukuran paranada	Atur ulang nilai “Skala garis birama ke ukuran paranada”
+id	ac0cca49ddf4bea4	Reset 'Number type' value	Jenis nomor	Atur ulang nilai “Jenis nomor”
+id	749e4047ea7a7d9e	Reset 'Avoid barlines' value	Hindari geris birama	Atur ulang nilai “Hindari geris birama”
+id	bf371e2eee5a253b	Reset 'Line thickness' value	Ketebalan garis	Atur ulang nilai “Ketebalan garis”
+id	e59ff8651bf3da0e	Reset 'Line style' value	Gaya garis	Atur ulang nilai “Gaya garis”
+et	de06716f2e8aee71	Reset 'Factor for distance above/below bracket' value	Klambri ülal/all oleva kauguse faktor	Lähtesta väärtus „Klambri ülal/all oleva kauguse faktor“
+et	1534360f1465ee1c	Reset 'Min. staff distance' value	Min. noodijoonestike kaugus	Lähtesta väärtus „Min. noodijoonestike kaugus“
+et	a79483060aa037b6	Reset 'Max. staff distance' value	Maks. noodijoonestike kaugus	Lähtesta väärtus „Maks. noodijoonestike kaugus“
+et	d714d253991a7f5e	Reset 'Grand staff distance' value	Süsteemi vahekaugus	Lähtesta väärtus „Süsteemi vahekaugus“
+et	092d2e1301a73211	Reset 'Small staff size' value	Väikese noodijoonestiku suurus	Lähtesta väärtus „Väikese noodijoonestiku suurus“
+et	af12bbba1eae5237	Reset 'Small note size' value	Väikese noodi suurus	Lähtesta väärtus „Väikese noodi suurus“
+et	ce9a017cbe2a4b2b	Reset 'Small clef size' value	Väikese võtme suurus	Lähtesta väärtus „Väikese võtme suurus“
+et	8d67fcc79189aa62	Reset 'Double barline distance' value	Topelt taktijoone vahekaugus	Lähtesta väärtus „Topelt taktijoone vahekaugus“
+et	d099b0d482de0fe3	Reset 'Double barline thickness' value	Topelttaktijoone paksus	Lähtesta väärtus „Topelttaktijoone paksus“
+et	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Taktijoon partii algusesse	Lähtesta väärtus „Taktijoon partii algusesse“
+et	028bde4113c3b919	Reset 'Scale barlines to staff size' value	Taktijooned noodijoonestiku mõõtu	Lähtesta väärtus „Taktijooned noodijoonestiku mõõtu“
+et	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Taktijoon mitme partii alguses	Lähtesta väärtus „Taktijoon mitme partii alguses“
+et	c7971b3cf55657bd	Reset 'Min. dash length' value	Min. kriipsu pikkus	Lähtesta väärtus „Min. kriipsu pikkus“
+et	a6550d8fcd44e447	Reset 'Max. dash length' value	Maks. kriipsu pikkus	Lähtesta väärtus „Maks. kriipsu pikkus“
+et	554731024d7f4ef1	Reset 'Dash thickness' value	Kriipsu paksus	Lähtesta väärtus „Kriipsu paksus“
+lt	8edce0a44f61b1de	Reset 'Bracket distance' value	Skliaustų atstumas	Atkurti reikšmę „Skliaustų atstumas“
+lt	d099b0d482de0fe3	Reset 'Double barline thickness' value	Dvigubo takto brūkšnio storis	Atkurti reikšmę „Dvigubo takto brūkšnio storis“
+lt	090ed44fd8bae4a5	Reset 'Thick barline thickness' value	Storo takto brūkšnio storis	Atkurti reikšmę „Storo takto brūkšnio storis“
+lt	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Takto brūkšnys penklinių grupės pradžioje	Atkurti reikšmę „Takto brūkšnys penklinių grupės pradžioje“
+lt	f96dbb0fb4d5e243	Reset 'Repeat barline to dots distance' value	Atstumas nuo pakartojimo brūkšnio iki jo taškelių	Atkurti reikšmę „Atstumas nuo pakartojimo brūkšnio iki jo taškelių“
+lt	9d493b21d08f6d68	Reset 'Thick barline distance' value	Storo takto brūkšnio atstumas	Atkurti reikšmę „Storo takto brūkšnio atstumas“
+lt	d5be466907df022a	Reset 'Maximum slope' value	Maksimalus nuolydis	Atkurti reikšmę „Maksimalus nuolydis“
+lt	4bb6ad2d3b662cc9	Reset 'Vertical distance from stem' value	Vertikalus atstumas nuo kotelio	Atkurti reikšmę „Vertikalus atstumas nuo kotelio“
+lt	8ea6e412f261a03f	Reset 'Bracket hook height' value	Akoladės užlenkimo aukštis	Atkurti reikšmę „Akoladės užlenkimo aukštis“
+lt	749e4047ea7a7d9e	Reset 'Avoid barlines' value	Vengti takto brūkšnių	Atkurti reikšmę „Vengti takto brūkšnių“
+lt	7d81b4347a358260	Reset 'Autoplace min. distance' value	Autopadėties min. atstumas	Atkurti reikšmę „Autopadėties min. atstumas“
+lt	2ee171fd670011ba	Reset 'Line height' value	Linijos aukštis	Atkurti reikšmę „Linijos aukštis“
+lt	c7971b3cf55657bd	Reset 'Min. dash length' value	Min. brūkšnio ilgis	Atkurti reikšmę „Min. brūkšnio ilgis“
+lt	554731024d7f4ef1	Reset 'Dash thickness' value	Brūkšnio storis	Atkurti reikšmę „Brūkšnio storis“
+lt	58232f2309e5c225	Reset 'Dash placement at the start of the system' value	Brūkšnių padėtis sistemos pradžioje	Atkurti reikšmę „Brūkšnių padėtis sistemos pradžioje“
+lt	04858ca7e05cdd94	Reset 'Omit dash when space is limited' value	Praleisti brūkšnį kai trūksta vietos	Atkurti reikšmę „Praleisti brūkšnį kai trūksta vietos“
+lt	c73e22dcc05dbcef	Reset 'Min. line length' value	Min. linijos ilgis	Atkurti reikšmę „Min. linijos ilgis“
+lt	5ca52297d161f4ec	Reset 'Snap to dynamics' value	Prikabinti prie dinamikos	Atkurti reikšmę „Prikabinti prie dinamikos“
+lt	d793ee66a5bfb61d	Reset 'Follow staff size' value	Sekti penklinės dydį	Atkurti reikšmę „Sekti penklinės dydį“
+lt	e07c5cacccec5077	Reset 'Use musical symbols font for tuplet numbers' value	Naudoti muzikinių simbolių šriftą tupletų numeriams	Atkurti reikšmę „Naudoti muzikinių simbolių šriftą tupletų numeriams“
+lt	ed1574348b14a55e	Reset 'Corner radius' value	Kampo spindulys	Atkurti reikšmę „Kampo spindulys“
+lv	bf371e2eee5a253b	Reset 'Line thickness' value	Līnijas biezums	Atiestatīt vērtību „Līnijas biezums“
+lv	e59ff8651bf3da0e	Reset 'Line style' value	Līnijas stils	Atiestatīt vērtību „Līnijas stils“
+be	5499b34e3f39ab60	Reset 'Last system fill threshold' value	Парог запаўнення апошняй сістэмы	Скінуць значэнне «Парог запаўнення апошняй сістэмы»
+be	092d2e1301a73211	Reset 'Small staff size' value	Памер малога стана	Скінуць значэнне «Памер малога стана»
+be	af12bbba1eae5237	Reset 'Small note size' value	Памер малой ноты	Скінуць значэнне «Памер малой ноты»
+be	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Тактавая рыса ў пачатку адзіночнага нотаносцу	Скінуць значэнне «Тактавая рыса ў пачатку адзіночнага нотаносцу»
+be	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Тактавая рыса у пачатку неадзіночнага стану	Скінуць значэнне «Тактавая рыса у пачатку неадзіночнага стану»
+be	0435c5322405882c	Reset 'Vertical distance from notehead' value	Вертыкальная адлегласць паміж нотнымі галоўкамі	Скінуць значэнне «Вертыкальная адлегласць паміж нотнымі галоўкамі»
+be	ac0cca49ddf4bea4	Reset 'Number type' value	Тып нумару	Скінуць значэнне «Тып нумару»
+be	bf371e2eee5a253b	Reset 'Line thickness' value	Таўшчыня лініі	Скінуць значэнне «Таўшчыня лініі»
+be	e59ff8651bf3da0e	Reset 'Line style' value	Стыль лініі	Скінуць значэнне «Стыль лініі»
+be	3a4bafc18828e4fb	Reset 'Numbers only' value	Толькі лічбы	Скінуць значэнне «Толькі лічбы»
+sr	5499b34e3f39ab60	Reset 'Last system fill threshold' value	Last system fill treshold	Врати вредност „Last system fill treshold“
+sr	ad3226be4e482a0d	Reset 'Brace distance' value	Razmak zagradice	Врати вредност „Razmak zagradice“
+sr	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Taktna crta na početku jedne deonice	Врати вредност „Taktna crta na početku jedne deonice“
+sr	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Taktna crta na početku više deonica	Врати вредност „Taktna crta na početku više deonica“
+sr	e59ff8651bf3da0e	Reset 'Line style' value	Stil linije	Врати вредност „Stil linije“
+sr	2ee171fd670011ba	Reset 'Line height' value	Visina linije	Врати вредност „Visina linije“
+ka	749e4047ea7a7d9e	Reset 'Avoid barlines' value	ტაქტის ხაზების თავიდან აცილება	მნიშვნელობის აღდგენა: „ტაქტის ხაზების თავიდან აცილება“
+ka	5ca52297d161f4ec	Reset 'Snap to dynamics' value	დინამიკასთან მიბმა	მნიშვნელობის აღდგენა: „დინამიკასთან მიბმა“
+hy	cf5873112754aced	Reset 'Staff line thickness' value	Նոտակիրի գծի հաստությունը	Վերականգնել «Նոտակիրի գծի հաստությունը» արժեքը
+hy	9b76d9b54c789f85	Reset 'Music bottom margin' value	Ներքևի նոտակիրի խորությունը եզրից	Վերականգնել «Ներքևի նոտակիրի խորությունը եզրից» արժեքը
+hy	774b23586c97e95d	Reset 'Music top margin' value	Վերևի նոտակիրի խորությունը եզրից	Վերականգնել «Վերևի նոտակիրի խորությունը եզրից» արժեքը
+hy	4ae69ea1c96191d7	Reset 'Max. system distance' value	Համակարգերի միջև առավելագույն հեռավորությունը	Վերականգնել «Համակարգերի միջև առավելագույն հեռավորությունը» արժեքը
+hy	b7e0333867cd9b25	Reset 'Min. system distance' value	Համակարգերի միջև նվազագույն հեռավորությունը	Վերականգնել «Համակարգերի միջև նվազագույն հեռավորությունը» արժեքը
+hy	a6b1383806378358	Reset 'Staff distance' value	Նոտակիրների միջև հեռավորությունը	Վերականգնել «Նոտակիրների միջև հեռավորությունը» արժեքը
+hy	d714d253991a7f5e	Reset 'Grand staff distance' value	Երկակի նոտակիրների հեռավորությունը իրարից	Վերականգնել «Երկակի նոտակիրների հեռավորությունը իրարից» արժեքը
+hy	4bdadddfbca4b80b	Reset 'Vertical frame top margin' value	Ուղղահայաց շրջանակի խորությունը վերևի եզրից	Վերականգնել «Ուղղահայաց շրջանակի խորությունը վերևի եզրից» արժեքը
+hy	8fe42a8017e49a17	Reset 'Vertical frame bottom margin' value	Ուղղահայաց շրջանակի խորությունը ներքևի եզրից	Վերականգնել «Ուղղահայաց շրջանակի խորությունը ներքևի եզրից» արժեքը
+hy	5499b34e3f39ab60	Reset 'Last system fill threshold' value	Վերջին համակարգի լցման շեմը	Վերականգնել «Վերջին համակարգի լցման շեմը» արժեքը
+hy	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Ձևավոր ակոլադայի հաստությունը	Վերականգնել «Ձևավոր ակոլադայի հաստությունը» արժեքը
+hy	ad3226be4e482a0d	Reset 'Brace distance' value	Ձևավոր ակոլադայի նահանջը	Վերականգնել «Ձևավոր ակոլադայի նահանջը» արժեքը
+hy	ac0cca49ddf4bea4	Reset 'Number type' value	Համարի տեսակը	Վերականգնել «Համարի տեսակը» արժեքը
+hy	d7a956338163cd53	Reset 'Bracket type' value	Ակոլադայի տեսակը	Վերականգնել «Ակոլադայի տեսակը» արժեքը
+hy	e59ff8651bf3da0e	Reset 'Line style' value	Գծի ոճը	Վերականգնել «Գծի ոճը» արժեքը
+hy	703e561e3efe1683	Reset 'Articulation size' value	Արտասանության չափը	Վերականգնել «Արտասանության չափը» արժեքը
+hy	2ee171fd670011ba	Reset 'Line height' value	Գծի բարձրությունը	Վերականգնել «Գծի բարձրությունը» արժեքը
+th	5499b34e3f39ab60	Reset 'Last system fill threshold' value	ขีดแบ่งระบบสุด	รีเซ็ตค่า “ขีดแบ่งระบบสุด”
+th	af12bbba1eae5237	Reset 'Small note size' value	ขนาดโน้ตเล็ก	รีเซ็ตค่า “ขนาดโน้ตเล็ก”
+th	d099b0d482de0fe3	Reset 'Double barline thickness' value	ความหนาของเส้นกั้นห้องคู่	รีเซ็ตค่า “ความหนาของเส้นกั้นห้องคู่”
+th	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	เส้นกั้นห้องตอนเริ่มบรรทัด	รีเซ็ตค่า “เส้นกั้นห้องตอนเริ่มบรรทัด”
+th	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	เส้นกั้นห้องตอนเริ่มหลายบรรทัด	รีเซ็ตค่า “เส้นกั้นห้องตอนเริ่มหลายบรรทัด”
+th	e59ff8651bf3da0e	Reset 'Line style' value	รูปแบบบรรทัด	รีเซ็ตค่า “รูปแบบบรรทัด”
+fa	cf5873112754aced	Reset 'Staff line thickness' value	ضخامت خط حامل	بازنشانی مقدار «ضخامت خط حامل»
+fa	9b76d9b54c789f85	Reset 'Music bottom margin' value	حاشیه پایینی موسیقی	بازنشانی مقدار «حاشیه پایینی موسیقی»
+fa	774b23586c97e95d	Reset 'Music top margin' value	حاشیه بالایی موسیقی	بازنشانی مقدار «حاشیه بالایی موسیقی»
+fa	4ae69ea1c96191d7	Reset 'Max. system distance' value	حداکثر فاصله سیستم	بازنشانی مقدار «حداکثر فاصله سیستم»
+fa	b7e0333867cd9b25	Reset 'Min. system distance' value	حداقل فاصله سیستم	بازنشانی مقدار «حداقل فاصله سیستم»
+fa	a6b1383806378358	Reset 'Staff distance' value	فاصله حامل	بازنشانی مقدار «فاصله حامل»
+fa	d714d253991a7f5e	Reset 'Grand staff distance' value	فاصله حامل بزرگ	بازنشانی مقدار «فاصله حامل بزرگ»
+fa	4bdadddfbca4b80b	Reset 'Vertical frame top margin' value	حاشیه بالا قاب عمودی	بازنشانی مقدار «حاشیه بالا قاب عمودی»
+fa	8fe42a8017e49a17	Reset 'Vertical frame bottom margin' value	حاشیه پایین قاب عمودی	بازنشانی مقدار «حاشیه پایین قاب عمودی»
+fa	0b98127470bc4481	Reset 'Minimum measure width' value	حداقل عرض میزان	بازنشانی مقدار «حداقل عرض میزان»
+fa	5499b34e3f39ab60	Reset 'Last system fill threshold' value	آستانه پرشدن آخرین سیستم	بازنشانی مقدار «آستانه پرشدن آخرین سیستم»
+fa	092d2e1301a73211	Reset 'Small staff size' value	اندازه حاملِ کوچک	بازنشانی مقدار «اندازه حاملِ کوچک»
+fa	af12bbba1eae5237	Reset 'Small note size' value	اندازه نتِ کوچک	بازنشانی مقدار «اندازه نتِ کوچک»
+fa	ce9a017cbe2a4b2b	Reset 'Small clef size' value	اندازه کلیدِ کوچک	بازنشانی مقدار «اندازه کلیدِ کوچک»
+fa	85b89657bc04cd62	Reset 'Grace note size' value	اندازه نتِ زینت	بازنشانی مقدار «اندازه نتِ زینت»
+fa	52e9d9e0d9fa0422	Reset 'Brace thickness' value	ضخامت آکولاد	بازنشانی مقدار «ضخامت آکولاد»
+fa	ad3226be4e482a0d	Reset 'Brace distance' value	فاصله آکولاد	بازنشانی مقدار «فاصله آکولاد»
+fa	8d67fcc79189aa62	Reset 'Double barline distance' value	فاصله خط‌میزان دوبل	بازنشانی مقدار «فاصله خط‌میزان دوبل»
+fa	d099b0d482de0fe3	Reset 'Double barline thickness' value	ضخامت خط‌میزان دوبل	بازنشانی مقدار «ضخامت خط‌میزان دوبل»
+fa	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	خط میزان در ابتدای یک حامل	بازنشانی مقدار «خط میزان در ابتدای یک حامل»
+fa	028bde4113c3b919	Reset 'Scale barlines to staff size' value	مقیاس‌دهی خطوط میزان نسبت به اندازه حامل	بازنشانی مقدار «مقیاس‌دهی خطوط میزان نسبت به اندازه حامل»
+fa	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	خط میزان در ابتدای چند حامل	بازنشانی مقدار «خط میزان در ابتدای چند حامل»
+fa	34933247568c9529	Reset 'Continue height' value	ارتفاع در ادامه	بازنشانی مقدار «ارتفاع در ادامه»
+fa	bf371e2eee5a253b	Reset 'Line thickness' value	ضخامت خط	بازنشانی مقدار «ضخامت خط»
+fa	3a4bafc18828e4fb	Reset 'Numbers only' value	فقط اعداد	بازنشانی مقدار «فقط اعداد»
+fa	703e561e3efe1683	Reset 'Articulation size' value	اندازه علایم بیانی	بازنشانی مقدار «اندازه علایم بیانی»
+fa	2ee171fd670011ba	Reset 'Line height' value	ارتفاع خط	بازنشانی مقدار «ارتفاع خط»
+cy	cf5873112754aced	Reset 'Staff line thickness' value	Trwch linall trwch	Ailosod gwerth “Trwch linall trwch”
+cy	9b76d9b54c789f85	Reset 'Music bottom margin' value	Miwsig gweulod ffin	Ailosod gwerth “Miwsig gweulod ffin”
+cy	774b23586c97e95d	Reset 'Music top margin' value	Cerddoriaeth ffin uchaf	Ailosod gwerth “Cerddoriaeth ffin uchaf”
+cy	4ae69ea1c96191d7	Reset 'Max. system distance' value	System uchafu. pellter	Ailosod gwerth “System uchafu. pellter”
+cy	b7e0333867cd9b25	Reset 'Min. system distance' value	Lleif, system pellder	Ailosod gwerth “Lleif, system pellder”
+cy	a6b1383806378358	Reset 'Staff distance' value	Staff pellter	Ailosod gwerth “Staff pellter”
+cy	d714d253991a7f5e	Reset 'Grand staff distance' value	Uchel staff pellter	Ailosod gwerth “Uchel staff pellter”
+cy	4bdadddfbca4b80b	Reset 'Vertical frame top margin' value	Ffram uchaf fertigol ffin	Ailosod gwerth “Ffram uchaf fertigol ffin”
+cy	8fe42a8017e49a17	Reset 'Vertical frame bottom margin' value	Ffram isaf ffin fertigol	Ailosod gwerth “Ffram isaf ffin fertigol”
+cy	0b98127470bc4481	Reset 'Minimum measure width' value	Mesir isafbwynt lled	Ailosod gwerth “Mesir isafbwynt lled”
+cy	5499b34e3f39ab60	Reset 'Last system fill threshold' value	Diwetha system ffeil trothwy	Ailosod gwerth “Diwetha system ffeil trothwy”
+cy	092d2e1301a73211	Reset 'Small staff size' value	Maint staff bach	Ailosod gwerth “Maint staff bach”
+cy	af12bbba1eae5237	Reset 'Small note size' value	Maint nodyn bach	Ailosod gwerth “Maint nodyn bach”
+cy	ce9a017cbe2a4b2b	Reset 'Small clef size' value	Maint cleff bach	Ailosod gwerth “Maint cleff bach”
+cy	85b89657bc04cd62	Reset 'Grace note size' value	Maint addurnod	Ailosod gwerth “Maint addurnod”
+cy	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Cyplysnod trwch	Ailosod gwerth “Cyplysnod trwch”
+cy	ad3226be4e482a0d	Reset 'Brace distance' value	Pellter cyplysnod	Ailosod gwerth “Pellter cyplysnod”
+cy	8d67fcc79189aa62	Reset 'Double barline distance' value	Dwbwl bar llinell pellter	Ailosod gwerth “Dwbwl bar llinell pellter”
+cy	d099b0d482de0fe3	Reset 'Double barline thickness' value	Dwbwl bar llinall trwch	Ailosod gwerth “Dwbwl bar llinall trwch”
+cy	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Llinell bar ar ddechrau staff sengl	Ailosod gwerth “Llinell bar ar ddechrau staff sengl”
+cy	028bde4113c3b919	Reset 'Scale barlines to staff size' value	Graddfa lline llbar i linell staff maint	Ailosod gwerth “Graddfa lline llbar i linell staff maint”
+cy	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Llinell bar ar ddechrau lluosog stafes	Ailosod gwerth “Llinell bar ar ddechrau lluosog stafes”
+cy	d5be466907df022a	Reset 'Maximum slope' value	Llethr uchafrif	Ailosod gwerth “Llethr uchafrif”
+cy	4bb6ad2d3b662cc9	Reset 'Vertical distance from stem' value	Fertigol pellder oddi wrth coes	Ailosod gwerth “Fertigol pellder oddi wrth coes”
+cy	ac0cca49ddf4bea4	Reset 'Number type' value	Rhif math	Ailosod gwerth “Rhif math”
+cy	d7a956338163cd53	Reset 'Bracket type' value	Braced math	Ailosod gwerth “Braced math”
+cy	34933247568c9529	Reset 'Continue height' value	Parhau uchder	Ailosod gwerth “Parhau uchder”
+cy	bf371e2eee5a253b	Reset 'Line thickness' value	Trwch llinell	Ailosod gwerth “Trwch llinell”
+cy	e59ff8651bf3da0e	Reset 'Line style' value	Arddull Llinall	Ailosod gwerth “Arddull Llinall”
+cy	3a4bafc18828e4fb	Reset 'Numbers only' value	Rhifau yn unig	Ailosod gwerth “Rhifau yn unig”
+cy	703e561e3efe1683	Reset 'Articulation size' value	Maint ynganiad	Ailosod gwerth “Maint ynganiad”
+cy	2ee171fd670011ba	Reset 'Line height' value	Uchder llinell	Ailosod gwerth “Uchder llinell”
+ga	cf5873112754aced	Reset 'Staff line thickness' value	Tiús líne na Cléithe	Athshocraigh luach “Tiús líne na Cléithe”
+ga	9b76d9b54c789f85	Reset 'Music bottom margin' value	Bunimeall ceoil	Athshocraigh luach “Bunimeall ceoil”
+ga	774b23586c97e95d	Reset 'Music top margin' value	Barrimeall ceoil	Athshocraigh luach “Barrimeall ceoil”
+ga	4ae69ea1c96191d7	Reset 'Max. system distance' value	Uasfhad córais	Athshocraigh luach “Uasfhad córais”
+ga	b7e0333867cd9b25	Reset 'Min. system distance' value	Íosfhad cléithe	Athshocraigh luach “Íosfhad cléithe”
+ga	a6b1383806378358	Reset 'Staff distance' value	Fad cléithe	Athshocraigh luach “Fad cléithe”
+ga	d714d253991a7f5e	Reset 'Grand staff distance' value	Uasfhad cléithe	Athshocraigh luach “Uasfhad cléithe”
+ga	4bdadddfbca4b80b	Reset 'Vertical frame top margin' value	Barrimeall an ingearfhráma	Athshocraigh luach “Barrimeall an ingearfhráma”
+ga	8fe42a8017e49a17	Reset 'Vertical frame bottom margin' value	Bunimeall an ingearfhráma	Athshocraigh luach “Bunimeall an ingearfhráma”
+ga	0b98127470bc4481	Reset 'Minimum measure width' value	Íosleithead barra	Athshocraigh luach “Íosleithead barra”
+ga	5499b34e3f39ab60	Reset 'Last system fill threshold' value	Tairseach líonta an chórais dheireanaigh	Athshocraigh luach “Tairseach líonta an chórais dheireanaigh”
+ga	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Tiús cuinge	Athshocraigh luach “Tiús cuinge”
+ga	ad3226be4e482a0d	Reset 'Brace distance' value	Fad cuinge	Athshocraigh luach “Fad cuinge”
+ga	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Barralíne ag tús cliath aonair	Athshocraigh luach “Barralíne ag tús cliath aonair”
+ga	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Barralíne ag tús roinnt cliath	Athshocraigh luach “Barralíne ag tús roinnt cliath”
+ga	ac0cca49ddf4bea4	Reset 'Number type' value	Cineál Uimhreach	Athshocraigh luach “Cineál Uimhreach”
+ga	bf371e2eee5a253b	Reset 'Line thickness' value	Tiús na líne	Athshocraigh luach “Tiús na líne”
+eu	2379d80ba85e7424	Reset 'Max. page fill distance' value	Gehieneko orrialde betetze distantzia	Berrezarri “Gehieneko orrialde betetze distantzia” balioa
+eu	8edce0a44f61b1de	Reset 'Bracket distance' value	Kortxete distantzia	Berrezarri “Kortxete distantzia” balioa
+eu	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Giltza lodiera	Berrezarri “Giltza lodiera” balioa
+eu	ad3226be4e482a0d	Reset 'Brace distance' value	Giltzaren eta sistemaren arteko distantzia	Berrezarri “Giltzaren eta sistemaren arteko distantzia” balioa
+eu	61edce4a6183bc62	Reset 'Show repeat barline tips (“winged” repeats)' value	Erakutsi errepikapen-barrak kortxete eran	Berrezarri “Erakutsi errepikapen-barrak kortxete eran” balioa
+eo	0b98127470bc4481	Reset 'Minimum measure width' value	Minimuma mezurlarĝo	Restarigi la valoron de “Minimuma mezurlarĝo”
+eo	8edce0a44f61b1de	Reset 'Bracket distance' value	Distanco de krampo	Restarigi la valoron de “Distanco de krampo”
+eo	52e9d9e0d9fa0422	Reset 'Brace thickness' value	Dikeco de kuniga krampo	Restarigi la valoron de “Dikeco de kuniga krampo”
+eo	ad3226be4e482a0d	Reset 'Brace distance' value	Distanco de kuniga krampo	Restarigi la valoron de “Distanco de kuniga krampo”
+eo	8d67fcc79189aa62	Reset 'Double barline distance' value	Duobla-taktostreka distanco	Restarigi la valoron de “Duobla-taktostreka distanco”
+eo	75efb0271778c8f9	Reset 'Thin barline thickness' value	Dikeco de maldika taktostreko	Restarigi la valoron de “Dikeco de maldika taktostreko”
+eo	d099b0d482de0fe3	Reset 'Double barline thickness' value	Dikeco de duobla taktostreko	Restarigi la valoron de “Dikeco de duobla taktostreko”
+eo	090ed44fd8bae4a5	Reset 'Thick barline thickness' value	Dikeco de dika taktostreko	Restarigi la valoron de “Dikeco de dika taktostreko”
+eo	9e9e5a64d8d81b74	Reset 'Barline at start of single staff' value	Taktostreko je komenco de unuobla notliniaro	Restarigi la valoron de “Taktostreko je komenco de unuobla notliniaro”
+eo	028bde4113c3b919	Reset 'Scale barlines to staff size' value	Skaligi taktostrekojn al notliniara grando	Restarigi la valoron de “Skaligi taktostrekojn al notliniara grando”
+eo	a579cade7a90b072	Reset 'Barline at start of multiple staves' value	Taktostreko je komenco de multoblaj notliniaroj	Restarigi la valoron de “Taktostreko je komenco de multoblaj notliniaroj”
+eo	34933247568c9529	Reset 'Continue height' value	Daŭri altecon	Restarigi la valoron de “Daŭri altecon”
+eo	bf371e2eee5a253b	Reset 'Line thickness' value	Linia dikeco	Restarigi la valoron de “Linia dikeco”
+eo	3a4bafc18828e4fb	Reset 'Numbers only' value	Nur nombroj	Restarigi la valoron de “Nur nombroj”
+eo	703e561e3efe1683	Reset 'Articulation size' value	Artikaĵogrando	Restarigi la valoron de “Artikaĵogrando”
+nn	0b98127470bc4481	Reset 'Minimum measure width' value	Minimum breidde på takt	Tilbakestill verdien for «Minimum breidde på takt»
+nn	e59ff8651bf3da0e	Reset 'Line style' value	Linjestil	Tilbakestill verdien for «Linjestil»
+nn	3a4bafc18828e4fb	Reset 'Numbers only' value	Berre nummer	Tilbakestill verdien for «Berre nummer»

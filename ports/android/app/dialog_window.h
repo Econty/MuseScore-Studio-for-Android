@@ -11,7 +11,7 @@ public:
     explicit DialogWindow(SizeF minimum) : m_deck(minimum, true) {}
 
     RectF layout(const RectF& area, const SizeF& preferred, double now, bool reducedMotion, bool alignTop = false,
-                 std::optional<PointF> anchor = {})
+                 std::optional<PointF> anchor = {}, bool reopening = false)
     {
         m_deck.setReducedMotion(reducedMotion);
         m_deck.setStage(area);
@@ -36,21 +36,24 @@ public:
             m_deck.restore(positions);
             m_preferred = preferred;
         }
+        if (reopening) m_deck.recoverTitle(slot);
         m_deck.advance(now);
         return bounds();
     }
 
     RectF bounds() const { return m_deck.bounds(slot); }
-    WindowEdges resizeEdges(const PointF& point) const { return m_deck.resizeEdges(slot, point); }
+    void setOutlineDrag(bool enabled) { m_deck.setOutlineDrag(enabled); }
+    std::optional<RectF> outlineBounds() const { return m_deck.outlineBounds(); }
+    WindowEdges resizeEdges(const PointF& point, bool touch = false) const { return m_deck.resizeEdges(slot, point, touch); }
     const RectF& stage() const { return m_deck.stage(); }
     DockEdge candidate() const { return m_deck.candidate(); }
     bool animating(double now) const { return m_deck.animating(now); }
     double resizeHighlight(double now) const { return m_deck.resizeHighlight(slot, now); }
     std::optional<PanelDeck::Mode> mode() const { return m_deck.mode(); }
 
-    PanelDeck::Mode begin(const PointF& point, bool touch, double now, bool allowTitleDrag)
+    PanelDeck::Mode begin(const PointF& point, bool touch, double now, bool allowTitleDrag, bool allowTouchResize = true)
     {
-        return m_deck.begin(slot, point, touch, now, allowTitleDrag);
+        return m_deck.begin(slot, point, touch, now, allowTitleDrag, allowTouchResize);
     }
 
     void checkEdgeHold(const PointF& point, double now) { m_deck.checkEdgeHold(point, now); }
@@ -65,7 +68,8 @@ public:
         m_deck.finish(point, now, cancelled);
         const auto& current = m_deck.layout()[panelIndex(slot)];
         m_positioned = m_positioned || current.x != previous.x || current.y != previous.y
-                       || current.width != previous.width || current.height != previous.height || current.edge != previous.edge;
+                       || current.width != previous.width || current.height != previous.height || current.edge != previous.edge
+                       || current.absolute != previous.absolute;
         return !m_deck.isOpen(slot);
     }
 

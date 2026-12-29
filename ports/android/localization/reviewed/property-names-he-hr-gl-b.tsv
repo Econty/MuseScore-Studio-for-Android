@@ -1,0 +1,149 @@
+source|he|hr|gl
+key signature mode|מצב סימן סולם|način predznaka tonaliteta|modo da armadura
+layout break type|סוג מעבר פריסה|vrsta prijeloma rasporeda|tipo de salto de disposición
+layout position|מיקום בפריסה|položaj u rasporedu|posición na disposición
+left padding|ריווח פנימי שמאלי|lijevi unutarnji razmak|recheo esquerdo
+left shoulder offset|היסט כתף שמאלית|pomak lijevog ramena|desprazamento do ombreiro esquerdo
+length|אורך|duljina|lonxitude
+length 1|אורך 1|duljina 1|lonxitude 1
+length 2|אורך 2|duljina 2|lonxitude 2
+level|רמה|razina|nivel
+line distance|מרחק בין קווים|razmak crta|distancia entre liñas
+line style|סגנון קו|stil crte|estilo da liña
+line type|סוג קו|vrsta crte|tipo de liña
+line width|עובי קו|debljina crte|grosor da liña
+lines|קווים|crte|liñas
+magnification|הגדלה|uvećanje|ampliación
+marker center on symbol|מרכוז הסמן על הסמל|centriranje oznake na simbolu|centrar o marcador no símbolo
+marker type|סוג סמן|vrsta oznake|tipo de marcador
+measures distance|מרווח בין תיבות|razmak taktova|distancia entre compases
+merge matching rests|מיזוג הפסקות תואמות|spajanje podudarnih pauza|combinar silencios coincidentes
+mirror|שיקוף|zrcaljenje|reflectir
+multimeasure rest range bracket type|סוג סוגר לטווח הפסקה רב־תיבתית|vrsta zagrade raspona višestruke pauze|tipo de corchete do intervalo de silencio multicompás
+music symbol size|גודל סמל מוזיקלי|veličina glazbenog simbola|tamaño do símbolo musical
+musical symbols scale|קנה מידה של סמלים מוזיקליים|mjerilo glazbenih simbola|escala dos símbolos musicais
+nominal time signature|משקל נקוב|nazivna mjera|compás nominal
+normal notes|מספר תווים רגיל|uobičajeni broj nota|número normal de notas
+note index|אינדקס תו|indeks note|índice da nota
+note-anchored line placement|הצבת קו המעוגן לתו|smještaj crte usidrene na notu|colocación da liña ancorada á nota
+notehead scheme|ערכת ראשי תווים|shema glava nota|esquema de cabezas de nota
+number type|סוג מספר|vrsta broja|tipo de número
+numbering offset|היסט מספור|pomak numeracije|desprazamento da numeración
+numerator string|מחרוזת המונה|tekst brojnika|cadea do numerador
+ornament show accidental|הצגת סימן היתק בקישוט|prikaži predznak ukrasa|mostrar alteración no adorno
+ornament show cue note|הצגת תו עזר בקישוט|prikaži pomoćnu notu ukrasa|mostrar nota guía no adorno
+ornament style|סגנון קישוט|stil ukrasa|estilo do adorno
+ottava type|סוג סימן אוקטבה|vrsta oznake oktave|tipo de indicación de oitava
+padding to notation above|מרווח ריפוד לתיווי שמעל|unutarnji razmak do notacije iznad|recheo ata a notación superior
+padding to notation below|מרווח ריפוד לתיווי שמתחת|unutarnji razmak do notacije ispod|recheo ata a notación inferior
+partial spanner direction|כיוון קו מתמשך חלקי|smjer djelomične rasponske crte|dirección da liña de extensión parcial
+pause|הפוגה|stanka|pausa
+play count text|טקסט מספר השמעות|tekst broja reprodukcija|texto do número de reproducións
+play count text setting|הגדרת טקסט מספר השמעות|postavka teksta broja reprodukcija|configuración do texto do número de reproducións
+playback voice 1|השמעת קול 1|reprodukcija glasa 1|reprodución da voz 1
+playback voice 2|השמעת קול 2|reprodukcija glasa 2|reprodución da voz 2
+playback voice 3|השמעת קול 3|reprodukcija glasa 3|reprodución da voz 3
+playback voice 4|השמעת קול 4|reprodukcija glasa 4|reprodución da voz 4
+played|מושמע|reproducirano|reproducido
+playing repeats|נגינת חזרות|reprodukcija ponavljanja|reproducir repeticións
+playing technique type|סוג טכניקת נגינה|vrsta tehnike sviranja|tipo de técnica de interpretación
+position|מיקום|položaj|posición
+position above|מיקום מעל|položaj iznad|posición superior
+position distance|מרחק מיקום|udaljenost položaja|distancia de posición
+position linked to main score|מיקום מקושר לפרטיטורה הראשית|položaj povezan s glavnom partiturom|posición ligada á partitura principal
+prefer sharps or flats|העדפת דיאזים או במולים|prednost povisilica ili snizilica|preferir díeses ou bemoles
+prefix|תחילית|prefiks|prefixo
+reflect transposition|שיקוף טרנספוזיציה|odražavanje transpozicije|reflectir a transposición
+repeat count|מספר חזרות|broj ponavljanja|número de repeticións
+repeat end|סיום חזרה|kraj ponavljanja|fin da repetición
+repeat jump|קפיצת חזרה|skok ponavljanja|salto de repetición
+repeat start|תחילת חזרה|početak ponavljanja|inicio da repetición
+right padding|ריווח פנימי ימני|desni unutarnji razmak|recheo dereito
+right shoulder offset|היסט כתף ימנית|pomak desnog ramena|desprazamento do ombreiro dereito
+role|תפקיד|uloga|función
+row gap|מרווח בין שורות|razmak redaka|separación entre filas
+scale|קנה מידה|mjerilo|escala
+score font|גופן הפרטיטורה|font partiture|tipo de letra da partitura
+show courtesy|הצגת סימן תזכורת|prikaži znak upozorenja|mostrar indicación de cortesía
+show if entire system empty|הצגה אם כל המערכת ריקה|prikaži ako je cijeli sustav prazan|mostrar se todo o sistema está baleiro
+show measure numbers|הצגת מספרי תיבות|prikaži brojeve taktova|mostrar números de compás
+show stem slash|הצגת קו אלכסוני על רגל התו|prikaži kosu crticu na vratu note|mostrar trazo oblicuo na plica
+show tips|הצגת קצות סימון|prikaži vrške|mostrar remates
+showing barlines|הצגת קווי תיבה|prikaz taktnih crta|mostrar barras de compás
+showing ledgerlines|הצגת קווי עזר|prikaz pomoćnih crta|mostrar liñas adicionais
+showing text|הצגת טקסט|prikaz teksta|mostrar texto
+single note dynamics|דינמיקה לתו יחיד|dinamika pojedinačne note|dinámica dunha soa nota
+size|גודל|veličina|tamaño
+size is spatium|גודל ביחידות מרווח חמשה|veličina u jedinicama razmaka crtovlja|tamaño en unidades de espazo de pentagrama
+snap after|הצמדה לפריט הבא|prianjanje na sljedeće|axustar ao seguinte
+snap before|הצמדה לפריט הקודם|prianjanje na prethodno|axustar ao anterior
+snap expression|הצמדת סימן הבעה|prianjanje izraza|axustar a expresión
+spatium dependent size|גודל תלוי במרווח חמשה|veličina ovisna o razmaku crtovlja|tamaño dependente do espazo de pentagrama
+spatium dependent text size|גודל טקסט תלוי במרווח חמשה|veličina teksta ovisna o razmaku crtovlja|tamaño do texto dependente do espazo de pentagrama
+stacking order|סדר שכבות|redoslijed slaganja|orde de apilamento
+stacking order offset|היסט סדר שכבות|pomak redoslijeda slaganja|desprazamento da orde de apilamento
+staff move|העברה בין חמשות|premještanje između crtovlja|desprazamento entre pentagramas
+start offset|היסט התחלה|pomak početka|desprazamento inicial
+start on upper note|התחלה בתו העליון|početak na gornjoj noti|comezar na nota superior
+start with long names|התחלה בשמות מלאים|početak punim nazivima|comezar con nomes longos
+start with measure one|התחלה בתיבה אחת|počni s prvim taktom|comezar no primeiro compás
+staves distance|מרווח בין חמשות|razmak crtovlja|distancia entre pentagramas
+stem direction|כיוון רגל התו|smjer vrata note|dirección da plica
+straight chord line|קו אקורד ישר|ravna akordska crta|liña de acorde recta
+string|מיתר|žica|corda
+strings|מיתרים|žice|cordas
+strings count|מספר מיתרים|broj žica|número de cordas
+strings preset|כיוון מיתרים מוגדר מראש|unaprijed zadane žice|predefinición das cordas
+style|סגנון|stil|estilo
+subtype|תת־סוג|podvrsta|subtipo
+suffix|סיומת|sufiks|sufixo
+syllabic|סוג הברה|slogovna oznaka|tipo silábico
+symbol angle|זווית סמל|kut simbola|ángulo do símbolo
+symbols size|גודל סמלים|veličina simbola|tamaño dos símbolos
+tempo align right of rehearsal mark|יישור מפעם מימין לסימן חזרה|poravnanje tempa desno od oznake za probu|aliñar o tempo á dereita da marca de ensaio
+tempo change factor|מקדם שינוי מפעם|faktor promjene tempa|factor de cambio de tempo
+tempo easing method|שיטת מעבר מפעם הדרגתי|način postupne promjene tempa|método de transición gradual do tempo
+text|טקסט|tekst|texto
+text linked to main score|טקסט מקושר לפרטיטורה הראשית|tekst povezan s glavnom partiturom|texto ligado á partitura principal
+text scale|קנה מידה של טקסט|mjerilo teksta|escala do texto
+text script align|יישור כתב עילי או תחתי|poravnanje nadrednog ili podrednog teksta|aliñamento de superíndice ou subíndice
+tick|יחידת זמן|vremenska jedinica|tick
+ticks|יחידות זמן|vremenske jedinice|ticks
+tie placement|מיקום קשת הארכה|smještaj ligature trajanja|colocación da ligadura de prolongación
+time signature stretch|מתיחת סימן משקל|rastezanje oznake mjere|estiramento da indicación de compás
+time signature type|סוג סימן משקל|vrsta oznake mjere|tipo de indicación de compás
+tonal pitch class|מחלקת גובה צליל טונלית|tonski razred visine tona|clase de altura tonal
+top gap|מרווח עליון|gornji razmak|separación superior
+top padding|ריווח פנימי עליון|gornji unutarnji razmak|recheo superior
+track|רצועה|traka|pista
+transposed tonal pitch class|מחלקת גובה צליל טונלית בטרנספוזיציה|transponirani tonski razred visine tona|clase de altura tonal transposta
+transposing clef type|סוג מפתח בטרנספוזיציה|vrsta ključa u transponiranom zapisu|tipo de clave en transposición
+transposition behaviour|התנהגות בטרנספוזיציה|ponašanje pri transpoziciji|comportamento na transposición
+tremolo style|סגנון טרמולו|stil tremola|estilo do trémolo
+tremolo type|סוג טרמולו|vrsta tremola|tipo de trémolo
+tremolobar curve|עקומת ידית טרמולו|krivulja tremolo ručice|curva da panca de trémolo
+tremolobar type|סוג ידית טרמולו|vrsta tremolo ručice|tipo de panca de trémolo
+trill type|סוג טריל|vrsta trilera|tipo de trino
+tuning|כיוון|ugađanje|afinación
+up|למעלה|gore|arriba
+use text alignment|שימוש ביישור טקסט|koristi poravnanje teksta|usar aliñamento do texto
+user line distancing|מרווח קווים מותאם אישית|korisnički razmak crta|distancia personalizada entre liñas
+using drumset|שימוש במערכת תופים|upotreba kompleta bubnjeva|usar batería
+velocity change|שינוי עוצמת הקשה|promjena jačine udara|cambio de velocidade de ataque
+velocity change method|שיטת שינוי עוצמת הקשה|način promjene jačine udara|método de cambio da velocidade de ataque
+velocity change speed|מהירות שינוי עוצמת הקשה|brzina promjene jačine udara|rapidez do cambio da velocidade de ataque
+velocity type|סוג עוצמת הקשה|vrsta jačine udara|tipo de velocidade de ataque
+verse|בית|strofa|estrofa
+vertical offset of multimeasure rest number|היסט אנכי של מספר הפסקה רב־תיבתית|okomiti pomak broja višestruke pauze|desprazamento vertical do número de silencio multicompás
+vertical position of measure repeat number|מיקום אנכי של מספר חזרה על תיבה|okomiti položaj broja ponavljanja takta|posición vertical do número de repetición de compás
+vertical position of multimeasure rest number|מיקום אנכי של מספר הפסקה רב־תיבתית|okomiti položaj broja višestruke pauze|posición vertical do número de silencio multicompás
+vibrato type|סוג ויברטו|vrsta vibrata|tipo de vibrato
+visibility of multimeasure rest number|נראות מספר הפסקה רב־תיבתית|vidljivost broja višestruke pauze|visibilidade do número de silencio multicompás
+visible line|קו מוצג|vidljiva crta|liña visible
+visible strings|מיתרים מוצגים|vidljive žice|cordas visibles
+voice assignment|שיוך קול|dodjela glasa|asignación de voz
+voices distance|מרווח בין קולות|razmak glasova|distancia entre voces
+wavy chord line|קו אקורד גלי|valovita akordska crta|liña de acorde ondulada
+width|רוחב|širina|largura
+without slope|ללא שיפוע|bez nagiba|sen inclinación
+y-offset|היסט אנכי|okomiti pomak|desprazamento vertical

@@ -1,0 +1,110 @@
+domain|source|he|hr|gl
+interface|Sounds|צלילים|Zvukovi|Sons
+interface|Library|ספרייה|Biblioteka|Biblioteca
+interface|Selection|בחירה|Odabir|Selección
+interface|  ·  Installed|  ·  מותקן|  ·  Instalirano|  ·  Instalado
+interface|  ·  Selected|  ·  נבחר|  ·  Odabrano|  ·  Seleccionado
+interface|About & updates|מידע ועדכונים|O programu i ažuriranja|Acerca de e actualizacións
+interface|All sounds installed|כל הצלילים מותקנים|Svi su zvukovi instalirani|Todos os sons instalados
+interface|Android keyboard|מקלדת Android|Android tipkovnica|Teclado de Android
+interface|App keyboard|מקלדת היישום|Tipkovnica aplikacije|Teclado da aplicación
+interface|Android’s file picker is unavailable|בורר הקבצים של Android אינו זמין|Androidov odabir datoteka nije dostupan|O selector de ficheiros de Android non está dispoñible
+interface|Audio export cancelled|ייצוא השמע בוטל|Izvoz zvuka otkazan|Cancelouse a exportación de son
+interface|Audio exported|ייצוא השמע הושלם|Zvuk izvezen|Son exportado
+interface|Cancelling…|מתבצע ביטול…|Otkazivanje…|Cancelando…
+interface|Check for updates|בדיקה אם קיימים עדכונים|Provjeri ažuriranja|Buscar actualizacións
+interface|Check for updates…|בדיקה אם קיימים עדכונים…|Provjeri ažuriranja…|Buscar actualizacións…
+interface|Choose image file|בחירת קובץ תמונה|Odaberi slikovnu datoteku|Escoller un ficheiro de imaxe
+interface|Choose tracks on import|בחירת רצועות בייבוא|Odaberi zapise pri uvozu|Escoller pistas ao importar
+interface|Clear list of recent files|ניקוי רשימת הקבצים האחרונים|Očisti popis nedavnih datoteka|Limpar a lista de ficheiros recentes
+interface|Could not clear recent files|לא ניתן לנקות את רשימת הקבצים האחרונים|Nije moguće očistiti nedavne datoteke|Non se puideron limpar os ficheiros recentes
+interface|Could not copy the selection|לא ניתן להעתיק את הבחירה|Nije moguće kopirati odabir|Non se puido copiar a selección
+interface|Could not export audio. Check sounds and available storage.|לא ניתן לייצא שמע. יש לבדוק את הצלילים ואת שטח האחסון הזמין.|Nije moguće izvesti zvuk. Provjeri zvukove i slobodan prostor za pohranu.|Non se puido exportar o son. Comproba os sons e o espazo dispoñible.
+interface|Could not export the palette|לא ניתן לייצא את לוח הכלים|Nije moguće izvesti paletu|Non se puido exportar a paleta
+interface|Could not export the part|לא ניתן לייצא את התפקיד|Nije moguće izvesti dionicu|Non se puido exportar a parte
+interface|Could not export the score|לא ניתן לייצא את הפרטיטורה|Nije moguće izvesti notni zapis|Non se puido exportar a partitura
+interface|Could not install SoundFont|לא ניתן להתקין SoundFont|Nije moguće instalirati SoundFont|Non se puido instalar o SoundFont
+interface|Could not load the selected style|לא ניתן לטעון את הסגנון שנבחר|Nije moguće učitati odabrani stil|Non se puido cargar o estilo seleccionado
+interface|Could not open MuseScore.com|לא ניתן לפתוח את MuseScore.com|Nije moguće otvoriti MuseScore.com|Non se puido abrir MuseScore.com
+interface|Could not open course|לא ניתן לפתוח את הקורס|Nije moguće otvoriti tečaj|Non se puido abrir o curso
+interface|Could not open the MIDI input|לא ניתן לפתוח את כניסת ה־MIDI|Nije moguće otvoriti MIDI ulaz|Non se puido abrir a entrada MIDI
+interface|Could not open the handbook|לא ניתן לפתוח את המדריך|Nije moguće otvoriti priručnik|Non se puido abrir o manual
+interface|Could not open video|לא ניתן לפתוח את הסרטון|Nije moguće otvoriti videozapis|Non se puido abrir o vídeo
+interface|Could not read the downloaded score|לא ניתן לקרוא את הפרטיטורה שהורדה|Nije moguće pročitati preuzeti notni zapis|Non se puido ler a partitura descargada
+interface|Could not read the selected score|לא ניתן לקרוא את הפרטיטורה שנבחרה|Nije moguće pročitati odabrani notni zapis|Non se puido ler a partitura seleccionada
+interface|Could not save extension settings|לא ניתן לשמור את הגדרות ההרחבה|Nije moguće spremiti postavke proširenja|Non se puido gardar a configuración da extensión
+interface|Could not save interface preferences|לא ניתן לשמור את העדפות הממשק|Nije moguće spremiti postavke sučelja|Non se puido gardar a configuración da interface
+interface|Could not save packages. Check storage.|לא ניתן לשמור חבילות. יש לבדוק את שטח האחסון.|Nije moguće spremiti pakete. Provjeri prostor za pohranu.|Non se puideron gardar os paquetes. Comproba o espazo de almacenamento.
+interface|Could not save the score|לא ניתן לשמור את הפרטיטורה|Nije moguće spremiti notni zapis|Non se puido gardar a partitura
+interface|Could not save the sounds. Check storage.|לא ניתן לשמור את הצלילים. יש לבדוק את שטח האחסון.|Nije moguće spremiti zvukove. Provjeri prostor za pohranu.|Non se puideron gardar os sons. Comproba o espazo de almacenamento.
+interface|Could not save the style|לא ניתן לשמור את הסגנון|Nije moguće spremiti stil|Non se puido gardar o estilo
+interface|Could not save the workspace|לא ניתן לשמור את סביבת העבודה|Nije moguće spremiti radni prostor|Non se puido gardar o espazo de traballo
+interface|Could not start audio export|לא ניתן להתחיל בייצוא שמע|Nije moguće pokrenuti izvoz zvuka|Non se puido iniciar a exportación de son
+interface|Download all sounds|הורדת כל הצלילים|Preuzmi sve zvukove|Descargar todos os sons
+interface|Download missing sounds|הורדת הצלילים החסרים|Preuzmi zvukove koji nedostaju|Descargar os sons que faltan
+interface|Download selected|הורדת הפריטים שנבחרו|Preuzmi odabrano|Descargar a selección
+interface|Download selected · %1.%2 MiB|הורדת הפריטים שנבחרו · %1.%2 MiB|Preuzmi odabrano · %1.%2 MiB|Descargar a selección · %1.%2 MiB
+interface|Downloaded sounds failed verification.|אימות הצלילים שהורדו נכשל.|Provjera preuzetih zvukova nije uspjela.|Fallou a verificación dos sons descargados.
+interface|Downloads|הורדות|Preuzimanja|Descargas
+interface|Downloads / MuseScore|הורדות / MuseScore|Preuzimanja / MuseScore|Descargas / MuseScore
+interface|Extension imported|ההרחבה יובאה|Proširenje uvezeno|Extensión importada
+interface|Extension removed|ההרחבה הוסרה|Proširenje uklonjeno|Extensión eliminada
+interface|Find sound or MIDI number|חיפוש צליל או מספר MIDI|Pronađi zvuk ili MIDI broj|Buscar son ou número MIDI
+interface|Imported score|פרטיטורה שיובאה|Uvezeni notni zapis|Partitura importada
+interface|Install SoundFont…|התקנת SoundFont…|Instaliraj SoundFont…|Instalar SoundFont…
+interface|Installed version|הגרסה המותקנת|Instalirana verzija|Versión instalada
+interface|Installing SoundFont…|מתבצעת התקנת SoundFont…|Instaliranje SoundFonta…|Instalando SoundFont…
+interface|Interface language|שפת הממשק|Jezik sučelja|Idioma da interface
+interface|Invalid extension file|קובץ הרחבה לא תקין|Neispravna datoteka proširenja|Ficheiro de extensión non válido
+interface|Invalid or unsupported MIDI file|קובץ MIDI לא תקין או לא נתמך|Neispravna ili nepodržana MIDI datoteka|Ficheiro MIDI non válido ou non compatible
+interface|Keyboard Shortcuts|קיצורי מקלדת|Tipkovnički prečaci|Atallos de teclado
+interface|Keyboard Shortcuts…|קיצורי מקלדת…|Tipkovnički prečaci…|Atallos de teclado…
+interface|Keyboard shortcut|קיצור מקלדת|Tipkovnički prečac|Atallo de teclado
+interface|Language pack unavailable|חבילת השפה אינה זמינה|Jezični paket nije dostupan|Paquete de idioma non dispoñible
+interface|Missing sounds|צלילים חסרים|Zvukovi koji nedostaju|Sons que faltan
+interface|No imported extension|לא יובאה הרחבה|Nema uvezenih proširenja|Non hai extensións importadas
+interface|No packages found|לא נמצאו חבילות|Nema pronađenih paketa|Non se atoparon paquetes
+interface|No pages to export|אין עמודים לייצוא|Nema stranica za izvoz|Non hai páxinas para exportar
+interface|No playback events to export|אין אירועי נגינה לייצוא|Nema događaja reprodukcije za izvoz|Non hai eventos de reprodución para exportar
+interface|No scores match this search.|לא נמצאו פרטיטורות התואמות לחיפוש.|Nijedan notni zapis ne odgovara pretrazi.|Non hai partituras que coincidan coa busca.
+interface|No selection|אין בחירה|Nema odabira|Sen selección
+interface|Open a score|פתיחת פרטיטורה|Otvori notni zapis|Abrir unha partitura
+interface|Open a score file…|פתיחת קובץ פרטיטורה…|Otvori datoteku notnog zapisa…|Abrir un ficheiro de partitura…
+interface|Open backup|פתיחת עותק גיבוי|Otvori sigurnosnu kopiju|Abrir a copia de seguridade
+interface|Open from Downloads…|פתיחה מתוך הורדות…|Otvori iz Preuzimanja…|Abrir desde Descargas…
+interface|Open from cloud provider…|פתיחה מספק אחסון בענן…|Otvori s pružatelja usluge oblaka…|Abrir desde un provedor na nube…
+interface|Open video lessons in browser|פתיחת שיעורי וידאו בדפדפן|Otvori videolekcije u pregledniku|Abrir as leccións en vídeo no navegador
+interface|Package verification failed.|אימות החבילה נכשל.|Provjera paketa nije uspjela.|Fallou a verificación do paquete.
+interface|Page export cancelled|ייצוא העמודים בוטל|Izvoz stranica otkazan|Cancelouse a exportación de páxinas
+interface|Pages exported|ייצוא העמודים הושלם|Stranice izvezene|Páxinas exportadas
+interface|Palette exported|ייצוא לוח הכלים הושלם|Paleta izvezena|Paleta exportada
+interface|Palette imported|לוח הכלים יובא|Paleta uvezena|Paleta importada
+interface|Preparing sounds…|מתבצעת הכנת הצלילים…|Priprema zvukova…|Preparando os sons…
+interface|Recent files cleared|רשימת הקבצים האחרונים נוקתה|Popis nedavnih datoteka očišćen|Limpouse a lista de ficheiros recentes
+interface|Reconnecting… Progress saved|מתבצע חיבור מחדש… ההתקדמות נשמרה|Ponovno povezivanje… Napredak spremljen|Reconectando… Progreso gardado
+interface|Recover unsaved scores|שחזור פרטיטורות שלא נשמרו|Oporavi nespremljene notne zapise|Recuperar partituras sen gardar
+interface|Reset appearance to default|איפוס המראה לברירת המחדל|Vrati zadani izgled|Restaurar o aspecto predeterminado
+interface|Reset filters|איפוס מסננים|Resetiraj filtre|Restaurar os filtros
+interface|Reset shortcuts|איפוס קיצורי מקלדת|Resetiraj prečace|Restaurar os atallos
+interface|Resume download|המשך הורדה|Nastavi preuzimanje|Continuar a descarga
+interface|Save to Library|שמירה בספרייה|Spremi u biblioteku|Gardar na biblioteca
+interface|Saved to Library|נשמר בספרייה|Spremljeno u biblioteku|Gardouse na biblioteca
+interface|Saved a copy|נשמר עותק|Kopija spremljena|Gardouse unha copia
+interface|Score exported|ייצוא הפרטיטורה הושלם|Notni zapis izvezen|Partitura exportada
+interface|Score saved|הפרטיטורה נשמרה|Notni zapis spremljen|Partitura gardada
+interface|Search instruments|חיפוש כלי נגינה|Pretraži instrumente|Buscar instrumentos
+interface|Search instruments or templates|חיפוש כלי נגינה או תבניות|Pretraži instrumente ili predloške|Buscar instrumentos ou modelos
+interface|Search library|חיפוש בספרייה|Pretraži biblioteku|Buscar na biblioteca
+interface|Search scores…|חיפוש פרטיטורות…|Pretraži notne zapise…|Buscar partituras…
+interface|Search videos…|חיפוש סרטונים…|Pretraži videozapise…|Buscar vídeos…
+interface|Server unavailable. Progress saved.|השרת אינו זמין. ההתקדמות נשמרה.|Poslužitelj nije dostupan. Napredak je spremljen.|Servidor non dispoñible. Gardouse o progreso.
+interface|Sound library|ספריית צלילים|Biblioteka zvukova|Biblioteca de sons
+interface|Sound library download|הורדת ספריית צלילים|Preuzimanje biblioteke zvukova|Descarga da biblioteca de sons
+interface|Sounds downloaded|הצלילים הורדו|Zvukovi preuzeti|Sons descargados
+interface|Sounds installed|הצלילים הותקנו|Zvukovi instalirani|Sons instalados
+interface|Sounds installed for offline use|הצלילים הותקנו לשימוש לא מקוון|Zvukovi instalirani za izvanmrežnu uporabu|Sons instalados para o uso sen conexión
+interface|Splash screen|מסך פתיחה|Početni zaslon|Pantalla de inicio
+interface|Style saved|הסגנון נשמר|Stil spremljen|Estilo gardado
+interface|Update available|קיים עדכון|Dostupno ažuriranje|Actualización dispoñible
+interface|Updates|עדכונים|Ažuriranja|Actualizacións
+interface|Use installed SoundFont|שימוש ב־SoundFont המותקן|Koristi instalirani SoundFont|Usar o SoundFont instalado

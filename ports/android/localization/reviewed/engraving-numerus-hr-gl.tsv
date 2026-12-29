@@ -1,0 +1,95 @@
+source|hr-one|hr-few|hr-other|gl-one|gl-other
+bracket(s)|zagrada|zagrade|zagrada|chave|chaves
+part(s)|dionica|dionice|dionica|parte|partes
+staff/staves|crtovlje|crtovlja|crtovlja|pentagrama|pentagramas
+score(s)|partitura|partiture|partitura|partitura|partituras
+text|tekst|teksta|tekstova|texto|textos
+measure number(s)|broj takta|broja takta|brojeva taktova|número de compás|números de compás
+multimeasure rest range(s)|raspon višestruke pauze|raspona višestruke pauze|raspona višestrukih pauza|intervalo de silencio multicompás|intervalos de silencio multicompás
+instrument name(s)|naziv instrumenta|naziva instrumenta|naziva instrumenata|nome do instrumento|nomes dos instrumentos
+slur segment(s)|segment ligaturnog luka|segmenta ligaturnog luka|segmenata ligaturnog luka|segmento de ligadura de expresión|segmentos de ligadura de expresión
+tie segment(s)|segment veznog luka|segmenta veznog luka|segmenata veznog luka|segmento de ligadura de prolongación|segmentos de ligadura de prolongación
+partial tie segment(s)|segment djelomičnog veznog luka|segmenta djelomičnog veznog luka|segmenata djelomičnog veznog luka|segmento de ligadura parcial|segmentos de ligadura parcial
+barline(s)|taktna crta|taktne crte|taktnih crta|liña divisoria|liñas divisorias
+staff lines|crta crtovlja|crte crtovlja|crta crtovlja|liña do pentagrama|liñas do pentagrama
+system divider(s)|razdjelnik sustava|razdjelnika sustava|razdjelnika sustava|separador de sistemas|separadores de sistemas
+stem slash(es)|kosa crta na vratu note|kose crte na vratu note|kosih crta na vratu note|barra na plica|barras na plica
+arpeggio(s)|arpeggio|arpeggia|arpeggia|arpexio|arpexios
+chord bracket(s)|zagrada akorda|zagrade akorda|zagrada akorda|corchete de acorde|corchetes de acorde
+accidental(s)|predznak|predznaka|predznaka|alteración|alteracións
+ledger line(s)|pomoćna crta|pomoćne crte|pomoćnih crta|liña adicional|liñas adicionais
+stem(s)|vrat note|vrata note|vratova nota|plica|plicas
+flag(s)|zastavica|zastavice|zastavica|corchete|corchetes
+note(s)|nota|note|nota|nota|notas
+clef(s)|ključ|ključa|ključeva|clave|claves
+key signature(s)|oznaka tonaliteta|oznake tonaliteta|oznaka tonaliteta|armadura|armaduras
+time signature(s)|oznaka mjere|oznake mjere|oznaka mjere|indicación de compás|indicacións de compás
+rest(s)|pauza|pauze|pauza|silencio|silencios
+multimeasure rest(s)|višestruka pauza|višestruke pauze|višestrukih pauza|silencio multicompás|silencios multicompás
+symbol(s)|simbol|simbola|simbola|símbolo|símbolos
+breath(s)|oznaka daha|oznake daha|oznaka daha|marca de respiración|marcas de respiración
+measure repeat(s)|oznaka ponavljanja takta|oznake ponavljanja takta|oznaka ponavljanja takta|repetición de compás|repeticións de compás
+tie(s)|vezni luk|vezna luka|veznih lukova|ligadura de prolongación|ligaduras de prolongación
+partial tie(s)|djelomični vezni luk|djelomična vezna luka|djelomičnih veznih lukova|ligadura parcial|ligaduras parciais
+articulation(s)|artikulacija|artikulacije|artikulacija|articulación|articulacións
+ornament(s)|ukras|ukrasa|ukrasa|adorno|adornos
+fermata(s)|korona|korone|korona|caldeirón|caldeiróns
+chord line(s)|crta akorda|crte akorda|crta akorda|liña do acorde|liñas do acorde
+dynamic(s)|oznaka dinamike|oznake dinamike|oznaka dinamike|indicación dinámica|indicacións dinámicas
+expression(s)|izraz|izraza|izraza|expresión|expresións
+beam(s)|greda|grede|greda|barra de unión|barras de unión
+lyrics|tekst pjesme|teksta pjesme|tekstova pjesama|letra|letras
+figured bass item(s)|element generalbasa|elementa generalbasa|elemenata generalbasa|elemento de baixo cifrado|elementos de baixo cifrado
+marker(s)|oznaka|oznake|oznaka|marcador|marcadores
+jump(s)|skok|skoka|skokova|salto|saltos
+fingering(s)|prstomet|prstometa|prstometa|dixitación|dixitacións
+tuplet(s)|nepravilna ritamska skupina|nepravilne ritamske skupine|nepravilnih ritamskih skupina|grupo de valoración especial|grupos de valoración especial
+tempo(s)|tempo|tempa|tempa|tempo|tempos
+staff text(s)|tekst crtovlja|teksta crtovlja|tekstova crtovlja|texto de pentagrama|textos de pentagrama
+system text(s)|tekst sustava|teksta sustava|tekstova sustava|texto de sistema|textos de sistema
+sound flag(s)|oznaka zvuka|oznake zvuka|oznaka zvuka|indicador de son|indicadores de son
+play count text(s)|tekst broja reprodukcija|teksta broja reprodukcija|tekstova broja reprodukcija|texto de contador de reproducións|textos de contador de reproducións
+playing technique annotation(s)|oznaka tehnike sviranja|oznake tehnike sviranja|oznaka tehnike sviranja|anotación de técnica instrumental|anotacións de técnica instrumental
+capo(s)|kapodaster|kapodastera|kapodastera|capotraste|capotrastes
+string tunings|ugađanje žica|ugađanja žica|ugađanja žica|afinación de cordas|afinacións de cordas
+rehearsal mark(s)|probna oznaka|probne oznake|probnih oznaka|marca de ensaio|marcas de ensaio
+instrument change(s)|promjena instrumenta|promjene instrumenta|promjena instrumenta|cambio de instrumento|cambios de instrumento
+staff type change(s)|promjena vrste crtovlja|promjene vrste crtovlja|promjena vrste crtovlja|cambio de tipo de pentagrama|cambios de tipo de pentagrama
+chord symbol(s)|oznaka akorda|oznake akorda|oznaka akorda|símbolo de acorde|símbolos de acorde
+fretboard diagram(s)|dijagram hvataljke|dijagrama hvataljke|dijagrama hvataljke|diagrama do diapasón|diagramas do diapasón
+harp pedal diagram(s)|dijagram pedala harfe|dijagrama pedala harfe|dijagrama pedala harfe|diagrama de pedais de arpa|diagramas de pedais de arpa
+volta(s)|volta|volte|volti|volta|voltas
+layout break(s)|prijelom rasporeda|prijeloma rasporeda|prijeloma rasporeda|salto de deseño|saltos de deseño
+staff visibility icon(s)|ikona vidljivosti crtovlja|ikone vidljivosti crtovlja|ikona vidljivosti crtovlja|icona de visibilidade do pentagrama|iconas de visibilidade do pentagrama
+system lock(s)|zaključavanje sustava|zaključavanja sustava|zaključavanja sustava|bloqueo de sistema|bloqueos de sistema
+spacer(s)|razmaknica|razmaknice|razmaknica|espazador|espazadores
+staff state(s)|stanje crtovlja|stanja crtovlja|stanja crtovlja|estado do pentagrama|estados do pentagrama
+notehead(s)|glava note|glave note|glava nota|cabeza de nota|cabezas de nota
+note dot(s)|točka uz notu|točke uz notu|točaka uz notu|puntillo|puntillos
+image(s)|slika|slike|slika|imaxe|imaxes
+measure(s)|takt|takta|taktova|compás|compases
+selection(s)|odabir|odabira|odabira|selección|seleccións
+lasso(s)|laso|lasa|lasa|lazo|lazos
+shadow note(s)|sjena note|sjene note|sjena nota|nota fantasma|notas fantasma
+tab duration symbol(s)|simbol trajanja tablature|simbola trajanja tablature|simbola trajanja tablature|símbolo de duración de tablatura|símbolos de duración de tablatura
+font symbol(s)|znak fonta|znaka fonta|znakova fonta|símbolo de fonte|símbolos de fonte
+page(s)|stranica|stranice|stranica|páxina|páxinas
+parenthesis|okrugla zagrada|okrugle zagrade|okruglih zagrada|paréntese|parénteses
+pedal(s)|pedal|pedala|pedala|pedal|pedais
+trill(s)|triler|trilera|trilera|trilo|trilos
+vibrato(s)|vibrato|vibrata|vibrata|vibrato|vibratos
+text line(s)|tekstna crta|tekstne crte|tekstnih crta|liña de texto|liñas de texto
+note-anchored line(s)|crta usidrena na noti|crte usidrene na noti|crta usidrenih na noti|liña ancorada nunha nota|liñas ancoradas nunha nota
+extension line(s)|produžna crta|produžne crte|produžnih crta|liña de prolongación|liñas de prolongación
+partial extension line(s)|djelomična produžna crta|djelomične produžne crte|djelomičnih produžnih crta|liña de prolongación parcial|liñas de prolongación parciais
+glissando(s)|glissando|glissanda|glissanda|glissando|glissandos
+segment(s)|segment|segmenta|segmenata|segmento|segmentos
+system(s)|sustav|sustava|sustava|sistema|sistemas
+chord(s)|akord|akorda|akorada|acorde|acordes
+slur(s)|ligaturni luk|ligaturna luka|ligaturnih lukova|ligadura de expresión|ligaduras de expresión
+horizontal frame(s)|vodoravni okvir|vodoravna okvira|vodoravnih okvira|marco horizontal|marcos horizontais
+vertical frame(s)|okomiti okvir|okomita okvira|okomitih okvira|marco vertical|marcos verticais
+text frame(s)|tekstni okvir|tekstna okvira|tekstnih okvira|marco de texto|marcos de texto
+fretboard diagram frame(s)|okvir dijagrama hvataljke|okvira dijagrama hvataljke|okvira dijagrama hvataljke|marco de diagramas do diapasón|marcos de diagramas do diapasón
+bagpipe embellishment(s)|ukras za gajde|ukrasa za gajde|ukrasa za gajde|adorno de gaita|adornos de gaita
+tremolo(s)|tremolo|tremola|tremola|trémolo|trémolos

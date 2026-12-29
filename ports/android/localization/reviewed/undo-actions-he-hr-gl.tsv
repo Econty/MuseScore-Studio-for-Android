@@ -1,0 +1,186 @@
+source	he	hr	gl
+Add accidental	הוספת סימן היתק	Dodaj predznak	Engadir alteración
+Add braces	הוספת סוגריים מסולסלים	Dodaj vitičaste zagrade	Engadir chaves
+Add brackets	הוספת סוגריים מרובעים	Dodaj uglate zagrade	Engadir corchetes
+Add chord symbol to fretboard diagram	הוספת סמל אקורד לתרשים אצבוע	Dodaj oznaku akorda dijagramu hvata	Engadir símbolo de acorde ao diagrama de dixitación
+Add dynamic	הוספת סימן דינמי	Dodaj oznaku dinamike	Engadir indicación dinámica
+Add fretboard diagram legend	הוספת מקרא לתרשים אצבוע	Dodaj legendu dijagrama hvata	Engadir lenda do diagrama de dixitación
+Add grace note	הוספת תו קישוט	Dodaj ukrasnu notu	Engadir nota de adorno
+Add hairpin	הוספת טריז דינמי	Dodaj klin dinamike	Engadir regulador
+Add horizontal frame	הוספת מסגרת אופקית	Dodaj vodoravni okvir	Engadir marco horizontal
+Add linked staff	הוספת חמשה מקושרת	Dodaj povezano crtovlje	Engadir pentagrama ligado
+Add long slur	הוספת קשת חיבור ארוכה	Dodaj dugi legato luk	Engadir ligadura de expresión longa
+Add lyrics verse	הוספת בית למילות השיר	Dodaj strofu teksta pjesme	Engadir estrofa á letra
+Add note to chord	הוספת תו לאקורד	Dodaj notu akordu	Engadir nota ao acorde
+Add note-anchored line	הוספת קו המעוגן לתו	Dodaj liniju usidrenu na notu	Engadir liña ancorada á nota
+Add notehead parentheses	הוספת סוגריים לראש התו	Dodaj zagrade oko glave note	Engadir parénteses á cabeza da nota
+Add ottava	הוספת סימן אוקטבה	Dodaj oktavnu oznaku	Engadir indicación de oitava
+Add parentheses	הוספת סוגריים	Dodaj zagrade	Engadir parénteses
+Add partial lyrics dash	הוספת מקף חלקי למילות השיר	Dodaj djelomičnu spojnicu teksta pjesme	Engadir guión parcial á letra
+Add system markings	הוספת סימונים למערכת	Dodaj oznake sustava	Engadir indicacións de sistema
+Add system object layer below the bottom staff	הוספת שכבת אובייקטי מערכת מתחת לחמשה התחתונה	Dodaj sloj objekata sustava ispod najnižeg crtovlja	Engadir capa de obxectos do sistema baixo o pentagrama inferior
+Add text frame	הוספת מסגרת טקסט	Dodaj tekstni okvir	Engadir marco de texto
+Add tie	הוספת קשת הארכה	Dodaj ligaturu trajanja	Engadir ligadura de prolongación
+Add time signature	הוספת משקל	Dodaj oznaku mjere	Engadir indicación de compás
+Add tuplet	הוספת קבוצת חלוקה לא רגילה	Dodaj nepravilnu ritamsku skupinu	Engadir grupo de valoración especial
+Add vertical frame	הוספת מסגרת אנכית	Dodaj okomiti okvir	Engadir marco vertical
+Apply palette element: %1	החלת רכיב לוח: %1	Primijeni element palete: %1	Aplicar elemento da paleta: %1
+Apply system lock to selection	החלת נעילת מערכת על הבחירה	Zaključaj sustav za odabir	Aplicar bloqueo de sistema á selección
+Change enharmonic spelling	שינוי כתיב אנהרמוני	Promijeni enharmonijski zapis	Cambiar escritura enharmónica
+Change hairpin type	שינוי סוג הטריז הדינמי	Promijeni vrstu klina dinamike	Cambiar tipo de regulador
+Change instrument settings	שינוי הגדרות כלי הנגינה	Promijeni postavke glazbala	Cambiar configuración do instrumento
+Change staff settings	שינוי הגדרות החמשה	Promijeni postavke crtovlja	Cambiar configuración do pentagrama
+Change stem direction	שינוי כיוון רגל התו	Promijeni smjer vrata note	Cambiar dirección da plica
+Change vertical position	שינוי מיקום אנכי	Promijeni okomiti položaj	Cambiar posición vertical
+Change voice assignment	שינוי שיוך לקול	Promijeni dodjelu glasa	Cambiar asignación de voz
+Clear fretboard diagram	ניקוי תרשים אצבוע	Očisti dijagram hvata	Limpar diagrama de dixitación
+Corrupt score	השחתת הפרטיטורה	Ošteti partituru	Corromper partitura
+Create parts	יצירת תפקידים	Stvori dionice	Crear partes
+Create system from selection	יצירת מערכת מהבחירה	Stvori sustav iz odabira	Crear sistema a partir da selección
+Decrease duration	קיצור משך	Skraćuj trajanje	Reducir duración
+Delete range	מחיקת טווח	Izbriši raspon	Eliminar intervalo seleccionado
+Display concert pitch	הצגת גובה הצליל הנשמע	Prikaži stvarnu visinu tona	Mostrar en altura real
+Display transposed	הצגה בטרנספוזיציה	Prikaži transponirano	Mostrar transposto
+Double note input duration	הכפלת משך הזנת התו	Udvostruči trajanje unosa note	Duplicar duración de entrada de nota
+Drop element: %1	שחרור רכיב: %1	Ispusti element: %1	Soltar elemento: %1
+Edit bend curve	עריכת עקומת מתיחת מיתר	Uredi krivulju savijanja žice	Editar curva de bending
+Edit fretboard diagram	עריכת תרשים אצבוע	Uredi dijagram hvata	Editar diagrama de dixitación
+Edit harp pedal diagram	עריכת תרשים דוושות נבל	Uredi dijagram pedala harfe	Editar diagrama dos pedais da arpa
+Edit measure properties	עריכת מאפייני תיבה	Uredi svojstva takta	Editar propiedades do compás
+Edit page settings	עריכת הגדרות עמוד	Uredi postavke stranice	Editar configuración da páxina
+Edit staff properties	עריכת מאפייני חמשה	Uredi svojstva crtovlja	Editar propiedades do pentagrama
+Edit staff text properties	עריכת מאפייני טקסט החמשה	Uredi svojstva teksta crtovlja	Editar propiedades do texto de pentagrama
+Edit time signature properties	עריכת מאפייני משקל	Uredi svojstva oznake mjere	Editar propiedades da indicación de compás
+Enter full-measure rest	הזנת הפסקה של תיבה שלמה	Unesi pauzu cijelog takta	Introducir silencio de compás completo
+Enter guitar bend	הזנת מתיחת מיתר בגיטרה	Unesi savijanje gitarske žice	Introducir bending de guitarra
+Enter lyrics extension line	הזנת קו הארכה למילות השיר	Unesi liniju produljenja teksta	Introducir liña de prolongación da letra
+Enter note at fret %1	הזנת תו בסריג %1	Unesi notu na pragu %1	Introducir nota no traste %1
+Extend to next note	הארכה עד התו הבא	Produlji do sljedeće note	Estender ata a nota seguinte
+Flip horizontally	היפוך אופקי	Zrcali vodoravno	Reflectir horizontalmente
+Format text	עיצוב טקסט	Oblikuj tekst	Formatar texto
+Halve note input duration	חציית משך הזנת התו	Prepolovi trajanje unosa note	Reducir á metade a duración de entrada de nota
+Hide voice %1	הסתרת קול %1	Sakrij glas %1	Ocultar voz %1
+Increase duration	הארכת משך	Produlji trajanje	Aumentar duración
+Keystroke edit	עריכה באמצעות הקשה	Uređivanje pritiskom tipke	Edición mediante pulsación de tecla
+Load string tunings preset	טעינת תבנית כיוון מיתרים	Učitaj predložak ugađanja žica	Cargar preaxuste de afinación de cordas
+Lock/unlock all systems	נעילה/ביטול נעילה של כל המערכות	Zaključaj/otključaj sve sustave	Bloquear/desbloquear todos os sistemas
+Lock/unlock selected system(s)	נעילה/ביטול נעילה של המערכות שנבחרו	Zaključaj/otključaj odabrane sustave	Bloquear/desbloquear os sistemas seleccionados
+Make chord(s) invisible	הסתרת אקורדים	Učini akorde nevidljivima	Facer invisibles os acordes
+Make chord(s) visible	הצגת אקורדים	Učini akorde vidljivima	Facer visibles os acordes
+Make element(s) invisible	הסתרת רכיבים	Učini elemente nevidljivima	Facer invisibles os elementos
+Make element(s) visible	הצגת רכיבים	Učini elemente vidljivima	Facer visibles os elementos
+Make system marking(s) invisible	הסתרת סימוני מערכת	Učini oznake sustava nevidljivima	Facer invisibles as indicacións de sistema
+Make system marking(s) visible	הצגת סימוני מערכת	Učini oznake sustava vidljivima	Facer visibles as indicacións de sistema
+Migrate project	העברת פרויקט לגרסה חדשה	Migriraj projekt	Migrar proxecto
+Move chord(s) down	הזזת אקורדים למטה	Pomakni akorde dolje	Mover acordes cara abaixo
+Move chord(s) up	הזזת אקורדים למעלה	Pomakni akorde gore	Mover acordes cara arriba
+Move chord/rest	הזזת אקורד/הפסקה	Pomakni akord/pauzu	Mover acorde/silencio
+Move chord/rest to staff	העברת אקורד/הפסקה לחמשה	Premjesti akord/pauzu na crtovlje	Mover acorde/silencio ao pentagrama
+Move element anchors	הזזת עוגני רכיבים	Pomakni sidrišta elemenata	Mover ancoraxes dos elementos
+Move measure to next system	העברת תיבה למערכת הבאה	Premjesti takt u sljedeći sustav	Mover compás ao sistema seguinte
+Move measure to previous system	העברת תיבה למערכת הקודמת	Premjesti takt u prethodni sustav	Mover compás ao sistema anterior
+Move system markings	הזזת סימוני מערכת	Pomakni oznake sustava	Mover indicacións de sistema
+Navigate to chord symbol	מעבר לסמל אקורד	Prijeđi na oznaku akorda	Ir ao símbolo de acorde
+Navigate to figured bass	מעבר לבס ממוספר	Prijeđi na generalbas	Ir ao baixo cifrado
+Navigate to lyrics	מעבר למילות השיר	Prijeđi na tekst pjesme	Ir á letra
+Navigate to next chord symbol	מעבר לסמל האקורד הבא	Prijeđi na sljedeću oznaku akorda	Ir ao seguinte símbolo de acorde
+Navigate to next figured bass	מעבר לבס הממוספר הבא	Prijeđi na sljedeći generalbas	Ir ao seguinte baixo cifrado
+Navigate to next syllable	מעבר להברה הבאה	Prijeđi na sljedeći slog	Ir á seguinte sílaba
+Navigate to verse	מעבר לבית	Prijeđi na strofu	Ir á estrofa
+Nudge	הזזה קלה	Pomakni za mali korak	Desprazar lixeiramente
+Nudge element	הזזה קלה של רכיב	Pomakni element za mali korak	Desprazar lixeiramente o elemento
+Optimize enharmonic spelling	מיטוב הכתיב האנהרמוני	Optimiziraj enharmonijski zapis	Optimizar escritura enharmónica
+Pad note	הזנת תו באמצעות לוח הקלט	Unesi notu putem ulazne ploče	Introducir nota desde o panel de entrada
+Realtime advance	התקדמות בזמן אמת	Napreduj u stvarnom vremenu	Avance en tempo real
+Regenerate figured bass text	יצירה מחדש של טקסט בס ממוספר	Ponovno generiraj tekst generalbasa	Rexerar texto de baixo cifrado
+Remove hairpin	הסרת טריז דינמי	Ukloni klin dinamike	Eliminar regulador
+Remove notehead parentheses	הסרת סוגריים מראש התו	Ukloni zagrade oko glave note	Eliminar parénteses da cabeza da nota
+Remove system markings	הסרת סימוני מערכת	Ukloni oznake sustava	Eliminar indicacións de sistema
+Remove system object layer below the bottom staff	הסרת שכבת אובייקטי מערכת מתחת לחמשה התחתונה	Ukloni sloj objekata sustava ispod najnižeg crtovlja	Eliminar capa de obxectos do sistema baixo o pentagrama inferior
+Remove tie	הסרת קשת הארכה	Ukloni ligaturu trajanja	Eliminar ligadura de prolongación
+Reset all positions	איפוס כל המיקומים	Vrati sve položaje na zadano	Restablecer todas as posicións
+Reset empty staves visibility	איפוס נראות חמשות ריקות	Vrati vidljivost praznih crtovlja na zadano	Restablecer visibilidade dos pentagramas baleiros
+Reset fretboard diagram legend chords list	איפוס רשימת אקורדים במקרא תרשים אצבוע	Vrati popis akorda legende dijagrama hvata na zadano	Restablecer lista de acordes da lenda do diagrama de dixitación
+Reset instrument formatting	איפוס עיצוב כלי הנגינה	Vrati oblikovanje glazbala na zadano	Restablecer formato do instrumento
+Reset sound flag	איפוס סימון צליל	Vrati zvučnu oznaku na zadano	Restablecer marca de son
+Respell pitches with flats	כתיבת גובהי צליל מחדש באמצעות במולים	Prepiši visine tonova s bemolima	Reescribir alturas con bemoles
+Respell pitches with sharps	כתיבת גובהי צליל מחדש באמצעות דיאזים	Prepiši visine tonova s povisilicama	Reescribir alturas con sostidos
+Set abbreviated instrument name	הגדרת שם מקוצר לכלי הנגינה	Postavi skraćeni naziv glazbala	Establecer nome abreviado do instrumento
+Set barline span interval as staff default	הגדרת טווח קו תיבה כברירת מחדל לחמשה	Postavi raspon taktne crte kao zadani za crtovlje	Establecer extensión da barra de compás como predeterminada do pentagrama
+Set beam type	הגדרת סוג קורת חיבור	Postavi vrstu grede	Establecer tipo de barra de unión
+Set instrument name	הגדרת שם כלי הנגינה	Postavi naziv glazbala	Establecer nome do instrumento
+Set number of strings	הגדרת מספר מיתרים	Postavi broj žica	Establecer número de cordas
+Set ornament interval step	הגדרת דרגת מרווח הקישוט	Postavi stupanj intervala ukrasa	Establecer grao do intervalo do ornamento
+Set ornament interval type	הגדרת סוג מרווח הקישוט	Postavi vrstu intervala ukrasa	Establecer tipo de intervalo do ornamento
+Set prefer flats	העדפת במולים	Postavi prednost bemolima	Dar preferencia aos bemoles
+Set prefer sharps	העדפת דיאזים	Postavi prednost povisilicama	Dar preferencia aos sostidos
+Set score order	הגדרת סדר הפרטיטורה	Postavi redoslijed partiture	Establecer orde da partitura
+Set score view settings	הגדרת תצוגת הפרטיטורה	Postavi prikaz partiture	Establecer configuración da vista da partitura
+Set sharps/flats automatic	בחירה אוטומטית בין דיאזים לבמולים	Postavi automatski izbor povisilica/bemola	Establecer elección automática de sostidos/bemoles
+Set sharps/flats no preference	ביטול העדפה בין דיאזים לבמולים	Postavi bez prednosti povisilica/bemola	Establecer sen preferencia de sostidos/bemoles
+Set sharps/flats preference	הגדרת העדפה בין דיאזים לבמולים	Postavi prednost povisilica/bemola	Establecer preferencia de sostidos/bemoles
+Set staff type	הגדרת סוג חמשה	Postavi vrstu crtovlja	Establecer tipo de pentagrama
+Set string tuning	הגדרת כיוון מיתרים	Postavi ugod žica	Establecer afinación das cordas
+Show empty staves	הצגת חמשות ריקות	Prikaži prazna crtovlja	Mostrar pentagramas baleiros
+Show voice %1	הצגת קול %1	Prikaži glas %1	Mostrar voz %1
+Toggle accidental	החלפת מצב סימן היתק	Uključi/isključi predznak	Alternar alteración
+Toggle articulation	החלפת מצב סימן ארטיקולציה	Uključi/isključi artikulaciju	Alternar articulación
+Toggle augmentation dots	החלפת מצב נקודות הארכה	Uključi/isključi točke produljenja	Alternar puntillos
+Toggle automatic placement	החלפת מצב מיקום אוטומטי	Uključi/isključi automatski položaj	Alternar colocación automática
+Toggle laissez vibrer	החלפת מצב laissez vibrer	Uključi/isključi laissez vibrer	Alternar laissez vibrer
+Toggle layout break	החלפת מצב מעבר פריסה	Uključi/isključi prijelom rasporeda	Alternar salto de disposición
+Toggle ornament	החלפת מצב קישוט	Uključi/isključi ukras	Alternar ornamento
+Toggle snap to next	החלפת מצב הצמדה לרכיב הבא	Uključi/isključi vezanje uz sljedeći element	Alternar axuste ao seguinte
+Toggle snap to previous	החלפת מצב הצמדה לרכיב הקודם	Uključi/isključi vezanje uz prethodni element	Alternar axuste ao anterior
+Toggle sound flag playing technique	החלפת מצב טכניקת נגינה בסימון צליל	Uključi/isključi tehniku sviranja zvučne oznake	Alternar técnica interpretativa da marca de son
+Toggle sound flag preset	החלפת מצב תבנית בסימון צליל	Uključi/isključi predložak zvučne oznake	Alternar preaxuste da marca de son
+Toggle subscript	החלפת מצב כתב תחתי	Uključi/isključi indeks	Alternar subíndice
+Toggle subscript/superscript	החלפת מצב כתב תחתי/עילי	Uključi/isključi indeks/eksponent	Alternar subíndice/superíndice
+Toggle superscript	החלפת מצב כתב עילי	Uključi/isključi eksponent	Alternar superíndice
+Toggle visible	החלפת מצב נראות	Promijeni vidljivost	Alternar visibilidade
+Toggle ‘Apply sound flag to all staves’	החלפת מצב ״החלת סימון צליל על כל החמשות״	Uključi/isključi „Primijeni zvučnu oznaku na sva crtovlja”	Alternar «Aplicar marca de son a todos os pentagramas»
+Transpose semitone	טרנספוזיציה בחצי טון	Transponiraj za poluton	Transpoñer un semitón
+Update play count text	עדכון טקסט מספר ההשמעות	Ažuriraj tekst broja reprodukcija	Actualizar texto do número de reproducións
+Add fretboard diagram	הוספת תרשים אצבוע	Dodaj dijagram hvata	Engadir diagrama de dixitación
+Add interval	הוספת מרווח	Dodaj interval	Engadir intervalo
+Add/remove parts	הוספה/הסרה של תפקידים	Dodaj/ukloni dionice	Engadir/eliminar partes
+Change pitch	שינוי גובה צליל	Promijeni visinu tona	Cambiar altura
+Change voice	שינוי קול	Promijeni glas	Cambiar voz
+Copy range	העתקת טווח	Kopiraj raspon	Copiar intervalo seleccionado
+Delete note	מחיקת תו	Izbriši notu	Eliminar nota
+Edit project properties	עריכת מאפייני פרויקט	Uredi svojstva projekta	Editar propiedades do proxecto
+Enter note	הזנת תו	Unesi notu	Introducir nota
+Hide instrument	הסתרת כלי נגינה	Sakrij glazbalo	Ocultar instrumento
+Hide staff	הסתרת חמשה	Sakrij crtovlje	Ocultar pentagrama
+Insert note	הכנסת תו	Umetni notu	Inserir nota
+Move instruments	הזזת כלי נגינה	Premjesti glazbala	Mover instrumentos
+Move lyrics	הזזת מילות השיר	Pomakni tekst pjesme	Mover letra
+Move range	העברת טווח	Premjesti raspon	Mover intervalo seleccionado
+Move staves	הזזת חמשות	Premjesti crtovlja	Mover pentagramas
+Paste lyrics	הדבקת מילות השיר	Zalijepi tekst pjesme	Pegar letra
+Paste text	הדבקת טקסט	Zalijepi tekst	Pegar texto
+Plugin edit	עריכה באמצעות תוסף	Uređivanje dodatkom	Edición mediante complemento
+Remove instruments	הסרת כלי נגינה	Ukloni glazbala	Eliminar instrumentos
+Remove staves	הסרת חמשות	Ukloni crtovlja	Eliminar pentagramas
+Rename part	שינוי שם תפקיד	Preimenuj dionicu	Renomear parte
+Reset %1	איפוס %1	Vrati %1 na zadano	Restablecer %1
+Reset part	איפוס תפקיד	Vrati dionicu na zadano	Restablecer parte
+Reset to default layout	איפוס לפריסת ברירת המחדל	Vrati zadani raspored	Restablecer disposición predeterminada
+Show instrument	הצגת כלי נגינה	Prikaži glazbalo	Mostrar instrumento
+Show staff	הצגת חמשה	Prikaži crtovlje	Mostrar pentagrama
+Swap voices	החלפת קולות	Zamijeni glasove	Intercambiar voces
+Add clef	הוספת מפתח	Dodaj ključ	Engadir clave
+Add figured bass	הוספת בס ממוספר	Dodaj generalbas	Engadir baixo cifrado
+Add image	הוספת תמונה	Dodaj sliku	Engadir imaxe
+Add instrument	הוספת כלי נגינה	Dodaj glazbalo	Engadir instrumento
+Edit %1	עריכת %1	Uredi %1	Editar %1
+Edit drumset	עריכת מערכת תופים	Uredi komplet bubnjeva	Editar batería
+Edit strings	עריכת מיתרים	Uredi žice	Editar cordas
+Edit style	עריכת סגנון	Uredi stil	Editar estilo
+Edit text	עריכת טקסט	Uredi tekst	Editar texto
+Join measures	איחוד תיבות	Spoji taktove	Unir compases
+Measures per system	תיבות למערכת	Taktovi po sustavu	Compases por sistema
+Realize chord symbols	מימוש סמלי אקורדים	Realiziraj oznake akorda	Realizar símbolos de acorde
+Split measure	פיצול תיבה	Podijeli takt	Dividir compás
+Toggle empty staves	החלפת מצב חמשות ריקות	Uključi/isključi prazna crtovlja	Alternar pentagramas baleiros
+Toggle multimeasure rests	החלפת מצב הפסקות מרובות תיבות	Uključi/isključi višetaktne pauze	Alternar silencios multicompás

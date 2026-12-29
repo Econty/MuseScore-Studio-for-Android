@@ -1,0 +1,41 @@
+kind|source|he|hr|gl
+traitName|*(C)|*(דו)|*(C)|*(Do)
+traitName|*G|*סול|*G|*Sol
+traitName|*C|*דו|*C|*Do
+traitName|*A|*לה|*A|*La
+traitName|*B♭|*סי♭|*B|*Si♭
+traitName|*(B♭)|*(סי♭)|*(B)|*(Si♭)
+traitName|High G|סול גבוה|Visoki G|Sol agudo
+traitName|Low D|רה נמוך|Niski D|Re grave
+traitName|Tenor C|דו טנור|Tenorski C|Do tenor
+traitName|C alto|דו אלט|C alt|Do alto
+traitName|B♭ alto|סי♭ אלט|B alt|Si♭ alto
+traitName|*F|*פה|*F|*Fa
+traitName|B♭ basso|סי♭ בס|B bas|Si♭ baixo
+traitName|*E♭|*מי♭|*Es|*Mi♭
+traitName|*D|*רה|*D|*Re
+traitName|(B♭)|(סי♭)|(B)|(Si♭)
+traitName|3-course|3 זוגות מיתרים|3 reda žica|3 ordes
+traitName|4-course|4 זוגות מיתרים|4 reda žica|4 ordes
+traitName|5-course|5 סדרות מיתרים|5 redova žica|5 ordes
+traitName|6-course|6 סדרות מיתרים|6 redova žica|6 ordes
+traitName|7-course|7 סדרות מיתרים|7 redova žica|7 ordes
+traitName|8-course|8 סדרות מיתרים|8 redova žica|8 ordes
+traitName|9-course|9 סדרות מיתרים|9 redova žica|9 ordes
+traitName|10-course|10 סדרות מיתרים|10 redova žica|10 ordes
+traitName|13-course|13 סדרות מיתרים|13 redova žica|13 ordes
+channel|slap|סלאפ|slap|slap
+channel|synth-bass-1|בס מסונתז 1|sintetizirani bas 1|baixo sintetizado 1
+channel|synth-bass-2|בס מסונתז 2|sintetizirani bas 2|baixo sintetizado 2
+channel|synth-brass-1|כלי נשיפה ממתכת מסונתזים 1|sintetizirani limeni puhači 1|metais sintetizados 1
+channel|synth-brass-2|כלי נשיפה ממתכת מסונתזים 2|sintetizirani limeni puhači 2|metais sintetizados 2
+channel|soundtrack|פסקול|filmska glazba|banda sonora
+channel|new age|ניו אייג'|new age|new age
+channel|polysynth|סינתיסייזר פוליפוני|polifoni sintetizator|sintetizador polifónico
+channel|bowed|צליל קשת|gudaći zvuk|son de arco
+channel|halo|הילה|aureola|halo
+channel|sweep|סריקת תדר|promjenjivi filtar|varrido
+channel|synth-string-1|מיתרים מסונתזים 1|sintetizirane žice 1|cordas sintetizadas 1
+channel|synth-string-2|מיתרים מסונתזים 2|sintetizirane žice 2|cordas sintetizadas 2
+channel|flageoletti|פלז'ולטים|flažoleti|harmónicos
+channel|overdriven|צליל עם אוברדרייב|overdrive|overdrive

@@ -4,7 +4,7 @@
 #include <cmath>
 #include <span>
 #include <vector>
-#include "draw/types/geometry.h"
+#include "score_viewport_geometry.h"
 
 namespace muse::android {
 // Reader ordering is a view concern, independent of the engraving's page
@@ -88,11 +88,11 @@ inline double readerFitScale(const RectF& canvas, const SizeF& page, ReaderAxis 
 
 inline PointF readerOrigin(const RectF& canvas, const RectF& document, double scale, ReaderAxis axis)
 {
-    const double x = axis == ReaderAxis::Vertical
-                     ? std::max(readerMargin, (canvas.width() - document.width() * scale) / 2.) : readerMargin;
-    const double y = axis == ReaderAxis::Horizontal
-                     ? std::max(readerMargin, (canvas.height() - document.height() * scale) / 2.) : readerMargin;
-    return canvas.topLeft() + PointF(x,y);
+    // In vertical reading the first page keeps its natural top inset even
+    // when all pages fit; in both modes keep the whole document centered
+    // horizontally whenever there is spare space.
+    return scoreViewportOrigin(canvas, document, scale, readerMargin, readerMargin,
+                               true, axis == ReaderAxis::Horizontal);
 }
 
 inline PointF readerWheel(ReaderAxis axis, double dx, double dy)

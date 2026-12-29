@@ -1,0 +1,138 @@
+domain|source|he|hr|gl
+interface|Tap the last measure|להקיש על התיבה האחרונה|Dodirnite zadnji takt|Toca o último compás
+interface|Target key|סולם יעד|Ciljni tonalitet|Tonalidade de destino
+interface|Techniques noteheads|ראשי תווים לטכניקות|Glave nota za tehnike|Cabezas de nota de técnicas
+interface|Tempo|טמפו||
+interface|Tempo (BPM)|טמפו (BPM)|Tempo (BPM)|Tempo (BPM)
+interface|Tempo (beats per minute)|טמפו (פעימות לדקה)|Tempo (doba u minuti)|Tempo (pulsos por minuto)
+interface|Tempo (quarter notes/min.)|טמפו (רבעים לדקה)|Tempo (četvrtinki/min.)|Tempo (negras/min.)
+interface|Tempo beat unit|יחידת פעמת טמפו|Jedinica dobe tempa|Unidade de pulso do tempo
+interface|Tempo change curve|עקומת שינוי טמפו|Krivulja promjene tempa|Curva de cambio de tempo
+interface|Tenuto and staccato|טנוטו וסטקטו|Tenuto i staccato|Tenuto e staccato
+interface|Text and Harmony|טקסט והרמוניה|Tekst i harmonija|Texto e harmonía
+interface|Text and Harmony…|טקסט והרמוניה…|Tekst i harmonija…|Texto e harmonía…
+interface|Text color|צבע טקסט|Boja teksta|Cor do texto
+interface|Text gap|מרווח טקסט|Razmak teksta|Espazo de texto
+interface|Text line|קו טקסט||
+interface|The file picker is unavailable. Check that Zenity is installed.|בורר הקבצים אינו זמין. יש לבדוק ש־Zenity מותקן.|Birač datoteka nije dostupan. Provjerite je li Zenity instaliran.|O selector de ficheiros non está dispoñible. Comproba que Zenity está instalado.
+interface|Thick barline distance: (sp)|מרחק קו תיבה עבה: (sp)|Razmak debele taktnice: (sp)|Distancia da barra de compás grosa: (sp)
+interface|Third Ending|סיום שלישי|Treći završetak|Terceira volta
+interface|Third chord note|התו השלישי באקורד|Treća nota akorda|Terceira nota do acorde
+interface|This element cannot be applied to the selection|לא ניתן להחיל אלמנט זה על הבחירה|Ovaj se element ne može primijeniti na odabir|Este elemento non se pode aplicar á selección
+interface|This staff has no drumset|בחמשה זו אין מערכת תופים|Ovo crtovlje nema komplet bubnjeva|Este pentagrama non ten batería
+interface|Three notes|שלושה תווים|Tri note|Tres notas
+interface|Time signature to barline: (sp)|מסימן משקל לקו תיבה: (sp)|Od oznake mjere do taktnice: (sp)|Da indicación de compás á barra de compás: (sp)
+interface|Time signature to first note: (sp)|מסימן משקל לתו הראשון: (sp)|Od oznake mjere do prve note: (sp)|Da indicación de compás á primeira nota: (sp)
+interface|Timewise|לפי זמן|Vremenski|Por tempo
+interface|Timewise (insert time)|לפי זמן (הוספת זמן)|Vremenski (umetanje vremena)|Por tempo (inserir tempo)
+interface|Title size (pt)|גודל כותרת (pt)|Veličina naslova (pt)|Tamaño do título (pt)
+interface|Toggle|להחליף מצב|Prebaci|Alternar
+interface|Toggle End Repeat|להחליף מצב סיום חזרה|Uključi/isključi kraj ponavljanja|Alternar final de repetición
+interface|Toggle Incoming Partial Tie|להחליף מצב קשת הארכה חלקית נכנסת|Uključi/isključi dolaznu djelomičnu ligaturu trajanja|Alternar ligadura de prolongación parcial entrante
+interface|Toggle Outgoing Partial Tie|להחליף מצב קשת הארכה חלקית יוצאת|Uključi/isključi odlaznu djelomičnu ligaturu trajanja|Alternar ligadura de prolongación parcial saínte
+interface|Toggle Page Break|להחליף מצב מעבר עמוד|Uključi/isključi prijelom stranice|Alternar salto de páxina
+interface|Toggle Rhythmic Slash Notation|להחליף מצב תיווי קצבי בקווים אלכסוניים||Alternar notación rítmica con raias oblicuas
+interface|Toggle Section Break|להחליף מצב מעבר מקטע|Uključi/isključi prijelom odjeljka|Alternar salto de sección
+interface|Toggle Start Repeat|להחליף מצב תחילת חזרה|Uključi/isključi početak ponavljanja|Alternar inicio de repetición
+interface|Toggle System Break|להחליף מצב מעבר מערכת|Uključi/isključi prijelom sustava|Alternar salto de sistema
+interface|Toggle invisibility|להחליף מצב נראות|Uključi/isključi nevidljivost|Alternar invisibilidade
+interface|Toggle panels|להציג/להסתיר חלוניות|Uključi/isključi ploče|Alternar paneis
+interface|Toggle tie|להחליף מצב קשת הארכה|Uključi/isključi ligaturu trajanja|Alternar ligadura de prolongación
+interface|Top chord note|התו העליון באקורד|Gornja nota akorda|Nota superior do acorde
+interface|Top margin|שוליים עליונים|Gornji rub|Marxe superior
+interface|Top octave|אוקטבה עליונה|Gornja oktava|Oitava superior
+interface|Top pitch (MIDI)|גובה צליל עליון (MIDI)|Najviša visina tona (MIDI)|Altura superior (MIDI)
+interface|Traditional alternate|מסורתי חלופי|Tradicionalni alternativni|Alternativa tradicional
+interface|Translator|מתרגם||
+interface|Transparent|שקוף|Prozirno|Transparente
+interface|Transpose chord symbols|לשחלף סמלי אקורדים|Transponiraj simbole akorda|Transportar símbolos de acordes
+interface|Transpose entire score|לשחלף את כל הפרטיטורה|Transponiraj cijelu partituru|Transportar toda a partitura
+interface|Transpose for|לשחלף עבור|Transponiraj za|Transportar para
+interface|Transpose…||Transponiraj…|
+interface|Tremolo curve (time:pitch:vibrato)|עקומת טרמולו (זמן:גובה:ויברטו)|Krivulja tremola (vrijeme:visina:vibrato)|Curva de trémolo (tempo:altura:vibrato)
+interface|Triple Dot|נקודה משולשת|Trostruka točka|Punto triplo
+interface|Triple dot|נקודה משולשת|Trostruka točka|Punto triplo
+interface|Tuplet bracket|סוגר קבוצת תווים חריגה|Zagrada tupleta|Corchete do grupo irregular
+interface|Tuplet bracket width (sp)|רוחב סוגר קבוצת תווים חריגה (sp)|Širina zagrade tupleta (sp)|Largura do corchete do grupo irregular (sp)
+interface|Tuplet direction|כיוון קבוצת תווים חריגה|Smjer tupleta|Dirección do grupo irregular
+interface|Tuplet does not fit here|קבוצת התווים החריגה אינה נכנסת כאן|Tuplet ovdje ne stane|O grupo irregular non cabe aquí
+interface|Tuplet number|מספר קבוצת תווים חריגה|Broj tupleta|Número do grupo irregular
+interface|Tuplet ratio (actual:normal)|יחס קבוצת תווים חריגה (בפועל:רגיל)|Omjer tupleta (stvarno:uobičajeno)|Proporción do grupo irregular (real:normal)
+interface|Turn off|לכבות|Isključi|Desactivar
+interface|Turn on|להפעיל|Uključi|Activar
+interface|Turn on Bluetooth to find a MIDI keyboard|להפעיל Bluetooth כדי למצוא מקלדת MIDI|Uključite Bluetooth za pronalaženje MIDI klavijature|Activa Bluetooth para buscar un teclado MIDI
+interface|Turn on Range and tap both endpoints.|להפעיל טווח ולהקיש על שתי נקודות הקצה.|Uključite Raspon i dodirnite obje krajnje točke.|Activa Intervalo e toca ambos os extremos.
+interface|Turn on note input and tap the staff.|להפעיל הזנת תווים ולהקיש על החמשה.|Uključite unos nota i dodirnite crtovlje.|Activa a entrada de notas e toca o pentagrama.
+interface|Turns — Common|גרופטו — רגיל|Gruppetti — uobičajeno|Grupetos — Normal
+interface|Turns — Simple|גרופטו — פשוט|Gruppetti — jednostavno|Grupetos — Sinxelo
+interface|Unable to open the score|לא ניתן לפתוח את הפרטיטורה|Nije moguće otvoriti partituru|Non se pode abrir a partitura
+interface|Unassigned|לא משויך|Nedodijeljeno|Sen asignar
+interface|Undo History…|היסטוריית ביטול…|Povijest poništavanja…|Historial de desfacer…
+interface|Undock playback toolbar|לנתק סרגל כלי השמעה|Odvoji alatnu traku reprodukcije|Desacoplar a barra de ferramentas de reprodución
+interface|Undock score controls toolbar|לנתק סרגל כלי בקרת פרטיטורה|Odvoji alatnu traku kontrola partiture|Desacoplar a barra de ferramentas de control da partitura
+interface|Unmarked note|תו לא מסומן|Neoznačena nota|Nota sen marcar
+interface|Unsaved scores available in File|פרטיטורות שלא נשמרו זמינות בתפריט קובץ|Nespremljene partiture dostupne u izborniku Datoteka|Partituras sen gardar dispoñibles en Ficheiro
+interface|Until next chord|עד האקורד הבא|Do sljedećeg akorda|Ata o seguinte acorde
+interface|Unwinged|ללא כנפיים|Bez krilaca|Sen ás
+interface|Update to match notes on staff|לעדכן בהתאם לתווים בחמשה|Ažuriraj prema notama na crtovlju|Actualizar para coincidir coas notas do pentagrama
+interface|Upper ornament interval|מרווח קישוט עליון|Gornji interval ukrasa|Intervalo superior do adorno
+interface|Upper ornament interval quality|סוג מרווח הקישוט העליון|Vrsta gornjeg intervala ukrasa|Calidade do intervalo superior do adorno
+interface|Use Customize Note Input Toolbar in|להשתמש ב„התאמת סרגל כלי הזנת תווים” תחת|Upotrijebite Prilagodi alatnu traku unosa nota u|Usa Personalizar barra de entrada de notas en
+interface|Use File → Export for other formats.|להשתמש ב„קובץ → ייצוא” לפורמטים אחרים.|Upotrijebite Datoteka → Izvoz za druge formate.|Usa Ficheiro → Exportar para outros formatos.
+interface|Use File → Save As to choose a name|להשתמש ב„קובץ → שמירה בשם” לבחירת שם|Upotrijebite Datoteka → Spremi kao za odabir naziva|Usa Ficheiro → Gardar como para escoller un nome
+interface|Use File → Save to Library from an open score.|להשתמש ב„קובץ → שמירה בספרייה” מפרטיטורה פתוחה.|Upotrijebite Datoteka → Spremi u Biblioteku iz otvorene partiture.|Usa Ficheiro → Gardar na Biblioteca desde unha partitura aberta.
+interface|Use File → Save to Library to keep a|להשתמש ב„קובץ → שמירה בספרייה” כדי לשמור|Upotrijebite Datoteka → Spremi u Biblioteku da biste sačuvali|Usa Ficheiro → Gardar na Biblioteca para conservar unha
+interface|Use a unique, non-reserved field name|להשתמש בשם שדה ייחודי שאינו שמור|Upotrijebite jedinstven, nerezerviran naziv polja|Usa un nome de campo único e non reservado
+interface|Use chord symbol settings|להשתמש בהגדרות סמלי אקורדים|Koristi postavke simbola akorda|Usar os axustes dos símbolos de acordes
+interface|Use custom score settings|להשתמש בהגדרות פרטיטורה מותאמות|Koristi prilagođene postavke partiture|Usar axustes personalizados da partitura
+interface|Use custom suffix|להשתמש בסיומת מותאמת אישית|Koristi prilagođeni nastavak|Usar sufixo personalizado
+interface|Use numbers for frets|להשתמש במספרים לסריגים|Koristi brojeve za pragove|Usar números para os trastes
+interface|Use score text style for frets|להשתמש בסגנון טקסט הפרטיטורה לסריגים|Koristi stil teksta partiture za pragove|Usar o estilo de texto da partitura para os trastes
+interface|Use your file manager to open or save a copy in a synced folder, if configured. The sync client manages upload and conflicts.|להשתמש במנהל הקבצים לפתיחה או לשמירת עותק בתיקייה מסונכרנת, אם הוגדרה. לקוח הסנכרון מנהל העלאה והתנגשויות.|Upotrijebite upravitelj datoteka za otvaranje ili spremanje kopije u sinkroniziranu mapu, ako je konfigurirana. Klijent sinkronizacije upravlja prijenosom i sukobima.|Usa o xestor de ficheiros para abrir ou gardar unha copia nun cartafol sincronizado, se está configurado. O cliente de sincronización xestiona as cargas e os conflitos.
+interface|VERSION 4.7.7   §   PORT %1|גרסה 4.7.7   §   פורט %1|VERZIJA 4.7.7   §   PORT %1|VERSIÓN 4.7.7   §   PORT %1
+interface|Variants|גרסאות|Varijante|Variantes
+interface|Verse index|מספר בית|Indeks strofe|Índice da estrofa
+interface|Vertical alignment|יישור אנכי|Okomito poravnanje|Aliñamento vertical
+interface|Vertical distance from notehead: (sp)|מרחק אנכי מראש התו: (sp)|Okomiti razmak od glave note: (sp)|Distancia vertical desde a cabeza da nota: (sp)
+interface|Vertical distance from stem: (sp)|מרחק אנכי מגבעול התו: (sp)|Okomiti razmak od vrata note: (sp)|Distancia vertical desde a plica: (sp)
+interface|Vertical frame bottom margin: (sp)|שוליים תחתונים של מסגרת אנכית: (sp)|Donji rub okomitog okvira: (sp)|Marxe inferior do marco vertical: (sp)
+interface|Vertical frame top margin: (sp)|שוליים עליונים של מסגרת אנכית: (sp)|Gornji rub okomitog okvira: (sp)|Marxe superior do marco vertical: (sp)
+interface|Vertical offset (sp)|היסט אנכי (sp)|Okomiti pomak (sp)|Desprazamento vertical (sp)
+interface|Vertical offset: (sp)|היסט אנכי: (sp)|Okomiti pomak: (sp)|Desprazamento vertical: (sp)
+interface|Vertical page scrolling|גלילת עמודים אנכית|Okomito pomicanje stranica|Desprazamento vertical das páxinas
+interface|Vertical position: (sp)|מיקום אנכי: (sp)|Okomiti položaj: (sp)|Posición vertical: (sp)
+interface|Vertical scale|קנה מידה אנכי|Okomito mjerilo|Escala vertical
+interface|Vertical stroke height: (sp)|גובה קו אנכי: (sp)|Visina okomite crte: (sp)|Altura do trazo vertical: (sp)
+interface|Vertical stroke thickness: (sp)|עובי קו אנכי: (sp)|Debljina okomite crte: (sp)|Grosor do trazo vertical: (sp)
+interface|Video lessons|שיעורי וידאו|Videolekcije|Leccións de vídeo
+interface|View releases|להציג מהדורות|Prikaži izdanja|Ver versións
+interface|View to choose the tools in each layout.|תצוגה כדי לבחור כלים בכל פריסה.|Prikaz za odabir alata u svakom rasporedu.|Ver para escoller as ferramentas de cada disposición.
+interface|Visible|גלוי||
+interface|Visible in this measure|גלוי בתיבה זו|Vidljivo u ovom taktu|Visible neste compás
+interface|WAV audio (.wav)|שמע WAV ‏(.wav)|WAV zvuk (.wav)|Audio WAV (.wav)
+interface|Wah open/close — Common|וואה פתוח/סגור — רגיל|Wah otvoreno/zatvoreno — uobičajeno|Wah aberto/pechado — Normal
+interface|Wah open/close — Simple|וואה פתוח/סגור — פשוט|Wah otvoreno/zatvoreno — jednostavno|Wah aberto/pechado — Sinxelo
+interface|Waiting for a USB MIDI keyboard|ממתין למקלדת MIDI ב־USB|Čekanje USB MIDI klavijature|Agardando por un teclado MIDI por USB
+interface|Wallpaper imported|תמונת רקע יובאה|Pozadinska slika uvezena|Fondo importado
+interface|Warm paper|נייר בגוון חם|Papir toplog tona|Papel cálido
+interface|Watch on YouTube|לצפות ב־YouTube|Gledaj na YouTubeu|Ver en YouTube
+interface|Whammy bar|||Panca de vibrato
+interface|White background|רקע לבן|Bijela pozadina|Fondo branco
+interface|Wide beams|קורות חיבור רחבות|Široke grede|Barras de unión anchas
+interface|Wide guitar vibrato|ויברטו גיטרה רחב|Široki gitarski vibrato|Vibrato amplo de guitarra
+interface|Wide sawtooth vibrato|ויברטו משונן רחב|Široki pilasti vibrato|Vibrato amplo de dente de serra
+interface|Windows|חלונות|Prozori|Xanelas
+interface|Windows & Panels|חלונות וחלוניות|Prozori i ploče|Xanelas e paneis
+interface|Winged|עם כנפיים|S krilcima|Con ás
+interface|With a keyboard, press N to toggle it.|עם מקלדת, להקיש N כדי להחליף מצב.|Na tipkovnici pritisnite N za promjenu načina.|Co teclado, preme N para alternar o modo.
+interface|ZIP archive…|ארכיון ZIP…|ZIP arhiva…|Arquivo ZIP…
+interface|and location in Android’s file picker.|ומיקום בבורר הקבצים של Android.|i mjesto u Androidovu biraču datoteka.|e unha localización no selector de ficheiros de Android.
+interface|browse or search your saved scores.|לעיין בפרטיטורות השמורות או לחפש בהן.|pregledavali ili pretraživali spremljene partiture.|explorar ou buscar as partituras gardadas.
+interface|commands|פקודות|naredbe|ordes
+interface|instrument cell to select its measure.|תא כלי לבחירת התיבה שלו.|ćeliju instrumenta za odabir njegova takta.|a cela dun instrumento para seleccionar o seu compás.
+interface|li|לי||
+interface|local copy. Open Library on Home to|עותק מקומי. לפתוח את הספרייה במסך הבית כדי|lokalnu kopiju. Otvorite Biblioteku na početnoj stranici da biste|copia local. Abre a Biblioteca no Inicio para
+interface|measure(s) per system|תיבות למערכת|taktova po sustavu|compases por sistema
+interface|or start with a template. Open Amazing|או להתחיל מתבנית. לפתוח את Amazing|ili počnite s predloškom. Otvorite Amazing|ou comeza cun modelo. Abre Amazing
+interface|sounds are available offline.|זמינים גם ללא חיבור לאינטרנט.|zvukovi dostupni su izvan mreže.|sons descargados están dispoñibles sen conexión.
+interface|string.|||string.

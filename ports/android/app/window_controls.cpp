@@ -3,6 +3,7 @@
 #include "window_controls.h"
 #include "package_catalog.h"
 #include "window_theme.h"
+#include "form_controls.h"
 
 #include <algorithm>
 #include <cmath>
@@ -109,6 +110,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const Color surface = dark ? Color("#202227") : contrast ? Color::WHITE : windowTheme::secondary;
     const Color field = dark ? Color("#414550") : Color("#D7DCE4");
     const Color accent(accentColors[prefs.accent]);
+    auto controls = formPalette(prefs.theme);
+    controls.radio=accent;
     const auto tint = [&](int weight) {
         const auto mix = [&](int a, int b) { return (weight * a + (100 - weight) * b) / 100; };
         return Color(mix(accent.red(), base.red()), mix(accent.green(), base.green()), mix(accent.blue(), base.blue()));
@@ -237,14 +240,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             const RectF rect(x, y, w, 34.);
             const auto cy = rect.center().y();
             if (radio) {
-                windowTheme::fill(painter, RectF(x, cy - 10., 20., 20.), text, windowTheme::Shape::Track);
-                windowTheme::fill(painter, RectF(x + 1., cy - 9., 18., 18.), base, windowTheme::Shape::Track);
-                if (active) {
-                    windowTheme::fill(painter, RectF(x + 5., cy - 5., 10., 10.), accent, windowTheme::Shape::Track);
-                }
+                drawFormRadio(painter,RectF(x,cy-10.,20.,20.),active,enabled,controls);
             } else {
                 const RectF box(x, cy - 10., 20., 20.);
-                drawCheckbox(painter,box,active,false,true,checkboxPalette(prefs.theme));
+                drawCheckbox(painter,box,active,false,enabled,checkboxPalette(prefs.theme));
             }
             prefText(painter, rect.adjusted(26., 0., 0., 0.), uiText(title), text);
             if (enabled) {
@@ -274,10 +273,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             }
             if (draw) {
                 const double x = left + (stacked ? 0. : 220.);
-                button(RectF(x, y, 32., 30.), u"−", action, -step, false, value > min, view.body);
-                windowTheme::fill(painter, RectF(x + 33., y, 88., 30.), base);
-                prefText(painter, RectF(x + 33., y, 88., 30.), String::number(value) + suffix, text, false, AlignCenter);
-                button(RectF(x + 122., y, 32., 30.), u"+", action, step, false, value < max, view.body);
+                drawFormStepper(painter,buttons,RectF(x,y,std::min(154.,right-x),30.),String::number(value)+suffix,
+                                action,-step,step,true,value>min,value<max,{},false,view.body,controls);
             }
             y += 42.;
         };
@@ -286,10 +283,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             section(u"Language");
             if (draw) {
                 language = RectF(left, y, std::min(208., width), 30.);
-                windowTheme::fill(painter, language, field, windowTheme::Shape::Control);
                 const auto selected = uiText(interfaceLanguageName(prefs.language));
-                prefText(painter, language.adjusted(12., 0., -24., 0.), selected, text);
-                prefIcon(painter, RectF(language.right() - 28., y, 24., 30.), Icon::SMALL_ARROW_DOWN, text, 12.);
+                drawFormField(painter,language,selected,true,FormAffordance::Choice,view.languageCursor>=0,controls);
                 hit(language.intersected(view.body), Action::PreferencesLanguage, -1, selected);
             }
             y += 38.;
@@ -301,6 +296,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             choice(left, width, u"Start with new score", Action::PreferencesStart, 1, prefs.startWithNewScore, true);
             y += 36.;
             divider();
+            check(u"Disable all animations", Action::ToggleAnimations, prefs.disableAnimations);
+            check(u"Outline-only window dragging", Action::ToggleOutlineDrag, prefs.outlineWindowDrag);
             section(u"Splash screen");
             number(u"Duration", Action::SplashDuration, prefs.splashSeconds, uiText(u" s"), 1, 0, maxSplashSeconds);
             command(u"Turn off", Action::SplashDuration, prefs.splashSeconds > 0);
@@ -412,9 +409,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                             windowTheme::fill(painter, RectF(track.left(), y + 13., dx, 4.), accent, windowTheme::Shape::Track);
                             windowTheme::fill(painter, RectF(track.left() + dx - 7., y + 8., 14., 14.), accent, windowTheme::Shape::Track);
                             view.colorTracks[i] = track.intersected(view.body);
-                            button(RectF(right - 100., y, 30., 30.), u"−", Action::PreferencesChannel, -i - 1, false, value > 0, view.body);
-                            prefText(painter, RectF(right - 70., y, 40., 30.), String::number(value), text, false, AlignCenter);
-                            button(RectF(right - 30., y, 30., 30.), u"+", Action::PreferencesChannel, i + 1, false, value < 255, view.body);
+                            drawFormStepper(painter,buttons,RectF(right-100.,y,100.,30.),String::number(value),
+                                            Action::PreferencesChannel,-i-1,i+1,true,value>0,value<255,{},false,view.body,controls);
                         }
                         y += 38.;
                     }
@@ -432,12 +428,12 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     const bool active = enabled && fill.useImage;
                     const RectF browse(path.right() - 30., path.top(), 30., 30.);
                     const auto filename = path.adjusted(0., 0., -40., 0.);
-                    windowTheme::fill(painter, filename, active ? field : base, windowTheme::Shape::Control);
-                    windowTheme::fill(painter, browse, active ? field : base, windowTheme::Shape::Control);
+                    const auto name = fill.customWallpaper.empty() ? String::fromAscii(wallpaperFiles[fill.wallpaper]) : uiText(u"Custom image");
+                    drawFormField(painter,filename,active?name:String(),active,FormAffordance::Choice,
+                                  active&&view.imageEditor==target,controls);
+                    windowTheme::fill(painter,browse,controls.button);
                     prefIcon(painter, browse, Icon::OPEN_FILE, active ? text : edge);
                     if (active) {
-                        const auto name = fill.customWallpaper.empty() ? String::fromAscii(wallpaperFiles[fill.wallpaper]) : uiText(u"Custom image");
-                        prefText(painter, filename.adjusted(6., 0., -2., 0.), name, text);
                         hit(filename.intersected(view.body), Action::PreferencesWallpaper, target, name, view.imageEditor == target);
                         hit(browse.intersected(view.body), Action::PreferencesBrowseWallpaper, target, uiText(u"Choose image file"));
                     }
@@ -657,7 +653,7 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                                  const String& title, std::span<const WindowPart> parts, std::span<const WindowPanel> panels,
                                  double& scroll, double& panelScroll, const RectF& panel)
 {
-    openDialog(painter, buttons, screen, panel, u"Windows & Tabs", Action::WindowOverviewClose);
+    openDialog(painter, buttons, screen, panel, uiText(u"Windows & Tabs"), Action::WindowOverviewClose);
     const double split = panel.left() + panel.width() * .56;
     const double footerTop = panel.bottom() - 43.;
     const double left = panel.left() + 12.;

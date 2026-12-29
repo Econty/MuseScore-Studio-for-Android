@@ -1,0 +1,119 @@
+id|he|hr
+82093f6bb02ce3de|איפוס הערך 'שוליים בתוך קווי התיבה'|Vrati zadanu vrijednost 'Margina unutar taktnih crta'
+00b09e0384ccd25c|שוליים בתוך קווי התיבה:|Margina unutar taktnih crta:
+2acd82ed2855035b|עובי הקו האנכי:|Debljina okomite crte:
+bcc083b44f7e20bd|איפוס הערך 'עובי הקו האנכי'|Vrati zadanu vrijednost 'Debljina okomite crte'
+31f820c312049f62|גובה הקו האנכי:|Visina okomite crte:
+a4e2fe1cf4851440|איפוס הערך 'גובה הקו האנכי'|Vrati zadanu vrijednost 'Visina okomite crte'
+4e4154c1cbde6c5c|הארכת הסוגר עד סוף משך הצליל|Produlji zagradu do kraja trajanja
+6437e0d2100c8f1e|מיקומי ברירת המחדל של סימני דינמיקה ומזלגות דינמיים|Zadani položaji dinamičkih oznaka i klinova dinamike
+c4cded213e0cdd29|קולות 1 ו־3 מעל החמשה, קולות 2 ו־4 מתחת לחמשה|Glasovi 1 i 3 iznad crtovlja, glasovi 2 i 4 ispod crtovlja
+d6d4b56b49b88dae|הצבה מעל החמשה בכלי שירה|Postavi iznad crtovlja za vokalne dionice
+fde976eb93ae1cfa|מרכוז אוטומטי בין חמשות של כלים בעלי חמשה כפולה|Automatski centriraj između crtovlja instrumenata s dvostrukim crtovljem
+1204228480f8cf2d|איפוס הערך 'היסט כלפי מטה'|Vrati zadanu vrijednost 'Pomak prema dolje'
+749e4047ea7a7d9e|איפוס הערך 'הימנעות מקווי תיבה'|Vrati zadanu vrijednost 'Izbjegavaj taktne crte'
+e7c09ac64aeca543|קווים המעוגנים לתווים|Crte usidrene na notama
+2451b94890cbf1c7|תו עזר לטריל|Pomoćna nota trilera
+0f53c8321a7b3c39|הצגה רק עבור מרווחים שאינם סקונדות|Prikaži samo za intervale koji nisu sekunde
+6769baaff83ff93e|הצגה עבור כל המרווחים|Prikaži za sve intervale
+6b95b9e7bce6262d|איפוס הערך 'מרווח מזערי בין מילות השיר'|Vrati zadanu vrijednost 'Najmanji razmak između slogova teksta'
+2fbc2f39214855ab|מרווח מזערי בין מילות השיר:|Najmanji razmak između slogova teksta:
+15ae2c9891dc585c|מרווח מזערי לחמשות אחרות:|Najmanji razmak do drugih crtovlja:
+694f62636fd6676f|מרווח מזערי לחמשה הנוכחית:|Najmanji razmak do trenutnog crtovlja:
+a359dc18c9264c61|יישור מספרי הבתים|Poravnaj brojeve strofa
+6f4e8797cee68ecd|גובה שורה (% מגודל הטקסט):|Visina retka (% veličine teksta):
+8e8dd2b24bcfb353|איפוס 'הימנעות מקווי תיבה'|Vrati zadano 'Izbjegavaj taktne crte'
+67cbefd98e887c05|מרווח מזערי בין מקף לטקסט:|Najmanji razmak između spojnice i teksta:
+8bff96b9a29fa62f|הגבלת מספר המקפים ל־:|Ograniči broj spojnica na:
+ef92e4960f3d01b7|איפוס הערך 'מרווח בין מקפים'|Vrati zadanu vrijednost 'Razmak između spojnica'
+699f2f0ebb81b66a|איפוס הערך 'מיקום אנכי (% מגובה x של הטקסט)'|Vrati zadanu vrijednost 'Okomiti položaj (% x-visine teksta)'
+eb9e0188c21291e5|מרווח מרבי בין מקפים:|Najveći razmak između spojnica:
+58232f2309e5c225|איפוס הערך 'הצבת מקף בתחילת המערכת'|Vrati zadanu vrijednost 'Položaj spojnice na početku sustava'
+04858ca7e05cdd94|איפוס הערך 'השמטת מקף כאשר אין די מקום'|Vrati zadanu vrijednost 'Izostavi spojnicu kada nema dovoljno prostora'
+0bc92544adda4d10|השמטת מקף כאשר אין די מקום|Izostavi spojnicu kada nema dovoljno prostora
+6ff6b435fadee5a3|הצבת מקף בתחילת המערכת:|Položaj spojnice na početku sustava:
+000257eba1595c85|קווי הארכה|Crte produljenja
+c73e22dcc05dbcef|איפוס הערך 'אורך קו מזערי'|Vrati zadanu vrijednost 'Najmanja duljina crte'
+fb0bf522c714a7b9|אורך קו מזערי:|Najmanja duljina crte:
+3e7882e40990860f|מרווח בין קווים:|Razmak između crta:
+cf205377ad03bd59|איפוס הערך 'מרווח בין קווים'|Vrati zadanu vrijednost 'Razmak između crta'
+dff40b902a753d61|השמטת קו הארכה כאשר אין די מקום|Izostavi crtu produljenja kada nema dovoljno prostora
+18a32c11e19fd3b7|איפוס הערך 'השמטת קו הארכה כאשר אין די מקום'|Vrati zadanu vrijednost 'Izostavi crtu produljenja kada nema dovoljno prostora'
+5ca52297d161f4ec|איפוס הערך 'הצמדה לסימני דינמיקה'|Vrati zadanu vrijednost 'Prilijepi uz dinamičke oznake'
+0fc7483d3021161e|סימוני סריגים המחוברים בקשת הארכה|Oznake pragova povezane ligaturom
+e79759cb9ccef860|הצגת קשתות הארכה וחזרה על סימוני סריגים|Prikaži ligature i ponovi oznake pragova
+743961b901c3aa44|הצגת סימון הסריג הראשון בלבד|Prikaži samo početnu oznaku praga
+04d40a653f9c8ff0|סוגריים המציינים קשתות הארכה|Zagrade koje označavaju ligature
+76e7c14e1353a945|הצגה רק בתחילת מערכת|Prikaži samo na početku sustava
+e07c5cacccec5077|איפוס הערך 'שימוש בגופן סמלים מוזיקליים למספרי חלוקה חריגה'|Vrati zadanu vrijednost 'Koristi font glazbenih simbola za brojeve nepravilnih skupina'
+995526e3dad00241|שימוש בגופן סמלים מוזיקליים למספרי חלוקה חריגה|Koristi font glazbenih simbola za brojeve nepravilnih skupina
+4b98e3903951761a|קנה מידה של גופן הסמלים:|Mjerilo fonta simbola:
+bf1883e12ec2cc38|איפוס הערך 'קנה מידה של גופן הסמלים'|Vrati zadanu vrijednost 'Mjerilo fonta simbola'
+8850af19594aba66|גודל גופן הטקסט:|Veličina fonta teksta:
+f758956f4134048c|איפוס הערך 'גודל גופן הטקסט'|Vrati zadanu vrijednost 'Veličina fonta teksta'
+9561fe8ff2378adf|הצגת המספר '1'|Prikaži broj „1”
+0a55853ad71f6ab6|החלה ומעבר לתיבה הקודמת|Primijeni i prijeđi na prethodni takt
+ff4fdf3bb7c4004a|החלה ומעבר לתיבה הבאה|Primijeni i prijeđi na sljedeći takt
+416055f7a6e78053|הצגת/הסתרת לוח הפריסה|Prikaži/sakrij ploču rasporeda
+88f749c8052c9729|הצגת/הסתרת היסטוריית ביטולים|Prikaži/sakrij povijest poništavanja
+a0b112725377441e|הצגת/הסתרת לוח ברייל|Prikaži/sakrij Brailleovu ploču
+76168531581556e8|הצגת/הסתרת לוח כלי ההקשה|Prikaži/sakrij ploču udaraljki
+9b52d058c977c94f|הצגת מידע גרפי|Prikaži informacije o grafici
+3f616f6f5b278f5f|ייצוא עץ הנגישות למסוף|Ispiši stablo pristupačnosti u konzolu
+9a2b431ff664a874|הצגת רכיבי התיווי|Prikaži elemente notnog zapisa
+94373e164199c737|הצגת מחסנית ביטול פעולות התיווי|Prikaži stog poništavanja notnog zapisa
+eb36a0eae365e6a4|הצגת רשימת אפשרויות סגנון התיווי|Prikaži popis stilskih opcija notnog zapisa
+f9609ba95c047859|הצגת רשימת הפעולות|Prikaži popis radnji
+a7cc2f0c68e2ef8a|הצגת פלט API|Prikaži ispis API-ja
+8b2e0429a6750b79|בדיקת MuseSampler|Provjeri MuseSampler
+64dff3f0dcad03fe|טעינה מחדש של MuseSampler|Ponovno učitaj MuseSampler
+68e43de1f76edc9e|שימוש בתצוגה הישנה|Koristi stari prikaz
+ae8b1af1fc3b4d8f|שימוש בתצוגה החדשה|Koristi novi prikaz
+2fcbaaaf0646fb6e|בחירת רכיבים דומים עם אפשרויות נוספות|Odaberi slične elemente s dodatnim mogućnostima
+4e6ff7784f75d6db|עיצוב סגנון|Oblikuj stil
+a2d2858240d8ac7a|הוספת תרשים אצבוע|Dodaj dijagram prstometa
+0eb24d52aaba87c5|הארכה עד התו הבא|Produlji do sljedeće note
+4e25599f360cd520|מיטוב כתיב אנהרמוני|Optimiziraj enharmonijski zapis
+67b9e090e2e96205|כתיבה מחדש של גובהי הצליל באמצעות דיאזים|Prepiši tonske visine s povisilicama
+a3ae791cbcaf83dc|כתיבה מחדש של גובהי הצליל באמצעות במולים|Prepiši tonske visine sa snizilicama
+8855216a0028a19b|צף|Plutajuće
+ba4a1ef3ec04ae69|הוספה/הסרה של נעילת מערכת|Dodaj/ukloni zaključavanje sustava
+8dd91a82cf6b0a97|העברת תיבה למערכת הקודמת|Premjesti takt u prethodni sustav
+e685acb49efe3773|העברת תיבה למערכת הבאה|Premjesti takt u sljedeći sustav
+dac32529c7bd12dc|יצירת מערכת מתוך הבחירה|Stvori sustav iz odabira
+5a294f6f86d4a6a2|הוספת תיבות לפני הבחירה|Umetni taktove prije odabira
+cd24ee684cba8189|הוספת תיבות אחרי הבחירה|Umetni taktove nakon odabira
+b1f385aa0d235ecd|הוספת תיבות בתחילת הפרטיטורה|Umetni taktove na početak notnog zapisa
+80ec5241a86dfd7a|הוספת תיבות בסוף הפרטיטורה|Umetni taktove na kraj notnog zapisa
+eb43e9085608c8ae|הוספת מסגרת אופקית בסוף הפרטיטורה|Umetni vodoravni okvir na kraj notnog zapisa
+f5a0682c92301a64|הוספת מסגרת אנכית בסוף הפרטיטורה|Umetni okomiti okvir na kraj notnog zapisa
+742fd6c34284d585|הוספת מסגרת טקסט בסוף הפרטיטורה|Umetni tekstni okvir na kraj notnog zapisa
+2a69225e4d2e1921|דצימה כלפי מעלה|Decima prema gore
+eb2361db897c955a|הזנת מרווח: דצימה כלפי מעלה|Unesi interval: decima prema gore
+ce4c1910290e7b2d|דצימה כלפי מטה|Decima prema dolje
+60b4fd0222b8b242|הזנת מרווח: דצימה כלפי מטה|Unesi interval: decima prema dolje
+d904e298c192020d|הוספת סימן דינמיקה|Dodaj dinamičku oznaku
+460f87c0f96d7817|הוספת מזלג דינמי: דימינואנדו|Dodaj dinamički klin: diminuendo
+bf1e95f7db7aaf17|הוספת קו המעוגן לתו|Dodaj crtu usidrenu na noti
+8ad65c788cb2484f|הזנת חלוקה חריגה: אחרת|Unesi nepravilnu skupinu: ostalo
+ec784b1dbc2fed92|נעילה/ביטול נעילה של כל המערכות|Zaključaj/otključaj sve sustave
+eb66f8ef2c332cc7|נעילה/ביטול נעילה של המערכות שנבחרו|Zaključaj/otključaj odabrane sustave
+52e42000a7534fad|היפוך אופקי|Zrcali vodoravno
+da7aabe78b428109|הוספת קו הארכה|Dodaj crtu produljenja
+95da7d282a03e998|מילות השיר: הזנת קו הארכה|Tekst pjesme: unesi crtu produljenja
+1e7f8f37741d4f11|הוספת בית למילות השיר|Dodaj strofu teksta pjesme
+effc0af23028613b|הוספת קישוט: טריל|Dodaj ukras: triler
+ff80cd52b86e5ac6|הפעלה/כיבוי של טריל קצר|Uključi/isključi kratki triler
+84b1dab0765949d5|הוספת קישוט: טריל קצר|Dodaj ukras: kratki triler
+3b875faa6bf07bba|הפעלה/כיבוי של מורדנט|Uključi/isključi mordent
+ae465fb810a6813d|הוספת קישוט: מורדנט|Dodaj ukras: mordent
+75e87e7789fdaf07|הצגת מידע &גרפי…|Prikaži informacije o &grafici…
+00084e34f75e8c23|&ייצוא עץ הנגישות למסוף|&Ispiši stablo pristupačnosti u konzolu
+14ca66c8a199d170|הצגת &רכיבי התיווי|Prikaži &elemente notnog zapisa
+fd2d224566593353|הצגת מחסנית &ביטול פעולות התיווי|Prikaži stog &poništavanja notnog zapisa
+f24c212ec3310760|הצגת רשימת אפשרויות &סגנון התיווי|Prikaži popis &stilskih opcija notnog zapisa
+f3cc31321a14a9bf|הצגת רשימת ה&פעולות|Prikaži popis &radnji
+1dbf7d173ebccc6c|הוספת &תרשים אצבוע|Dodaj &dijagram prstometa
+e0753cb70d26bcb4|&מיטוב כתיב אנהרמוני|&Optimiziraj enharmonijski zapis
+02021a55916ac053|כתיבה מחדש של גובהי הצליל באמצעות &דיאזים|Prepiši tonske visine s &povisilicama
+70dfeb6fc81e19ba|כתיבה מחדש של גובהי הצליל באמצעות &במולים|Prepiši tonske visine sa &snizilicama

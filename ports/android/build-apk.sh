@@ -34,7 +34,8 @@ fi
 cmake -S "$port_dir" -B "$project" -G Ninja \
     -DCMAKE_BUILD_TYPE=MinSizeRel \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static
+    -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static \
+    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
 cmake --build "$project" --target musescore_android --parallel "${ANDROID_BUILD_JOBS:-2}"
 
 asset_dir="$apk_stage/assets"

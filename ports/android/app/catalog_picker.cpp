@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
+#include "form_controls.h"
 #include "catalog_picker.h"
 #include "list_scrollbar.h"
 #include "engraving/dom/instrtemplate.h"
@@ -91,12 +92,7 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
         painter.setClipRect(captionRect);
         label(painter, captionRect, captionText, 11, Color("#435168"));
         painter.restore();
-        windowTheme::fill(painter, fieldRect, Color::WHITE);
-        painter.save();
-        painter.setClipRect(fieldRect);
-        label(painter, fieldRect.adjusted(6., 0., -4., 0.), value.empty() ? uiText(u"Edit…") : value, 13,
-              value.empty() ? Color("#536073") : Color("#111132"));
-        painter.restore();
+        drawFormField(painter,fieldRect,value.empty()?uiText(u"Edit…"):value,true,FormAffordance::Edit);
         buttons.push_back({ RectF(x, y, column, row - 1.), Action::MetadataField, static_cast<int>(i) });
         buttons.back().title = uiText(captionText) + (value.empty() ? String() : u" · " + value);
     };
@@ -150,11 +146,12 @@ void drawCustomMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
         const int index = page * rows + i;
         const RectF key(left, y, keyWidth, row - 2.);
         const RectF value(key.right() + 4., y, right - 78. - key.right() - 4., row - 2.);
-        textButton(painter, buttons, key, field->first.empty() ? uiText(u"Field name…") : field->first,
-                   Action::ProjectMetadataRename, index, false, true, true, key);
-        textButton(painter, buttons, value, field->second.empty() ? uiText(u"Edit…") : field->second,
-                   Action::ProjectMetadataValue, index, false, true, true, value);
-        buttons.back().title = field->first + u" · " + buttons.back().title;
+        const auto keyName=field->first.empty()?uiText(u"Field name…"):field->first;
+        const auto valueName=field->second.empty()?uiText(u"Edit…"):field->second;
+        drawFormField(painter,key,keyName,true,FormAffordance::Edit);
+        formHit(buttons,key,Action::ProjectMetadataRename,index,keyName);
+        drawFormField(painter,value,valueName,true,FormAffordance::Edit);
+        formHit(buttons,value,Action::ProjectMetadataValue,index,field->first+u" · "+valueName);
         textButton(painter, buttons, RectF(right - 74., y, 74., row - 2.), u"Remove", Action::ProjectMetadataRemove, index);
     }
     textButton(painter, buttons, RectF(left, footer, 82., 29.), u"Back", Action::ProjectMetadataTab);
@@ -595,16 +592,12 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
     heading(middle, column, u"Instruments");
     m_lists = { RectF(left, listY, family, height), RectF(middle, listY, column, height), RectF() };
     const RectF genre(left, fieldY, family, 30.);
-    windowTheme::fill(painter, genre, Color("#DCE0E6"));
-    textButton(painter, buttons, genre.adjusted(0., 0., -18., 0.),
-               m_genre ? translatedInstrument(m_genres[m_genre]) : uiText(u"All instruments"), Action::CatalogGenre, -1, false, true, true);
-    iconButton(painter, buttons, RectF(genre.right() - 19., fieldY, 19., 30.), Icon::SMALL_ARROW_DOWN, Action::CatalogGenre, -1);
-    const RectF search(middle, fieldY, column, 30.);
-    windowTheme::field(painter, search, windowTheme::stroke, Color::WHITE);
-    drawEditorIcon(painter, RectF(middle, fieldY, 29., 30.), Icon::SEARCH, true);
-    label(painter, search.adjusted(30., 0., -4., 0.), m_query.empty() ? uiText(u"Search") : m_query, 13,
-          m_query.empty() ? Color("#999AA9") : ink);
-    buttons.push_back({ search, Action::CatalogSearch, 0, uiText(u"Search instruments") });
+    const auto genreName=m_genre?translatedInstrument(m_genres[m_genre]):uiText(u"All instruments");
+    drawFormField(painter,genre,genreName,true,FormAffordance::Choice,m_genreMenu);
+    formHit(buttons,genre,Action::CatalogGenre,-1,genreName);
+    const RectF search(middle,fieldY,column,30.);
+    drawFormSearch(painter,search,m_query.empty()?uiText(u"Search"):m_query,m_query.empty());
+    formHit(buttons,search,Action::CatalogSearch,0,uiText(u"Search instruments"));
     const auto& catalog = instrumentCatalog();
     auto accepts = [&](const auto& item) {
         return !m_genre || std::find(item.filters.begin(), item.filters.end(), m_genres[m_genre]) != item.filters.end();
@@ -692,11 +685,9 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         listButton(row.adjusted(0., 0., -w, 0.), uiInstrument(name, instrumentCatalog()[index].identifier), Action::CatalogHighlight, int(index),
                    m_highlight == index, area);
         const RectF drop(row.right() - w, row.top() + 3., w, row.height() - 6.);
-        windowTheme::fill(painter, drop, Color("#DCE0E6"));
-        textButton(painter, buttons, drop.adjusted(0., 0., -16., 0.), uiInstrument(instrumentAt(index)->trait.name, instrumentCatalog()[index].identifier, u"traitName"),
-                   Action::CatalogFilter, int(index), false, true, false, area);
-        iconButton(painter, buttons, RectF(drop.right() - 16., drop.top(), 16., drop.height()), Icon::SMALL_ARROW_DOWN,
-                   Action::CatalogFilter, int(index), false, true, area, uiText(u"Instruments"));
+        const auto traitName=uiInstrument(instrumentAt(index)->trait.name,instrumentCatalog()[index].identifier,u"traitName");
+        drawFormField(painter,drop,traitName,true,FormAffordance::Choice,m_traitMenu&&*m_traitMenu==name);
+        formHit(buttons,drop,Action::CatalogFilter,int(index),traitName,true,area);
     });
     if (matches.empty()) {
         label(painter, m_lists[1], u"No matches", 13, ink, AlignCenter);
@@ -707,14 +698,12 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         separator(chosen + column + pad);
         heading(chosen, column, u"Your score");
         const RectF order(chosen, fieldY, column - 32., 30.);
-        windowTheme::fill(painter, order, Color("#DCE0E6"));
         const auto orderTitle = [](size_t index) {
             return index ? uiOriginal(instrumentOrders[index - 1].name) : uiText(u"Custom");
         };
-        textButton(painter, buttons, order.adjusted(0., 0., -18., 0.),
-                   m_order ? uiText(u"Order: %1").arg(orderTitle(m_order)) : uiText(u"Order: Custom"),
-                   Action::CatalogOrder, -1, false, true, true);
-        iconButton(painter, buttons, RectF(order.right() - 19., fieldY, 19., 30.), Icon::SMALL_ARROW_DOWN, Action::CatalogOrder, -1);
+        const auto orderName=m_order?uiText(u"Order: %1").arg(orderTitle(m_order)):uiText(u"Order: Custom");
+        drawFormField(painter,order,orderName,true,FormAffordance::Choice,m_orderMenu);
+        formHit(buttons,order,Action::CatalogOrder,-1,orderName);
         const double size = std::min(30., gap);
         const double center = (top + listY + height) / 2.;
         auto tool = [&](double x, double y, Icon icon, Action action, int arg, bool enabled, const char16_t* title) {
@@ -804,9 +793,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
             const double y = controlsTop + (index / 2) * height;
             const double row = height / 2.;
             label(painter, RectF(x + 4., y, width - 10., row), name, 13, Color("#111132"));
-            textButton(painter, buttons, RectF(x, y + row, 33., row), u"−", action, -1, false, down);
-            label(painter, RectF(x + 35., y + row, width - 76., row), value, 14, Color("#111132"), AlignCenter);
-            textButton(painter, buttons, RectF(x + width - 38., y + row, 33., row), u"+", action, 1, false, up);
+            drawFormStepper(painter,buttons,RectF(x,y+row,width-5.,row),value,action,-1,1,true,down,up);
         };
         const auto& s = m_settings;
         constexpr const char16_t* keys[] { u"C♭ major", u"G♭ major", u"D♭ major", u"A♭ major", u"E♭ major", u"B♭ major",
@@ -848,8 +835,9 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         listTop += 30.;
     }
     const double searchY = listTop - 27.;
-    textButton(painter, buttons, RectF(left, searchY, (right - left) * .67, 24.),
-               m_query.empty() ? uiText(u"Search…") : uiText(u"Search: ") + m_query, Action::CatalogSearch, 0, false, true, true);
+    const RectF search(left,searchY,(right-left)*.67,24.);
+    drawFormSearch(painter,search,m_query.empty()?uiText(u"Search…"):m_query,m_query.empty());
+    formHit(buttons,search,Action::CatalogSearch,0,uiText(u"Search…"));
     textButton(painter, buttons, RectF(left + (right - left) * .68, searchY, (right - left) * .32, 24.),
                m_filterByCategory ? u"Current category" : u"All categories", Action::CatalogFilter, 0, !m_filterByCategory);
     listTop += 23.;

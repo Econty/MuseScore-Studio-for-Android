@@ -1,0 +1,126 @@
+domain|source|he|hr|gl
+instrument|12-Hole Chromatic Harmonica|מפוחית כרומטית עם 12 חורים||
+instrument|Alto Flute||Alt flauta|
+instrument|Baritone Guitar|גיטרת בריטון||
+instrument|Baritone Horn|קרן בריטון||
+instrument|Basses|בסים|Basovi|Baixos
+instrument|Brass||Limeni puhači|
+instrument|Chromatic percussion|כלי הקשה כרומטיים|Kromatske udaraljke|Percusión cromática
+instrument|Drum kits|מערכות תופים|Kompleti bubnjeva|Baterías
+instrument|Ensembles|הרכבים|Ansambli|Conxuntos
+instrument|Ethnic instruments|כלים עממיים|Etnički instrumenti|Instrumentos étnicos
+instrument|Euphonium|אופוניום||
+instrument|Euphonium Bugle|ביוגל אופוניום||
+instrument|Flute|חליל||
+instrument|Percussive instruments|כלי הקשה|Udaraljke|Instrumentos de percusión
+instrument|Pianos|פסנתרים|Klaviri|Pianos
+instrument|Pipes|כלי צינורות|Svirale|Tubos
+instrument|Reeds|כלי לשונית|Instrumenti s jezičkom|Instrumentos de lingüeta
+instrument|Sound effects|אפקטים קוליים|Zvučni efekti|Efectos de son
+instrument|Stamp|רקיעה||
+instrument|Synth effects|אפקטים של סינתיסייזר|Efekti sintesajzera|Efectos de sintetizador
+instrument|Synth leads|צלילים מובילים של סינתיסייזר|Vodeći zvukovi sintesajzera|Sons solistas de sintetizador
+instrument|Synth pads|צלילי רקע של סינתיסייזר|Pozadinski zvukovi sintesajzera|Sons de fondo de sintetizador
+interface|8va alta||8va alta|
+interface|Always hide|||Agochar sempre
+interface|Amazing Grace|Amazing Grace – חסד מופלא|Amazing Grace – Čudesna milost|Amazing Grace – Graza admirable
+interface|Announcing MuseScore 4 - a gigantic overhaul!|הכרזת MuseScore 4 – חידוש עצום!|Predstavljamo MuseScore 4 – golemu obnovu!|Presentamos MuseScore 4: unha renovación xigantesca!
+interface|Augmentation dot|||Punto de prolongación
+interface|Auto||Automatski|
+interface|Automatic label|תווית אוטומטית|Automatska oznaka|Etiqueta automática
+interface|Automatic placement|מיקום אוטומטי|Automatsko pozicioniranje|Colocación automática
+interface|Autoplace min. distance (sp)|מרחק מזערי למיקום אוטומטי (sp)|Najmanji razmak automatskog pozicioniranja (sp)|Distancia mín. de colocación automática (sp)
+interface|Autoplace min. distance: (sp)|מרחק מזערי למיקום אוטומטי: (sp)|Najmanji razmak automatskog pozicioniranja: (sp)|Distancia mín. de colocación automática: (sp)
+interface|Autoplace, distance to dynamics: (sp)|מיקום אוטומטי, מרחק מסימני דינמיקה: (sp)|Automatsko pozicioniranje, udaljenost od dinamike: (sp)|Colocación automática, distancia ás dinámicas: (sp)
+interface|Aux 2|עזר 2|Aux 2|Aux 2
+interface|Aux 2 send|שליחה לערוץ עזר 2|Slanje na Aux 2|Envío a Aux 2
+interface|Available storage|שטח אחסון זמין|Dostupna pohrana|Almacenamento dispoñible
+interface|Avoid barlines|||Evitar as barras de compás
+interface|Back to Score to edit|לחזור לפרטיטורה לעריכה|Vrati se na partituru za uređivanje|Volver á partitura para editar
+interface|Background color|צבע רקע|Boja pozadine|Cor de fondo
+interface|Barline before courtesy key signature|קו תיבה לפני סימן סולם מקדים|Taktnica prije pripremnih predznaka|Barra de compás antes da armadura de cortesía
+interface|Barline before courtesy time signature|קו תיבה לפני סימן משקל מקדים|Taktnica prije pripremne oznake mjere|Barra de compás antes da indicación de compás de cortesía
+interface|Barline end (half spaces)|סוף קו תיבה (חצאי מרווחים)|Kraj taktnice (polurazmaci)|Final da barra de compás (medios espazos)
+interface|Barline start (half spaces)|תחילת קו תיבה (חצאי מרווחים)|Početak taktnice (polurazmaci)|Inicio da barra de compás (medios espazos)
+interface|Barline to accidental: (sp)|מקו תיבה לסימן היתק: (sp)|Od taktnice do predznaka: (sp)|Da barra de compás á alteración: (sp)
+interface|Barline to clef: (sp)|מקו תיבה למפתח: (sp)|Od taktnice do ključa: (sp)|Da barra de compás á clave: (sp)
+interface|Barline to grace note: (sp)|מקו תיבה לתו קישוט: (sp)|Od taktnice do ukrasne note: (sp)|Da barra de compás á nota de adorno: (sp)
+interface|Barline to key signature: (sp)|מקו תיבה לסימן סולם: (sp)|Od taktnice do predznaka ljestvice: (sp)|Da barra de compás á armadura: (sp)
+interface|Barline to note: (sp)|מקו תיבה לתו: (sp)|Od taktnice do note: (sp)|Da barra de compás á nota: (sp)
+interface|Barline to time signature: (sp)|מקו תיבה לסימן משקל: (sp)|Od taktnice do oznake mjere: (sp)|Da barra de compás á indicación de compás: (sp)
+interface|Barline width (sp)|רוחב קו תיבה (sp)|Širina taktnice (sp)|Largura da barra de compás (sp)
+interface|Barre|ברה|Barré|Cella
+interface|Baseline|קו בסיס|Osnovna linija|Liña base
+interface|Beam height left|גובה קורת חיבור משמאל|Visina grede lijevo|Altura da barra de unión á esquerda
+interface|Beam height right|גובה קורת חיבור מימין|Visina grede desno|Altura da barra de unión á dereita
+interface|Beam selector||Odabir greda|
+interface|Beam thickness (sp)|עובי קורת חיבור (sp)|Debljina grede (sp)|Grosor da barra de unión (sp)
+interface|Beat unit|יחידת פעמה|Jedinica dobe|Unidade de pulso
+interface|Beats per measure|פעימות לתיבה|Doba po taktu|Pulsos por compás
+interface|Below staff|מתחת לחמשה|Ispod crtovlja|Por baixo do pentagrama
+interface|Bend end (fraction of note)|סוף מתיחת מיתר (חלק ממשך התו)|Kraj podizanja tona (dio trajanja note)|Final do estiramento (fracción da nota)
+interface|Bend line thickness (TAB) (sp)|עובי קו מתיחת מיתר (טבלטורה) (sp)|Debljina linije podizanja tona (TAB) (sp)|Grosor da liña de estiramento (TAB) (sp)
+interface|Bend line thickness (sp)|עובי קו מתיחת מיתר (sp)|Debljina linije podizanja tona (sp)|Grosor da liña de estiramento (sp)
+interface|Bend start (fraction of note)|תחילת מתיחת מיתר (חלק ממשך התו)|Početak podizanja tona (dio trajanja note)|Inicio do estiramento (fracción da nota)
+interface|Bend target time|זמן הגעה ליעד המתיחה|Vrijeme dosezanja ciljnog tona|Tempo para acadar o ton de destino
+interface|Bluetooth MIDI disconnected|חיבור MIDI ב־Bluetooth נותק|Bluetooth MIDI je odspojen|MIDI por Bluetooth desconectado
+interface|Bluetooth MIDI permission denied|הרשאת MIDI ב־Bluetooth נדחתה|Dopuštenje za Bluetooth MIDI odbijeno|Permiso de MIDI por Bluetooth denegado
+interface|Bluetooth MIDI scan failed|סריקת MIDI ב־Bluetooth נכשלה|Pretraživanje Bluetooth MIDI uređaja nije uspjelo|Fallou a busca de dispositivos MIDI por Bluetooth
+interface|Border width (sp)|רוחב מסגרת (sp)|Širina obruba (sp)|Largura do bordo (sp)
+interface|Bottom chord note|התו התחתון באקורד|Donja nota akorda|Nota inferior do acorde
+interface|Bottom margin|שוליים תחתונים|Donji rub|Marxe inferior
+interface|Bottom octave|אוקטבה תחתונה|Donja oktava|Oitava inferior
+interface|Bottom pitch (MIDI)|גובה הצליל הנמוך ביותר (MIDI)|Najniža visina tona (MIDI)|Altura inferior (MIDI)
+interface|Brace distance: (sp)|מרחק סוגר מסולסל: (sp)|Razmak vitičaste zagrade: (sp)|Distancia da chave: (sp)
+interface|Brace staves|חיבור חמשות בסוגר מסולסל|Spoji crtovlja vitičastom zagradom|Agrupar pentagramas cunha chave
+interface|Brace thickness: (sp)|עובי סוגר מסולסל: (sp)|Debljina vitičaste zagrade: (sp)|Grosor da chave: (sp)
+interface|Bracket column position|מיקום עמודת הסוגר|Položaj stupca zagrade|Posición da columna do corchete
+interface|Bracket distance: (sp)|מרחק סוגר: (sp)|Razmak zagrade: (sp)|Distancia do corchete: (sp)
+interface|Bracket hook height: (sp)|גובה קרס הסוגר: (sp)|Visina kuke zagrade: (sp)|Altura do gancho do corchete: (sp)
+interface|Bracket hook length (sp)|אורך קרס הסוגר (sp)|Duljina kuke zagrade (sp)|Lonxitude do gancho do corchete (sp)
+interface|Bracket span (staves)|טווח הסוגר (חמשות)|Raspon zagrade (crtovlja)|Extensión do corchete (pentagramas)
+interface|Bracket staves|חיבור חמשות בסוגר|Spoji crtovlja zagradom|Agrupar pentagramas cun corchete
+interface|Bracket thickness: (sp)|עובי סוגר: (sp)|Debljina zagrade: (sp)|Grosor do corchete: (sp)
+interface|Bracket width (sp)|רוחב סוגר (sp)|Širina zagrade (sp)|Largura do corchete (sp)
+interface|Brackets and braces|סוגרים וסוגרים מסולסלים|Zagrade i vitičaste zagrade|Corchetes e chaves
+interface|Braille input|הזנת ברייל|Brailleov unos|Entrada en braille
+interface|Braille input off|הזנת ברייל כבויה|Brailleov unos isključen|Entrada en braille desactivada
+interface|Braille music|תיווי מוזיקלי בברייל|Glazbeni Brailleov zapis|Notación musical en braille
+interface|Break Inner Beam (16th)|לפצל קורת חיבור פנימית (1/16)|Prekini unutarnju gredu (šesnaestinka)|Romper barra de unión interna (semicorchea)
+interface|Break Inner Beam (32nd)|לפצל קורת חיבור פנימית (1/32)|Prekini unutarnju gredu (tridesetdruginka)|Romper barra de unión interna (fusa)
+interface|Breath or caesura pause (s)|משך הפסקת נשימה או צזורה (ש׳)|Trajanje stanke za dah ili cezure (s)|Duración da pausa de respiración ou cesura (s)
+interface|Breaths & pauses||Dahovi i stanke|
+interface|Built-in Extensions|הרחבות מובנות|Ugrađena proširenja|Extensións incorporadas
+interface|By duration|לפי משך|Prema trajanju|Por duración
+interface|By note name|לפי שם התו|Prema nazivu note|Por nome da nota
+interface|Cannot add the repeat marking here|לא ניתן להוסיף כאן סימן חזרה|Ovdje nije moguće dodati oznaku ponavljanja|Non se pode engadir aquí a marca de repetición
+interface|Cannot change the instrument here|לא ניתן לשנות כאן את הכלי|Ovdje nije moguće promijeniti instrument|Non se pode cambiar aquí o instrumento
+interface|Cannot change the selected measures|לא ניתן לשנות את התיבות שנבחרו|Odabrane taktove nije moguće promijeniti|Non se poden cambiar os compases seleccionados
+interface|Cannot insert measures here|לא ניתן להוסיף כאן תיבות|Ovdje nije moguće umetnuti taktove|Non se poden inserir compases aquí
+interface|Cannot replace the instrument|לא ניתן להחליף את הכלי|Instrument nije moguće zamijeniti|Non se pode substituír o instrumento
+interface|Cap width after (measures)|רוחב קצה לאחר (תיבות)|Širina završetka nakon (taktovi)|Largura do remate posterior (compases)
+interface|Capo|קאפו||
+interface|Capo active|קאפו פעיל|Kapodaster aktivan|Capotraste activa
+interface|Capo chord symbols|סמלי אקורדים עם קאפו|Simboli akorda s kapodasterom|Símbolos de acordes con capotraste
+interface|Capo fret|סריג הקאפו|Prag kapodastera|Traste da capotraste
+interface|Capo label|תווית קאפו|Oznaka kapodastera|Etiqueta da capotraste
+interface|Catalog change failed|שינוי הקטלוג נכשל|Promjena kataloga nije uspjela|Fallou o cambio de catálogo
+interface|Categories|קטגוריות|Kategorije|Categorías
+interface|Center|למרכז|Centriraj|Centrar
+interface|Center across staff group|למרכז בין החמשות בקבוצה|Centriraj preko skupine crtovlja|Centrar no grupo de pentagramas
+interface|Center dynamic on notehead|למרכז סימן דינמיקה על ראש התו|Centriraj dinamiku na glavi note|Centrar a dinámica na cabeza da nota
+interface|Center on barline|למרכז על קו התיבה|Centriraj na taktnici|Centrar na barra de compás
+interface|Center on symbol|למרכז על הסמל|Centriraj na simbolu|Centrar no símbolo
+interface|Center syllables with dashes|למרכז הברות עם מקפים|Centriraj slogove sa spojnicama|Centrar sílabas con guións
+interface|Check drumset mappings|לבדוק מיפוי מערכת התופים|Provjeri mapiranja kompleta bubnjeva|Comprobar os mapeamentos da batería
+interface|Check paper size and margins|לבדוק גודל נייר ושוליים|Provjeri veličinu papira i rubove|Comprobar o tamaño do papel e as marxes
+interface|Check spacing and font sizes|לבדוק מרווחים וגודלי גופנים|Provjeri razmake i veličine fontova|Comprobar o espazado e os tamaños das fontes
+interface|Check the duration and staff visibility|לבדוק את המשך ואת נראות החמשה|Provjeri trajanje i vidljivost crtovlja|Comprobar a duración e a visibilidade do pentagrama
+interface|Check the staff settings|לבדוק את הגדרות החמשה|Provjeri postavke crtovlja|Comprobar os axustes do pentagrama
+interface|Check the style values|לבדוק את ערכי הסגנון|Provjeri vrijednosti stila|Comprobar os valores do estilo
+interface|Check the usable pitch range|לבדוק את טווח הצלילים השמיש|Provjeri upotrebljivi raspon tonova|Comprobar o ámbito de alturas utilizable
+interface|Check the value and try again|לבדוק את הערך ולנסות שוב|Provjeri vrijednost i pokušaj ponovno|Comprobar o valor e tentar de novo
+interface|Check the value for this marking|לבדוק את הערך לסימון זה|Provjeri vrijednost ove oznake|Comprobar o valor desta marca
+interface|Checking GitHub…|בודק את GitHub…|Provjera GitHuba…|Comprobando GitHub…
+interface|Choose|לבחור|Odaberi|Escoller
+interface|Choose New score, then add instruments|לבחור פרטיטורה חדשה ואז להוסיף כלים|Odaberi novu partituru, zatim dodaj instrumente|Escolle Partitura nova e logo engade instrumentos

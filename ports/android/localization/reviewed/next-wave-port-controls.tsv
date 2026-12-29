@@ -1,0 +1,100 @@
+domain|source|he|hr|gl
+interface| (channel %1)| (ערוץ %1)| (kanal %1)| (canle %1)
+interface| (empty)| (ריק)| (prazno)| (baleiro)
+interface| (in)| (אינץ')| (in)| (pol.)
+interface| Hz| הרץ| Hz| Hz
+interface| MiB| MiB| MiB| MiB
+interface| bit| סיביות| bit| bits
+interface| copy| עותק| kopija| copia
+interface| dB| dB| dB| dB
+interface| in| אינץ'| in| pol.
+interface| kbps| קילוביט/שנייה| kbps| kbps
+interface|%1 MiB|%1 MiB|%1 MiB|%1 MiB
+interface|%1 notehead|ראש תו %1|%1 glava note|cabeza de nota %1
+interface|%1 of %2 pages|%1 מתוך %2 עמודים|%1 od %2 stranica|%1 de %2 páxinas
+interface|150 dpi|150 dpi|150 dpi|150 ppp
+interface|300 dpi|300 dpi|300 dpi|300 ppp
+interface|16th Grace Note|תו קישוט שש־עשרית|šesnaestinska prednota|apoiatura de semicorchea
+interface|16th Grace Note After|תו קישוט שש־עשרית אחרי התו|šesnaestinska naknadna nota|apoiatura posterior de semicorchea
+interface|32nd Grace Note|תו קישוט שלושים־ושתיים|tridesetdruginska prednota|apoiatura de fusa
+interface|32nd Grace Note After|תו קישוט שלושים־ושתיים אחרי התו|tridesetdruginska naknadna nota|apoiatura posterior de fusa
+interface|A variant already uses this trigger|וריאנט כבר משתמש במפעיל זה|Varijanta već koristi ovaj okidač|Xa hai unha variante que usa este activador
+interface|Above staff|מעל החמשה|Iznad crtovlja|Sobre o pentagrama
+interface|Accent and marcato marks — Common|סימני הטעמה ומרקטו — נפוצים|Oznake akcenta i marcata — uobičajene|Marcas de acento e marcato — comúns
+interface|Accent and marcato marks — Simple|סימני הטעמה ומרקטו — פשוטים|Oznake akcenta i marcata — jednostavne|Marcas de acento e marcato — simples
+interface|Accent and staccato|הטעמה וסטקטו|Akcent i staccato|Acento e staccato
+interface|Accent and tenuto|הטעמה וטנוטו|Akcent i tenuto|Acento e tenuto
+interface|Accent color|צבע הדגשה|Boja naglaska|Cor de énfase
+interface|Accidental brackets|סוגריים לסימני היתק|Zagrade predznaka|Parénteses das alteracións
+interface|Accidental stacking order|סדר סידור סימני ההיתק|Redoslijed slaganja predznaka|Orde de apilamento das alteracións
+interface|Accidental to accidental distance: (sp)|מרחק בין סימני היתק: (sp)|Razmak između predznaka: (sp)|Distancia entre alteracións: (sp)
+interface|Accidental to note distance: (sp)|מרחק בין סימן היתק לתו: (sp)|Razmak predznaka od note: (sp)|Distancia entre alteración e nota: (sp)
+interface|Actual duration|משך בפועל|Stvarno trajanje|Duración real
+interface|Actual duration (e.g. 3/4)|משך בפועל (למשל 3/4)|Stvarno trajanje (npr. 3/4)|Duración real (p. ex. 3/4)
+interface|Add Instruments…|הוספת כלי נגינה…|Dodaj instrumente…|Engadir instrumentos…
+interface|Add Rehearsal Mark…|הוספת סימן לזיהוי קטע…|Dodaj oznaku za probu…|Engadir marca de ensaio…
+interface|Add elements to My palette before exporting|יש להוסיף פריטים ללוח הכלים שלי לפני הייצוא|Dodajte elemente u Moju paletu prije izvoza|Engada elementos á miña paleta antes de exportar
+interface|Add field…|הוספת שדה…|Dodaj polje…|Engadir campo…
+interface|Add instruments|הוספת כלי נגינה|Dodaj instrumente|Engadir instrumentos
+interface|Add linked staff|הוספת חמשה מקושרת|Dodaj povezano crtovlje|Engadir pentagrama ligado
+interface|Add or remove items|הוספה או הסרה של פריטים|Dodaj ili ukloni stavke|Engadir ou retirar elementos
+interface|Add system locks to each system|נעילת כל המערכות|Dodaj zaključavanje svakom sustavu|Bloquear todos os sistemas
+interface|Add tie|הוספת קשת הארכה|Dodaj ligaturu trajanja|Engadir ligadura de prolongación
+interface|Add to score|הוספה לפרטיטורה|Dodaj u partituru|Engadir á partitura
+interface|Adjacent measure|תיבה סמוכה|Susjedni takt|Compás adxacente
+interface|Advance Real-time Input|התקדמות בהזנה בזמן אמת|Pomakni unos u stvarnom vremenu|Avanzar na introdución en tempo real
+interface|Advance real-time input|התקדמות בהזנה בזמן אמת|Pomakni unos u stvarnom vremenu|Avanzar na introdución en tempo real
+interface|Align accidentals an octave apart across subchords|יישור סימני היתק במרווח אוקטבה בין תת־אקורדים|Poravnaj predznake udaljene za oktavu među podakordima|Aliñar alteracións separadas por unha oitava entre subacordes
+interface|Align accidentals on offset octaves|יישור סימני היתק באוקטבות מוזחות|Poravnaj predznake u pomaknutim oktavama|Aliñar alteracións en oitavas desprazadas
+interface|Align letters on standard staves|יישור אותיות בחמשות רגילות|Poravnaj slova na standardnim crtovljima|Aliñar letras nos pentagramas estándar
+interface|Align letters on tablature staves|יישור אותיות בחמשות טבלטורה|Poravnaj slova na tabulaturnim crtovljima|Aliñar letras nos pentagramas de tablatura
+interface|Align system to margin|יישור מערכת לשוליים|Poravnaj sustav s marginom|Aliñar o sistema coa marxe
+interface|Align to the left page margin|יישור לשוליים השמאליים של העמוד|Poravnaj s lijevom marginom stranice|Aliñar coa marxe esquerda da páxina
+interface|Align to the right page margin|יישור לשוליים הימניים של העמוד|Poravnaj s desnom marginom stranice|Aliñar coa marxe dereita da páxina
+interface|Align with other rests|יישור עם הפסקות אחרות|Poravnaj s drugim pauzama|Aliñar cos outros silencios
+interface|All caps (for Solfeggio and French)|אותיות רישיות בלבד (בסולפז' ובצרפתית)|Sva velika slova (za solfeggio i francuski)|Todo en maiúsculas (para solfexo e francés)
+interface|All categories|כל הקטגוריות|Sve kategorije|Todas as categorías
+interface|All instrument voices|כל קולות כלי הנגינה|Svi glasovi instrumenta|Todas as voces do instrumento
+interface|All pages|כל העמודים|Sve stranice|Todas as páxinas
+interface|All staff voices|כל קולות החמשה|Svi glasovi crtovlja|Todas as voces do pentagrama
+interface|Allow double sharps / flats|אפשר סימני דיאז ובמול כפולים|Dopusti dvostruke povisilice / snizilice|Permitir dobres díeses / bemoles
+interface|Allow reordering palettes|אפשר שינוי סדר לוחות הכלים|Dopusti promjenu redoslijeda paleta|Permitir reordenar as paletas
+interface|Always double|תמיד כפול|Uvijek dvostruko|Sempre dobre
+interface|Always show cue note|הצגת תו רמז תמיד|Uvijek prikaži notu podsjetnika|Mostrar sempre a nota guía
+interface|Always single|תמיד יחיד|Uvijek jednostruko|Sempre simple
+interface|Amateur range: highest pitch|מנעד חובבים: הצליל הגבוה ביותר|Amaterski raspon: najviši ton|Tesitura de afeccionado: nota máis aguda
+interface|Amateur range: lowest pitch|מנעד חובבים: הצליל הנמוך ביותר|Amaterski raspon: najniži ton|Tesitura de afeccionado: nota máis grave
+interface|Android API %1|Android API %1|Android API %1|API de Android %1
+interface|Android MIDI is unavailable|MIDI של Android אינו זמין|Android MIDI nije dostupan|O MIDI de Android non está dispoñible
+interface|Android did not return a document|Android לא החזיר מסמך|Android nije vratio dokument|Android non devolveu un documento
+interface|Android port by Econty|גרסת Android מאת Econty|Android inačica autora Econty|Versión para Android de Econty
+interface|Any alteration|כל סימן היתק|Bilo koja alteracija|Calquera alteración
+interface|Append Measures…|הוספת תיבות בסוף…|Dodaj taktove na kraj…|Engadir compases ao final…
+interface|Append One Measure|הוספת תיבה אחת בסוף|Dodaj jedan takt na kraj|Engadir un compás ao final
+interface|Apply capo to string %1|החלת קאפו על מיתר %1|Primijeni kapodaster na žicu %1|Aplicar a capodastra á corda %1
+interface|Apply to voices|החלה על הקולות|Primijeni na glasove|Aplicar ás voces
+interface|Arpeggio extension above|הארכת ארפג'ו כלפי מעלה|Produžetak arpeggia prema gore|Extensión do arpexio cara arriba
+interface|Arpeggio extension below|הארכת ארפג'ו כלפי מטה|Produžetak arpeggia prema dolje|Extensión do arpexio cara abaixo
+interface|Arrow|חץ|Strelica|Frecha
+interface|Arrow height: (sp)|גובה חץ: (sp)|Visina strelice: (sp)|Altura da frecha: (sp)
+interface|Arrow width: (sp)|רוחב חץ: (sp)|Širina strelice: (sp)|Largura da frecha: (sp)
+interface|Articulation placement|מיקום סימני ארטיקולציה|Položaj oznaka artikulacije|Posición das articulacións
+interface|Articulation size (%)|גודל סימני ארטיקולציה (%)|Veličina oznaka artikulacije (%)|Tamaño das articulacións (%)
+interface|Assign a sound to edit its variants|יש להקצות צליל כדי לערוך את גרסאותיו|Dodijelite zvuk za uređivanje njegovih varijanti|Asigne un son para editar as súas variantes
+interface|Assigned to drumset|הוקצה למערכת תופים|Dodijeljeno kompletu bubnjeva|Asignado á batería
+interface|Attach to end of preceding note|הצמדה לסוף התו הקודם|Pridruži kraju prethodne note|Ancorar ao final da nota anterior
+interface|Attach to following marking|הצמדה לסימון הבא|Pridruži sljedećoj oznaci|Ancorar á marca seguinte
+interface|Attach to preceding marking|הצמדה לסימון הקודם|Pridruži prethodnoj oznaci|Ancorar á marca anterior
+interface|Attached duration|משך מוצמד|Pridruženo trajanje|Duración adxunta
+interface|Audio & MIDI|שמע ומידי|Zvuk i MIDI|Son e MIDI
+interface|Audio driver|מנהל התקן שמע|Upravljački program zvuka|Controlador de son
+interface|Audio focus unavailable|מיקוד השמע אינו זמין|Fokus zvuka nije dostupan|O foco de son non está dispoñible
+interface|Audio output…|יציאת שמע…|Izlaz zvuka…|Saída de son…
+interface|Audio playback unavailable|השמעת שמע אינה זמינה|Reprodukcija zvuka nije dostupna|A reprodución de son non está dispoñible
+interface|Audition notes|השמעת תווים לבדיקה|Preslušaj note|Escoitar as notas
+interface|Augmentation dot position|מיקום נקודת הארכה|Položaj točke produljenja|Posición do punto de prolongación
+interface|Augmentation dot size (%)|גודל נקודת הארכה (%)|Veličina točke produljenja (%)|Tamaño do punto de prolongación (%)
+interface|Auto scale|קנה מידה אוטומטי|Automatsko mjerilo|Escala automática
+interface|Automatic Beaming|חיבור קורות אוטומטי|Automatsko spajanje nota gredama|Agrupamento automático con barras
+interface|Automatic capo text|טקסט קאפו אוטומטי|Automatski tekst kapodastera|Texto automático da capodastra
+interface|Automatic height|גובה אוטומטי|Automatska visina|Altura automática

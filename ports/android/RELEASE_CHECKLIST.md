@@ -1,3 +1,17 @@
+# Release checklist · v2026.12.66
+
+## v66 release validation
+- [x] 34 populated locale catalogs and 33 optional packs, 14,642 ordered records, new fingerprint and per-package SHA-256/CRC.
+- [x] Host shared window/gesture tests, static splash geometry, outline-only drag target and syntax checks.
+- [x] Integrated Linux editor and gesture/framebuffer tests, actual GIF, smoke and archive start.
+- [x] Compact Android APK build, signature/lineage, 16 KiB ELF alignment, ZIP structure and manifest check.
+  - APK: 18,354,227 bytes; SHA-256 `850063e330c123db432c101d1935e3691a59642e8b8bec6a55c2b7ed9f915be6`; same certificate as v65.
+  - Linux: 17,285,043 bytes; SHA-256 `d9bd6b7d01b0098dc3addccc6d1bd275ce90a1058414d47595bbd26ac40c786a`.
+- [ ] Physical Android and e-paper installation, upgrade, touch and refresh checks.
+- [ ] Publish version-specific packages and release after verification.
+
+---
+
 # Release checklist · v2026.12.64
 
 [Russian checklist and previous release evidence](RELEASE_CHECKLIST.ru.md) · [Changelog](releases/v2026.12.64.md) · [General porting checklist](PORTING_CHECKLIST.md) · [Release v2026.12.64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64)
