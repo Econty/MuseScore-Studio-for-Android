@@ -52,7 +52,6 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
           test "$(git rev-parse HEAD)" = "$base"
           test -z "$(git ls-remote origin refs/tags/v2026.12.66)"
-          test -z "$(git ls-remote origin refs/tags/lang-v2026.12.66)"
           if gh release view v2026.12.66 >/dev/null 2>&1; then echo 'Release already exists; refusing to overwrite.'; exit 1; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -95,8 +94,14 @@ jobs:
           tree=$(git write-tree)
           commit=$(printf '%s\n' 'MuseScore Studio v2026.12.66 language packages' | git commit-tree "$tree")
           unset GIT_INDEX_FILE
-          git tag lang-v2026.12.66 "$commit"
-          git push origin refs/tags/lang-v2026.12.66
+          if [ -n "$(git ls-remote origin refs/tags/lang-v2026.12.66)" ]; then
+            git fetch --no-tags origin refs/tags/lang-v2026.12.66
+            test "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$tree"
+            echo 'Existing language tag matches the exact verified package tree.'
+          else
+            git tag lang-v2026.12.66 "$commit"
+            git push origin refs/tags/lang-v2026.12.66
+          fi
       - name: Verify all 33 language and 17 sound package URLs
         shell: bash
         run: |
@@ -115,13 +120,15 @@ jobs:
               url=origin+tag+'/'+urllib.parse.quote(name,safe='@.-_')
               for attempt in range(6):
                   try:
-                      with urllib.request.urlopen(url,timeout=35) as response:
+                      request_url=url if attempt==0 else url+'?verify='+str(time.time_ns())
+                  with urllib.request.urlopen(request_url,timeout=35) as response:
                           data=response.read(size+1)
                       assert len(data)==size and hashlib.sha256(data).hexdigest()==sha
                       print('OK',tag,name,size,flush=True);return
-                  except Exception:
-                      if attempt==5: raise
-                      time.sleep(5)
+                  except Exception as exc:
+                      print("Retry",tag,name,attempt+1,repr(exc),flush=True)
+                      if attempt==5: raise RuntimeError(f"Package verification failed: {tag}/{name}") from exc
+                      time.sleep(8)
           with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
               list(pool.map(verify,items))
           print('All 50 package URLs verified against the exact embedded manifests.')
@@ -147,7 +154,7 @@ jobs:
           - Android APK: ARM64, Android 11+, compact native library, same release certificate and signing lineage. Back up important scores before upgrading.
           - Linux x86-64: glibc 2.38+, SDL2, EGL/GLES, OpenAL, libcurl/OpenSSL and C++ runtime; extract and run `./start.sh`.
           - 33 language packs and 17 sound packs: downloaded directly from GitHub, independently checked against embedded SHA-256 and byte counts.
-          - The GIF and SHA256SUMS are available below. The maintainer confirmed the new APK launches on his Android phone; broader device and e-paper testing remains ongoing.
+          - The GIF and SHA256SUMS are available below. The maintainer confirmed the new APK launches and sound downloads work on his Android phone; broader device and e-paper testing remains ongoing.
           NOTES
           cd "$dir"
           gh release create v2026.12.66 --verify-tag --title 'MuseScore Studio v2026.12.66 — The Floating Workspace & E-Ink Update' --notes-file release-notes.md --draft \
