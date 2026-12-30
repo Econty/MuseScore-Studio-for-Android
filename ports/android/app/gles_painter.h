@@ -31,7 +31,11 @@ public:
     void startFrame(int width, int height, const draw::Color& background, bool clear = true);
     void drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv);
     void drawTintedPixmap(const RectF& bounds,const draw::Pixmap& pixmap,const draw::Color& color,const RectF& uv);
+    // Real textured rounded contour, using the existing pixel cache.
+    void drawRoundedPixmap(const RectF& bounds,const draw::Pixmap& pixmap,double radius);
     void flush();
+    // Semantic signal colours are not UI chrome; preserve them under a theme.
+    void fillSemanticRect(const RectF& bounds, const draw::Color& color);
     void drawPanelTexture(const RectF& bounds, GLuint texture, double blur, double cornerRadius = 0.);
     void setRoundedClipRect(const RectF& rect, double cornerRadius);
 
@@ -121,7 +125,7 @@ private:
     RectF screenRect(const RectF& rect) const;
     Vertex screenVertex(const PointF& screen, float u = 0, float v = 0) const;
     Vertex vertex(const PointF& point, float u = 0, float v = 0) const;
-    void draw(GLenum topology, std::span<const Vertex> vertices, const draw::Color& color, GLuint texture = 0, int mode = 0);
+    void draw(GLenum topology, std::span<const Vertex> vertices, const draw::Color& color, GLuint texture = 0, int mode = 0, bool preserveColor = false);
     void blit(const RectF& rect, const draw::Color& color, GLuint texture, int mode, const RectF& uv = RectF(0, 0, 1, 1));
     void screenQuad(const RectF& rect, const draw::Color& color);
     void fill(const std::vector<Polygon>& contours, const RectF& bounds, bool winding);

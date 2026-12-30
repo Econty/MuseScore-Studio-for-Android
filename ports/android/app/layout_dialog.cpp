@@ -1835,7 +1835,8 @@ RectF LayoutDialog::paint(Painter& painter, std::vector<EditorButton>& buttons, 
             for (int pitch = 0; pitch < DRUM_INSTRUMENTS; ++pitch) {
                 const bool mapped = m_drumset->isValid(pitch);
                 if (mapped || m_showUnassignedDrums) {
-                    const String name = mapped ? m_drumset->translatedName(pitch) : String(u"Unassigned");
+                    const String name = mapped ? uiOriginal(u"musescore", u"engraving/drumset", m_drumset->name(pitch).toStdU16String())
+                                               : uiText(u"Unassigned");
                     const auto caption = String(u"%1  ·  %2").arg(pitch).arg(name);
                     if (m_filter.empty() || caption.contains(m_filter, CaseInsensitive)) {
                         rows.push_back({ caption, u"Edit…", Action::LayoutPick, pitch });

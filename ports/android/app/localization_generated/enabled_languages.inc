@@ -1,5 +1,5 @@
 // Generated from enabled_locales.json; preserve order (persisted IDs).
-MUSE_LOCALE(Russian, "ru", u"Russian", ru_)
+MUSE_ASSET_LOCALE(Russian, "ru", u"Русский")
 MUSE_ASSET_LOCALE(Locale_af, "af", u"Afrikaans")
 MUSE_ASSET_LOCALE(Locale_ar, "ar", u"العربية")
 MUSE_ASSET_LOCALE(Locale_ar_DZ, "ar_DZ", u"‎(العربية (الجزائر")

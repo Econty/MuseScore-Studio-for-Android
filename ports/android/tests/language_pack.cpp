@@ -26,7 +26,6 @@ int main(int argc,char** argv)
     size_t tested=0;
     for(size_t i=2;i<locales.size();++i) {
         const auto& locale=locales[i];
-        if(locale.code=="ru")continue;
         auto bytes=readBytes(folder/(std::string(locale.code)+".mlp"));
         assert(!bytes.empty());
         auto pack=LanguagePack::decode(bytes,locale.code);
@@ -243,9 +242,9 @@ int main(int argc,char** argv)
             }
         }
     }
-    assert(tested==69);
+    assert(tested==70);
     assert(resolve(InterfaceLanguage::System,"fr-FR")==InterfaceLanguage::Locale_fr);
     assert(resolve(InterfaceLanguage::System,"zh-CN")==InterfaceLanguage::Locale_zh_CN);
     assert(resolve(InterfaceLanguage::System,"ca@valencia")==InterfaceLanguage::Locale_ca_valencia);
-    std::cerr<<"Validated "<<tested<<" packed locales, plus built-in Russian and English.\n";
+    std::cerr<<"Validated "<<tested<<" packed locales, plus built-in English.\n";
 }

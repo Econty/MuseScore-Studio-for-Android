@@ -249,13 +249,14 @@ bool saveDocument(ANativeActivity* activity, const DocumentDestination& destinat
     });
 }
 
-bool copyDocument(JNIEnv* env, jobject context, const DocumentDestination& destination, int source, const std::atomic_bool* cancelled)
+bool copyDocument(JNIEnv* env, jobject context, const DocumentDestination& destination, int source, const std::atomic_bool* cancelled,
+                  const char* mime, const char* filename)
 {
-    if (::lseek(source, 0, SEEK_SET) != 0) {
+    if ((destination.folder && (!mime || !filename)) || ::lseek(source, 0, SEEK_SET) != 0) {
         discardDocument(env, context, destination);
         return false;
     }
-    return writeDocument(env, context, destination, nullptr, nullptr, [&](int fd) {
+    return writeDocument(env, context, destination, mime, filename, [&](int fd) {
         std::array<uint8_t, 64 * 1024> block;
         while (!cancelled || !cancelled->load()) {
             const ssize_t count = ::read(source, block.data(), block.size());

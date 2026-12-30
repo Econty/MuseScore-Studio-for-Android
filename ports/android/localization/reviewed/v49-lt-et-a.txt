@@ -1,0 +1,58 @@
+domain|source|lt|et
+interface|  ·  Installed|  ·  Įdiegta|  ·  Paigaldatud
+interface| (channel %1)| (kanalas %1)| (kanal %1)
+interface| (empty)| (tuščia)| (tühi)
+interface| (in)| (col.)| (tolli)
+interface| Hz| Hz| Hz
+interface| MiB| MiB| MiB
+interface| bit| bitų| bitti
+interface| dB| dB| dB
+interface| in| col.| tolli
+interface| kbps| kb/s| kbit/s
+interface|%1 MiB|%1 MiB|%1 MiB
+interface|%1 notehead|%1 natos galvutė|%1 noodipea
+interface|%1 of %2 pages|%1 iš %2 puslapių|%1/%2 lehekülge
+interface|1-comma flat|Vienos komos bemolis|Ühe komma bemoll
+interface|1-comma sharp|Vienos komos diezas|Ühe komma diees
+interface|1/2 tone flat (Wyschnegradsky)|Pusės tono bemolis (Wyschnegradsky)|Pooltooni bemoll (Wyschnegradsky)
+interface|1/2 tone sharp (Wyschnegradsky)|Pusės tono diezas (Wyschnegradsky)|Pooltooni diees (Wyschnegradsky)
+interface|150 dpi|150 dpi|150 dpi
+interface|16th Grace Note|Šešioliktinės trukmės foršlagas|Kuueteistkümnendik-eellöök
+interface|16th Grace Note After|Šešioliktinė puošiamoji nata po pagrindinės natos|Järgnev kuueteistkümnendik-kaunistusnoot
+interface|2-comma flat|Dviejų komų bemolis|Kahe komma bemoll
+interface|2-comma sharp|Dviejų komų diezas|Kahe komma diees
+interface|2/3 tone flat (Wyschnegradsky)|2/3 tono bemolis (Wyschnegradsky)|2/3 tooni bemoll (Wyschnegradsky)
+interface|2/3 tone sharp (Wyschnegradsky)|2/3 tono diezas (Wyschnegradsky)|2/3 tooni diees (Wyschnegradsky)
+interface|3-comma flat|Trijų komų bemolis|Kolme komma bemoll
+interface|3-comma sharp|Trijų komų diezas|Kolme komma diees
+interface|3/4 tone flat (Wyschnegradsky)|3/4 tono bemolis (Wyschnegradsky)|3/4 tooni bemoll (Wyschnegradsky)
+interface|3/4 tone sharp (Wyschnegradsky)|3/4 tono diezas (Wyschnegradsky)|3/4 tooni diees (Wyschnegradsky)
+interface|300 dpi|300 dpi|300 dpi
+interface|32nd Grace Note|Trisdešimt antrosios trukmės foršlagas|Kolmekümnekahendik-eellöök
+interface|32nd Grace Note After|Trisdešimt antroji puošiamoji nata po pagrindinės natos|Järgnev kolmekümnekahendik-kaunistusnoot
+interface|4-comma flat|Keturių komų bemolis|Nelja komma bemoll
+interface|5-comma sharp|Penkių komų diezas|Viie komma diees
+interface|5/12 tone flat (Wyschnegradsky)|5/12 tono bemolis (Wyschnegradsky)|5/12 tooni bemoll (Wyschnegradsky)
+interface|5/12 tone sharp (Wyschnegradsky)|5/12 tono diezas (Wyschnegradsky)|5/12 tooni diees (Wyschnegradsky)
+interface|7/12 tone flat (Wyschnegradsky)|7/12 tono bemolis (Wyschnegradsky)|7/12 tooni bemoll (Wyschnegradsky)
+interface|7/12 tone sharp (Wyschnegradsky)|7/12 tono diezas (Wyschnegradsky)|7/12 tooni diees (Wyschnegradsky)
+interface|A variant already uses this trigger|Šį aktyvinimo veiksmą jau naudoja kitas variantas|Üks variant kasutab juba seda päästikut
+interface|About & updates|Apie programą ir naujinimai|Teave ja uuendused
+interface|Above staff|Virš penklinės|Noodijoonestiku kohal
+interface|Accent and marcato marks — Common|Akcento ir marcato ženklai — įprasti|Aktsendi- ja marcato-märgid — tavalised
+interface|Accent and marcato marks — Simple|Akcento ir marcato ženklai — paprasti|Aktsendi- ja marcato-märgid — lihtsad
+interface|Accent and staccato|Akcentas ir staccato|Aktsent ja staccato
+interface|Accent and tenuto|Akcentas ir tenuto|Aktsent ja tenuto
+interface|Accent color|Akcentinė spalva|Aktsentvärv
+interface|Accessibility|Prieinamumas|Hõlbustus
+interface|Accidental brackets|Alteracijos ženklų skliaustai|Alteratsioonimärkide sulud
+interface|Accidental stacking order|Alteracijos ženklų išdėstymo tvarka|Alteratsioonimärkide paigutusjärjestus
+interface|Accidental to accidental distance: (sp)|Atstumas tarp alteracijos ženklų: (sp)|Alteratsioonimärkide vahekaugus: (sp)
+interface|Accidental to note distance: (sp)|Atstumas nuo alteracijos ženklo iki natos: (sp)|Alteratsioonimärgi ja noodi vahekaugus: (sp)
+interface|Actual duration|Faktinė trukmė|Tegelik kestus
+interface|Actual duration (e.g. 3/4)|Faktinė trukmė (pvz., 3/4)|Tegelik kestus (nt 3/4)
+interface|Add Instruments…|Pridėti instrumentų…|Lisa instrumente…
+interface|Add Rehearsal Mark…|Pridėti repeticijos žymę…|Lisa proovimärk…
+interface|Add courtesy accidentals|Pridėti primenamuosius alteracijos ženklus|Lisa meeldetuletavad alteratsioonimärgid
+interface|Add dynamic|Pridėti dinamikos ženklą|Lisa dünaamikamärk
+interface|Add elements to My palette before exporting|Prieš eksportuodami pridėkite elementų į „Mano paletę“|Enne eksportimist lisa elemendid minu paletti

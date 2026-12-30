@@ -66,6 +66,9 @@ struct InterfacePreferences {
     bool windowGestures = true;
     bool disableAnimations = false;
     bool outlineWindowDrag = false;
+    bool compactToolbars = true;
+    bool roundScorePages = true; // On-screen paper only; export remains rectangular.
+    int effectMode = 0; // Novice, Amateur, Professional
     int splashSeconds = defaultSplashSeconds;
     InterfaceLanguage language = InterfaceLanguage::System;
     InterfaceTheme theme = InterfaceTheme::Light;
@@ -119,6 +122,9 @@ String uiOriginal(std::u16string_view resource, std::u16string_view context,
                   std::u16string_view source, std::u16string_view comment = {});
 double localizedWidth(std::u16string_view key, int fontSize);
 String uiText(std::u16string_view text);
+// Language names are autonyms, except the localized system-default option.
+String interfaceLanguageDisplayName(InterfaceLanguage language);
 String uiMessage(const String& source);
+inline const draw::Color interfaceLearningViewport("#DDE2E8");
 draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme);
 }

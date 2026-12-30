@@ -13,14 +13,16 @@ int main(int argc, char** argv)
 {
     assert(argc == 2);
     const std::filesystem::path assets(argv[1]);
-    const auto init = initializeEngraving([&](const std::string& relative) {
+    const auto readAsset = [&](const std::string& relative) {
         std::ifstream file(assets / relative, std::ios::binary);
         std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(file), {}};
         return bytes.empty() ? ByteArray{} : ByteArray(bytes.data(), bytes.size());
-    }, ".");
+    };
+    const auto init = initializeEngraving(readAsset, ".");
     assert(init);
     for (auto language : {InterfaceLanguage::English, InterfaceLanguage::Russian}) {
-        assert(setInterfaceLanguage(language, "en"));
+        // Russian is an optional language package, so use the real asset reader.
+        assert(setInterfaceLanguage(language, "en", readAsset));
         const bool russian = language == InterfaceLanguage::Russian;
         const String expected = russian ? u"Окна и вкладки" : u"Windows & Tabs";
         assert(uiText(u"Windows & Tabs") == expected);

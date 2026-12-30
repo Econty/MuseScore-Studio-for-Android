@@ -15,13 +15,15 @@ find_package(OpenAL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MUSE_CURL REQUIRED IMPORTED_TARGET libcurl)
 find_package(OpenSSL REQUIRED)
+# Optional distribution/system fonts; no font files are bundled.
+pkg_check_modules(MUSE_FONTCONFIG QUIET IMPORTED_TARGET fontconfig)
 
 add_executable(android_lesson_cover_linux_test ../tests/lesson_cover_linux.cpp)
 target_compile_options(android_lesson_cover_linux_test PRIVATE -UNDEBUG)
 target_include_directories(android_lesson_cover_linux_test PRIVATE "${MUSE_STB_HEADERS}")
 target_link_libraries(android_lesson_cover_linux_test PRIVATE PkgConfig::MUSE_CURL)
 
-add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp native_activity.cpp splash_renderer.cpp splash_audio.cpp
+add_executable(musescore_linux linux_ui/platform.cpp linux_ui/documents.cpp linux_ui/linux_font_fallback.cpp native_activity.cpp splash_renderer.cpp splash_audio.cpp
     editor_controls.cpp inspector_panel.cpp catalog_picker.cpp layout_dialog.cpp score_page_cache.cpp gles_painter.cpp
     gles_image_provider.cpp gles_raster.cpp openal_playback.cpp sound_download.cpp home_screen.cpp workspace_layout.cpp
     window_controls.cpp panel_deck.cpp recent_scores.cpp)
@@ -35,6 +37,14 @@ target_compile_options(musescore_linux PRIVATE -include "${CMAKE_CURRENT_SOURCE_
     -idirafter "${MUSE_NDK_HEADERS}")
 target_link_libraries(musescore_linux PRIVATE android_score android_soundfont OpenAL::OpenAL PkgConfig::MUSE_CURL OpenSSL::Crypto
     "${MUSE_SDL2_LIBRARY}" "${MUSE_EGL_LIBRARY}" "${MUSE_GLES_LIBRARY}")
+if(MUSE_FONTCONFIG_FOUND)
+    target_link_libraries(musescore_linux PRIVATE PkgConfig::MUSE_FONTCONFIG)
+    set_property(SOURCE linux_ui/linux_font_fallback.cpp APPEND PROPERTY COMPILE_DEFINITIONS MUSE_LINUX_FONTCONFIG)
+    add_executable(android_linux_font_resolver_test ../tests/linux_font_resolver.cpp)
+    target_include_directories(android_linux_font_resolver_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/linux_ui")
+    target_compile_options(android_linux_font_resolver_test PRIVATE -UNDEBUG)
+    target_link_libraries(android_linux_font_resolver_test PRIVATE PkgConfig::MUSE_FONTCONFIG)
+endif()
 
 # Verify the actual buffered painter title after runtime language switching.
 add_executable(android_window_overview_title_test ../tests/window_overview_title.cpp window_controls.cpp editor_controls.cpp)

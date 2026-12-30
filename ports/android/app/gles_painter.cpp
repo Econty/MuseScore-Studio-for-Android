@@ -223,7 +223,7 @@ GlesPainter::Vertex GlesPainter::vertex(const PointF& point, float u, float v) c
     return screenVertex(screenPoint(point), u, v);
 }
 
-void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const Color& color, GLuint textureId, int mode)
+void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const Color& color, GLuint textureId, int mode, bool preserveColor)
 {
     if (vertices.size() < 3) {
         return;
@@ -234,9 +234,9 @@ void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const 
     if (textureId) {
         m_batchTexture = textureId;
     }
-    auto ink = mode <= 1 ? interfaceColor(color, m_theme) : color;
+    auto ink = !preserveColor && mode <= 1 ? interfaceColor(color, m_theme) : color;
     // Recolor UI selection fills only. Score rendering resets the accent.
-    if (mode == 0 && m_accent != defaultAccent && m_theme != InterfaceTheme::HighContrast
+    if (!preserveColor && mode == 0 && m_accent != defaultAccent && m_theme != InterfaceTheme::HighContrast
         && (color == Color("#BCD9F3") || color == Color("#70AFEA") || color == Color("#99C6F1"))) {
         const Color accent(accentColors[m_accent]);
         const int base = m_theme == InterfaceTheme::Dark ? 18 : 255;
@@ -323,6 +323,14 @@ void GlesPainter::blit(const RectF& rect, const Color& color, GLuint textureId, 
     const std::array vertices { vertex(rect.topLeft(), uv.left(), uv.top()), vertex(rect.topRight(), uv.right(), uv.top()),
                                 vertex(rect.bottomLeft(), uv.left(), uv.bottom()), vertex(rect.bottomRight(), uv.right(), uv.bottom()) };
     draw(GL_TRIANGLE_STRIP, vertices, color, textureId, mode);
+}
+
+void GlesPainter::fillSemanticRect(const RectF& rect, const Color& color)
+{
+    if (!rect.isValid()) return;
+    const std::array vertices { vertex(rect.topLeft()), vertex(rect.topRight()),
+                                vertex(rect.bottomLeft()), vertex(rect.bottomRight()) };
+    draw(GL_TRIANGLE_STRIP,vertices,color,0,0,true);
 }
 
 void GlesPainter::screenQuad(const RectF& rect, const Color& color)
@@ -756,6 +764,22 @@ void GlesPainter::drawPixmap(const PointF& point, const Pixmap& pixmap)
 {
     if (const GLuint id = pixmapTexture(pixmap)) {
         blit(RectF(point.x(), point.y(), pixmap.width(), pixmap.height()), Color::WHITE, id, 2);
+    }
+}
+
+void GlesPainter::drawRoundedPixmap(const RectF& bounds,const Pixmap& pixmap,double radius)
+{
+    if(!bounds.isValid())return;
+    if(const GLuint texture=pixmapTexture(pixmap)){
+        const auto shape=windowTheme::roundedContour(bounds,radius);
+        std::vector<Vertex> vertices;
+        vertices.reserve(shape.size);
+        for(size_t i=0;i<shape.size;++i){
+            const auto point=shape.points[i];
+            vertices.push_back(vertex(point,float((point.x()-bounds.left())/bounds.width()),
+                                            float((point.y()-bounds.top())/bounds.height())));
+        }
+        draw(GL_TRIANGLE_FAN,vertices,Color::WHITE,texture,2);
     }
 }
 

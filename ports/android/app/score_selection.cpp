@@ -560,7 +560,11 @@ void ScoreSession::mergeHistoryFrom(size_t index)
 String ScoreSession::historyLabel(size_t index) const
 {
     const auto* command = m_score ? m_score->undoStack()->lastAtIndex(index) : nullptr;
-    return command ? uiOriginal(command->actionName()) : String(u"Initial state");
+    if (!command) return uiText(u"Initial state");
+    const auto name = command->actionName();
+    // Upstream commands retain their context; the native port's command
+    // names are plain source keys and are translated here, on display.
+    return name.isTranslatable() ? uiOriginal(name) : uiMessage(name.translated());
 }
 
 void ScoreSession::goToHistory(size_t index)

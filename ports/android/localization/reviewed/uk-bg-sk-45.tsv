@@ -1,0 +1,101 @@
+domain|source|uk|bg|sk
+interface|New workspace|Новий робочий простір|Ново работно пространство|Nový pracovný priestor
+interface|Next measure|Наступний такт|Следващ такт|Nasledujúci takt
+interface|Next page|Наступна сторінка|Следваща страница|Nasledujúca strana
+interface|Next staff for voice controls|Наступний нотний стан для керування голосами|Следващо петолиние за управление на гласовете|Nasledujúca notová osnova na ovládanie hlasov
+interface|No Beam|Без ребра|Без ребро|Bez trámca
+interface|No Bluetooth MIDI keyboard found|Клавіатуру Bluetooth MIDI не знайдено|Не е намерена Bluetooth MIDI клавиатура|Nenašla sa klaviatúra Bluetooth MIDI
+interface|No courtesy accidentals needed|Попереджувальні знаки альтерації не потрібні|Не са необходими предупредителни знаци за алтерация|Nie sú potrebné upozorňujúce posuvky
+interface|No custom fields|Немає користувацьких полів|Няма потребителски полета|Žiadne vlastné polia
+interface|No editable properties in this tab|На цій вкладці немає редагованих властивостей|В този раздел няма свойства за редактиране|Na tejto karte nie sú upraviteľné vlastnosti
+interface|No imported extension|Немає імпортованого розширення|Няма импортирано разширение|Žiadne importované rozšírenie
+interface|No instruments found|Інструментів не знайдено|Не са намерени инструменти|Nenašli sa žiadne nástroje
+interface|No lyrics in the score|У партитурі немає слів пісні|В партитурата няма текст на песен|V partitúre nie je text piesne
+interface|No lyrics in this score or part|У цій партитурі або партії немає слів пісні|В тази партитура или партия няма текст на песен|V tejto partitúre alebo parte nie je text piesne
+interface|No matches|Немає збігів|Няма съвпадения|Žiadne zhody
+interface|No matching MIDI notes|Немає відповідних нот MIDI|Няма съответстващи MIDI ноти|Žiadne zodpovedajúce MIDI noty
+interface|No matching elements|Немає відповідних елементів|Няма съответстващи елементи|Žiadne zodpovedajúce prvky
+interface|No matching noteheads|Немає відповідних нотних головок|Няма съответстващи нотни глави|Žiadne zodpovedajúce hlavičky nôt
+interface|No more elements|Більше немає елементів|Няма повече елементи|Žiadne ďalšie prvky
+interface|No notes to color|Немає нот для розфарбовування|Няма ноти за оцветяване|Žiadne noty na zafarbenie
+interface|No packages found|Пакетів не знайдено|Не са намерени пакети|Nenašli sa žiadne balíky
+interface|No pages to export|Немає сторінок для експорту|Няма страници за експортиране|Žiadne strany na export
+interface|No playback events to export|Немає подій відтворення для експорту|Няма събития за възпроизвеждане за експортиране|Žiadne udalosti prehrávania na export
+interface|No rehearsal marks|Немає репетиційних позначок|Няма репетиционни означения|Žiadne skúšobné značky
+interface|No scores match this search.|Немає партитур, що відповідають цьому пошуку.|Няма партитури, отговарящи на това търсене.|Tomuto vyhľadávaniu nezodpovedajú žiadne partitúry.
+interface|No scores saved by this app in Downloads.|У завантаженнях немає партитур, збережених цією програмою.|В „Изтегляния“ няма партитури, записани от това приложение.|V priečinku Stiahnuté súbory nie sú partitúry uložené touto aplikáciou.
+interface|No selection|Немає виділення|Няма избрано|Žiadny výber
+interface|No supported Braille cell|Немає підтримуваної комірки Брайля|Няма поддържана брайлова клетка|Žiadna podporovaná Braillova bunka
+interface|No videos found|Відео не знайдено|Не са намерени видеоклипове|Nenašli sa žiadne videá
+interface|None|Немає|Няма|Žiadne
+interface|Note Input Modes|Режими введення нот|Режими за въвеждане на ноти|Režimy zadávania nôt
+interface|Note Input Modes…|Режими введення нот…|Режими за въвеждане на ноти…|Režimy zadávania nôt…
+interface|Note to barline: (sp)|Від ноти до тактової риски: (sp)|От нота до тактова черта: (sp)|Vzdialenosť noty od taktovej čiary: (sp)
+interface|Note to dot distance: (sp)|Відстань від ноти до крапки: (sp)|Разстояние от нота до точка: (sp)|Vzdialenosť noty od bodky: (sp)
+interface|Note tuning (cents)|Настроювання ноти (центи)|Настройване на нотата (центове)|Ladenie noty (centy)
+interface|Note velocity override|Перевизначення сили натискання ноти|Замяна на силата на натискане на нотата|Prepísanie dynamiky úderu noty
+interface|Notehead shape|Форма нотної головки|Форма на нотната глава|Tvar hlavičky noty
+interface|Notehead side|Бік нотної головки|Страна на нотната глава|Strana hlavičky noty
+interface|Notehead system|Система нотних головок|Система на нотните глави|Systém hlavičiek nôt
+interface|Notes in chords|Ноти в акордах|Ноти в акорди|Noty v akordoch
+interface|Number at start of system|Номер на початку системи|Номер в началото на системата|Číslo na začiatku systému
+interface|Number position: (sp)|Позиція номера: (sp)|Позиция на номера: (sp)|Poloha čísla: (sp)
+interface|Nut line thickness: (sp)|Товщина лінії верхнього поріжка: (sp)|Дебелина на линията на горното прагче: (sp)|Hrúbka čiary nultého pražca: (sp)
+interface|Odd footer · Center|Нижній колонтитул непарної сторінки · Центр|Долен колонтитул на нечетна страница · Център|Päta nepárnej strany · Stred
+interface|Odd footer · Left|Нижній колонтитул непарної сторінки · Ліворуч|Долен колонтитул на нечетна страница · Ляво|Päta nepárnej strany · Vľavo
+interface|Odd footer · Right|Нижній колонтитул непарної сторінки · Праворуч|Долен колонтитул на нечетна страница · Дясно|Päta nepárnej strany · Vpravo
+interface|Odd header · Center|Верхній колонтитул непарної сторінки · Центр|Горен колонтитул на нечетна страница · Център|Hlavička nepárnej strany · Stred
+interface|Odd header · Left|Верхній колонтитул непарної сторінки · Ліворуч|Горен колонтитул на нечетна страница · Ляво|Hlavička nepárnej strany · Vľavo
+interface|Odd header · Right|Верхній колонтитул непарної сторінки · Праворуч|Горен колонтитул на нечетна страница · Дясно|Hlavička nepárnej strany · Vpravo
+interface|Off|Вимкнено|Изключено|Vypnuté
+interface|Offset X|Зміщення X|Отместване X|Posun X
+interface|Offset Y|Зміщення Y|Отместване Y|Posun Y
+interface|Offset above (sp)|Зміщення вгору (sp)|Отместване нагоре (sp)|Posun nahor (sp)
+interface|Offset below (sp)|Зміщення вниз (sp)|Отместване надолу (sp)|Posun nadol (sp)
+interface|Ogg Opus (.ogg)|Ogg Opus (.ogg)|Ogg Opus (.ogg)|Ogg Opus (.ogg)
+interface|Older score. Save as a new MSCZ file.|Старіша партитура. Збережіть як новий файл MSCZ.|По-стара партитура. Запазете като нов MSCZ файл.|Staršia partitúra. Uložte ako nový súbor MSCZ.
+interface|Open .drm…|Відкрити .drm…|Отваряне на .drm…|Otvoriť .drm…
+interface|Open Percussion|Відкрити ударні|Отваряне на ударни|Otvoriť bicie
+interface|Open View → Timeline (F12). Tap an|Відкрийте Вигляд → Хронологія (F12). Торкніться|Отворете Изглед → Времева линия (F12). Докоснете|Otvorte Zobrazenie → Časová os (F12). Ťuknite na
+interface|Open a score|Відкрити партитуру|Отваряне на партитура|Otvoriť partitúru
+interface|Open a score file…|Відкрити файл партитури…|Отваряне на файл с партитура…|Otvoriť súbor partitúry…
+interface|Open a score with the file picker.|Відкрийте партитуру за допомогою вибору файлів.|Отворете партитура чрез избор на файл.|Otvorte partitúru pomocou výberu súboru.
+interface|Open backup|Відкрити резервну копію|Отваряне на резервно копие|Otvoriť záložnú kópiu
+interface|Open from Downloads…|Відкрити із завантажень…|Отваряне от „Изтегляния“…|Otvoriť zo stiahnutých súborov…
+interface|Open from cloud provider…|Відкрити з хмарного сховища…|Отваряне от облачно хранилище…|Otvoriť z cloudového úložiska…
+interface|Open video lessons in browser|Відкрити відеоуроки в браузері|Отваряне на видеоуроци в браузъра|Otvoriť videonávody v prehliadači
+interface|OpenGL ES · %1|OpenGL ES · %1|OpenGL ES · %1|OpenGL ES · %1
+interface|Open…|Відкрити…|Отваряне…|Otvoriť…
+interface|Order: %1|Порядок: %1|Ред: %1|Poradie: %1
+interface|Order: A–Z|Порядок: А–Я|Ред: А–Я|Poradie: A–Z
+interface|Order: Custom|Порядок: користувацький|Ред: потребителски|Poradie: vlastné
+interface|Order: Recent|Порядок: нещодавні|Ред: скорошни|Poradie: nedávne
+interface|Original changed or unavailable. Use Save As.|Оригінал змінено або недоступний. Скористайтеся «Зберегти як».|Оригиналът е променен или недостъпен. Използвайте „Запази като“.|Originál je zmenený alebo nedostupný. Použite Uložiť ako.
+interface|Other settings…|Інші налаштування…|Други настройки…|Ďalšie nastavenia…
+interface|Ottavas|Октавні позначення|Октавови означения|Oktávové značky
+interface|PDF document (.pdf)|Документ PDF (.pdf)|PDF документ (.pdf)|Dokument PDF (.pdf)
+interface|PNG image (.png)|Зображення PNG (.png)|PNG изображение (.png)|Obrázok PNG (.png)
+interface|Package verification failed.|Не вдалося перевірити пакет.|Проверката на пакета е неуспешна.|Overenie balíka zlyhalo.
+interface|Pad column|Стовпець педа|Колона на пада|Stĺpec padu
+interface|Pad row|Рядок педа|Ред на пада|Riadok padu
+interface|Padding (sp)|Внутрішній відступ (sp)|Вътрешен отстъп (sp)|Vnútorný okraj (sp)
+interface|Padding above notation (sp)|Відступ над нотним записом (sp)|Отстъп над нотописа (sp)|Odstup nad notovým zápisom (sp)
+interface|Padding below notation (sp)|Відступ під нотним записом (sp)|Отстъп под нотописа (sp)|Odstup pod notovým zápisom (sp)
+interface|Padding inside parentheses: (sp)|Відступ усередині круглих дужок: (sp)|Отстъп в скобите: (sp)|Odstup v zátvorkách: (sp)
+interface|Page color|Колір сторінки|Цвят на страницата|Farba strany
+interface|Page export cancelled|Експорт сторінки скасовано|Експортирането на страницата е отменено|Export strany bol zrušený
+interface|Page numbers must be between 1 and %1|Номери сторінок мають бути від 1 до %1|Номерата на страниците трябва да са от 1 до %1|Čísla strán musia byť od 1 do %1
+interface|Pages exported|Сторінки експортовано|Страниците са експортирани|Strany boli exportované
+interface|Pages, e.g. 1,3-5|Сторінки, наприклад 1,3-5|Страници, напр. 1,3-5|Strany, napr. 1,3-5
+interface|Palette exported|Палітру експортовано|Палитрата е експортирана|Paleta bola exportovaná
+interface|Palette imported|Палітру імпортовано|Палитрата е импортирана|Paleta bola importovaná
+interface|Palm mute (P.M.) — Common|Приглушення долонею (P.M.) — звичайне|Заглушаване с длан (P.M.) — обичайно|Tlmenie dlaňou (P.M.) — bežné
+interface|Palm mute (P.M.) — Simple|Приглушення долонею (P.M.) — просте|Заглушаване с длан (P.M.) — просто|Tlmenie dlaňou (P.M.) — jednoduché
+interface|Pan and zoom only|Лише переміщення та масштабування|Само преместване и мащабиране|Iba posun a priblíženie
+interface|Panels|Панелі|Панели|Panely
+interface|Paper|Папір|Хартия|Papier
+interface|Part %1 of %2|Партія %1 з %2|Партия %1 от %2|Part %1 z %2
+interface|Part Setup|Налаштування партії|Настройки на партията|Nastavenie partu
+interface|Part exported|Партію експортовано|Партията е експортирана|Part bol exportovaný
+interface|Parts exported|Партії експортовано|Партиите са експортирани|Party boli exportované
+interface|Pause when headphones disconnect|Пауза при від'єднанні навушників|Пауза при изключване на слушалките|Pozastaviť pri odpojení slúchadiel

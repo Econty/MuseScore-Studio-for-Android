@@ -31,7 +31,18 @@ ByteArray encodePng(const RasterPage& image, unsigned dpi);
 ByteArray encodePngAtResolution(const RasterPage& image, unsigned dotsPerMeter);
 ByteArray renderSvgDrawing(const SizeF& size, bool transparent, const std::function<void(draw::Painter&)>& draw);
 ByteArray renderSvgPage(const ScoreSession& score, size_t page, bool transparent);
-PdfPage renderPdfPage(const ScoreSession& score, size_t page);
+PdfPage renderPdfPage(const ScoreSession& score, size_t page, bool transparent = false, bool grayscale = false);
+inline uint8_t grayscaleValue(unsigned r, unsigned g, unsigned b)
+{
+    return static_cast<uint8_t>((299 * r + 587 * g + 114 * b + 500) / 1000);
+}
+inline void grayscaleRaster(RasterPage& raster)
+{
+    for (size_t pixel = 0; pixel + 3 < raster.rgba.size(); pixel += 4) {
+        const auto gray = grayscaleValue(raster.rgba[pixel], raster.rgba[pixel + 1], raster.rgba[pixel + 2]);
+        raster.rgba[pixel] = raster.rgba[pixel + 1] = raster.rgba[pixel + 2] = gray;
+    }
+}
 
 class PdfWriter
 {

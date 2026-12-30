@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
 #include "list_scrollbar.h"
+#include "horizontal_overflow_painter.h"
 #include "editor_controls.h"
 #include "interface_preferences.h"
 
@@ -374,5 +375,6 @@ void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, 
         x += buttonWidth;
     });
     painter.restore();
+    paintHorizontalOverflowDissolve(painter,bounds.adjusted(0.,0.,0.,-1.),noteInputToolbarWidth(visible),scroll,windowTheme::background);
 }
 }

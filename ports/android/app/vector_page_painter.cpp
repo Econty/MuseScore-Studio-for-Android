@@ -47,13 +47,12 @@ void pathCommands(std::ostream& out, const PainterPath& path, bool svg)
     }
 }
 
-void color(std::ostream& out, const Color& value, bool svg)
+void color(std::ostream& out, const Color& value, bool svg, bool grayscale = false)
 {
-    if (svg) {
-        out << "rgb(" << int(value.red()) << ',' << int(value.green()) << ',' << int(value.blue()) << ')';
-    } else {
-        out << value.red() / 255. << ' ' << value.green() / 255. << ' ' << value.blue() / 255.;
-    }
+    const auto gray = grayscaleValue(value.red(), value.green(), value.blue());
+    const unsigned r = grayscale ? gray : value.red(), g = grayscale ? gray : value.green(), b = grayscale ? gray : value.blue();
+    if (svg) out << "rgb(" << r << ',' << g << ',' << b << ')';
+    else out << r / 255. << ' ' << g / 255. << ' ' << b / 255.;
 }
 
 const char* svgCap(PenCapStyle cap)
@@ -116,8 +115,8 @@ void base64(std::ostream& out, const ByteArray& bytes)
 class VectorPagePainter final : public IPaintProvider
 {
 public:
-    explicit VectorPagePainter(bool svg)
-        : m_svg(svg), m_fonts(modularity::globalIoc()->resolve<IFontsEngine>("android")), m_body(vectorText()), m_defs(vectorText())
+    explicit VectorPagePainter(bool svg, bool grayscale = false)
+        : m_svg(svg), m_grayscale(grayscale), m_fonts(modularity::globalIoc()->resolve<IFontsEngine>("android")), m_body(vectorText()), m_defs(vectorText())
     {
     }
 
@@ -462,7 +461,7 @@ private:
         writeMatrix(m_body, map);
         m_body << " cm ";
         if (stroke) {
-            color(m_body, line.color(), false);
+            color(m_body, line.color(), false, m_grayscale);
             m_body << " RG " << width << " w " << pdfCap(line.capStyle()) << " J " << pdfJoin(line.joinStyle()) << " j ";
             const auto dash = line.dashPattern();
             if (!dash.empty()) {
@@ -472,7 +471,7 @@ private:
             }
         }
         if (fill) {
-            color(m_body, area.color(), false);
+            color(m_body, area.color(), false, m_grayscale);
             m_body << " rg ";
         }
         const unsigned alpha = (static_cast<unsigned>(stroke ? line.color().alpha() : 255) << 8)
@@ -493,6 +492,7 @@ private:
     }
 
     bool m_svg;
+    bool m_grayscale = false;
     std::shared_ptr<IFontsEngine> m_fonts;
     State m_state;
     std::vector<State> m_saved;
@@ -524,10 +524,11 @@ ByteArray renderSvgPage(const ScoreSession& score, size_t page, bool transparent
     });
 }
 
-PdfPage renderPdfPage(const ScoreSession& score, size_t page)
+PdfPage renderPdfPage(const ScoreSession& score, size_t page, bool transparent, bool grayscale)
 {
-    auto provider = std::make_shared<VectorPagePainter>(false);
+    auto provider = std::make_shared<VectorPagePainter>(false, grayscale);
     Painter painter(provider, "PDF export");
+    if (!transparent) painter.fillRect(RectF(PointF(), score.pageSize(page)), Color::WHITE);
     score.paintPrintedPage(painter, page);
     painter.endDraw();
     return provider->pdf();

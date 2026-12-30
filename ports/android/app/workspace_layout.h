@@ -42,6 +42,7 @@ struct WorkspaceLayout {
     BottomPanelHeights bottomHeights { 0., 411., 51. };
     std::optional<PanelPlacements> panels;
     bool statusBar = true;
+    bool playbackToolbar = true;
 };
 
 WorkspaceLayout defaultWorkspace(WorkspaceProfile profile);

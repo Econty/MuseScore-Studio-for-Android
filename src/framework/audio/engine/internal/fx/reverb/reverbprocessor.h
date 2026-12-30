@@ -53,7 +53,7 @@ public:
 
     void process(float* buffer, samples_t sampleCount, samples_t playbackPositionSamples = 0) override;
 
-private:
+public:
     enum Params
     {
         Quality,
@@ -89,6 +89,7 @@ private:
         NumParams,
     };
 
+private:
     struct ParameterInfo
     {
         std::string name;
@@ -97,10 +98,12 @@ private:
 
     void getParameterInfo(int32_t index, ParameterInfo& info);
 
+public:
     float getParameter(int32_t index);
 
     void setParameter(int32_t index, float newValue);
 
+private:
     bool setFormat(audioch_t audioChannelsCount, double sampleRate, int32_t maximumBlockSize);
 
     void deleteSignalBuffers();

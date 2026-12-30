@@ -6,6 +6,8 @@
 #include "form_controls.h"
 #include "openal_playback.h"
 #include "project_mixer.h"
+#include "mixer_meter.h"
+#include "gles_painter.h"
 
 namespace muse::android {
 struct MixerFader {
@@ -18,14 +20,45 @@ struct MixerFader {
 
 class MixerView
 {
-    struct Preset {
-        int bank, program;
-        const char* name;
-        constexpr int code() const { return bank * 128 + program; }
-    };
-    static constexpr Preset presets[] {
-#include "mixer_presets.inc"
-    };
+    static bool sourceEnglish()
+    {
+        const auto locale = activeInterfaceLanguageCode();
+        return locale == "en" || locale == "en_US" || locale == "en_GB";
+    }
+    static String categoryName(const MixerCategory& group)
+    {
+        if (sourceEnglish()) return String(group.name);
+        return group.instrumentAlias ? uiInstrument(String(group.instrumentAlias)) : uiText(group.name);
+    }
+    static String presetName(const MixerPreset& preset)
+    {
+        const auto name = String::fromUtf8(preset.name);
+        if (sourceEnglish()) return name;
+        // Exact instrument aliases for spelling/abbreviation differences.
+        // Untranslated SoundFont-defined patch names are intentionally kept;
+        // collapsing two distinct patches to a generic name is misleading.
+        struct Alias { const char* source; const char16_t* key; };
+        static constexpr Alias aliases[] {
+            {"Honky-Tonk Piano", u"Honky Tonk Piano"}, {"Cello", u"Violoncello"},
+            {"Soprano Sax", u"Soprano Saxophone"}, {"Alto Sax", u"Alto Saxophone"},
+            {"Tenor Sax", u"Tenor Saxophone"}, {"Baritone Sax", u"Baritone Saxophone"},
+            {"12-String Guitar", u"12-string Guitar"}, {"Fretless Bass", u"Fretless Electric Bass"},
+            {"French Horns", u"Horns"}, {"Agogo", u"Agogô Bells"},
+            {"Woodblock", u"Wood Blocks"}, {"Taiko Drum", u"Taiko"},
+            {"Marching Snare", u"Marching Snare Drum"}, {"Marching Bass", u"Marching Bass Drums"},
+            {"Marching Tenor", u"Marching Tenor Drums"}
+        };
+        for (const auto& alias : aliases) if (std::string_view(preset.name) == alias.source) {
+            const auto key = String(alias.key);
+            const auto translated = uiInstrument(key);
+            return translated == key ? name : translated;
+        }
+        // A few patch metadata labels match the original instrument context
+        // exactly but aren't included in the shorter native picker dictionary.
+        if (std::string_view(preset.name) == "Marimba")
+            return uiOriginal(u"instruments", u"engraving/instruments", u"Marimba", u"marimba longName");
+        return uiInstrument(name);
+    }
     enum Section { Sound, Effects, Sends, Pan, Fader, Meters, Name, Aux1, Aux2, Send2, Count };
     static constexpr const char16_t* sections[] {
         u"Sound", u"Audio FX", u"Aux sends", u"Pan", u"Volume", u"Level meters", u"Name",
@@ -60,16 +93,24 @@ public:
             for (int i = 0; i < Count; ++i) {
                 rows.push_back({ sections[i], Action::MixerSection, true, {}, visible[i], i, i == Aux1 });
             }
-        } else if (track < tracks.size() && (menu == EditorMenu::MixerFxMenu || menu == EditorMenu::MixerMuse)) {
+        } else if (track < tracks.size() && (menu == EditorMenu::MixerFxMenu || menu == EditorMenu::MixerMuse || menu == EditorMenu::MixerNative)) {
             const auto fx = tracks[track].fx[slot];
             if (menu == EditorMenu::MixerMuse) {
-                return { { u"Muse Reverb", Action::MixerEffect, true, {}, fx != MixerFx::Empty, int(MixerFx::Reverb) } };
+                return { { u"Muse Reverb", Action::MixerEffect, true, {}, fx == MixerFx::Reverb || fx == MixerFx::Bypassed, int(MixerFx::Reverb) } };
+            }
+            if(menu==EditorMenu::MixerNative) {
+                for(auto candidate:nativeMixerEffects)
+                    rows.push_back({nativeMixerEffectName(candidate),Action::MixerEffect,true,{},
+                                    nativeFxKind(fx)==nativeFxKind(candidate),int(candidate)});
+                return rows;
             }
             rows = {
                 { u"No effect", Action::MixerEffect, true, {}, fx == MixerFx::Empty },
+                { u"Settings", Action::MixerReverbOpen, fx != MixerFx::Empty && (!isVst3(fx)||bool(tracks[track].vst3[slot].resolved)) },
                 { u"Muse", Action::MenuSubmenu, true, {}, false, int(EditorMenu::MixerMuse) },
-                { u"Bypass", Action::MixerEffect, fx != MixerFx::Empty, {}, fx == MixerFx::Bypassed,
-                  int(fx == MixerFx::Bypassed ? MixerFx::Reverb : MixerFx::Bypassed), true }
+                { u"Native effects", Action::MenuSubmenu, true, {}, isNativeFx(fx), int(EditorMenu::MixerNative) },
+                { u"Bypass", Action::MixerEffect, fx != MixerFx::Empty, {}, !activeEffect(fx),
+                  int(toggleEffect(fx)), true }
             };
         } else if (track < score.trackIds.size()) {
             const auto found = project.presets.find(score.trackIds[track]);
@@ -81,17 +122,30 @@ public:
                     { u"Sound library", Action::SoundLibrary, true, {}, false, 0, true }
                 };
             }
-            if (menu == EditorMenu::MixerBank) {
-                for (const auto& preset : presets) {
-                    rows.push_back({ u"", Action::MixerSound, true, {}, current == preset.code(), preset.code(),
-                                     false, String::fromUtf8(preset.name) });
+            if (menu == EditorMenu::MixerBank || mixerCategoryMenu(menu)) {
+                const auto group = mixerMenuGroup(menu);
+                if (group == MixerSoundGroup::Root) {
+                    rows.push_back({ u"Automatic", Action::MixerSound, true, {}, current == -1, -1 });
+                }
+                for (const auto& category : mixerCategories) {
+                    if (category.parent != group) continue;
+                    rows.push_back({ u"", Action::MenuSubmenu, true, {}, mixerGroupContains(category.id, current),
+                                     int(mixerMenu(category.id)), false, categoryName(category) });
+                }
+                if (const auto* category = mixerCategory(group)) {
+                    for (int code : category->programs) {
+                        if (const auto* preset = mixerPreset(code)) {
+                            rows.push_back({ u"", Action::MixerSound, true, {}, current == code, code,
+                                             false, presetName(*preset) });
+                        }
+                    }
                 }
             }
         }
         return rows;
     }
 
-    void render(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel,
+    void render(draw::Painter& painter, GlesPainter& provider, std::vector<EditorButton>& buttons, const RectF& panel,
                 const ScorePlayback& score, const ProjectMixer& project, const std::vector<MixerTrackSettings>& tracks,
                 const OpenAlPlayback& audio, std::vector<MixerFader>& controls, const std::optional<MixerFader>& drag)
     {
@@ -188,12 +242,8 @@ public:
                 String title(u"MS Basic");
                 if (i < score.trackIds.size()) {
                     if (auto it = project.presets.find(score.trackIds[i]); it != project.presets.end()) {
-                        for (const auto& p : presets) {
-                            if (it->second == p.code()) {
-                                title = String::fromUtf8(p.name);
-                                break;
-                            }
-                        }
+                        if (const auto* preset = mixerPreset(it->second))
+                            title = presetName(*preset);
                     }
                 }
                 const RectF soundField(left+6.,y,96.,26.);
@@ -209,11 +259,12 @@ public:
                     const RectF toggle(left + 6., y, 23., 24.);
                     windowTheme::fill(painter, toggle, off, windowTheme::Shape::Compact);
                     iconButton(painter, buttons, toggle, ui::IconCode::Code::BYPASS, Action::MixerSlot, -1 - index,
-                               effect == MixerFx::Reverb, true, view, uiText(u"Bypass"));
+                               activeEffect(effect)&&(!isVst3(effect)||bool(strip.vst3[j].resolved)), true, view, uiText(u"Bypass"));
                     const RectF title(left + 30., y, 72., 24.);
-                    const auto reverb=uiText(u"Muse Reverb");
-                    drawFormField(painter,title,reverb,true,FormAffordance::Choice,effect==MixerFx::Reverb);
-                    formHit(buttons,title,Action::MixerSlot,index,reverb,true,view);
+                    const auto effectTitle=isVst3(effect)?(strip.vst3[j].name.empty()?String(u"VST3"):String::fromUtf8(strip.vst3[j].name))
+                        :isNativeFx(effect)?uiText(nativeMixerEffectName(effect)):uiText(u"Muse Reverb");
+                    drawFormField(painter,title,effectTitle,true,FormAffordance::Choice,activeEffect(effect)&&(!isVst3(effect)||bool(strip.vst3[j].resolved)));
+                    formHit(buttons,title,Action::MixerSlot,index,effectTitle,true,view);
                 } else {
                     const RectF slot(left+6.,y,96.,24.);
                     drawFormField(painter,slot,String(),true,FormAffordance::Choice);
@@ -246,9 +297,6 @@ public:
                     if (tick) {
                         const auto number = String::number(db);
                         label(painter, RectF(left + 9., yTick - 6., 22., 12.), number, 9, text, AlignRight | AlignVCenter);
-                        if (visible[Meters]) {
-                            label(painter, RectF(left + 81., yTick - 6., 25., 12.), number, 9, text);
-                        }
                     }
                 }
                 if (visible[Fader]) {
@@ -260,15 +308,33 @@ public:
                     controls.push_back({ rail.adjusted(0., -10., 0., 10.).intersected(view), i, 0, strip.volume, rail });
                 }
                 if (visible[Meters]) {
+                    // The meter's dBFS ruler is linear, separate from the fader.
+                    constexpr double overload = 4.;
+                    const double meterHeight = std::max(1.,travel-overload*2.);
+                    const double meterBase = base-overload;
+                    for (int db = 0; db >= -60; db -= 3) {
+                        const double yTick = meterBase - (db+60.)/60.*meterHeight;
+                        const bool tick = db % (travel < 173. ? 12 : 6) == 0;
+                        painter.fillRect(RectF(left+78.,yTick,tick ? 5. : 2.,1.),Color("#9496AA"));
+                        if (tick) label(painter,RectF(left+84.,yTick-6.,23.,12.),String::number(db),9,text);
+                    }
+                    const auto fill = [&](const RectF& rect, MeterRgb rgb) {
+                        provider.fillSemanticRect(rect,Color(rgb.r,rgb.g,rgb.b));
+                    };
                     for (int side = 0; side < 2; ++side) {
-                        const double meter = left + 62. + side * 8.;
-                        const double level = position(audio.peak(i, side));
-                        painter.fillRect(RectF(meter, yGain, 6., travel), Color("#505050"));
-                        for (const double start : { 0., .625, .75 }) {
-                            if (level > start) {
-                                painter.fillRect(RectF(meter, base - level * travel, 6., (level - start) * travel),
-                                                 Color(start == 0. ? "#61CD85" : start < .75 ? "#FFD051" : "#F35A56"));
-                            }
+                        const double xMeter = left+62.+side*8.;
+                        const auto level = meterDisplay(audio.peak(i,side));
+                        fill(RectF(xMeter,meterBase-meterHeight,6.,meterHeight),meterTrack);
+                        fill(RectF(xMeter,meterBase-meterHeight-overload,6.,overload),
+                             level.clipped ? meterClipActive : meterClipIdle);
+                        // Fixed gradient stops; clip each small strip to the actual measured signal.
+                        constexpr int bands=60;
+                        for (int j=0;j<bands;++j) {
+                            const double start=double(j)/bands;
+                            if (start>=level.progress) break;
+                            const double end=std::min(level.progress,double(j+1)/bands);
+                            fill(RectF(xMeter,meterBase-end*meterHeight,6.,(end-start)*meterHeight),
+                                 meterGradient((start+end)*.5));
                         }
                     }
                 }

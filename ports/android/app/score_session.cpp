@@ -69,10 +69,10 @@ public:
     String name() const override { return u"MuseScore Studio Android"; }
     String title() const override { return name(); }
     bool unstable() const override { return true; }
-    Version version() const override { return Version("4.7.7"); }
+    Version version() const override { return Version(MUSE_ANDROID_ENGINE_VERSION); }
     Version fullVersion() const override { return version(); }
     String build() const override { return {}; }
-    String revision() const override { return u"b750c43"; }
+    String revision() const override { return String::fromUtf8(MUSE_ANDROID_ENGINE_REVISION); }
     RunMode runMode() const override { return RunMode::GuiApp; }
     bool noGui() const override { return false; }
     void setup() override {}
@@ -910,14 +910,25 @@ private:
 
 }
 
-ByteArray ScoreSession::exportMusicXml(bool compressed) const
+ByteArray ScoreSession::exportMusicXml(bool compressed, MusicXmlExportLayout layout) const
 {
     ByteArray bytes;
     io::Buffer output(&bytes);
     if (!m_score || !output.open(io::IODevice::WriteOnly)) {
         return {};
     }
+    const auto config = modularity::globalIoc()->resolve<mu::iex::musicxml::IMusicXmlConfiguration>("android");
+    using Breaks = mu::iex::musicxml::IMusicXmlConfiguration::MusicXmlExportBreaksType;
+    const bool previousLayout = config->exportLayout();
+    const auto previousBreaks = config->exportBreaksType();
+    DEFER { config->setExportLayout(previousLayout); config->setExportBreaksType(previousBreaks); };
+    config->setExportLayout(layout == MusicXmlExportLayout::AllLayout);
+    config->setExportBreaksType(layout == MusicXmlExportLayout::ManualBreaks ? Breaks::Manual
+                                : layout == MusicXmlExportLayout::None ? Breaks::No : Breaks::All);
     const ScopedPageLayout pageLayout(*m_score);
+    // The MusicXML writer looks up each part's MIDI port/channel even
+    // when the score was just imported and never played back.
+    m_masterScore->rebuildMidiMapping();
     const bool saved = compressed ? mu::iex::musicxml::saveMxl(m_score, &output) : mu::iex::musicxml::saveXml(m_score, &output);
     if (!saved) {
         return {};
@@ -926,11 +937,16 @@ ByteArray ScoreSession::exportMusicXml(bool compressed) const
     return bytes;
 }
 
-ByteArray ScoreSession::exportMei() const
+ByteArray ScoreSession::exportMei(bool includeBreaks, bool useMuseScoreIds) const
 {
     if (!m_score) {
         return {};
     }
+    const auto config = modularity::globalIoc()->resolve<mu::iex::mei::IMeiConfiguration>("android");
+    const auto previousLayout = config->meiExportLayout(), previousIds = config->meiUseMuseScoreIds();
+    DEFER { config->setMeiExportLayout(previousLayout); config->setMeiUseMuseScoreIds(previousIds); };
+    config->setMeiExportLayout(includeBreaks);
+    config->setMeiUseMuseScoreIds(useMuseScoreIds);
     const ScopedPageLayout pageLayout(*m_score);
     mu::iex::mei::MeiExporter exporter(m_score);
     std::string data;

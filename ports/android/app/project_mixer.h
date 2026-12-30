@@ -27,6 +27,25 @@ inline ByteArray writeProjectMixer(const ProjectMixer& tracks)
         }
         for (size_t i = 0; i < track.fx.size(); ++i) {
             settings.set("fx" + std::to_string(i), int(track.fx[i]));
+            const auto& vst=track.vst3[i];
+            if (isVst3(track.fx[i]) && vst.package) {
+                JsonObject v,values;
+                v.set("package",double(*vst.package)).set("class",vst3ClassHex(vst.classId));
+                for(const auto& [id,value]:vst.values) values.set(std::to_string(id),value);
+                settings.set("vst"+std::to_string(i),v.set("parameters",values));
+            }
+            if(const auto kind=nativeFxKind(track.fx[i])) {
+                const auto defaults=nativeFxDefaults(*kind);
+                const auto metadata=nativeFxParameters(*kind);
+                for(size_t j=0;j<metadata.size();++j) {
+                    const auto value=validNativeFxValue(*kind,j,track.nativeFx[i][j]);
+                    if(value!=defaults[j])settings.set("nf"+std::to_string(i)+"_"+std::to_string(j),double(value));
+                }
+            }
+            for (size_t j=0;j<track.reverb[i].size();++j) {
+                if (track.reverb[i][j]!=reverbDefaults[j])
+                    settings.set("rv"+std::to_string(i)+"_"+std::to_string(j),double(track.reverb[i][j]));
+            }
         }
         if (const auto it = tracks.presets.find(part); it != tracks.presets.end()) {
             settings.set("preset", it->second);
@@ -78,8 +97,45 @@ inline ProjectMixer readProjectMixer(const ByteArray& data)
             }
             for (size_t i = 0; i < strip.fx.size(); ++i) {
                 const auto slot = settings.value("fx" + std::to_string(i));
-                if (slot.isNumber() && slot.toDouble() >= 0 && slot.toDouble() <= int(MixerFx::Bypassed)) {
-                    strip.fx[i] = MixerFx(slot.toInt());
+                if (slot.isNumber() && slot.toDouble()>=0 && slot.toDouble()<=int(MixerFx::DelayBypassed)
+                    &&std::floor(slot.toDouble())==slot.toDouble()&&validMixerEffect(slot.toInt())) {
+                    selectMixerEffect(strip,i,MixerFx(slot.toInt()));
+                }
+                if(const auto kind=nativeFxKind(strip.fx[i])) {
+                    const auto parameters=nativeFxParameters(*kind);
+                    for(size_t j=0;j<parameters.size();++j) {
+                        const auto value=settings.value("nf"+std::to_string(i)+"_"+std::to_string(j));
+                        if(value.isNumber())strip.nativeFx[i][j]=validNativeFxValue(*kind,j,float(value.toDouble()));
+                    }
+                }
+                if(isVst3(strip.fx[i])) {
+                    const auto vst=settings.value("vst"+std::to_string(i));
+                    auto& target=strip.vst3[i];
+                    if(vst.isObject()) {
+                        const auto v=vst.toObject();
+                        const auto package=v.value("package"),cid=v.value("class");
+                        auto id=cid.isString()?vst3ClassFromHex(cid.toStdString()):std::nullopt;
+                        if(id&&package.isNumber()&&package.toDouble()>=0&&package.toDouble()<=2147483647.
+                            &&std::floor(package.toDouble())==package.toDouble()) {
+                            target.package=uint32_t(package.toDouble());target.classId=*id;
+                            const auto params=v.value("parameters");
+                            if(params.isObject()) {
+                                const auto obj=params.toObject();
+                                for(const auto& key:obj.keys()) {
+                                    uint32_t pid=0;auto result=std::from_chars(key.data(),key.data()+key.size(),pid);
+                                    const auto val=obj.value(key);
+                                    if(target.values.size()>=512)break;
+                                    if(result.ec==std::errc()&&result.ptr==key.data()+key.size()&&val.isNumber()
+                                       &&val.toDouble()>=0.&&val.toDouble()<=1.) target.values[pid]=val.toDouble();
+                                }
+                            }
+                        }
+                    }
+                    if(!target.package)strip.fx[i]=MixerFx::Empty;
+                }
+                for (size_t j=0;j<strip.reverb[i].size();++j) {
+                    auto v=settings.value("rv"+std::to_string(i)+"_"+std::to_string(j));
+                    if (v.isNumber()) strip.reverb[i][j]=validReverbValue(j,float(v.toDouble()));
                 }
             }
             const auto preset = settings.value("preset");

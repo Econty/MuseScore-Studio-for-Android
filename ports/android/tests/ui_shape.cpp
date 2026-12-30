@@ -20,6 +20,12 @@ int main()
     assert(square.size == 4);
     assert(square.points[0] == panel.topRight() && square.points[1] == panel.bottomRight()
            && square.points[2] == panel.bottomLeft() && square.points[3] == panel.topLeft());
+    assert(scorePaperRadius(RectF(0.,0.,600.,800.))==windowRadius);
+    assert(scorePaperRadius(RectF(0.,0.,600.,800.),false)==0.);
+    assert(scorePaperRadius(RectF(0.,0.,100.,200.))==2.5);
+    assert(!visibleRoundedCorner(RectF(0.,0.,600.,800.),RectF(100.,100.,200.,200.),14.));
+    assert(visibleRoundedCorner(RectF(0.,0.,600.,800.),RectF(0.,0.,20.,20.),14.));
+    assert(!visibleRoundedCorner(RectF(0.,0.,600.,800.),RectF(600.,800.,10.,10.),14.));
     const auto rounded = roundedContour(panel, windowRadius);
     assert(rounded.size == 36);
     for (size_t i = 0; i < rounded.size; ++i) {

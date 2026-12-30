@@ -1,0 +1,57 @@
+domain|source|lt|et
+interface|Beam direction|Sijos kryptis|Sidejoone suund
+interface|Beam height left|Sijos aukštis kairėje|Sidejoone kõrgus vasakul
+interface|Beam height right|Sijos aukštis dešinėje|Sidejoone kõrgus paremal
+interface|Beam mode|Sijų grupavimo būdas|Sidejoonte rühmitamise režiim
+interface|Beam thickness (sp)|Sijos storis (sp)|Sidejoone paksus (sp)
+interface|Beat unit|Takto dalies trukmė|Löögi vältus
+interface|Beats per measure|Takto dalių skaičius|Löökide arv taktis
+interface|Before|Prieš|Enne
+interface|Begin filled arrow height|Pradinės užpildytos rodyklės aukštis|Alguse täidetud noole kõrgus
+interface|Begin filled arrow width|Pradinės užpildytos rodyklės plotis|Alguse täidetud noole laius
+interface|Begin line arrow height|Pradinės linijinės rodyklės aukštis|Alguse joonnoole kõrgus
+interface|Begin line arrow width|Pradinės linijinės rodyklės plotis|Alguse joonnoole laius
+interface|Below staff|Po penkline|Noodijoonestiku all
+interface|Bend end (fraction of note)|Stygos tempimo pabaiga (natos trukmės dalis)|Keelevenituse lõpp (noodi vältuse osa)
+interface|Bend line thickness (TAB) (sp)|Stygos tempimo linijos storis (TAB) (sp)|Keelevenituse joone paksus (TAB) (sp)
+interface|Bend line thickness (sp)|Stygos tempimo linijos storis (sp)|Keelevenituse joone paksus (sp)
+interface|Bend start (fraction of note)|Stygos tempimo pradžia (natos trukmės dalis)|Keelevenituse algus (noodi vältuse osa)
+interface|Bend target time|Tikslinio stygos tempimo aukščio pasiekimo laikas|Keelevenituse sihtkõrguse saavutamise aeg
+interface|Bends & Dives|Stygų tempimas ir žeminimas svirtimi|Keelevenitused ja tremolokangiga madaldamised
+interface|Bends & dives|Stygų tempimas ir žeminimas svirtimi|Keelevenitused ja tremolokangiga madaldamised
+interface|Bluetooth MIDI disconnected|Bluetooth MIDI ryšys nutrauktas|Bluetooth MIDI ühendus katkes
+interface|Bluetooth MIDI permission denied|Bluetooth MIDI leidimas nesuteiktas|Bluetooth MIDI luba puudub
+interface|Bluetooth MIDI scan failed|Bluetooth MIDI įrenginių paieška nepavyko|Bluetooth MIDI seadmete otsing ebaõnnestus
+interface|Border width (sp)|Rėmelio storis (sp)|Äärise paksus (sp)
+interface|Bottom chord note|Žemiausioji akordo nata|Akordi madalaim noot
+interface|Bottom gap|Apatinis tarpas|Alumine vahe
+interface|Bottom margin|Apatinė paraštė|Alumine veeris
+interface|Bottom octave|Apatinė oktava|Alumine oktav
+interface|Bottom pitch (MIDI)|Žemiausias tono aukštis (MIDI)|Madalaim helikõrgus (MIDI)
+interface|Brace distance: (sp)|Atstumas iki riestinio skliausto: (sp)|Looksulu kaugus: (sp)
+interface|Brace staves|Riestiniu skliaustu sujungtų penklinių skaičius|Looksuluga ühendatud noodijoonestike arv
+interface|Brace thickness: (sp)|Riestinio skliausto storis: (sp)|Looksulu paksus: (sp)
+interface|Bracket column position|Akoladės stulpelio padėtis|Klambri veeru asukoht
+interface|Bracket distance: (sp)|Atstumas iki akoladės: (sp)|Klambri kaugus: (sp)
+interface|Bracket hook height: (sp)|Akoladės užlenkimo aukštis: (sp)|Klambri konksu kõrgus: (sp)
+interface|Bracket hook length (sp)|Akoladės užlenkimo ilgis (sp)|Klambri konksu pikkus (sp)
+interface|Bracket hook position|Akoladės užlenkimo padėtis|Klambri konksu asetus
+interface|Bracket span (staves)|Akoladės aprėptis (penklinės)|Klambri ulatus (noodijoonestikud)
+interface|Bracket staves|Akolade sujungtų penklinių skaičius|Klambriga ühendatud noodijoonestike arv
+interface|Bracket thickness: (sp)|Akoladės storis: (sp)|Klambri paksus: (sp)
+interface|Bracket width (sp)|Akoladės plotis (sp)|Klambri laius (sp)
+interface|Brackets and braces|Akoladės ir riestiniai skliaustai|Klambrid ja looksulud
+interface|Braille input|Brailio rašto įvestis|Punktkirjasisestus
+interface|Braille input off|Brailio rašto įvestis išjungta|Punktkirjasisestus on välja lülitatud
+interface|Braille music|Brailio muzikos raštas|Punktkirjas noodikiri
+interface|Break H-bar if number overlaps|Pertraukti H formos daugiataktę pauzę, jei numeris persidengia|Katkesta H-kujuline mitmetaktipaus, kui number kattub
+interface|Break Inner Beam (16th)|Nutraukti vidinę siją (šešioliktinės)|Katkesta sisemine sidejoon (kuueteistkümnendiknoodid)
+interface|Break Inner Beam (32nd)|Nutraukti vidinę siją (trisdešimt antrosios)|Katkesta sisemine sidejoon (kolmekümnekahendiknoodid)
+interface|Breath or caesura pause (s)|Įkvėpimo arba cezūros pauzė (s)|Hingamise või tsesuuri paus (s)
+interface|Brush damp|Slopinti šluotelės garsą|Summuta trummiharja heli
+interface|Brush kits|Šluotelių būgnų rinkiniai|Trummiharjade komplektid
+interface|Built-in Extensions|Integruoti plėtiniai|Sisseehitatud laiendused
+interface|By duration|Pagal trukmę|Vältuse järgi
+interface|By note name|Pagal natos pavadinimą|Noodinime järgi
+interface|C clef ottava bassa|Do raktas oktava žemiau|C-võti oktav madalamal
+interface|Cancelling…|Atšaukiama…|Tühistamine…

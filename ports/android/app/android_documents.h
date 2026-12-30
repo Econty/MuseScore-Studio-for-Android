@@ -49,7 +49,13 @@ bool replaceDocument(ANativeActivity* activity, const std::string& uri, const By
 bool saveDocument(ANativeActivity* activity, const DocumentDestination& destination, const ByteArray& bytes,
                   const char* mime, const char* filename = nullptr);
 bool copyDocument(JNIEnv* env, jobject context, const DocumentDestination& destination, int source,
-                  const std::atomic_bool* cancelled = nullptr);
+                  const std::atomic_bool* cancelled = nullptr, const char* mime = nullptr, const char* filename = nullptr);
 void discardDocument(JNIEnv* env, jobject context, const DocumentDestination& destination);
 int createTemporaryDocument(const std::string& directory);
+#ifdef MUSE_LINUX_UI
+// Only reveal an already-successfully exported file's actual directory on
+// desktop. Android SAF document providers do not offer this generic action.
+bool canRevealExportFolder();
+bool revealExportFolder(const DocumentDestination& destination);
+#endif
 }

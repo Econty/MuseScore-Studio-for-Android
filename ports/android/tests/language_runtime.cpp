@@ -32,13 +32,15 @@ int main(int argc,char** argv)
     assert(setInterfaceLanguage(InterfaceLanguage::Locale_fr,"en",reader)&&reads==1);
     assert(!setInterfaceLanguage(InterfaceLanguage::Locale_de,"en",{}));
     assert(activeInterfaceLanguageCode()=="fr"&&uiText(u"Cancel")==u"Annuler");
-    assert(setInterfaceLanguage(InterfaceLanguage::Russian,"fr",reader)&&reads==1);
+    assert(!setInterfaceLanguage(InterfaceLanguage::Russian,"fr",{}));
+    assert(activeInterfaceLanguageCode()=="fr"&&uiText(u"Cancel")==u"Annuler");
+    assert(setInterfaceLanguage(InterfaceLanguage::Russian,"fr",reader)&&reads==2);
     assert(uiText(u"Cancel")==u"Отмена");
     assert(uiOriginal(TranslatableString("global","%Ln byte(s)",nullptr,22))==u"22 байта");
     assert(uiOriginal(TranslatableString("palette","harmonics"))==u"флажолеты");
     assert(uiInstrument(u"B. Cl.", "bb-bass-clarinet-bass-clef", u"shortName")==u"Бас. кл.");
     assert(uiInstrument(u"B. Cl.", "a-bass-clarinet-bass-clef)", u"shortName")==u"Б. кл.");
-    assert(setInterfaceLanguage(InterfaceLanguage::English,"ru",reader)&&reads==1);
+    assert(setInterfaceLanguage(InterfaceLanguage::English,"ru",reader)&&reads==2);
     assert(uiText(u"Cancel")==u"Cancel");
     std::cout<<"Actual native localization controller: French, Russian, English, scoped original context, failed pack rollback and active-pack reuse verified.\n";
 }

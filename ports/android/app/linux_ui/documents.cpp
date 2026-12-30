@@ -6,6 +6,9 @@
 #include <array>
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <thread>
 #include <fcntl.h>
 #include <optional>
 #include <spawn.h>
@@ -98,7 +101,7 @@ bool writeAll(int fd, const uint8_t* data, size_t size)
 }
 
 template<typename Writer>
-bool writeDocument(const std::filesystem::path& path, Writer writer)
+bool writeDocument(const std::filesystem::path& path, Writer writer, bool unique = false)
 {
     std::string temporary = (path.parent_path() / ".musescore-save-XXXXXX").string();
     const int fd = mkstemp(temporary.data());
@@ -107,8 +110,21 @@ bool writeDocument(const std::filesystem::path& path, Writer writer)
     }
     const bool written = writer(fd);
     const int closed = close(fd);
-    if (written && closed == 0 && rename(temporary.c_str(), path.c_str()) == 0) {
-        return true;
+    if (written && closed == 0) {
+        if (!unique && rename(temporary.c_str(), path.c_str()) == 0) return true;
+        if (unique) {
+            // Folder exports never replace an existing document, even across a race.
+            // A same-directory hard link publishes the complete temporary file atomically.
+            for (unsigned attempt = 0; attempt < 10000; ++attempt) {
+                const auto candidate = attempt == 0 ? path : path.parent_path() /
+                    (path.stem().string() + " (" + std::to_string(attempt) + ")" + path.extension().string());
+                if (link(temporary.c_str(), candidate.c_str()) == 0) {
+                    unlink(temporary.c_str());
+                    return true;
+                }
+                if (errno != EEXIST) break;
+            }
+        }
     }
     unlink(temporary.c_str());
     return false;
@@ -165,12 +181,14 @@ bool saveDocument(ANativeActivity*, const DocumentDestination& destination, cons
     return writeDocument(path, [&](int fd) { return writeAll(fd, bytes.constData(), bytes.size()); });
 }
 
-bool copyDocument(JNIEnv*, jobject, const DocumentDestination& destination, int source, const std::atomic_bool* cancelled)
+bool copyDocument(JNIEnv*, jobject, const DocumentDestination& destination, int source, const std::atomic_bool* cancelled,
+                  const char*, const char* filename)
 {
-    if (destination.folder || destination.uri.empty() || lseek(source, 0, SEEK_SET) < 0) {
+    if ((destination.folder && !filename) || destination.uri.empty() || lseek(source, 0, SEEK_SET) < 0) {
         return false;
     }
-    return writeDocument(destination.uri, [&](int fd) {
+    const auto path = destination.folder ? std::filesystem::path(destination.uri) / filename : std::filesystem::path(destination.uri);
+    return writeDocument(path, [&](int fd) {
         std::array<uint8_t, 65536> bytes;
         while (!cancelled || !*cancelled) {
             const auto count = read(source, bytes.data(), bytes.size());
@@ -185,7 +203,7 @@ bool copyDocument(JNIEnv*, jobject, const DocumentDestination& destination, int 
             }
         }
         return false;
-    });
+    }, destination.folder);
 }
 
 void discardDocument(JNIEnv*, jobject, const DocumentDestination&) {}
@@ -199,4 +217,55 @@ int createTemporaryDocument(const std::string& directory)
     }
     return fd;
 }
+static std::optional<std::filesystem::path> exportFolderOpener()
+{
+    const char* display=std::getenv("DISPLAY");
+    const char* wayland=std::getenv("WAYLAND_DISPLAY");
+    if((!display||!*display)&&(!wayland||!*wayland))return {};
+    const char* path=std::getenv("PATH");
+    if(!path)return {};
+    std::string_view dirs(path);
+    while(!dirs.empty()) {
+        const auto sep=dirs.find(':');
+        const auto dir=dirs.substr(0,sep);
+        if(!dir.empty()&&dir.front()=='/') {
+            const auto opener=std::filesystem::path(dir)/"xdg-open";
+            std::error_code ec;
+            if(std::filesystem::is_regular_file(opener,ec)&&!ec&&::access(opener.c_str(),X_OK)==0)return opener;
+        }
+        if(sep==dirs.npos)break;
+        dirs.remove_prefix(sep+1);
+    }
+    return {};
+}
+
+bool canRevealExportFolder() { return exportFolderOpener().has_value(); }
+
+bool revealExportFolder(const DocumentDestination& destination)
+{
+    const auto opener=exportFolderOpener();
+    if(!opener||destination.uri.empty())return false;
+    std::error_code ec;
+    auto directory=std::filesystem::path(destination.uri);
+    if(!destination.folder)directory=directory.parent_path();
+    if(directory.empty()||!directory.is_absolute()||!std::filesystem::is_directory(directory,ec)||ec)return false;
+    std::string argument=directory.string();
+    auto program=opener->string();
+    char* argv[]={program.data(),argument.data(),nullptr};
+    pid_t pid{};
+    if(posix_spawn(&pid,program.c_str(),nullptr,nullptr,argv,environ)!=0)return false;
+    // Reap the ordinary desktop opener without waiting on the UI thread;
+    // no shell parsing and no shared state used by this detached waiter.
+    try {
+        std::thread([pid]{
+            int status;
+            while(waitpid(pid,&status,0)<0&&errno==EINTR){}
+        }).detach();
+    }catch(...) {
+        // If resource allocation fails, reap any already-exited child.
+        int status;waitpid(pid,&status,WNOHANG);
+    }
+    return true;
+}
+
 }

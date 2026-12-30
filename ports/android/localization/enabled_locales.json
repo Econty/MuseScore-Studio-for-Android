@@ -2,7 +2,8 @@
   {
     "code": "ru",
     "enum": "Russian",
-    "name": "Russian"
+    "name": "Русский",
+    "asset": true
   },
   {
     "code": "af",

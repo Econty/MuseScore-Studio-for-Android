@@ -11,17 +11,41 @@
 #include "editor_controls.h"
 #include "window_theme.h"
 #include "list_scrollbar.h"
+#include "menu_accessory_layout.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
 #include "workspace_layout.h"
+#include "mixer_sound_categories.h"
 #include "score_session.h"
 
 namespace muse::android {
 enum class EditorMenu {
     None, File, Edit, View, Add, Format, Tools, Plugins, Help, ScoreContext, ViewToolbars, ViewWorkspaces, ViewShow, ToolsEditor, InsertMeasures,
     FileRecent, FileSwitch, FileRecovery, FileBackups, FileSaveOther, ToolsVoices, ToolsMeasures, ToolsEnharmonic, EditMore,
-    ContextMeasures, ContextNotes, ContextStaff, OutputDevices, MixerOptions, MixerFxMenu, MixerMuse, MixerSound, MixerBank
+    ContextMeasures, ContextNotes, ContextStaff, OutputDevices, MixerOptions, MixerFxMenu, MixerMuse, MixerNative, MixerSound, MixerBank, MixerGroupFirst,
+    MixerGroupLast = MixerGroupFirst + static_cast<int>(MixerSoundGroup::Count) - 2
 };
+
+// SoundFont categories use the mixer cascade (source → bank → group → subgroup).
+constexpr EditorMenu mixerMenu(MixerSoundGroup group)
+{
+    return group == MixerSoundGroup::Root ? EditorMenu::MixerBank
+        : EditorMenu(int(EditorMenu::MixerGroupFirst) + int(group) - 1);
+}
+constexpr bool mixerCategoryMenu(EditorMenu menu)
+{
+    return menu >= EditorMenu::MixerGroupFirst && menu <= EditorMenu::MixerGroupLast;
+}
+constexpr MixerSoundGroup mixerMenuGroup(EditorMenu menu)
+{
+    return mixerCategoryMenu(menu)
+        ? MixerSoundGroup(int(menu) - int(EditorMenu::MixerGroupFirst) + 1) : MixerSoundGroup::Root;
+}
+constexpr bool mixerSoundMenu(EditorMenu menu)
+{
+    return menu == EditorMenu::MixerSound || menu == EditorMenu::MixerBank || mixerCategoryMenu(menu);
+}
+static_assert(mixerMenu(MixerSoundGroup::MarchingKits) == EditorMenu::MixerGroupLast);
 
 struct EditorMenuTab {
     EditorMenu menu;
@@ -163,8 +187,9 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
         };
     case EditorMenu::OutputDevices:
     case EditorMenu::None:
-    case EditorMenu::MixerOptions: case EditorMenu::MixerFxMenu: case EditorMenu::MixerMuse:
+    case EditorMenu::MixerOptions: case EditorMenu::MixerFxMenu: case EditorMenu::MixerMuse: case EditorMenu::MixerNative:
     case EditorMenu::MixerSound: case EditorMenu::MixerBank:
+    case EditorMenu::MixerGroupFirst: case EditorMenu::MixerGroupLast:
     case EditorMenu::FileRecent: case EditorMenu::FileSwitch: case EditorMenu::FileRecovery: case EditorMenu::FileBackups: return {};
     case EditorMenu::FileSaveOther:
         return {
@@ -315,7 +340,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
     }
     case EditorMenu::ViewToolbars:
         return {
-            { u"Playback controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport },
+            { u"Playback controls", Action::PlaybackControls, state.scoreVisible, u"", state.transport, 1 },
             { u"Note input", Action::ShowNoteToolbar, state.scoreVisible, u"", state.noteToolbar },
             { u"Score Controls Toolbar", Action::PanelToggle, state.scoreVisible, u"", state.panels[panelIndex(Panel::ScoreControls)].open, int(Panel::ScoreControls) },
             { u"Status bar", Action::ShowStatusBar, state.scoreVisible, u"", state.statusBar },
@@ -472,8 +497,9 @@ inline draw::Font editorMenuFont(int size)
 
 inline double editorMenuAccessoryWidth(const EditorMenuChoice& choice, const draw::FontMetrics& metrics)
 {
-    return std::max(choice.shortcut.empty() ? 0. : std::ceil(metrics.width(choice.shortcut)),
-                    choice.action == Action::MenuSubmenu ? 9. : 0.);
+    const double shortcut = choice.shortcut.empty() ? 0. : std::ceil(metrics.width(choice.shortcut));
+    return menuAccessories(shortcut, choice.action == Action::MenuSubmenu,
+                           shortcut + menuSubmenuArrowWidth + menuShortcutArrowGap).width();
 }
 
 inline ui::IconCode::Code editorMenuIcon(const EditorMenuChoice& choice)
@@ -558,16 +584,29 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
             painter.drawText(RectF(row.left() + editorMenuLabelPadding - 2., y, editorMenuCheckWidth, row.height()),
                              AlignCenter, String::fromUcs4(static_cast<char32_t>(symbol)));
         }
-        const double accessory = editorMenuAccessoryWidth(choice, shortcutMetrics);
+        const double left = row.left() + editorMenuLabelPadding + gutter;
         const double right = row.right() - editorMenuLabelPadding;
-        const double reserved = accessory > 0. ? accessory + editorMenuAccessoryGap : 0.;
+        const double requested = choice.shortcut.empty() ? 0. : std::ceil(shortcutMetrics.width(choice.shortcut));
+        const auto accessory = menuAccessories(requested, choice.action == Action::MenuSubmenu,
+                                               std::max(0., right - left));
+        const double reserved = accessory.width() > 0. ? accessory.width() + editorMenuAccessoryGap : 0.;
         const auto title = choice.displayTitle();
-        label(painter, row.adjusted(editorMenuLabelPadding + gutter, 0.,
-                                    -editorMenuLabelPadding - reserved, 0.), title, 13, ink);
-        if (!choice.shortcut.empty()) {
-            label(painter, RectF(right - accessory, y, accessory + 1., row.height()), choice.shortcut, 12, ink, AlignRight | AlignVCenter);
+        const RectF titleRect(left, y, std::max(0., right-left-reserved), row.height());
+        if (titleRect.isValid()) {
+            painter.save();
+            painter.setClipRect(titleRect.intersected(viewport));
+            label(painter, titleRect, title, 13, ink);
+            painter.restore();
         }
-        if (choice.action == Action::MenuSubmenu) {
+        if (!choice.shortcut.empty() && accessory.shortcutWidth > 0.) {
+            const double shortcutRight = accessory.shortcutRight(right);
+            const RectF shortcutRect(shortcutRight-accessory.shortcutWidth,y,accessory.shortcutWidth,row.height());
+            painter.save();
+            painter.setClipRect(shortcutRect.intersected(viewport));
+            label(painter, shortcutRect, choice.shortcut, 12, ink, AlignRight | AlignVCenter);
+            painter.restore();
+        }
+        if (choice.action == Action::MenuSubmenu && accessory.arrowWidth >= menuSubmenuArrowWidth) {
             const PointF tip(right, row.center().y());
             painter.setPen(Pen(ink, 1.2));
             painter.drawLine(tip - PointF(4., 4.), tip);

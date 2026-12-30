@@ -176,6 +176,8 @@ struct PlaybackCursor {
     int tick;
 };
 
+enum class MusicXmlExportLayout { AllLayout, AllBreaks, ManualBreaks, None };
+
 class ScoreSession
 {
 public:
@@ -248,6 +250,8 @@ public:
     SizeF paperSize() const;
     mu::engraving::LayoutMode layoutMode() const;
     bool setLayoutMode(mu::engraving::LayoutMode mode);
+    // Apply video layout only to an independent export snapshot.
+    bool prepareVideoLayout(int width, int height, bool reflow);
     String title() const;
     String composer() const;
     size_t measureCount() const;
@@ -470,9 +474,13 @@ public:
     ByteArray saveScore(bool createThumbnail = false, const ByteArray& mixer = {}) const;
     ByteArray savedMixer() const;
     ByteArray exportPart(bool createThumbnail = false) const;
-    ByteArray exportMusicXml(bool compressed = false) const;
-    ByteArray exportMei() const;
+    ByteArray exportMusicXml(bool compressed = false, MusicXmlExportLayout layout = MusicXmlExportLayout::AllLayout) const;
+    ByteArray exportMei(bool includeBreaks = true, bool useMuseScoreIds = false) const;
+#ifdef MUSE_PORT_MNX_EXPORT
+    ByteArray exportMnx(bool beams = true, bool rests = false, int indent = 4) const;
+#endif
     ByteArray exportLyrics(bool enhanced = false) const;
+    ByteArray exportBraille() const;
     ByteArray exportMidi(bool expandRepeats, bool exportRpns = true) const;
 
 private:

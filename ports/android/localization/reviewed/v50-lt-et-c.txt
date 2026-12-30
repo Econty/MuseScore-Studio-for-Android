@@ -1,0 +1,41 @@
+domain|source|lt|et
+interface|Cannot add the repeat marking here|Čia negalima pridėti kartojimo ženklo|Siia ei saa lisada kordusmärki
+interface|Cannot change the instrument here|Čia negalima pakeisti instrumento|Siin ei saa instrumenti muuta
+interface|Cannot change the selected measures|Negalima keisti pasirinktų taktų|Valitud takte ei saa muuta
+interface|Cannot insert measures here|Čia negalima įterpti taktų|Siia ei saa takte lisada
+interface|Cannot replace the instrument|Negalima pakeisti instrumento|Instrumenti ei saa asendada
+interface|Cap width after (measures)|Riboti daugiataktės pauzės plotį nuo (taktų)|Piira mitmetaktipausi laiust alates (taktide arv)
+interface|Capo active|Kapodasteris aktyvus|Kapo aktiivne
+interface|Capo chord symbols|Kapodasterio akordų simboliai|Kapo akordimärgid
+interface|Capo fret|Kapodasterio skirsnis|Kapo krihv
+interface|Capo label|Kapodasterio žymė|Kapo silt
+interface|Catalog change failed|Nepavyko pakeisti katalogo|Kataloogi muutmine ebaõnnestus
+interface|Categories|Kategorijos|Kategooriad
+interface|Ceiling|Viršutinė lygio riba|Ülemine tasemepiir
+interface|Center|Centras|Keskkoht
+interface|Center across staff group|Centruoti penklinių grupėje|Paiguta noodijoonestike rühma keskele
+interface|Center between staves|Centruoti tarp penklinių|Paiguta noodijoonestike vahele keskele
+interface|Center between staves on multi-staff instruments|Centruoti tarp kelių penklinių instrumentų penklinių|Paiguta mitme noodijoonestikuga instrumendi joonestike vahele keskele
+interface|Center between stem and notehead|Centruoti tarp kotelio ir natos galvutės|Paiguta noodivarre ja noodipea vahele keskele
+interface|Center dynamic on notehead|Centruoti dinamikos ženklą pagal natos galvutę|Joonda dünaamikamärk noodipea keskele
+interface|Center on barline|Centruoti pagal takto brūkšnį|Joonda taktijoone keskele
+interface|Center on symbol|Centruoti pagal simbolį|Joonda märgi keskele
+interface|Center on the leftmost system barline|Centruoti pagal kairiausią sistemos takto brūkšnį|Joonda noodisüsteemi vasakpoolseima taktijoone keskele
+interface|Center on the rightmost system barline|Centruoti pagal dešiniausią sistemos takto brūkšnį|Joonda noodisüsteemi parempoolseima taktijoone keskele
+interface|Center syllables with dashes|Centruoti skiemenis su brūkšneliais|Joonda sidekriipsudega silbid keskele
+interface|Change accidental|Pakeisti alteracijos ženklą|Muuda alteratsioonimärki
+interface|Change enharmonic spelling|Pakeisti enharmoninį užrašymą|Muuda enharmoonilist kirjaviisi
+interface|Change enharmonic spelling (concert and transposed pitch)|Pakeisti enharmoninį užrašymą (skambantis ir transponuotas aukštis)|Muuda enharmoonilist kirjaviisi (kõlav ja transponeeritud helikõrgus)
+interface|Change enharmonic spelling (current pitch mode only)|Pakeisti enharmoninį užrašymą (tik dabartiniu tono aukščio režimu)|Muuda enharmoonilist kirjaviisi (ainult praeguses helikõrguse režiimis)
+interface|Change fretboard shape|Pakeisti grifo diagramos formą|Muuda sõrmlaua diagrammi kuju
+interface|Change instrument here|Pakeisti instrumentą šioje vietoje|Muuda instrumenti siin
+interface|Change instrument properties|Pakeisti instrumento savybes|Muuda instrumendi omadusi
+interface|Change note duration|Pakeisti natos trukmę|Muuda noodi vältust
+interface|Change note pitch|Pakeisti natos aukštį|Muuda noodi helikõrgust
+interface|Change staff bracket|Pakeisti penklinės akoladę|Muuda noodijoonestiku klambrit
+interface|Change staff settings|Pakeisti penklinės nustatymus|Muuda noodijoonestiku sätteid
+interface|Change staff type|Pakeisti penklinės tipą|Muuda noodijoonestiku tüüpi
+interface|Change staff voice visibility|Pakeisti penklinės balsų matomumą|Muuda noodijoonestiku häälte nähtavust
+interface|Change voice|Pakeisti balsą|Muuda häält
+interface|Check drumset mappings|Patikrinti būgnų rinkinio atitiktis|Kontrolli trummikomplekti vastendusi
+interface|Check for updates|Tikrinti, ar yra naujinimų|Kontrolli uuendusi

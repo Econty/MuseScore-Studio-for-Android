@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "../app/dialog_window.h"
 #include "../app/kinetic_scroll.h"
+#include "../app/desktop_header_layout.h"
 #include <cassert>
 
 using namespace muse;
@@ -188,7 +189,7 @@ int main()
     restored[panelIndex(noteInput)] = { true, top, 0., 0., 0., 0., 1 };
     restored[panelIndex(instruments)] = { true, DockEdge::None, .35, 0., 276., 315., 4 };
     restored[panelIndex(Panel::Layout)] = { true, DockEdge::None, 1., 0., 1800., 1400., 2 };
-    restored[panelIndex(Panel::Navigator)] = { true, DockEdge::TopRight, 1., 0., 245., 305., 3 };
+    restored[panelIndex(Panel::Navigator)] = { true, DockEdge::Bottom, 1., 0., 245., 132., 3 };
     safe.restore(restored);
     assert(safe.floatingStage().top() == 177.);
     const auto contains = [](const RectF& area, const RectF& rect) {
@@ -206,7 +207,77 @@ int main()
     verify(safe, 0.);
     assert(safe.bounds(instruments).top() == 177.);
     assert(safe.bounds(Panel::Layout) == safe.floatingStage()); // legacy default initially fits
-    assert(safe.bounds(Panel::Navigator).top() == 177.);
+    const RectF scoreArea(150.,177.,800.,500.);
+    const auto horizontal = safe.splitNavigator(scoreArea, false);
+    assert(safe.layout()[panelIndex(Panel::Navigator)].edge == DockEdge::Bottom);
+    assert(safe.bounds(Panel::Navigator).left()==scoreArea.left());
+    assert(safe.bounds(Panel::Navigator).right()==scoreArea.right());
+    assert(horizontal.bottom()==safe.bounds(Panel::Navigator).top());
+    assert(safe.bounds(Panel::Navigator).bottom()==scoreArea.bottom());
+    assert(!safe.dockedSidebar(Panel::Navigator));
+    const auto vertical = safe.splitNavigator(scoreArea, true);
+    assert(safe.layout()[panelIndex(Panel::Navigator)].edge == DockEdge::Bottom);
+    assert(vertical.bottom()==safe.bounds(Panel::Navigator).top());
+    assert(safe.bounds(Panel::Navigator).bottom()==scoreArea.bottom());
+    safe.splitNavigator(scoreArea, false);
+    const auto nav = safe.bounds(Panel::Navigator);
+    const auto splitter = PointF(nav.center().x(),nav.top()+1.);
+    assert(safe.begin(Panel::Navigator,splitter,false,1.)==PanelDeck::Mode::Resize);
+    safe.update(splitter-PointF(0.,25.),2.);
+    safe.finish(splitter-PointF(0.,25.),3.,false);
+    assert(safe.splitNavigator(scoreArea,false).bottom() < horizontal.bottom());
+    safe.detach(Panel::Navigator,4.);
+    const auto freeNav=safe.bounds(Panel::Navigator);
+    assert(safe.splitNavigator(scoreArea,false)==scoreArea);
+    assert(safe.splitNavigator(scoreArea,true)==scoreArea && safe.bounds(Panel::Navigator)==freeNav);
+    safe.setOpen(Panel::Navigator,false,5.);
+    // Real title-drag: bottom split, then free
+    // movement beyond the display preserves floating dimensions.
+    PanelDeck navigatorDeck;
+    navigatorDeck.setStage(scoreDeck);
+    PanelPlacements navigatorLayout {};
+    navigatorLayout[panelIndex(Panel::Navigator)]={true,DockEdge::None,300.,320.,250.,180.,1,true};
+    navigatorDeck.restore(navigatorLayout);
+    navigatorDeck.setReducedMotion(true);
+    navigatorDeck.splitNavigator(scoreArea,false);
+    const auto starting = navigatorDeck.bounds(Panel::Navigator);
+    const auto navGrip = starting.topLeft()+PointF(90.,16.);
+    navigatorDeck.begin(Panel::Navigator,navGrip,false,10.);
+    const PointF toward(0.,scoreArea.bottom()-starting.bottom()-4.);
+    navigatorDeck.update(navGrip+toward,20.);
+    assert(navigatorDeck.candidate()==DockEdge::Bottom);
+    navigatorDeck.finish(navGrip+toward,30.,false);
+    assert(navigatorDeck.navigatorDocked());
+    assert(navigatorDeck.splitNavigator(scoreArea,false).bottom()==navigatorDeck.bounds(Panel::Navigator).top());
+    navigatorDeck.detach(Panel::Navigator,40.);
+    const auto detached=navigatorDeck.bounds(Panel::Navigator);
+    const auto drag=detached.topLeft()+PointF(90.,16.);
+    const PointF beyond(-2000.,0.);
+    navigatorDeck.begin(Panel::Navigator,drag,false,50.);
+    navigatorDeck.update(drag+beyond,60.);
+    navigatorDeck.finish(drag+beyond,70.,false);
+    assert(!navigatorDeck.navigatorDocked() && navigatorDeck.bounds(Panel::Navigator)==detached.translated(beyond));
+    navigatorDeck.splitNavigator(scoreArea,true);
+    assert(navigatorDeck.bounds(Panel::Navigator)==detached.translated(beyond));
+    // Real left/right snapping, independent of layout mode and persisted size.
+    for(auto edge:{DockEdge::Left,DockEdge::Right})for(bool system:{false,true}){
+        PanelDeck deck;deck.setStage(scoreDeck);deck.restore(navigatorLayout);deck.setReducedMotion(true);deck.splitNavigator(scoreArea,system);
+        const auto start=deck.bounds(Panel::Navigator);const auto grip=start.topLeft()+PointF(90.,16.);
+        const PointF delta(edge==DockEdge::Left?scoreArea.left()-start.left()+4.:scoreArea.right()-start.right()-4.,0.);
+        deck.begin(Panel::Navigator,grip,false,10.);deck.update(grip+delta,20.);
+        assert(deck.candidate()==edge);deck.finish(grip+delta,30.,false);
+        const auto canvas=deck.splitNavigator(scoreArea,!system);const auto nav=deck.bounds(Panel::Navigator);
+        assert(deck.layout()[panelIndex(Panel::Navigator)].edge==edge);
+        assert(edge==DockEdge::Left?canvas.left()==nav.right():canvas.right()==nav.left());
+        const auto split=PointF(edge==DockEdge::Left?nav.right()-1.:nav.left()+1.,nav.center().y());
+        const PointF resizeDelta(edge==DockEdge::Left?25.:-25.,0.);
+        assert(deck.begin(Panel::Navigator,split,false,40.)==PanelDeck::Mode::Resize);
+        deck.update(split+resizeDelta,50.);deck.finish(split+resizeDelta,60.,false);
+        deck.splitNavigator(scoreArea,system);assert(deck.bounds(Panel::Navigator).width()>nav.width());
+        PanelDeck saved;saved.setStage(scoreDeck);saved.restore(deck.layout());saved.splitNavigator(scoreArea,!system);
+        assert(saved.layout()[panelIndex(Panel::Navigator)].edge==edge&&saved.bounds(Panel::Navigator).width()==deck.bounds(Panel::Navigator).width());
+    }
+
     assert(safe.hit(PointF(900., 150.)) == noteInput);
     assert(!safe.hit(PointF(900., 165.))); // fixed chrome remains accessible
 
@@ -436,6 +507,44 @@ int main()
     playbackRestored.setOpen(playback, false, 60.);
     assert(!playbackRestored.isOpen(playback));
 
+    // Playback does not magnetically attach to score edges. Its only dock
+    // target is the header; the same release policy is used on compact and
+    // wide screens, including when drag is outline-only.
+    for (bool outline : { false, true }) {
+        for (double width : { 320., 1280. }) {
+            PanelDeck transport;
+            transport.setStage({ 0., 80., width, 640. });
+            transport.setReducedMotion(true);
+            transport.setOutlineDrag(outline);
+            transport.restore(PanelPlacements{});
+            const auto bar = desktopHeaderLayout(width, 205., 164.);
+            const auto dock = playbackHeaderDockTarget(bar, width, 24., 58.);
+            assert(dock.valid());
+            assert(transport.beginExternalDrag(playback, { width/2., 200. }, true, 0.));
+            const auto initial = transport.bounds(playback);
+            transport.update({ width/2., 720. }, 20.);
+            assert(transport.candidate() == DockEdge::None);
+            transport.finish({ width/2., 720. }, 21., false);
+            assert(transport.isOpen(playback));
+            assert(transport.layout()[panelIndex(playback)].edge == DockEdge::None);
+            assert(transport.bounds(playback).size() == initial.size());
+            // Reopen at a reachable position, drag back to the header's
+            // highlighted target and apply the actual release predicate.
+            transport.setOpen(playback, false, 25.);
+            transport.setOpen(playback, true, 26.);
+            auto title = transport.grip(playback).center();
+            assert(transport.begin(playback, title, false, 30.) == PanelDeck::Mode::Move);
+            const PointF destination((dock.left + dock.right)/2., 75.);
+            transport.update(destination, 45.);
+            assert(transport.moved() && dock.accepts(destination.x(), destination.y()));
+            transport.finish(destination, 46., false);
+            transport.setOpen(playback, false, 46.);
+            assert(!transport.isOpen(playback));
+            transport.setOpen(playback, true, 47.);
+            assert(transport.isOpen(playback) && transport.bounds(playback).size() == initial.size());
+        }
+    }
+
     // The score controls are independent of the ordinary note-input toolbar.
     const auto controls = Panel::ScoreControls;
     PanelPlacements controlsLayout = pinned;
@@ -512,6 +621,125 @@ int main()
     contour.update(contour.grip(Panel::Properties).center()+PointF(40.,0.),70.);
     assert(!contour.outlineBounds());
     contour.cancel();
+
+    // E-Ink outline preview uses exactly the same magnetic candidate as
+    // normal dragging. Enter, leave, re-enter, release, and cancel a zone.
+    for (const bool reduced : {false,true}) {
+        PanelDeck cue;
+        cue.setStage(stage);
+        cue.setOutlineDrag(true);
+        cue.setReducedMotion(reduced);
+        PanelPlacements positions{};
+        positions[panelIndex(Panel::Palettes)]={true,DockEdge::None,80.,200.,300.,280.,1,true};
+        cue.restore(positions);
+        const auto start=cue.grip(Panel::Palettes).center();
+        const auto target=start+PointF(cue.panelStage(Panel::Palettes).left()
+                                         -cue.bounds(Panel::Palettes).left(),0.);
+        cue.begin(Panel::Palettes,start,true,0.);
+        cue.update(target,20.);
+        assert(cue.outlineBounds() && cue.candidate()==DockEdge::Left);
+        cue.update(target+PointF(-90.,0.),30.);
+        assert(cue.outlineBounds() && cue.candidate()==DockEdge::None);
+        cue.update(target,40.);
+        assert(cue.candidate()==DockEdge::Left);
+        cue.finish(target,50.,false);
+        assert(!cue.outlineBounds() && cue.candidate()==DockEdge::None && cue.dockedSidebar(Panel::Palettes));
+        cue.restore(positions);
+        cue.begin(Panel::Palettes,start,true,60.);
+        cue.update(target,80.);
+        assert(cue.candidate()==DockEdge::Left);
+        cue.finish(target,90.,true);
+        assert(!cue.outlineBounds() && cue.candidate()==DockEdge::None && !cue.dockedSidebar(Panel::Palettes));
+    }
+
+    // Drumset Tools formerly forced Bottom even for floating saved
+    // placements, with a fixed 64 dp body and disabled gesture handlers.
+    // It now exercises the same dock, resize, pinch and free-window
+    // outline paths as the other horizontal panels.
+    static_assert(panelDestination(Panel::Drumset, DockEdge::None) == DockEdge::None);
+    static_assert(panelDestination(Panel::Drumset, DockEdge::TopRight) == DockEdge::Top);
+    static_assert(panelDestination(Panel::Drumset, DockEdge::BottomLeft) == DockEdge::Bottom);
+    static_assert(panelDestination(Panel::Drumset, DockEdge::Left) == DockEdge::None);
+    for (const bool outline : { false, true }) {
+        constexpr auto tools = Panel::Drumset;
+        PanelDeck drums;
+        drums.setStage(stage);
+        drums.setReducedMotion(!outline);
+        drums.setOutlineDrag(outline);
+        PanelPlacements toolsLayout {};
+        toolsLayout[panelIndex(tools)] = { true, DockEdge::Bottom, .45, .35, 0., 0., 1 };
+        drums.restore(toolsLayout);
+        assert(drums.dockedSidebar(tools));
+        const auto initial = drums.bounds(tools);
+        assert(initial.height() >= 3 * 29. + PanelDeck::tabHeight + 5. && initial.bottom() == stage.bottom());
+
+        // The dock's exposed edge resizes vertically after a stationary finger hold.
+        const auto dockEdge = PointF(initial.center().x(), initial.top() + 2.);
+        assert(drums.resizeEdges(tools, dockEdge, true).top);
+        drums.begin(tools, dockEdge, true, 10.);
+        drums.advance(241.);
+        assert(drums.mode() == PanelDeck::Mode::Resize && drums.resizeHighlight(tools, 241.) > 0.);
+        const auto dockResize = dockEdge - PointF(0., 51.);
+        drums.update(dockResize, 250.);
+        if (outline) assert(drums.outlineBounds());
+        drums.finish(dockResize, 260., false);
+        assert(drums.bounds(tools).height() == initial.height() + 51. && drums.bounds(tools).bottom() == initial.bottom());
+
+        // The enlarged title grip detaches on the same intentional inward swipe.
+        const auto grip = drums.touchGrip(tools).topLeft() + PointF(40., 10.);
+        drums.begin(tools, grip, true, 300.);
+        drums.update(grip - PointF(0., 24.), 310.);
+        assert(!drums.dockedSidebar(tools) && drums.mode() == PanelDeck::Mode::Move);
+        drums.finish(grip - PointF(0., 24.), 320., false);
+        const auto detached = drums.bounds(tools);
+        assert(detached.isValid() && drums.layout()[panelIndex(tools)].edge == DockEdge::None);
+
+        // A held floating corner enlarges both dimensions and persists.
+        const auto corner = detached.bottomRight() - PointF(8., 8.);
+        drums.begin(tools, corner, true, 340.);
+        drums.advance(571.);
+        assert(drums.mode() == PanelDeck::Mode::Resize);
+        drums.update(corner + PointF(44., 36.), 580.);
+        drums.finish(corner + PointF(44., 36.), 590., false);
+        const auto resized = drums.bounds(tools);
+        assert(resized.width() == detached.width() + 44. && resized.height() == detached.height() + 36.);
+
+        // Pinch resize and free movement are available, even beyond the stage.
+        const auto a = resized.topLeft() + PointF(45., 80.);
+        const auto b = a + PointF(100., 40.);
+        drums.begin(tools, a, true, 600.);
+        drums.beginPinch(a, b);
+        assert(drums.mode() == PanelDeck::Mode::Pinch);
+        drums.pinch(a - PointF(20., 8.), b + PointF(20., 8.));
+        drums.finish(a, 630., false);
+        drums.advance(1000.);
+        const auto pinched = drums.bounds(tools);
+        assert(pinched.width() > resized.width() && pinched.height() > resized.height());
+
+        const auto title = drums.grip(tools).center();
+        const PointF offscreen(-1400., 120.);
+        drums.begin(tools, title, true, 1010.);
+        drums.update(title + offscreen, 1020.);
+        if (outline) assert(drums.outlineBounds() && drums.outlineBounds()->left() < stage.left());
+        drums.finish(title + offscreen, 1030., false);
+        const auto moved = drums.bounds(tools);
+        assert(moved == pinched.translated(offscreen));
+        assert(drums.layout()[panelIndex(tools)].edge == DockEdge::None);
+        PanelDeck reloaded;
+        reloaded.setStage(stage);
+        reloaded.restore(drums.layout());
+        assert(reloaded.bounds(tools) == moved && !reloaded.dockedSidebar(tools));
+
+        // Explicit reopening can recover an unreachable title, without
+        // silently clamping ordinary free moves.
+        reloaded.recoverTitle(tools);
+        const auto recovered = reloaded.bounds(tools);
+        assert(recovered.isValid() && recovered.size() == moved.size() && recovered.intersects(stage));
+        reloaded.setReducedMotion(true);
+        reloaded.setOpen(tools, false, 1040.);
+        reloaded.setOpen(tools, true, 1050.);
+        assert(reloaded.isOpen(tools) && !reloaded.dockedSidebar(tools));
+    }
 
     // Two fingers can stay on the physical screen while their shared motion
     // carries a floating window beyond y=0. Its dimensions remain unchanged.

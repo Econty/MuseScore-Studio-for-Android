@@ -55,4 +55,20 @@ int main()
     left[0] = .25f;
     process();
     assert(pcm[0] == 0);
+
+    // Real upstream processing: dry level at -60 dB mutes the direct signal.
+    // 0 dB preserves it once the DSP gain smoothing has settled.
+    mixer.reset();
+    tracks={};
+    tracks[0].sendActive={};
+    tracks[0].fx[0]=MixerFx::Reverb;
+    tracks[0].reverb[0][4]=-60;
+    tracks[0].reverb[0][5]=-60;
+    tracks[0].reverb[0][6]=-60;
+    left.fill(.25f); right.fill(.125f);
+    for (int i=0;i<8;++i) process();
+    assert(pcm[0]==0 && pcm[1]==0);
+    tracks[0].reverb[0][3]=0;
+    for (int i=0;i<8;++i) process();
+    assert(std::abs(pcm[0]-8192)<10 && std::abs(pcm[1]-4096)<10);
 }

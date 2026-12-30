@@ -1,0 +1,53 @@
+domain|source|uk|bg|sk
+interface|Add courtesy accidentals|Додати попереджувальні знаки альтерації|Добавяне на предупредителни знаци за алтерация|Pridať upozorňujúce posuvky
+interface|Add instrument to part|Додати інструмент до партії|Добавяне на инструмент към партията|Pridať nástroj do partu
+interface|Add key signature|Додати ключові знаки|Добавяне на ключови знаци|Pridať predznamenanie
+interface|Add notation line|Додати нотну лінію|Добавяне на нотна линия|Pridať notačnú čiaru
+interface|Add repeat barline|Додати тактову риску повтору|Добавяне на тактова черта за повторение|Pridať taktovú čiaru opakovania
+interface|Add repeat jump|Додати перехід повтору|Добавяне на преход за повторение|Pridať skok opakovania
+interface|Add repeat marker|Додати позначку повтору|Добавяне на знак за повторение|Pridať značku opakovania
+interface|Add volta|Додати вольту|Добавяне на волта|Pridať voltu
+interface|Apply layout break|Застосувати розрив форматування|Прилагане на прекъсване на оформлението|Použiť zalomenie rozloženia
+interface|Apply palette element|Застосувати елемент палітри|Прилагане на елемент от палитрата|Použiť prvok palety
+interface|Arrange elements|Упорядкувати елементи|Подреждане на елементи|Usporiadať prvky
+interface|Change fretboard shape|Змінити форму аплікатури грифа|Промяна на формата на пръстовката на грифа|Zmeniť hmatový diagram
+interface|Change instrument here|Змінити інструмент у цьому місці|Смяна на инструмента на това място|Zmeniť nástroj na tomto mieste
+interface|Change note duration|Змінити тривалість ноти|Промяна на трайността на нотата|Zmeniť trvanie noty
+interface|Change staff bracket|Змінити дужку нотного стану|Промяна на скобата на петолинието|Zmeniť zátvorku notovej osnovy
+interface|Change staff voice visibility|Змінити видимість голосу на нотному стані|Промяна на видимостта на глас в петолинието|Zmeniť viditeľnosť hlasu v osnove
+interface|Color notes by pitch|Забарвити ноти за висотою|Оцветяване на нотите според височината|Zafarbiť noty podľa výšky
+interface|Continue lyric syllable|Продовжити склад тексту пісні|Продължаване на сричката от песенния текст|Pokračovať v slabike textu piesne
+interface|Copy part|Копіювати партію|Копиране на партия|Kopírovať part
+interface|Create custom part|Створити власну партію|Създаване на потребителска партия|Vytvoriť vlastný part
+interface|Delete time|Видалити час|Изтриване на време|Odstrániť čas
+interface|Drag element|Перетягнути елемент|Преместване на елемент чрез плъзгане|Potiahnuť prvok
+interface|Drag handle|Перетягнути маркер|Преместване на манипулатора чрез плъзгане|Potiahnuť úchyt
+interface|Edit element properties|Редагувати властивості елемента|Редактиране на свойствата на елемента|Upraviť vlastnosti prvku
+interface|Edit fretboard fingering|Редагувати аплікатуру грифа|Редактиране на пръстовката на грифа|Upraviť prstoklad na hmatníku
+interface|Edit instrument string tuning|Редагувати стрій струн інструмента|Редактиране на строя на струните на инструмента|Upraviť ladenie strún nástroja
+interface|Edit layout|Редагувати розміщення|Редактиране на оформлението|Upraviť rozloženie
+interface|Edit repeat marking|Редагувати позначення повтору|Редактиране на знака за повторение|Upraviť značku opakovania
+interface|Edit tremolo curve|Редагувати криву тремоло|Редактиране на кривата на тремолото|Upraviť krivku tremola
+interface|Edit volta endings|Редагувати закінчення вольти|Редактиране на окончанията на волтата|Upraviť zakončenia volty
+interface|Enter drum note|Ввести ноту ударних|Въвеждане на нота за барабан|Zadať notu bicích
+interface|Enter note at keyboard|Ввести ноту з клавіатури|Въвеждане на нота от клавиатурата|Zadať notu klávesnicou
+interface|Enter percussion note|Ввести ноту ударного інструмента|Въвеждане на нота за ударен инструмент|Zadať notu bicieho nástroja
+interface|Feather beam|Створити віялоподібне ребро|Създаване на ветрилообразно ребро|Vytvoriť vejárový trámec
+interface|Hyphenate lyrics|Розділити текст пісні на склади|Разделяне на песенния текст на срички|Rozdeliť text piesne na slabiky
+interface|Lock systems|Зафіксувати системи|Заключване на системите|Uzamknúť sústavy
+interface|Remove instrument from part|Видалити інструмент із партії|Премахване на инструмент от партията|Odstrániť nástroj z partu
+interface|Remove repeat barline|Видалити тактову риску повтору|Премахване на тактовата черта за повторение|Odstrániť taktovú čiaru opakovania
+interface|Reorder fretboard legend|Змінити порядок умовних позначень грифа|Пренареждане на легендата на грифа|Zmeniť poradie značiek legendy hmatníka
+interface|Reset element properties|Скинути властивості елемента|Нулиране на свойствата на елемента|Obnoviť vlastnosti prvku
+interface|Reset property|Скинути властивість|Нулиране на свойство|Obnoviť vlastnosť
+interface|Set barline span preset|Встановити шаблон охоплення тактової риски|Задаване на шаблон за обхвата на тактовата черта|Nastaviť predvoľbu rozsahu taktovej čiary
+interface|Set soloist|Позначити соліста|Задаване на солист|Nastaviť sólistu
+interface|Toggle concert pitch|Перемкнути концертний стрій|Превключване на концертния строй|Prepnúť koncertné ladenie
+interface|Toggle connected barlines|Перемкнути з’єднані тактові риски|Превключване на свързаните тактови черти|Prepnúť spojené taktové čiary
+interface|Toggle incoming partial tie|Перемкнути вхідну часткову лігу|Превключване на входящата частична лига|Prepnúť vstupnú čiastočnú viazanku
+interface|Toggle outgoing partial tie|Перемкнути вихідну часткову лігу|Превключване на изходящата частична лига|Prepnúť výstupnú čiastočnú viazanku
+interface|Toggle part staff|Перемкнути нотний стан партії|Превключване на петолиние в партията|Prepnúť osnovu partu
+interface|Toggle part voice|Перемкнути голос партії|Превключване на глас в партията|Prepnúť hlas partu
+interface|Toggle single-note tremolo|Перемкнути однонотне тремоло|Превключване на еднонотно тремоло|Prepnúť tremolo jednej noty
+interface|Toggle staff visibility|Перемкнути видимість нотного стану|Превключване на видимостта на петолинието|Prepnúť viditeľnosť osnovy
+interface|Update ambitus to match staff|Оновити амбітус відповідно до нотного стану|Обновяване на амбитуса според петолинието|Aktualizovať ambitus podľa osnovy

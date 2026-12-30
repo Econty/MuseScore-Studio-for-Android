@@ -8,25 +8,25 @@
   "ar": {
     "original_missing": 7577,
     "plural_missing": 319,
-    "port_missing": 3260,
+    "port_missing": 3440,
     "drafts": 0
   },
   "ar_DZ": {
     "original_missing": 8284,
     "plural_missing": 319,
-    "port_missing": 3386,
+    "port_missing": 3567,
     "drafts": 0
   },
   "ar_EG": {
     "original_missing": 7763,
     "plural_missing": 319,
-    "port_missing": 3277,
+    "port_missing": 3458,
     "drafts": 0
   },
   "ar_SD": {
     "original_missing": 7744,
     "plural_missing": 319,
-    "port_missing": 3273,
+    "port_missing": 3453,
     "drafts": 0
   },
   "ast": {
@@ -38,19 +38,19 @@
   "be": {
     "original_missing": 6295,
     "plural_missing": 319,
-    "port_missing": 2830,
+    "port_missing": 3006,
     "drafts": 0
   },
   "bg": {
-    "original_missing": 6094,
+    "original_missing": 0,
     "plural_missing": 0,
-    "port_missing": 2578,
+    "port_missing": 0,
     "drafts": 0
   },
   "br": {
     "original_missing": 9550,
     "plural_missing": 319,
-    "port_missing": 3877,
+    "port_missing": 4061,
     "drafts": 0
   },
   "ca": {
@@ -74,7 +74,7 @@
   "cy": {
     "original_missing": 7595,
     "plural_missing": 319,
-    "port_missing": 3198,
+    "port_missing": 3374,
     "drafts": 0
   },
   "da": {
@@ -92,7 +92,7 @@
   "el": {
     "original_missing": 5084,
     "plural_missing": 319,
-    "port_missing": 2414,
+    "port_missing": 2581,
     "drafts": 0
   },
   "en_GB": {
@@ -110,7 +110,7 @@
   "eo": {
     "original_missing": 4500,
     "plural_missing": 319,
-    "port_missing": 2403,
+    "port_missing": 2574,
     "drafts": 0
   },
   "es": {
@@ -120,21 +120,21 @@
     "drafts": 0
   },
   "et": {
-    "original_missing": 4696,
+    "original_missing": 4645,
     "plural_missing": 319,
-    "port_missing": 2258,
+    "port_missing": 2126,
     "drafts": 0
   },
   "eu": {
     "original_missing": 4792,
     "plural_missing": 319,
-    "port_missing": 2218,
+    "port_missing": 2385,
     "drafts": 0
   },
   "fa": {
     "original_missing": 7016,
     "plural_missing": 319,
-    "port_missing": 3176,
+    "port_missing": 3357,
     "drafts": 0
   },
   "fi": {
@@ -146,7 +146,7 @@
   "fil": {
     "original_missing": 7420,
     "plural_missing": 319,
-    "port_missing": 3349,
+    "port_missing": 3530,
     "drafts": 0
   },
   "fo": {
@@ -164,13 +164,13 @@
   "ga": {
     "original_missing": 6828,
     "plural_missing": 319,
-    "port_missing": 3131,
+    "port_missing": 3317,
     "drafts": 0
   },
   "gd": {
     "original_missing": 5814,
     "plural_missing": 319,
-    "port_missing": 2714,
+    "port_missing": 2888,
     "drafts": 0
   },
   "gl": {
@@ -188,7 +188,7 @@
   "hi_IN": {
     "original_missing": 9680,
     "plural_missing": 319,
-    "port_missing": 3935,
+    "port_missing": 4120,
     "drafts": 0
   },
   "hr": {
@@ -206,19 +206,19 @@
   "hy": {
     "original_missing": 7064,
     "plural_missing": 319,
-    "port_missing": 3045,
+    "port_missing": 3215,
     "drafts": 0
   },
   "id": {
     "original_missing": 6522,
     "plural_missing": 285,
-    "port_missing": 3079,
+    "port_missing": 3240,
     "drafts": 0
   },
   "ig": {
     "original_missing": 9795,
     "plural_missing": 319,
-    "port_missing": 3967,
+    "port_missing": 4153,
     "drafts": 0
   },
   "it": {
@@ -236,13 +236,13 @@
   "ka": {
     "original_missing": 3279,
     "plural_missing": 315,
-    "port_missing": 1982,
+    "port_missing": 2107,
     "drafts": 0
   },
   "kab": {
     "original_missing": 9815,
     "plural_missing": 319,
-    "port_missing": 3974,
+    "port_missing": 4160,
     "drafts": 0
   },
   "ko": {
@@ -252,33 +252,33 @@
     "drafts": 0
   },
   "lt": {
-    "original_missing": 4474,
+    "original_missing": 4430,
     "plural_missing": 318,
-    "port_missing": 2326,
+    "port_missing": 2206,
     "drafts": 0
   },
   "lv": {
     "original_missing": 8594,
     "plural_missing": 319,
-    "port_missing": 3552,
+    "port_missing": 3735,
     "drafts": 0
   },
   "ml": {
     "original_missing": 9348,
     "plural_missing": 319,
-    "port_missing": 3819,
+    "port_missing": 4004,
     "drafts": 0
   },
   "mn_MN": {
     "original_missing": 9151,
     "plural_missing": 319,
-    "port_missing": 3800,
+    "port_missing": 3985,
     "drafts": 0
   },
   "mt": {
     "original_missing": 6015,
     "plural_missing": 315,
-    "port_missing": 2792,
+    "port_missing": 2967,
     "drafts": 0
   },
   "nb": {
@@ -296,7 +296,7 @@
   "nn": {
     "original_missing": 7826,
     "plural_missing": 318,
-    "port_missing": 3345,
+    "port_missing": 3518,
     "drafts": 0
   },
   "pl": {
@@ -332,13 +332,13 @@
   "scn": {
     "original_missing": 9803,
     "plural_missing": 319,
-    "port_missing": 3971,
+    "port_missing": 4157,
     "drafts": 0
   },
   "sk": {
-    "original_missing": 3054,
+    "original_missing": 0,
     "plural_missing": 0,
-    "port_missing": 1745,
+    "port_missing": 0,
     "drafts": 0
   },
   "sl": {
@@ -350,13 +350,13 @@
   "sr": {
     "original_missing": 8580,
     "plural_missing": 319,
-    "port_missing": 3569,
+    "port_missing": 3750,
     "drafts": 0
   },
   "sr_RS": {
     "original_missing": 6969,
     "plural_missing": 319,
-    "port_missing": 3079,
+    "port_missing": 3255,
     "drafts": 0
   },
   "sv": {
@@ -374,7 +374,7 @@
   "th": {
     "original_missing": 8701,
     "plural_missing": 319,
-    "port_missing": 3636,
+    "port_missing": 3820,
     "drafts": 0
   },
   "tr": {
@@ -384,21 +384,21 @@
     "drafts": 0
   },
   "uk": {
-    "original_missing": 3430,
+    "original_missing": 0,
     "plural_missing": 0,
-    "port_missing": 1789,
+    "port_missing": 0,
     "drafts": 0
   },
   "uz@Latn": {
     "original_missing": 9754,
     "plural_missing": 319,
-    "port_missing": 3956,
+    "port_missing": 4141,
     "drafts": 0
   },
   "vi": {
     "original_missing": 5401,
     "plural_missing": 315,
-    "port_missing": 2648,
+    "port_missing": 2812,
     "drafts": 0
   },
   "zh_CN": {

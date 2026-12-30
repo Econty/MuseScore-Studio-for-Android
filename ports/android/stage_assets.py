@@ -82,7 +82,7 @@ for name, source in notices.items():
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
 
-# Production contains only compiled EN/RU. The remaining compatible packs
+# Production contains only source-language English. The remaining compatible packs
 # are distributed separately by the common package manager. A test build can
 # opt in to the full catalog, including incomplete locales for language QA.
 if args.bundle_locales:

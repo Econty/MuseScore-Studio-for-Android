@@ -1,0 +1,894 @@
+{
+  "Add courtesy accidentals": {
+    "russian": "Добавить предупредительные знаки альтерации"
+  },
+  "Add dynamic": {
+    "russian": "Добавить динамику",
+    "reference": {
+      "id": "296efe766933e06f",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add dynamic",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add fretboard diagram": {
+    "russian": "Добавить схему грифа",
+    "reference": {
+      "id": "3d0295388f5daf58",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add fretboard diagram",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add grace note": {
+    "russian": "Добавить форшлаг",
+    "reference": {
+      "id": "78af7b8ac9f27e1a",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add grace note",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add instrument to part": {
+    "russian": "Добавить инструмент в партию"
+  },
+  "Add key signature": {
+    "russian": "Добавить ключевые знаки"
+  },
+  "Add notation line": {
+    "russian": "Добавить нотную линию"
+  },
+  "Add note line": {
+    "russian": "Добавить линию, соединяющую ноты",
+    "reference": {
+      "id": "7a2fbc61da33b9f1",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add note-anchored line",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add note to chord": {
+    "russian": "Добавить ноту в аккорд",
+    "reference": {
+      "id": "b2c0f83195a24f4d",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add note to chord",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add notehead parentheses": {
+    "russian": "Добавить круглые скобки вокруг головки ноты",
+    "reference": {
+      "id": "c236edb8ca6991b8",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add notehead parentheses",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add parentheses": {
+    "russian": "Добавить круглые скобки",
+    "reference": {
+      "id": "50faa09abc72f48e",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add parentheses",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add rehearsal mark": {
+    "russian": "Добавить репетиционную метку",
+    "native_alias": "Add Rehearsal Mark…"
+  },
+  "Add repeat barline": {
+    "russian": "Добавить знак репризы"
+  },
+  "Add repeat jump": {
+    "russian": "Добавить переход повторения"
+  },
+  "Add repeat marker": {
+    "russian": "Добавить метку повторения"
+  },
+  "Add slur": {
+    "russian": "Добавить лигу",
+    "reference": {
+      "id": "1f02d3a375f1bde6",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add slur",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add text": {
+    "russian": "Добавить текст",
+    "reference": {
+      "id": "2197ddff10abf029",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add text",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add time signature": {
+    "russian": "Добавить тактовый размер",
+    "reference": {
+      "id": "5340b0a9c4b96021",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add time signature",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add tuplet": {
+    "russian": "Добавить мультиоль",
+    "reference": {
+      "id": "56dbb2382bad7728",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add tuplet",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Add volta": {
+    "russian": "Добавить вольту"
+  },
+  "Append measures": {
+    "russian": "Добавить такты в конец",
+    "native_alias": "Append Measures…"
+  },
+  "Apply layout break": {
+    "russian": "Применить разрыв макета"
+  },
+  "Apply palette element": {
+    "russian": "Применить элемент палитры"
+  },
+  "Arrange elements": {
+    "russian": "Упорядочить элементы"
+  },
+  "Capo settings": {
+    "russian": "Параметры каподастра",
+    "reference": {
+      "id": "92053fd72e353ed5",
+      "resource": "musescore",
+      "context": "notation",
+      "source": "Capo settings",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Capo Settings"
+  },
+  "Change accidental": {
+    "russian": "Изменить знак альтерации",
+    "reference": {
+      "id": "abc069cc98628ef9",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Toggle accidental",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Change fretboard shape": {
+    "russian": "Изменить форму схемы грифа"
+  },
+  "Change instrument here": {
+    "russian": "Сменить инструмент здесь"
+  },
+  "Change instrument properties": {
+    "russian": "Изменить свойства инструмента",
+    "reference": {
+      "id": "261f78bdfb15fd1d",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Change instrument settings",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Change note duration": {
+    "russian": "Изменить длительность ноты"
+  },
+  "Change note pitch": {
+    "russian": "Изменить высоту ноты",
+    "reference": {
+      "id": "6af71415868bcf31",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Change pitch",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Change staff bracket": {
+    "russian": "Изменить акколаду нотоносца"
+  },
+  "Change staff settings": {
+    "russian": "Изменить параметры нотоносца",
+    "reference": {
+      "id": "44758739cda472c6",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Change staff settings",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Change staff type": {
+    "russian": "Установить тип нотоносца",
+    "reference": {
+      "id": "9752652723729c45",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Set staff type",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Change staff voice visibility": {
+    "russian": "Изменить видимость голоса нотоносца"
+  },
+  "Change voice": {
+    "russian": "Изменить голос",
+    "reference": {
+      "id": "7b9297159e1e8d59",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Change voice",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Color notes by pitch": {
+    "russian": "Окрасить ноты по высоте"
+  },
+  "Continue lyric syllable": {
+    "russian": "Продолжить слог вокального текста"
+  },
+  "Copy part": {
+    "russian": "Копировать партию"
+  },
+  "Create custom part": {
+    "russian": "Создать пользовательскую партию"
+  },
+  "Create parts": {
+    "russian": "Создать партии",
+    "reference": {
+      "id": "6b302133f6c5d589",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Create parts",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Decrease layout stretch": {
+    "russian": "Уменьшить ширину такта",
+    "reference": {
+      "id": "feede7124ac0c9ae",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Decrease layout stretch",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Decrease Layout Stretch"
+  },
+  "Delete measures": {
+    "russian": "Удалить такты",
+    "reference": {
+      "id": "91148faf78027a4f",
+      "resource": "musescore",
+      "context": "notation",
+      "source": "Delete measures",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Delete time": {
+    "russian": "Удалить время"
+  },
+  "Drag element": {
+    "russian": "Перетащить элемент",
+    "reference": {
+      "id": "c1a6a5f310ee542f",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Drag element(s)",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Drag handle": {
+    "russian": "Перетащить маркер"
+  },
+  "Edit drumset": {
+    "russian": "Редактировать набор ударных",
+    "reference": {
+      "id": "eaa46dfceaa0aaf3",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Edit drumset",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Edit Drumset…"
+  },
+  "Edit element properties": {
+    "russian": "Редактировать свойства элемента"
+  },
+  "Edit fretboard diagram": {
+    "russian": "Редактировать схему грифа",
+    "reference": {
+      "id": "0fe00b975d8aab05",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Edit fretboard diagram",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Edit Fretboard Diagram…"
+  },
+  "Edit fretboard fingering": {
+    "russian": "Редактировать аппликатуру грифа"
+  },
+  "Edit instrument string tuning": {
+    "russian": "Редактировать строй струн инструмента"
+  },
+  "Edit layout": {
+    "russian": "Редактировать макет"
+  },
+  "Edit long instrument name": {
+    "russian": "Редактировать полное название инструмента",
+    "reference": {
+      "id": "392fb765a03d6541",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Set instrument name",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Edit project properties": {
+    "russian": "Редактировать свойства проекта",
+    "reference": {
+      "id": "de953ab574071ebf",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Edit project properties",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Edit rehearsal mark": {
+    "russian": "Редактировать репетиционную метку",
+    "native_alias": "Edit Rehearsal Mark…"
+  },
+  "Edit repeat marking": {
+    "russian": "Редактировать обозначение повторения"
+  },
+  "Edit score style": {
+    "russian": "Редактировать стиль партитуры",
+    "reference": {
+      "id": "417b406af13e50a6",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Edit style",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Edit short instrument name": {
+    "russian": "Редактировать сокращённое название инструмента",
+    "reference": {
+      "id": "c8f97a099fe28536",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Set abbreviated instrument name",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Edit string tuning": {
+    "russian": "Редактировать строй струн",
+    "reference": {
+      "id": "f3652ea9cf2bf6af",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Set string tuning",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Edit tremolo curve": {
+    "russian": "Редактировать кривую тремоло"
+  },
+  "Edit volta endings": {
+    "russian": "Редактировать окончания вольт"
+  },
+  "Enter drum note": {
+    "russian": "Ввести ноту ударных"
+  },
+  "Enter note": {
+    "russian": "Ввод нот",
+    "reference": {
+      "id": "464ea3f3833df03d",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Enter note",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Enter note at keyboard": {
+    "russian": "Ввести ноту с клавиатуры"
+  },
+  "Enter percussion note": {
+    "russian": "Ввести ноту ударных"
+  },
+  "Explode notes": {
+    "russian": "Разделить аккорд на партии",
+    "reference": {
+      "id": "4c19a242e86db88c",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Explode",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Extend lyrics": {
+    "russian": "Продлить вокальный текст",
+    "reference": {
+      "id": "22e24d533c4264aa",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Enter lyrics extension line",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Feather beam": {
+    "russian": "Изменить веерообразную группировку"
+  },
+  "Fill with slashes": {
+    "russian": "Заполнить чёрточками",
+    "reference": {
+      "id": "e58ebd0de52976fb",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Fill with slashes",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Fill with Slashes"
+  },
+  "Flip direction": {
+    "russian": "Развернуть штиль",
+    "reference": {
+      "id": "cc4ed559ce575911",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Flip direction",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Flip Direction"
+  },
+  "Format score text": {
+    "russian": "Форматировать текст партитуры",
+    "reference": {
+      "id": "54a5e41a4489a823",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Format text",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Harp pedal settings": {
+    "russian": "Параметры педалей арфы",
+    "reference": {
+      "id": "46f78f58f4cf8bd9",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Edit harp pedal diagram",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Hide instrument": {
+    "russian": "Скрыть инструмент",
+    "reference": {
+      "id": "6279e557608e2134",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Hide instrument",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Hyphenate lyrics": {
+    "russian": "Разделить вокальный текст дефисом"
+  },
+  "Implode notes": {
+    "russian": "Собрать ноты в аккорд",
+    "reference": {
+      "id": "664da4f35dc7dc91",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Implode",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Increase layout stretch": {
+    "russian": "Увеличить ширину такта",
+    "reference": {
+      "id": "0f78ef109d75743e",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Increase layout stretch",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Increase Layout Stretch"
+  },
+  "Insert clef": {
+    "russian": "Добавить ключ",
+    "reference": {
+      "id": "c192a8f31ce27622",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Add clef",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Join measures": {
+    "russian": "Объединить такты",
+    "reference": {
+      "id": "a5a5271b93193280",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Join measures",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Load score style": {
+    "russian": "Загрузить стиль партитуры",
+    "reference": {
+      "id": "67fe3347dc31bf72",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Load style",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Lock systems": {
+    "russian": "Заблокировать системы"
+  },
+  "Measure properties": {
+    "russian": "Свойства такта",
+    "reference": {
+      "id": "86f921a8068b8584",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Edit measure properties",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Measure Properties"
+  },
+  "Move instrument": {
+    "russian": "Переместить инструмент",
+    "reference": {
+      "id": "0d73a343fefa700c",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Move instruments",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Realize chord symbols": {
+    "russian": "Записать символы аккордов нотами",
+    "reference": {
+      "id": "77d1db0fe2320da4",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Realize chord symbols",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Realize Chord Symbols"
+  },
+  "Regroup rhythms": {
+    "russian": "Перегруппировать ритмы",
+    "reference": {
+      "id": "7d1f20736c382ed4",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Regroup rhythms",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Regroup Rhythms"
+  },
+  "Remove empty trailing measures": {
+    "russian": "Удалить пустые такты в конце",
+    "reference": {
+      "id": "b1b242942dbcefa3",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Remove empty trailing measures",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Remove Empty Trailing Measures"
+  },
+  "Remove instrument from part": {
+    "russian": "Удалить инструмент из партии"
+  },
+  "Remove notehead parentheses": {
+    "russian": "Удалить круглые скобки вокруг головки ноты",
+    "reference": {
+      "id": "a7ec4cb23d73f553",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Remove notehead parentheses",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Remove repeat barline": {
+    "russian": "Удалить знак репризы"
+  },
+  "Remove staff": {
+    "russian": "Удалить нотоносец",
+    "reference": {
+      "id": "b8ee1640c8e94309",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Remove staves",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Reorder fretboard legend": {
+    "russian": "Изменить порядок обозначений грифа"
+  },
+  "Resequence rehearsal marks": {
+    "russian": "Упорядочить партитурные ориентиры",
+    "reference": {
+      "id": "4299981b80235fa6",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Resequence rehearsal marks",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Resequence Rehearsal Marks"
+  },
+  "Reset beams": {
+    "russian": "Сбросить параметры групп",
+    "reference": {
+      "id": "f414d2268b188496",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Reset beams",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Reset Beams"
+  },
+  "Reset element properties": {
+    "russian": "Сбросить свойства элемента"
+  },
+  "Reset layout stretch": {
+    "russian": "Сбросить изменения ширины такта",
+    "reference": {
+      "id": "d36e23455b3f2e5d",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Reset layout stretch",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Reset Layout Stretch"
+  },
+  "Reset part layout": {
+    "russian": "Сбросить макет партии",
+    "native_alias": "Reset layout"
+  },
+  "Reset property": {
+    "russian": "Сбросить свойство"
+  },
+  "Reset text style overrides": {
+    "russian": "Сбросить настройки стиля текста",
+    "reference": {
+      "id": "103065c7e6721fb9",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Reset text style overrides",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Reset Text Style Overrides"
+  },
+  "Set barline span interval as staff default": {
+    "russian": "Задать размах тактовой черты по умолчанию для нотоносца",
+    "reference": {
+      "id": "412dd25225184fb6",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Set barline span interval as staff default",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Set barline span preset": {
+    "russian": "Задать предустановку размаха тактовой черты"
+  },
+  "Set beam type": {
+    "russian": "Задать тип группировки",
+    "reference": {
+      "id": "d8cae2cb64072994",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Set beam type",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Set measures per system": {
+    "russian": "Задать количество тактов в системе",
+    "reference": {
+      "id": "e29412c1d8a2d19a",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Measures per system",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Set soloist": {
+    "russian": "Назначить солиста"
+  },
+  "Set up new score": {
+    "russian": "Создать новую партитуру",
+    "reference": {
+      "id": "4b530ee72274c2e1",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "New score",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Show instrument": {
+    "russian": "Показать инструмент",
+    "reference": {
+      "id": "09af16d85631e10b",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Show instrument",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Split measure": {
+    "russian": "Разделить такт",
+    "reference": {
+      "id": "558a1be67db89fd1",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Split measure",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Swap voices": {
+    "russian": "Поменять голоса",
+    "reference": {
+      "id": "120d49c4293a700f",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Swap voices",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Toggle articulation": {
+    "russian": "Вкл./выкл. артикуляцию",
+    "reference": {
+      "id": "6974fd06004b8e14",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Toggle articulation",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Toggle concert pitch": {
+    "russian": "Вкл./выкл. концертный строй"
+  },
+  "Toggle connected barlines": {
+    "russian": "Вкл./выкл. соединение тактовых черт"
+  },
+  "Toggle incoming partial tie": {
+    "russian": "Вкл./выкл. входящую частичную лигу",
+    "native_alias": "Toggle Incoming Partial Tie"
+  },
+  "Toggle outgoing partial tie": {
+    "russian": "Вкл./выкл. исходящую частичную лигу",
+    "native_alias": "Toggle Outgoing Partial Tie"
+  },
+  "Toggle part staff": {
+    "russian": "Вкл./выкл. нотоносец партии"
+  },
+  "Toggle part voice": {
+    "russian": "Вкл./выкл. голос партии"
+  },
+  "Toggle rhythmic slash notation": {
+    "russian": "Вкл./выкл. ритмическую слэш-нотацию",
+    "reference": {
+      "id": "b0cf4ce2eabb954e",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Toggle rhythmic slash notation",
+      "comment": "",
+      "explicit_id": ""
+    },
+    "native_alias": "Toggle Rhythmic Slash Notation"
+  },
+  "Toggle single-note tremolo": {
+    "russian": "Вкл./выкл. тремоло на одной ноте"
+  },
+  "Toggle staff visibility": {
+    "russian": "Вкл./выкл. видимость нотоносца"
+  },
+  "Toggle visibility": {
+    "russian": "Вкл./выкл. видимость",
+    "reference": {
+      "id": "14bb8d365ee12ab1",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Toggle visible",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Type score text": {
+    "russian": "Ввести текст партитуры",
+    "reference": {
+      "id": "f4da8f810350286e",
+      "resource": "musescore",
+      "context": "undoableAction",
+      "source": "Edit text",
+      "comment": "",
+      "explicit_id": ""
+    }
+  },
+  "Update ambitus to match staff": {
+    "russian": "Обновить амбитус по нотоносцу",
+    "native_alias": "Update to match notes on staff"
+  }
+}

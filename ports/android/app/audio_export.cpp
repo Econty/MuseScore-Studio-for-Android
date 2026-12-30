@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "audio_export.h"
+#include "aac_export.h"
 
 #include <algorithm>
 #include <array>
@@ -41,6 +42,7 @@ std::array<uint8_t, 44> waveHeader(uint32_t dataBytes, AudioQuality quality)
     put(4, dataBytes + 36);
     header[32] = channels * quality.bits / 8;
     header[34] = quality.bits;
+    if (quality.bits == 32) header[20] = 3; // WAVE_FORMAT_IEEE_FLOAT
     put(24, quality.rate);
     put(28, quality.rate * header[32]);
     put(40, dataBytes);
@@ -67,10 +69,12 @@ bool writeAudio(int fd, AudioExportFormat format, const ScorePlayback& playback,
                 const std::filesystem::path& cache, std::span<const MixerTrackSettings> tracks,
                 const std::atomic_bool& cancelled, const std::function<void(unsigned)>& onProgress, AudioQuality quality)
 {
+    if (format != AudioExportFormat::Wave && quality.bits == 32) quality.bits = 24;
     if ((quality.rate != 48000 && quality.rate != 44100 && quality.rate != 32000)
-        || (quality.bits != 16 && quality.bits != 24)) {
+        || (quality.bits != 16 && quality.bits != 24 && !(format == AudioExportFormat::Wave && quality.bits == 32))) {
         return false;
     }
+    if (format == AudioExportFormat::Aac) quality.bits = 16;
     const auto frameBytes = channels * quality.bits / 8;
     const double scoreFrames = std::ceil(playback.durationSeconds * SoundFontSynth::sampleRate);
     if (cancelled || !std::isfinite(scoreFrames) || scoreFrames < 0
@@ -131,7 +135,7 @@ bool writeAudio(int fd, AudioExportFormat format, const ScorePlayback& playback,
         int64_t phase = 0;
         uint64_t frames = 0;
         unsigned progress = 0;
-        const double limit = 1 << (quality.bits - 1);
+        const double limit = std::ldexp(1.0, quality.bits - 1);
         while (!cancelled && synth.render(playback, plan, discarded, {}, nullptr, std::span(input).subspan(taps * channels))) {
             size_t count = 0;
             const int64_t end = int64_t(framesPerBlock) * quality.rate;
@@ -163,16 +167,19 @@ bool writeAudio(int fd, AudioExportFormat format, const ScorePlayback& playback,
         return !cancelled && frames != 0;
     };
 
+    if (format == AudioExportFormat::Aac) return encodeAac(fd, quality.rate, quality.mp3, cancelled, [&](const AacPcmSink& sink) { return pcm(sink); });
+
     if (format == AudioExportFormat::Wave) {
         static_assert(std::endian::native == std::endian::little);
         const auto header = waveHeader(0, quality);
         uint32_t dataBytes = 0;
         if (!writeAll(fd, std::as_bytes(std::span(header))) || !pcm([&](std::span<const int32_t> block) {
-            std::array<std::byte, framesPerBlock * channels * 3> bytes;
+            std::array<std::byte, framesPerBlock * channels * 4> bytes;
             size_t used = 0;
             for (int32_t sample : block) {
+                const uint32_t encoded = quality.bits == 32 ? std::bit_cast<uint32_t>(float(double(sample) / 2147483648.0)) : uint32_t(sample);
                 for (int shift = 0; shift < quality.bits; shift += 8) {
-                    bytes[used++] = std::byte((uint32_t(sample) >> shift) & 255);
+                    bytes[used++] = std::byte((encoded >> shift) & 255);
                 }
             }
             if (used > dataLimit - dataBytes || !writeAll(fd, std::span(bytes).first(used))) {
@@ -190,6 +197,7 @@ bool writeAudio(int fd, AudioExportFormat format, const ScorePlayback& playback,
     if (format == AudioExportFormat::Mp3) {
         const std::unique_ptr<lame_global_flags, decltype(&lame_close)> encoder(lame_init(), lame_close);
         if (!encoder || lame_set_in_samplerate(encoder.get(), SoundFontSynth::sampleRate) < 0
+            || lame_set_out_samplerate(encoder.get(), quality.rate) < 0
             || lame_set_num_channels(encoder.get(), channels) < 0 || lame_set_brate(encoder.get(), quality.mp3) < 0) {
             return false;
         }

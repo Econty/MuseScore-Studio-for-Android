@@ -12,6 +12,7 @@
 #include <ctime>
 #include <utility>
 #include "gles_image_provider.h"
+#include "gles_painter.h"
 #include "sound_download.h"
 #include "learning_grid.h"
 
@@ -80,12 +81,18 @@ void heading(Painter& painter, const RectF& r, const String& value, int size)
     painter.drawText(r, AlignVCenter, value);
 }
 
-void coverImage(Painter& painter, const RectF& bounds, const Pixmap& pixmap)
+void coverImage(Painter& painter, const RectF& bounds, const Pixmap& pixmap, bool rounded=false)
 {
     if (pixmap.isNull()) {
         return;
     }
     const double scale = std::min(bounds.width() / pixmap.width(), bounds.height() / pixmap.height());
+    if(rounded)if(auto* provider=dynamic_cast<GlesPainter*>(painter.provider().get())){
+        const SizeF size(pixmap.width()*scale,pixmap.height()*scale);
+        const RectF image(bounds.center()-PointF(size.width()/2.,size.height()/2.),size);
+        provider->drawRoundedPixmap(image,pixmap,windowTheme::radius(image,windowTheme::Shape::Window));
+        return;
+    }
     painter.save();
     painter.translate(bounds.center() - PointF(pixmap.width(), pixmap.height()) * (scale / 2.));
     painter.scale(scale, scale);
@@ -240,9 +247,9 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const auto cloudTitle = uiText(u"Cloud scores");
     const bool compact = screen.width() < 660. || screen.height() < 520.;
     const double rail = compact ? 43. : 76.;
-    const double left = screen.left() + rail + (compact ? 10. : 47.);
-    const double width = std::max(1., screen.right() - left - (compact ? 8. : 20.));
-    const double top = screen.top() + (compact ? 5. : 48.);
+    const double left = screen.left() + rail + (learn ? 10. : compact ? 10. : 47.);
+    const double width = std::max(1., screen.right() - left - (learn ? 10. : compact ? 8. : 20.));
+    const double top = screen.top() + (learn ? 7. : compact ? 5. : 48.);
     const double right = left + width;
     painter.fillRect(screen, Color("#E6E9ED"));
     painter.fillRect(RectF(screen.left(), screen.top(), rail, screen.height()), Color("#F5F5F6"));
@@ -258,16 +265,23 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     navigation(0, Icon::MUSIC_NOTES, Action::HomeRecent, u"Scores", !learn);
     navigation(1, Icon::LEARN, Action::HomeHelp, u"Learn", learn);
     const double searchWidth = cloud ? 0. : std::clamp(width * .42, 35., 220.);
-    const RectF search(right - searchWidth, top + 5., searchWidth, 31.);
-    heading(painter, RectF(left, top, width - searchWidth - 4., 40.), uiText(learn ? u"Learn" : u"Scores"),
-            width < 300. ? 17 : compact ? 22 : 30);
+    const RectF search(right - searchWidth, top + 3., searchWidth, 31.);
+    const auto titleText=uiText(learn?u"Learn":u"Scores");
+    const int titleSize=width<300.?17:learn?24:compact?22:30;
+    Font titleFont(u"Studio UI",Font::Type::Text);
+    titleFont.setBold(true);titleFont.setPointSizeF(titleSize*72./draw::DPI);
+    const double learnTabWidth=std::min(120.,width/2.);
+    const auto learnHeader=learningHeader(width,FontMetrics(titleFont).width(titleText),searchWidth,learnTabWidth);
+    const RectF headingRect(left,top,learn?learnHeader.titleWidth:width-searchWidth-4.,learn?36.:40.);
+    painter.save();painter.setClipRect(headingRect);
+    heading(painter,headingRect,titleText,titleSize);painter.restore();
     if (!cloud) {
         drawFormSearch(painter,search,m_libraryQuery.empty()?uiText(u"Search"):m_libraryQuery,m_libraryQuery.empty());
         buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
     }
 
     const bool stacked = !learn && !cloud && width < 530.;
-    const double tabs = top + (compact ? 42. : 88.);
+    const double tabs = top + (learn?learnHeader.tabsY:compact?42.:88.);
     const int tabCount = learn ? 2 : 3;
     const double tabWidth = std::min(learn ? 120. : 166., (width - (learn || cloud || stacked ? 0. : 98.)) / tabCount);
     for (int i = 0; i < tabCount; ++i) {
@@ -278,7 +292,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
                              : uiText(u"Library");
         const bool selected = learn ? m_advanced == bool(i)
                               : i == 0 ? recentTab : i == 1 ? cloud : m_tab == Tab::Library;
-        const RectF tab(left + i * tabWidth, tabs, tabWidth - 3., 32.);
+        const RectF tab(left + (learn?learnHeader.tabsX:0.) + i * tabWidth, tabs, tabWidth - 3., 32.);
         painter.save();
         painter.setClipRect(tab);
         windowTheme::segmentedSurface(painter, tab, selected);
@@ -374,7 +388,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     }
     const double status = notice.empty() || learn ? 0. : 24.;
     label(painter, RectF(left, bottom - 56., width, status), uiMessage(notice), 13, secondary);
-    const double start = toolbar + (compact ? 38. : 65.);
+    const double start = learn ? top+learnHeader.contentY : toolbar+(compact?38.:65.);
     m_viewport = RectF(left, start, width, (learn ? screen.bottom() - 6. : bottom - 39. - status) - start);
     if (!m_viewport.isValid()) {
         return;
@@ -410,18 +424,20 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         }
     }
     const bool grid = m_grid || learn;
-    const double available = std::max(1., width - scrollRailInset);
+    const double inset=learn&&!m_advanced?8.:0.;
+    const double available = std::max(1., width - scrollRailInset - 2.*inset);
     const auto lessonGrid = learningGrid(available, compact);
     const double gap = learn ? lessonGrid.gap : compact ? 14. : 60.;
     const int columns = learn ? lessonGrid.columns : grid ? std::max(1, int((available + gap) / ((compact ? 118. : 172.) + gap))) : 1;
     const double tile = learn ? lessonGrid.tile : std::min(172., (available + gap) / columns - gap);
     const double cover = tile * (learn ? 9. / 16. : 1.30);
-    const double rowHeight = !grid ? 49. : cover + (learn ? 112. : 80.);
-    const double contentHeight = course.empty() ? ((matches.size() + columns - 1) / columns) * rowHeight
+    const double rowHeight = !grid ? 49. : cover + (learn ? 76. : 80.);
+    const double contentHeight = course.empty() ? ((matches.size() + columns - 1) / columns) * rowHeight+2.*inset
                                                 : 225. + 20. * course.size();
     m_maxOffset = std::max(0., contentHeight - m_viewport.height());
     m_offset = std::clamp(m_offset, 0., m_maxOffset);
-    const double body = start - m_offset;
+    const double body = start - m_offset+inset;
+    if(learn&&!m_advanced)windowTheme::fill(painter,m_viewport,interfaceLearningViewport,windowTheme::Shape::Window);
     painter.save();
     painter.setClipRect(m_viewport);
     if (!course.empty()) {
@@ -445,7 +461,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     }
     for (size_t i = 0; i < matches.size(); ++i) {
         const int index = matches[i];
-        const double x = left + (i % columns) * (tile + gap);
+        const double x = left + inset + (i % columns) * (tile + gap);
         const double y = body + (i / columns) * rowHeight;
         const RectF card(x, y, grid ? tile : available, rowHeight - 5.);
         if (!card.intersects(m_viewport)) {
@@ -461,20 +477,23 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             const auto& video = videos[index];
             const auto coverIt = m_covers.find(index);
             if (coverIt != m_covers.end()) {
-                coverImage(painter, page, coverIt->second);
+                coverImage(painter,page,coverIt->second,true);
             } else {
-                windowTheme::fill(painter, page, Color("#D9DFE7"));
+                windowTheme::fill(painter,page,Color("#D9DFE7"),windowTheme::Shape::Window);
                 drawEditorIcon(painter, page, Icon::PLAY_FILL, true);
             }
-            double lineY = page.bottom() + 7.;
-            for (const auto& line : wrap(uiText(video.title).toStdU16String(), size_t(std::max(6., tile / 8.6)), 2)) {
-                heading(painter, RectF(x, lineY, tile, 21.), line, 16);
-                lineY += 21.;
+            painter.save();painter.setClipRect(card.intersected(m_viewport));
+            double lineY = page.bottom() + 5.;
+            for (const auto& line : wrap(uiText(video.title).toStdU16String(), size_t(std::max(6., tile / 7.8)), 2)) {
+                heading(painter, RectF(x,lineY,tile,18.),line,14);
+                lineY += 18.;
             }
-            heading(painter, RectF(x, page.bottom() + 55., tile, 19.), String(video.author), 13);
             char duration[20];
-            std::snprintf(duration, sizeof(duration), "%d:%02d", video.seconds / 60, video.seconds % 60);
-            label(painter, RectF(x, page.bottom() + 78., tile, 18.), String::fromUtf8(duration), 13, secondary);
+            std::snprintf(duration,sizeof(duration),"%d:%02d",video.seconds/60,video.seconds%60);
+            const auto time=String::fromUtf8(duration);
+            label(painter,RectF(x,page.bottom()+43.,std::max(0.,tile-48.),20.),String(video.author),12,secondary);
+            label(painter,RectF(x+std::max(0.,tile-48.),page.bottom()+43.,std::min(48.,tile),20.),time,12,secondary,AlignRight|AlignVCenter);
+            painter.restore();
             buttons.push_back({ card.intersected(m_viewport), Action::LearnVideo, index, uiText(video.title) });
         } else {
             const String title = index < 0 ? uiText(u"New score") : entries[index].title;

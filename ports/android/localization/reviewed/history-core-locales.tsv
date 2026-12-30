@@ -1,0 +1,50 @@
+domain|source|fr|de|es|zh_CN|zh_TW|zh_HK|en_GB|en_US
+interface|Add courtesy accidentals|Ajouter des altérations de précaution|Erinnerungsvorzeichen hinzufügen|Añadir alteraciones de cortesía|添加提示变音记号|新增提示變音記號|新增提示變音記號|Add courtesy accidentals|Add courtesy accidentals
+interface|Add instrument to part|Ajouter un instrument à la partie|Instrument zur Stimme hinzufügen|Añadir instrumento a la parte|向分谱添加乐器|向分譜新增樂器|向分譜新增樂器|Add instrument to part|Add instrument to part
+interface|Add key signature|Ajouter une armure|Tonartvorzeichnung hinzufügen|Añadir armadura|添加调号|新增調號|新增調號|Add key signature|Add key signature
+interface|Add notation line|Ajouter une ligne de notation|Notationslinie hinzufügen|Añadir línea de notación|添加记谱线|新增記譜線|新增記譜線|Add notation line|Add notation line
+interface|Add repeat barline|Ajouter une barre de reprise|Wiederholungstaktstrich hinzufügen|Añadir barra de repetición|添加反复小节线|新增反覆小節線|新增反覆小節線|Add repeat barline|Add repeat barline
+interface|Add repeat jump|Ajouter un renvoi de reprise|Wiederholungssprung hinzufügen|Añadir salto de repetición|添加反复跳转|新增反覆跳轉|新增反覆跳轉|Add repeat jump|Add repeat jump
+interface|Add repeat marker|Ajouter un repère de reprise|Wiederholungsmarke hinzufügen|Añadir marcador de repetición|添加反复标记|新增反覆標記|新增反覆標記|Add repeat marker|Add repeat marker
+interface|Add volta|Ajouter une volta|Voltenklammer hinzufügen|Añadir casilla de repetición|添加反复房子|新增反覆房子|新增反覆房子|Add volta|Add volta
+interface|Apply layout break|Appliquer un saut de mise en page|Layoutumbruch anwenden|Aplicar salto de diseño|应用布局换行|套用版面換行|套用版面換行|Apply layout break|Apply layout break
+interface|Apply palette element|Appliquer un élément de palette|Palettenelement anwenden|Aplicar elemento de la paleta|应用调色板元素|套用調色盤元素|套用調色盤元素|Apply palette element|Apply palette element
+interface|Arrange elements|Organiser les éléments|Elemente anordnen|Organizar elementos|排列元素|排列元素|排列元素|Arrange elements|Arrange elements
+interface|Change fretboard shape|Modifier la forme du diagramme d’accord|Griffbrettdiagrammform ändern|Cambiar forma del diagrama de acordes|更改指板图形状|變更指板圖形狀|變更指板圖形狀|Change fretboard shape|Change fretboard shape
+interface|Change instrument here|Changer d’instrument ici|Instrument an dieser Stelle wechseln|Cambiar instrumento aquí|在此处更换乐器|在此處更換樂器|在此處更換樂器|Change instrument here|Change instrument here
+interface|Change note duration|Modifier la durée de la note|Notendauer ändern|Cambiar duración de la nota|更改音符时值|變更音符時值|變更音符時值|Change note duration|Change note duration
+interface|Change staff bracket|Modifier l’accolade de portée|Notensystemklammer ändern|Cambiar corchete del pentagrama|更改谱表括号|變更譜表括號|變更譜表括號|Change staff bracket|Change staff bracket
+interface|Change staff voice visibility|Modifier la visibilité de la voix sur la portée|Sichtbarkeit der Stimme im Notensystem ändern|Cambiar visibilidad de voz del pentagrama|更改谱表声部可见性|變更譜表聲部可見性|變更譜表聲部可見性|Change staff voice visibility|Change staff voice visibility
+interface|Color notes by pitch|Colorer les notes selon leur hauteur|Noten nach Tonhöhe einfärben|Colorear notas según la altura|按音高为音符着色|依音高為音符著色|依音高為音符著色|Colour notes by pitch|Color notes by pitch
+interface|Continue lyric syllable|Continuer la syllabe des paroles|Liedtextsilbe fortsetzen|Continuar sílaba de la letra|延续歌词音节|延續歌詞音節|延續歌詞音節|Continue lyric syllable|Continue lyric syllable
+interface|Copy part|Copier la partie|Stimme kopieren|Copiar parte|复制分谱|複製分譜|複製分譜|Copy part|Copy part
+interface|Create custom part|Créer une partie personnalisée|Benutzerdefinierte Stimme erstellen|Crear parte personalizada|创建自定义分谱|建立自訂分譜|建立自訂分譜|Create custom part|Create custom part
+interface|Delete time|Supprimer une durée|Zeitabschnitt löschen|Eliminar tiempo|删除时间段|刪除時間段|刪除時間段|Delete time|Delete time
+interface|Drag element|Déplacer l’élément|Element ziehen|Arrastrar elemento|拖动元素|拖曳元素|拖曳元素|Drag element|Drag element
+interface|Drag handle|Déplacer la poignée|Griffpunkt ziehen|Arrastrar tirador|拖动控制点|拖曳控制點|拖曳控制點|Drag handle|Drag handle
+interface|Edit element properties|Modifier les propriétés de l’élément|Elementeigenschaften bearbeiten|Editar propiedades del elemento|编辑元素属性|編輯元素屬性|編輯元素屬性|Edit element properties|Edit element properties
+interface|Edit fretboard fingering|Modifier le doigté du diagramme d’accord|Fingersatz des Griffbrettdiagramms ändern|Editar digitación del diagrama de acordes|编辑指板指法|編輯指板指法|編輯指板指法|Edit fretboard fingering|Edit fretboard fingering
+interface|Edit instrument string tuning|Modifier l’accordage des cordes de l’instrument|Saitenstimmung des Instruments ändern|Editar afinación de cuerdas del instrumento|编辑乐器琴弦调音|編輯樂器琴弦調音|編輯樂器琴弦調音|Edit instrument string tuning|Edit instrument string tuning
+interface|Edit layout|Modifier la mise en page|Layout bearbeiten|Editar diseño|编辑布局|編輯版面|編輯版面|Edit layout|Edit layout
+interface|Edit repeat marking|Modifier l’indication de reprise|Wiederholungszeichen bearbeiten|Editar indicación de repetición|编辑反复记号|編輯反覆記號|編輯反覆記號|Edit repeat marking|Edit repeat marking
+interface|Edit tremolo curve|Modifier la courbe de trémolo|Tremolokurve bearbeiten|Editar curva de trémolo|编辑颤音曲线|編輯顫音曲線|編輯顫音曲線|Edit tremolo curve|Edit tremolo curve
+interface|Edit volta endings|Modifier les fins de volta|Voltenenden bearbeiten|Editar finales de casilla|编辑反复房子结尾|編輯反覆房子結尾|編輯反覆房子結尾|Edit volta endings|Edit volta endings
+interface|Enter drum note|Saisir une note de batterie|Schlagzeugnote eingeben|Introducir nota de batería|输入鼓音符|輸入鼓音符|輸入鼓音符|Enter drum note|Enter drum note
+interface|Enter note at keyboard|Saisir une note au clavier|Note per Tastatur eingeben|Introducir nota con el teclado|通过键盘输入音符|透過鍵盤輸入音符|透過鍵盤輸入音符|Enter note at keyboard|Enter note at keyboard
+interface|Enter percussion note|Saisir une note de percussion|Schlaginstrumentnote eingeben|Introducir nota de percusión|输入打击乐音符|輸入打擊樂音符|輸入打擊樂音符|Enter percussion note|Enter percussion note
+interface|Feather beam|Modifier la ligature en éventail|Gefächerten Balken ändern|Cambiar barra de agrupación en abanico|更改渐变符杠|變更漸變符槓|變更漸變符槓|Feather beam|Feather beam
+interface|Hyphenate lyrics|Séparer les syllabes des paroles par un trait d’union|Liedtextsilben durch Bindestrich trennen|Separar sílabas de la letra con guion|为歌词添加连字符|為歌詞新增連字號|為歌詞新增連字號|Hyphenate lyrics|Hyphenate lyrics
+interface|Lock systems|Verrouiller les systèmes|Systeme sperren|Bloquear sistemas|锁定谱表系统|鎖定譜表系統|鎖定譜表系統|Lock systems|Lock systems
+interface|Remove instrument from part|Retirer un instrument de la partie|Instrument aus Stimme entfernen|Eliminar instrumento de la parte|从分谱移除乐器|從分譜移除樂器|從分譜移除樂器|Remove instrument from part|Remove instrument from part
+interface|Remove repeat barline|Retirer la barre de reprise|Wiederholungstaktstrich entfernen|Eliminar barra de repetición|移除反复小节线|移除反覆小節線|移除反覆小節線|Remove repeat barline|Remove repeat barline
+interface|Reorder fretboard legend|Réorganiser la légende des diagrammes d’accords|Legende der Griffbrettdiagramme neu anordnen|Reordenar leyenda de diagramas de acordes|重新排列指板图图例|重新排列指板圖圖例|重新排列指板圖圖例|Reorder fretboard legend|Reorder fretboard legend
+interface|Reset element properties|Réinitialiser les propriétés de l’élément|Elementeigenschaften zurücksetzen|Restablecer propiedades del elemento|重置元素属性|重設元素屬性|重設元素屬性|Reset element properties|Reset element properties
+interface|Reset property|Réinitialiser la propriété|Eigenschaft zurücksetzen|Restablecer propiedad|重置属性|重設屬性|重設屬性|Reset property|Reset property
+interface|Set barline span preset|Définir un préréglage d’étendue de barre de mesure|Taktstrichausdehnungsvorgabe festlegen|Establecer preajuste de extensión de barra de compás|设置小节线跨度预设|設定小節線跨度預設|設定小節線跨度預設|Set barline span preset|Set barline span preset
+interface|Set soloist|Définir comme soliste|Als Solist festlegen|Establecer como solista|设为独奏者|設為獨奏者|設為獨奏者|Set soloist|Set soloist
+interface|Toggle concert pitch|Basculer en hauteur réelle|Klingende Notation umschalten|Alternar tono de concierto|切换实际音高|切換實際音高|切換實際音高|Toggle concert pitch|Toggle concert pitch
+interface|Toggle connected barlines|Basculer les barres de mesure connectées|Verbundene Taktstriche umschalten|Alternar barras de compás conectadas|切换连接的小节线|切換連接的小節線|切換連接的小節線|Toggle connected barlines|Toggle connected barlines
+interface|Toggle part staff|Basculer la portée de la partie|Notensystem in Stimme umschalten|Alternar pentagrama de la parte|切换分谱谱表|切換分譜譜表|切換分譜譜表|Toggle part staff|Toggle part staff
+interface|Toggle part voice|Basculer la voix de la partie|Stimme im Auszug umschalten|Alternar voz de la parte|切换分谱声部|切換分譜聲部|切換分譜聲部|Toggle part voice|Toggle part voice
+interface|Toggle single-note tremolo|Basculer le trémolo sur une seule note|Einzelnote-Tremolo umschalten|Alternar trémolo de una nota|切换单音颤音|切換單音顫音|切換單音顫音|Toggle single-note tremolo|Toggle single-note tremolo
+interface|Toggle staff visibility|Basculer la visibilité de la portée|Notensystemsichtbarkeit umschalten|Alternar visibilidad del pentagrama|切换谱表可见性|切換譜表可見性|切換譜表可見性|Toggle staff visibility|Toggle staff visibility

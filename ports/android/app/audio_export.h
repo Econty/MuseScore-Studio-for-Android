@@ -8,7 +8,8 @@
 #include "sound_packs.h"
 
 namespace muse::android {
-enum class AudioExportFormat { Wave, Flac, Mp3, Ogg };
+enum class AudioExportFormat { Wave, Flac, Mp3, Ogg, Aac };
+bool aacExportAvailable();
 
 struct AudioQuality {
     int rate = 48000;

@@ -1,0 +1,208 @@
+domain|source|uk|sk|bg
+interface|SVG vector image (.svg)|Векторне зображення SVG (.svg)|Vektorový obrázok SVG (.svg)|Векторно изображение SVG (.svg)
+interface|Snap beams to grid|Прив’язувати ребра до сітки|Prichytávať trámce k mriežke|Прилепване на гредите към мрежата
+interface|Some notes are out of range|Деякі ноти поза діапазоном|Niektoré noty sú mimo rozsahu|Някои ноти са извън диапазона
+interface|Sound library|Бібліотека звуків|Zvuková knižnica|Звукова библиотека
+interface|Sound library download|Завантаження бібліотеки звуків|Sťahovanie zvukovej knižnice|Изтегляне на звуковата библиотека
+interface|Sounds|Звуки|Zvuky|Звуци
+interface|Sounds downloaded|Звуки завантажено|Zvuky stiahnuté|Звуците са изтеглени
+interface|Sounds installed|Звуки встановлено|Zvuky nainštalované|Звуците са инсталирани
+interface|Sounds installed for offline use|Звуки встановлено для використання без мережі|Zvuky nainštalované na používanie bez pripojenia|Звуците са инсталирани за офлайн употреба
+interface|Spacer height (sp)|Висота розпірки (sp)|Výška rozpery (sp)|Височина на разделителя (sp)
+interface|Spacing density|Щільність розміщення|Hustota rozostupov|Плътност на разстоянията
+interface|Spacing of symbols: (sp)|Відстань між символами: (sp)|Rozostupy symbolov: (sp)|Разстояние между символите: (sp)
+interface|Splash screen|Заставка|Úvodná obrazovka|Начален екран
+interface|Spread systems vertically|Розподіляти системи по вертикалі|Rozmiestniť systémy zvislo|Вертикално разпределяне на системите
+interface|Square bracket|Квадратна дужка|Hranatá zátvorka|Квадратна скоба
+interface|Square brackets|Квадратні дужки|Hranaté zátvorky|Квадратни скоби
+interface|Staccatissimo|Стакатисимо|Staccatissimo|Стакатисимо
+interface|Staccato — Common|Стакато — поширені|Staccato — bežné|Стакато — обичайни
+interface|Staccato — Simple|Стакато — прості|Staccato — jednoduché|Стакато — прости
+interface|Staff %1 · Voice %2|Нотний стан %1 · Голос %2|Notová osnova %1 · Hlas %2|Петолиние %1 · Глас %2
+interface|Staff line color (hex)|Колір ліній нотного стану (hex)|Farba čiar notovej osnovy (hex)|Цвят на линиите на петолинието (hex)
+interface|Staff line width (sp)|Товщина лінії нотного стану (sp)|Hrúbka čiary notovej osnovy (sp)|Дебелина на линията на петолинието (sp)
+interface|Staff lines|Лінії нотного стану|Čiary notovej osnovy|Линии на петолинието
+interface|Staff offset|Зміщення нотного стану|Posun notovej osnovy|Отместване на петолинието
+interface|Staff position (half steps)|Позиція на нотному стані (половини міжлінійної відстані)|Poloha na notovej osnove (polovice medzičiarovej vzdialenosti)|Позиция на петолинието (половини на междулинието)
+interface|Staff settings|Параметри нотного стану|Nastavenia notovej osnovy|Настройки на петолинието
+interface|Staff type name|Назва типу нотного стану|Názov typu notovej osnovy|Име на типа петолиние
+interface|Standard notation|Стандартна нотація|Štandardný notový zápis|Стандартен нотен запис
+interface|Start Beam|Початок ребра|Začiatok trámca|Начало на греда
+interface|Start Playback|Почати відтворення|Spustiť prehrávanie|Започване на възпроизвеждането
+interface|Start a new score|Створити партитуру|Vytvoriť novú partitúru|Създаване на нова партитура
+interface|Start before key signature|Починати перед ключовими знаками|Začať pred predznamenaním|Начало преди ключовите знаци
+interface|Start hook|Початковий гачок|Začiatočný háčik|Начална кука
+interface|Start note input|Почати введення нот|Spustiť zadávanie nôt|Започване на въвеждане на ноти
+interface|Start text|Початковий текст|Začiatočný text|Начален текст
+interface|Start text offset X (sp)|Зміщення початкового тексту по X (sp)|Posun začiatočného textu X (sp)|Отместване на началния текст по X (sp)
+interface|Start text offset Y (sp)|Зміщення початкового тексту по Y (sp)|Posun začiatočného textu Y (sp)|Отместване на началния текст по Y (sp)
+interface|Start with long instrument names|Починати з повних назв інструментів|Začať úplnými názvami nástrojov|Начало с пълните имена на инструментите
+interface|Startup|Запуск|Spustenie|Стартиране
+interface|Stem length adjustment (sp)|Коригування довжини штиля (sp)|Úprava dĺžky nožičky (sp)|Корекция на дължината на опашката (sp)
+interface|Stem offset X|Зміщення штиля по X|Posun nožičky X|Отместване на опашката по X
+interface|Stem offset Y|Зміщення штиля по Y|Posun nožičky Y|Отместване на опашката по Y
+interface|Stem width (sp)|Товщина штиля (sp)|Hrúbka nožičky (sp)|Дебелина на опашката (sp)
+interface|Stemless in this measure|Без штилів у цьому такті|Bez nožičiek v tomto takte|Без опашки в този такт
+interface|Stemless staff|Нотний стан без штилів|Notová osnova bez nožičiek|Петолиние без опашки
+interface|Stems|Штилі|Nožičky|Нотни опашки
+interface|Stems below staff|Штилі під нотним станом|Nožičky pod notovou osnovou|Опашки под петолинието
+interface|Stems through staff|Штилі крізь нотний стан|Nožičky cez notovú osnovu|Опашки през петолинието
+interface|Straight flags|Прямі прапорці|Rovné zástavky|Прави флагчета
+interface|Strikeout|Закреслення|Prečiarknutie|Зачертаване
+interface|String Tuning|Настроювання струн|Ladenie strún|Настройване на струните
+interface|String Tuning…|Настроювання струн…|Ladenie strún…|Настройване на струните…
+interface|String pitches (MIDI numbers)|Висоти струн (числа MIDI)|Výšky tónov strún (čísla MIDI)|Височини на струните (MIDI номера)
+interface|String pitches (comma-separated notes or MIDI)|Висоти струн (ноти або числа MIDI через кому)|Výšky tónov strún (noty alebo čísla MIDI oddelené čiarkou)|Височини на струните (ноти или MIDI номера, разделени със запетая)
+interface|String spacing: (sp)|Відстань між струнами: (sp)|Rozostup strún: (sp)|Разстояние между струните: (sp)
+interface|String tuning…|Настроювання струн…|Ladenie strún…|Настройване на струните…
+interface|Strings %1|Струни %1|Struny %1|Струни %1
+interface|Style loaded|Стиль завантажено|Štýl načítaný|Стилът е зареден
+interface|Style saved|Стиль збережено|Štýl uložený|Стилът е запазен
+interface|Style…||Štýl…|Стил…
+interface|Subtitle size (pt)|Розмір підзаголовка (pt)|Veľkosť podnadpisu (pt)|Размер на подзаглавието (pt)
+interface|Swap Dock Sides|Поміняти боки закріплення|Vymeniť strany ukotvenia|Размяна на страните за закрепване
+interface|Swipe tabs to close|Закривати вкладки змахуванням|Zatvárať karty potiahnutím|Затваряне на раздели с плъзгане
+interface|Swipe tabs to close  ·  Off|Закривати вкладки змахуванням  ·  Вимкнено|Zatvárať karty potiahnutím  ·  Vypnuté|Затваряне на раздели с плъзгане  ·  Изкл.
+interface|Swipe tabs to close  ·  On|Закривати вкладки змахуванням  ·  Увімкнено|Zatvárať karty potiahnutím  ·  Zapnuté|Затваряне на раздели с плъзгане  ·  Вкл.
+interface|Switch score|Перемкнути партитуру|Prepnúť partitúru|Превключване на партитурата
+interface|Symbol name (SMuFL)|Назва символу (SMuFL)|Názov symbolu (SMuFL)|Име на символа (SMuFL)
+interface|Symbol rotation|Обертання символу|Otočenie symbolu|Завъртане на символа
+interface|Symbol scale|Масштаб символу|Mierka symbolu|Мащаб на символа
+interface|System Layout|Розміщення систем|Rozloženie notových systémov|Оформление на системите
+interface|System Layout…|Розміщення систем…|Rozloženie notových systémov…|Оформление на системите…
+interface|System distance (max.)|Відстань між системами (макс.)|Vzdialenosť systémov (max.)|Разстояние между системите (макс.)
+interface|System distance (min.)|Відстань між системами (мін.)|Vzdialenosť systémov (min.)|Разстояние между системите (мин.)
+interface|T-hooked 90°|Т-подібний гачок 90°|Háčik v tvare T 90°|Т-образна кука 90°
+interface|Tab fonts|Шрифти табулатури|Písma tabulatúry|Шрифтове на табулатурата
+interface|Tabloid|Таблоїд|Tabloid|Таблоид
+interface|Tantacrul|Tantacrul|Tantacrul|Tantacrul
+interface|Tap Play to hear your score. Downloaded|Натисніть «Відтворити», щоб почути партитуру. Завантажені|Ťuknutím na Prehrať si vypočujete partitúru. Stiahnuté|Докоснете „Възпроизвеждане“, за да чуете партитурата. Изтеглените
+interface|Tap above or below a note to add a pitch|Торкніться вище або нижче ноти, щоб додати звук|Ťuknite nad alebo pod notu a pridajte tón|Докоснете над или под нотата, за да добавите тон
+interface|Tap items to add or remove them|Торкайтеся елементів, щоб додавати чи вилучати їх|Ťuknutím pridáte alebo odstránite položky|Докосвайте елементите, за да ги добавяте или премахвате
+interface|Tap the first and last measures|Торкніться першого й останнього тактів|Ťuknite na prvý a posledný takt|Докоснете първия и последния такт
+interface|Tap the last measure|Торкніться останнього такту|Ťuknite na posledný takt|Докоснете последния такт
+interface|Target key|Цільова тональність|Cieľová tónina|Целева тоналност
+interface|Techniques noteheads|Голівки нот для технік виконання|Hlavičky nôt pre techniky hry|Нотни глави за техники на изпълнение
+interface|Tempo (BPM)|Темп (BPM)|Tempo (BPM)|Темпо (BPM)
+interface|Tempo (beats per minute)|Темп (ударів за хвилину)|Tempo (dôb za minútu)|Темпо (удари в минута)
+interface|Tempo (quarter notes/min.)|Темп (чвертей за хв.)|Tempo (štvrťových nôt/min.)|Темпо (четвъртини/мин.)
+interface|Tempo beat unit|Тривалість долі темпу|Dĺžka doby tempa|Нотна стойност на темповата единица
+interface|Tempo change curve|Крива зміни темпу|Krivka zmeny tempa|Крива на промяната на темпото
+interface|Tenuto and staccato|Тенуто й стакато|Tenuto a staccato|Тенуто и стакато
+interface|Text and Harmony|Текст і гармонія|Text a harmónia|Текст и хармония
+interface|Text and Harmony…|Текст і гармонія…|Text a harmónia…|Текст и хармония…
+interface|Text color|Колір тексту|Farba textu|Цвят на текста
+interface|Text gap|Проміжок тексту|Medzera pri texte|Разстояние при текста
+interface|The file picker is unavailable. Check that Zenity is installed.|Вибір файлів недоступний. Перевірте, чи встановлено Zenity.|Výber súborov nie je dostupný. Skontrolujte, či je nainštalovaný Zenity.|Изборът на файлове е недостъпен. Проверете дали Zenity е инсталиран.
+interface|Thick barline distance: (sp)|Відстань між товстими тактовими рисками: (sp)|Vzdialenosť hrubých taktových čiar: (sp)|Разстояние между дебелите тактови черти: (sp)
+interface|Third Ending|Третя вольта|Tretia volta|Трета волта
+interface|Third chord note|Третя нота акорду|Tretia nota akordu|Трета нота на акорда
+interface|This element cannot be applied to the selection|Цей елемент не можна застосувати до виділення|Tento prvok nemožno použiť na výber|Този елемент не може да се приложи към селекцията
+interface|This staff has no drumset|Для цього нотного стану немає ударної установки|Táto notová osnova nemá súpravu bicích|Това петолиние няма комплект ударни инструменти
+interface|Three notes|Три ноти|Tri noty|Три ноти
+interface|Time signature to barline: (sp)|Від розміру до тактової риски: (sp)|Od taktového označenia po taktovú čiaru: (sp)|От размера до тактовата черта: (sp)
+interface|Time signature to first note: (sp)|Від розміру до першої ноти: (sp)|Od taktového označenia po prvú notu: (sp)|От размера до първата нота: (sp)
+interface|Timewise|За тактами|Po taktoch|По тактове
+interface|Timewise (insert time)|За часом (вставити час)|Časovo (vložiť čas)|По време (вмъкване на време)
+interface|Title size (pt)|Розмір заголовка (pt)|Veľkosť nadpisu (pt)|Размер на заглавието (pt)
+interface|Toggle|Перемкнути|Prepnúť|Превключване
+interface|Toggle End Repeat|Перемкнути кінець повторення|Prepnúť koniec repetície|Превключване на край на повторение
+interface|Toggle Incoming Partial Tie|Перемкнути вхідну неповну лігу|Prepnúť vstupnú čiastočnú ligačnú čiaru|Превключване на входяща непълна лига
+interface|Toggle Outgoing Partial Tie|Перемкнути вихідну неповну лігу|Prepnúť výstupnú čiastočnú ligačnú čiaru|Превключване на изходяща непълна лига
+interface|Toggle Page Break|Перемкнути розрив сторінки|Prepnúť zalomenie strany|Превключване на прекъсването на страницата
+interface|Toggle Section Break|Перемкнути розрив розділу|Prepnúť zalomenie oddielu|Превключване на прекъсването на раздела
+interface|Toggle Start Repeat|Перемкнути початок повторення|Prepnúť začiatok repetície|Превключване на начало на повторение
+interface|Toggle System Break|Перемкнути розрив системи|Prepnúť zalomenie systému|Превключване на прекъсването на системата
+interface|Toggle invisibility|Перемкнути невидимість|Prepnúť neviditeľnosť|Превключване на невидимостта
+interface|Toggle panels|Перемкнути панелі|Prepnúť panely|Превключване на панелите
+interface|Toggle tie|Перемкнути лігу|Prepnúť ligačnú čiaru|Превключване на лигата
+interface|Top chord note|Верхня нота акорду|Najvyššia nota akordu|Най-висока нота на акорда
+interface|Top margin|Верхнє поле|Horný okraj|Горно поле
+interface|Top octave|Верхня октава|Horná oktáva|Горна октава
+interface|Top pitch (MIDI)|Верхня висота (MIDI)|Najvyšší tón (MIDI)|Най-висок тон (MIDI)
+interface|Traditional||Tradičné|
+interface|Traditional alternate|Традиційний альтернативний|Tradičný alternatívny|Традиционен алтернативен
+interface|Transparent|Прозорий|Priehľadné|Прозрачен
+interface|Transpose chord symbols|Транспонувати позначення акордів|Transponovať akordové značky|Транспониране на акордните символи
+interface|Transpose entire score|Транспонувати всю партитуру|Transponovať celú partitúru|Транспониране на цялата партитура
+interface|Transpose for|Транспонувати для|Transponovať pre|Транспониране за
+interface|Tremolo curve (time:pitch:vibrato)|Крива тремоло (час:висота:вібрато)|Krivka tremola (čas:výška:vibrato)|Крива на тремолото (време:височина:вибрато)
+interface|Triple Dot|Потрійна крапка|Trojitá bodka|Тройна точка
+interface|Triple dot|Потрійна крапка|Trojitá bodka|Тройна точка
+interface|Tuplet bracket|Дужка особливого ритмічного поділу|Zátvorka nepravidelnej rytmickej skupiny|Скоба на неправилна ритмична група
+interface|Tuplet bracket width (sp)|Товщина дужки особливого ритмічного поділу (sp)|Hrúbka zátvorky nepravidelnej skupiny (sp)|Дебелина на скобата на неправилна група (sp)
+interface|Tuplet direction|Напрямок особливого ритмічного поділу|Smer nepravidelnej rytmickej skupiny|Посока на неправилната ритмична група
+interface|Tuplet does not fit here|Особливий ритмічний поділ тут не вміщується|Nepravidelná rytmická skupina sa sem nezmestí|Неправилната ритмична група не се побира тук
+interface|Tuplet number|Число особливого ритмічного поділу|Číslo nepravidelnej rytmickej skupiny|Число на неправилната ритмична група
+interface|Tuplet ratio (actual:normal)|Відношення ритмічного поділу (фактичне:звичайне)|Pomer nepravidelnej skupiny (skutočný:normálny)|Съотношение на неправилната група (действително:нормално)
+interface|Turn off|Вимкнути|Vypnúť|Изключване
+interface|Turn on|Увімкнути|Zapnúť|Включване
+interface|Turn on Bluetooth to find a MIDI keyboard|Увімкніть Bluetooth, щоб знайти MIDI-клавіатуру|Zapnite Bluetooth a vyhľadajte klaviatúru MIDI|Включете Bluetooth, за да намерите MIDI клавиатура
+interface|Turn on Range and tap both endpoints.|Увімкніть «Діапазон» і торкніться обох його меж.|Zapnite Rozsah a ťuknite na oba krajné body.|Включете „Диапазон“ и докоснете двете му крайни точки.
+interface|Turn on note input and tap the staff.|Увімкніть введення нот і торкніться нотного стану.|Zapnite zadávanie nôt a ťuknite na notovú osnovu.|Включете въвеждането на ноти и докоснете петолинието.
+interface|Turns — Common|Групето — поширені|Obaly — bežné|Групето — обичайни
+interface|Turns — Simple|Групето — прості|Obaly — jednoduché|Групето — прости
+interface|Unable to open the score|Не вдалося відкрити партитуру|Partitúru sa nepodarilo otvoriť|Партитурата не може да се отвори
+interface|Unassigned|Не призначено|Nepriradené|Неприсвоен
+interface|Undo History…|Історія скасувань…|História vrátených zmien…|История на отмяната…
+interface|Undock playback toolbar|Відкріпити панель відтворення|Odpojiť panel prehrávania|Откачане на лентата за възпроизвеждане
+interface|Undock score controls toolbar|Відкріпити панель керування партитурою|Odpojiť panel ovládania partitúry|Откачане на лентата за управление на партитурата
+interface|Unmarked note|Нота без позначки|Neoznačená nota|Немаркирана нота
+interface|Unsaved scores available in File|Незбережені партитури доступні в меню «Файл»|Neuložené partitúry sú dostupné v ponuke Súbor|Незапазените партитури са достъпни в меню „Файл“
+interface|Until next chord|До наступного акорду|Po nasledujúci akord|До следващия акорд
+interface|Unwinged|Без відгалужень|Bez krídel|Без крилца
+interface|Up|Вгору||
+interface|Update available|Доступне оновлення|Dostupná aktualizácia|Налична е актуализация
+interface|Update to match notes on staff|Оновити відповідно до нот на нотному стані|Aktualizovať podľa nôt v osnove|Актуализиране според нотите на петолинието
+interface|Updates|Оновлення|Aktualizácie|Актуализации
+interface|Upper ornament interval|Верхній інтервал мелізму|Horný interval ozdoby|Горен интервал на украшението
+interface|Upper ornament interval quality|Вид верхнього інтервалу мелізму|Kvalita horného intervalu ozdoby|Вид на горния интервал на украшението
+interface|Use Customize Note Input Toolbar in|Скористайтеся налаштуванням панелі введення нот у меню|Použite prispôsobenie panela zadávania nôt v|Използвайте персонализирането на лентата за въвеждане на ноти в
+interface|Use File → Export for other formats.|Для інших форматів скористайтеся «Файл → Експорт».|Pre iné formáty použite Súbor → Exportovať.|За други формати използвайте „Файл → Експортиране“.
+interface|Use File → Save As to choose a name|Скористайтеся «Файл → Зберегти як», щоб вибрати назву|Na výber názvu použite Súbor → Uložiť ako|Използвайте „Файл → Запазване като“, за да изберете име
+interface|Use File → Save to Library from an open score.|У відкритій партитурі скористайтеся «Файл → Зберегти до бібліотеки».|V otvorenej partitúre použite Súbor → Uložiť do knižnice.|В отворена партитура използвайте „Файл → Запазване в библиотеката“.
+interface|Use File → Save to Library to keep a|Скористайтеся «Файл → Зберегти до бібліотеки», щоб зберегти|Použite Súbor → Uložiť do knižnice a uchovajte si|Използвайте „Файл → Запазване в библиотеката“, за да съхраните
+interface|Use a unique, non-reserved field name|Використайте унікальну незарезервовану назву поля|Použite jedinečný nerezervovaný názov poľa|Използвайте уникално, нерезервирано име на полето
+interface|Use chord symbol settings|Використовувати параметри позначень акордів|Použiť nastavenia akordových značiek|Използване на настройките на акордните символи
+interface|Use custom score settings|Використовувати власні параметри партитури|Použiť vlastné nastavenia partitúry|Използване на собствени настройки на партитурата
+interface|Use custom suffix|Використовувати власний суфікс|Použiť vlastnú príponu|Използване на собствен суфикс
+interface|Use installed SoundFont|Використовувати встановлений SoundFont|Použiť nainštalovaný SoundFont|Използване на инсталирания SoundFont
+interface|Use numbers for frets|Використовувати цифри для ладів|Použiť čísla pre pražce|Използване на цифри за позициите на прагчетата
+interface|Use score text style for frets|Використовувати стиль тексту партитури для ладів|Použiť textový štýl partitúry pre pražce|Използване на текстовия стил на партитурата за прагчетата
+interface|Use your file manager to open or save a copy in a synced folder, if configured. The sync client manages upload and conflicts.|Скористайтеся файловим менеджером, щоб відкрити або зберегти копію в синхронізованій папці, якщо її налаштовано. Клієнт синхронізації керує вивантаженням і конфліктами.|V správcovi súborov otvorte alebo uložte kópiu do synchronizovaného priečinka, ak je nastavený. Klient synchronizácie riadi nahrávanie a konflikty.|Използвайте файловия мениджър, за да отворите или запазите копие в синхронизирана папка, ако е настроена. Клиентът за синхронизация управлява качването и конфликтите.
+interface|VERSION 4.7.7   §   PORT %1|ВЕРСІЯ 4.7.7   §   ПОРТ %1|VERZIA 4.7.7   §   PORT %1|ВЕРСИЯ 4.7.7   §   ПОРТ %1
+interface|Variants|Варіанти|Varianty|Варианти
+interface|Verse index|Номер куплета|Číslo strofy|Номер на куплета
+interface|Vertical alignment|Вертикальне вирівнювання|Zvislé zarovnanie|Вертикално подравняване
+interface|Vertical distance from notehead: (sp)|Вертикальна відстань від голівки ноти: (sp)|Zvislá vzdialenosť od hlavičky noty: (sp)|Вертикално разстояние от нотната глава: (sp)
+interface|Vertical distance from stem: (sp)|Вертикальна відстань від штиля: (sp)|Zvislá vzdialenosť od nožičky: (sp)|Вертикално разстояние от опашката: (sp)
+interface|Vertical frame bottom margin: (sp)|Нижнє поле вертикальної рамки: (sp)|Dolný okraj zvislého rámca: (sp)|Долно поле на вертикалната рамка: (sp)
+interface|Vertical frame top margin: (sp)|Верхнє поле вертикальної рамки: (sp)|Horný okraj zvislého rámca: (sp)|Горно поле на вертикалната рамка: (sp)
+interface|Vertical offset (sp)|Вертикальне зміщення (sp)|Zvislý posun (sp)|Вертикално отместване (sp)
+interface|Vertical offset: (sp)|Вертикальне зміщення: (sp)|Zvislý posun: (sp)|Вертикално отместване: (sp)
+interface|Vertical page scrolling|Вертикальне прокручування сторінок|Zvislé posúvanie strán|Вертикално превъртане на страниците
+interface|Vertical position: (sp)|Вертикальна позиція: (sp)|Zvislá poloha: (sp)|Вертикална позиция: (sp)
+interface|Vertical scale|Вертикальний масштаб|Zvislá mierka|Вертикален мащаб
+interface|Vertical stroke height: (sp)|Висота вертикального штриха: (sp)|Výška zvislej čiarky: (sp)|Височина на вертикалната черта: (sp)
+interface|Vertical stroke thickness: (sp)|Товщина вертикального штриха: (sp)|Hrúbka zvislej čiarky: (sp)|Дебелина на вертикалната черта: (sp)
+interface|Video lessons|Відеоуроки|Videolekcie|Видеоуроци
+interface|View releases|Переглянути випуски|Zobraziť vydania|Преглед на версиите
+interface|View to choose the tools in each layout.|«Вигляд», щоб вибрати інструменти в кожному макеті.|ponuke Zobraziť a vyberte nástroje v každom rozložení.|меню „Изглед“, за да изберете инструментите за всяко оформление.
+interface|Visible in this measure|Видимий у цьому такті|Viditeľné v tomto takte|Видимо в този такт
+interface|WAV audio (.wav)|Аудіо WAV (.wav)|Zvuk WAV (.wav)|Аудио WAV (.wav)
+interface|Wah open/close — Common|Вау-педаль, відкр./закр. — поширені|Wah otvorené/zatvorené — bežné|Wah отворено/затворено — обичайни
+interface|Wah open/close — Simple|Вау-педаль, відкр./закр. — прості|Wah otvorené/zatvorené — jednoduché|Wah отворено/затворено — прости
+interface|Waiting for a USB MIDI keyboard|Очікування USB MIDI-клавіатури|Čaká sa na klaviatúru USB MIDI|Изчакване на USB MIDI клавиатура
+interface|Wallpaper imported|Шпалери імпортовано|Tapeta importovaná|Тапетът е импортиран
+interface|Warm paper|Папір теплого відтінку|Papier teplého odtieňa|Хартия с топъл оттенък
+interface|Watch on YouTube|Дивитися на YouTube|Sledovať na YouTube|Гледане в YouTube
+interface|White background|Біле тло|Biele pozadie|Бял фон
+interface|Wide beams|Широкі ребра|Široké trámce|Широки греди
+interface|Wide guitar vibrato|Широке гітарне вібрато|Široké gitarové vibrato|Широко китарно вибрато
+interface|Wide sawtooth vibrato|Широке пилкоподібне вібрато|Široké pílovité vibrato|Широко трионообразно вибрато
+interface|Windows|Вікна|Okná|Прозорци
+interface|Windows & Panels|Вікна й панелі|Okná a panely|Прозорци и панели
+interface|Winged|З відгалуженнями|S krídlami|С крилца
+interface|With a keyboard, press N to toggle it.|На клавіатурі натисніть N, щоб перемкнути режим.|Na klávesnici stlačte N na prepnutie režimu.|На клавиатурата натиснете N за превключване.
+interface|ZIP archive…|Архів ZIP…|Archív ZIP…|ZIP архив…
+interface|sounds are available offline.|звуки доступні без мережі.|zvuky sú dostupné bez pripojenia.|звуци са достъпни офлайн.

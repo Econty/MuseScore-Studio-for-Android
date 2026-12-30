@@ -181,12 +181,14 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     drawListScrollBar(painter, view.sidebar, listHeight, view.sidebarScroll, &buttons);
     painter.restore();
 
-    const auto button = [&](const RectF& rect, const String& title, Action action, int argument,
+    // All preference buttons take localization keys, not pre-rendered captions.
+    const auto button = [&](const RectF& rect, const char16_t* titleKey, Action action, int argument,
                             bool primary, bool enabled, const RectF& clip) {
         const auto visible = rect.intersected(clip);
         if (!visible.isValid()) {
             return;
         }
+        const String title = uiText(titleKey);
         windowTheme::fill(painter, rect, primary ? tint(dark ? 39 : 76) : field, windowTheme::Shape::Control);
         prefText(painter, rect, title, enabled ? text : Color("#868796"), false, AlignCenter);
         if (enabled) {
@@ -209,9 +211,9 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const double resetWidth = buttonWidth + (desired[0] - buttonWidth) * multiplier;
     const double cancelWidth = buttonWidth + (desired[1] - buttonWidth) * multiplier;
     const double doneWidth = buttonWidth + (desired[2] - buttonWidth) * multiplier;
-    button(RectF(panel.left() + pad, footerY, resetWidth, 30.), uiText(resetKey),
+    button(RectF(panel.left() + pad, footerY, resetWidth, 30.), resetKey,
            Action::PreferencesReset, 0, false, true, panel);
-    button(RectF(panel.right() - pad - doneWidth - cancelWidth - gap, footerY, cancelWidth, 30.), uiText(u"Cancel"),
+    button(RectF(panel.right() - pad - doneWidth - cancelWidth - gap, footerY, cancelWidth, 30.), u"Cancel",
            Action::PreferencesCancel, 0, false, true, panel);
     button(RectF(panel.right() - pad - doneWidth, footerY, doneWidth, 30.), u"OK", Action::PreferencesDone, 0, true, true, panel);
 
@@ -260,7 +262,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         };
         auto command = [&](const char16_t* title, Action action, bool enabled = true) {
             if (draw) {
-                button(RectF(left, y, std::min(282., width), 30.), uiText(title), action, 0, false, enabled, view.body);
+                button(RectF(left, y, std::min(282., width), 30.), title, action, 0, false, enabled, view.body);
             }
             y += 40.;
         };
@@ -283,7 +285,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             section(u"Language");
             if (draw) {
                 language = RectF(left, y, std::min(208., width), 30.);
-                const auto selected = uiText(interfaceLanguageName(prefs.language));
+                const auto selected = interfaceLanguageDisplayName(prefs.language);
                 drawFormField(painter,language,selected,true,FormAffordance::Choice,view.languageCursor>=0,controls);
                 hit(language.intersected(view.body), Action::PreferencesLanguage, -1, selected);
             }
@@ -355,7 +357,11 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             }
             y += 40.;
             divider();
+            section(u"Toolbars");
+            check(u"Compact toolbars", Action::ToggleCompactToolbars, prefs.compactToolbars);
+            divider();
             section(u"Page");
+            check(u"Corner rounding", Action::ToggleRoundScorePages, prefs.roundScorePages);
             // PageSection.qml. Follow the same two-column grid until the
             // translated controls need a second line on a phone.
             const double invertWidth = std::max(208., localizedWidth(u"Invert score colors", 12) + 56.);
@@ -418,7 +424,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                         char hex[8];
                         std::snprintf(hex, sizeof(hex), "#%06X", unsigned(fill.rgb));
                         prefText(painter, RectF(left, y, 78., 30.), String::fromAscii(hex), text);
-                        button(RectF(right - 96., y, 96., 30.), uiText(u"Reset"), Action::PreferencesFillReset, target, false, true, view.body);
+                        button(RectF(right - 96., y, 96., 30.), u"Reset", Action::PreferencesFillReset, target, false, true, view.body);
                     }
                     y += 40.;
                 }
@@ -636,8 +642,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             if (int(prefs.language) == i) {
                 prefIcon(painter, RectF(option.left(), option.top(), 25., row), Icon::TICK, text);
             }
-            prefText(painter, option.adjusted(26., 0., -4., 0.), uiText(interfaceLanguageName(static_cast<InterfaceLanguage>(i))), text);
-            hit(option.intersected(menu), Action::PreferencesLanguage, i, uiText(interfaceLanguageName(static_cast<InterfaceLanguage>(i))), int(prefs.language) == i);
+            prefText(painter, option.adjusted(26., 0., -4., 0.), interfaceLanguageDisplayName(static_cast<InterfaceLanguage>(i)), text);
+            hit(option.intersected(menu), Action::PreferencesLanguage, i, interfaceLanguageDisplayName(static_cast<InterfaceLanguage>(i)), int(prefs.language) == i);
         }
         drawListScrollBar(painter, menu, languageContentHeight, view.languageScroll, &buttons);
         painter.restore();

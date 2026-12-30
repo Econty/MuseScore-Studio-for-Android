@@ -1,3 +1,20 @@
+# Release checklist · v2026.12.67
+
+## v67 pre-release validation
+- [x] MuseScore Studio 4.7.8 engraving engine; 39 distinct Linux native regression targets passed after correcting test fixtures.
+- [x] Actual native mixer/cascade, all six effects, E-Ink docking, keyboard avoidance simulation, optional rounded paper, export formats, and three real 1080p H.264/AAC video exports with discrete camera cuts.
+- [x] 70 language binaries decoded; 37 complete downloadable variants, 14,828 stable IDs per variant, fingerprint `f337dc0294c5b010`; every release package checked for required records, plurals, CRC, size and SHA-256. English source bundled; Russian optional.
+- [x] Private ARM64 test APK 18,756,147 bytes; native VST3 Gain and keyboard verified on user device. Debug test package is not the final release.
+- [x] Linux archive 17,201,380 bytes, SHA-256 `b4c06678a60f180c1367bb12f08dcacf5cec1d576c905eb8643266d4ea238636`; full rebuild, launch, score smoke and GL-context recreation, fixture-free.
+- [x] Native three-edge navigator touch docking and unified required-package manager, cancellation and playback resume verified.
+- [x] Production APK 18,325,638 bytes, SHA-256 `29bf321cf4620c69648c611f85b7ec41230c6e33a4f8220e34337746cedf51a1`; ARM64, 16 KiB ELF alignment, compressed native library, no debug mode or bundled optional packs.
+- [x] Verified v3 release signature and certificate matching v66, manifest/ZIP alignment passed.
+- [ ] Installation/update and launch of this exact final APK on physical Android.
+- [x] 82-frame real interface GIF including test VST3 Gain, bilingual notes with 33 improvements.
+- [ ] Immutable package catalog publication and published release asset verification.
+
+---
+
 # Release checklist · v2026.12.66
 
 ## v66 release validation

@@ -103,7 +103,7 @@ muse::Ret MnxExporter::exportMnx()
         const String msg = muse::TranslatableString(
             "importexport/mnx",
             "MNX export skipped because the score contains no exportable parts. (Tablature is not supported yet).").str;
-        return muse::make_ret(muse::Ret::Code::NotSupported, msg);
+        return muse::make_ret(muse::Ret::Code::NotSupported, msg.toStdString());
     }
     createLayout(m_exportedStaves, "full-score");
     /// @todo Creation of all layouts and scores, including excerpts. (Deferred to a future dev cycle.)

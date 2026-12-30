@@ -12,7 +12,7 @@ locale, payload CRC and exact file size, computes SHA-256, exports the 30
 complete external packs and a manifest, and generates the C++ catalog.
 The v2026.12.65 language pack set is 17,820,241 bytes total, with immutable GitHub tag `lang-v2026.12.65`. Publication validates the exact raw GitHub URLs, sizes and SHA-256 before making the app release available. The app always uses the GitHub origin, not a temporary transfer service.
 Do not copy external language packs into the APK by default. Continue to
-stage all 69 for development and full-language decoder QA.
+stage all 70 for development and full-language decoder QA.
 
 ```sh
 python ports/android/localization/stage_language_packs.py /tmp/full-language-assets --report
@@ -25,8 +25,7 @@ The C++ package catalog provides common stable typed IDs, package version,
 filename, bytes, digest, validated URL and safe component rules, deduplicated
 selection and exact total bytes. Preserve existing audio cache location
 `sounds/ms-basic-1`; language files belong in private
-`localization/<packFingerprint>/<locale>.mlp`. English/Russian continue to
-work without downloads. Completed translations need verified
+`localization/<packFingerprint>/<locale>.mlp`. For upcoming releases, English alone works without downloads; Russian is an ordinary downloadable locale. Completed translations need verified
 LanguagePack::decode and SHA-256 before installation or activation.
 
 Common transfer worker implemented: Android JNI HTTPS retains the existing
@@ -116,3 +115,67 @@ all and clear. Actual screenshots of revised light/dark tabs and full tile
 fill delivered to user, awaiting design approval. No release.
 
 11:13 user refinement: installed rows sorted above remaining alphabetically, no checkboxes for installed rows; remove the proposed right-side circular check badge at explicit user request. Installed label alone conveys success. Sorting uses a generated root-alphabet diacritic/case fold key (Latin, Cyrillic, Greek; other scripts deterministic Unicode order), stable installed snapshot and no new runtime dependency; exact per-locale ICU ordering is not claimed. Test of sorted installed group and interactive splash passed before removing badge; new visual rebuild pending. New package labels and generic error terms reviewed in all 31 ready locale catalogs; generated current external catalog fingerprint ee0c5dd18af74dda, 17,820,241 bytes.
+
+## Optional VST3 module downloads (private v67 integration)
+
+Downloads has a third VST3 category using the existing package selection,
+verified transfer, pause/resume, full-tile progress, and removal workflow.
+The trusted catalog is generated from `vst3/packages.json`. Its initial
+catalog is intentionally empty: no reviewed downloadable third-party release
+asset or verified redistribution rights have been supplied. Builds without
+the VST3 host show “VST3 unavailable”; no incompatible binary can be selected
+or installed. A private self-authored test on physical Android ARM64 passed
+the native SHA-256/class/parameter/audio tests, including rejection of a
+writable executable payload. This is not a claim of arbitrary plug-in
+compatibility or completion of all desktop VST3 APIs.
+
+Linux x86_64 is enabled only with the local MIT Steinberg SDK build option.
+Android arm64-v8a requires both a local official SDK and explicit
+MUSE_ANDROID_VST3_SIDELOAD=ON. Default Android and Play builds remain disabled.
+The build script recognizes MUSE_ANDROID_VST3_SIDELOAD=1 and
+MUSE_NATIVE_VST3_SDK=/private/local/vst3sdk. MUSE_ANDROID_PLAY_DISTRIBUTION=1
+conflicts with external native module downloads: Google Play disallows
+downloading executable code from outside Play. If a Play version eventually
+offers authorized modules separately, use Play Feature Delivery instead.
+
+Each catalog entry has a stable numeric ID, published product name, version and
+immutable release tag, exact filename, SHA-256, byte count, OS, ABI, SPDX license
+identifier and HTTPS license/redistribution evidence URLs. The plugin file must
+be a reviewed standalone ELF64 shared object with a .vst3 suffix; archives and
+bundle extraction aren't supported. Android binaries must be true Bionic NDK
+arm64-v8a modules with target API <=30 and 16 KiB-capable load segments, not
+desktop ARM Linux/glibc modules or Windows DLLs. Avoid private/deprecated
+dependencies; audit dependencies and executable behavior before approval.
+Catalog entries are restricted to the project's existing HTTPS package origin;
+never populate from arbitrary user-supplied URLs. Modules are stored at
+appRoot/vst3/<platform>/<abi>/<filename>.vst3, not bundled in the main APK.
+
+Transfer stage keeps the ordinary resumable .part file out of the host's
+loader. Final publication copies into a newly created read-only (0400)
+private file before writing through an existing FD, hashes and validates the
+result, fsyncs and atomically renames it. Host checks the catalog digest again
+before dlopen; on Android Java MessageDigest and android_dlopen_ext use the
+same verified read-only FD. Files can be removed via the managed package
+workflow; no arbitrary executable paths are accepted. Digest and ELF format
+checks do not sandbox code; the catalog must only include reviewed,
+redistributable modules. Generic current host supports tested stereo
+zero-latency multi-instance insert effects, normalized parameter controls
+and bypass; full vendor GUIs, VST instruments, arbitrary multibus and
+opaque preset state remain out of scope.
+
+To regenerate the reviewed catalog and verify offline module payloads:
+```sh
+python ports/android/vst3/generate_catalog.py --files /private/reviewed-vst3-release
+```
+The initial empty catalog is reproducible with no external files. Tests use
+a locally compiled synthetic shared object only, without invoking or loading
+it; it is not exposed as a real plugin or published. Compile both enabled and
+disabled test variants:
+```sh
+printf 'int fixture(void){return 73;}\n' >/tmp/vst3_fixture_test.c
+cc -shared -fPIC /tmp/vst3_fixture_test.c -o /tmp/vst3_fixture_test.vst3
+g++ -std=c++20 -DNO_QT_SUPPORT ports/android/tests/vst3_packages.cpp -lcrypto -o /tmp/vst3-disabled
+/tmp/vst3-disabled
+g++ -std=c++20 -DNO_QT_SUPPORT -DMUSE_VST3_HOST ports/android/tests/vst3_packages.cpp -lcrypto -o /tmp/vst3-enabled
+/tmp/vst3-enabled /tmp/vst3_fixture_test.vst3
+```

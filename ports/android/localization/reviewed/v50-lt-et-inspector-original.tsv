@@ -1,0 +1,58 @@
+context|source|lt|et
+appshell/preferences|Round tempos to nearest whole number|Suapvalinti tempą iki artimiausio sveikojo skaičiaus|Ümarda tempod lähima täisarvuni
+appshell/preferences|The driver for this device could not be opened.|Nepavyko atidaryti šio įrenginio tvarkyklės.|Selle seadme draiverit ei õnnestunud avada.
+inspector|Above staff|Virš penklinės|Noodijoonestiku kohal
+inspector|Accelerate|Greitinti|Kiirenda
+inspector|Accidental visibility|Alteracijos ženklo matomumas|Alteratsioonimärgi nähtavus
+inspector|Add fretboard diagram|Pridėti grifo diagramą|Lisa sõrmlaua diagramm
+inspector|Add symbols|Pridėti simbolių|Lisa sümboleid
+inspector|Additional text style controls|Papildomi teksto stiliaus valdikliai|Täiendavad tekstistiili juhtelemendid
+inspector|Aeolian|Eolinė dermė|Eoolia
+inspector|After|Po|Pärast
+inspector|Align baseline|Lygiuoti pagal bazinę liniją|Joonda alusjoone järgi
+inspector|Align bottom|Lygiuoti apačioje|Joonda alla
+inspector|Align center|Lygiuoti centre|Joonda keskele
+inspector|Align horizontal center of legend to reference point|Lygiuoti legendos horizontalųjį centrą pagal atskaitos tašką|Joonda legendi horisontaalne keskpunkt võrdluspunktiga
+inspector|Align horizontal center of text to reference point|Lygiuoti teksto horizontalųjį centrą pagal atskaitos tašką|Joonda teksti horisontaalne keskpunkt võrdluspunktiga
+inspector|Align left edge of legend to reference point|Lygiuoti legendos kairįjį kraštą pagal atskaitos tašką|Joonda legendi vasak serv võrdluspunktiga
+inspector|Align middle|Lygiuoti per vidurį|Joonda keskele
+inspector|Align right|Lygiuoti dešinėje|Joonda paremale
+inspector|Align right edge of legend to reference point|Lygiuoti legendos dešinįjį kraštą pagal atskaitos tašką|Joonda legendi parem serv võrdluspunktiga
+inspector|Align symbol with barline|Lygiuoti simbolį pagal takto brūkšnį|Joonda sümbol taktijoonega
+inspector|Align top|Lygiuoti viršuje|Joonda üles
+inspector|Align vertical center of text to reference point|Lygiuoti teksto vertikalųjį centrą pagal atskaitos tašką|Joonda teksti vertikaalne keskpunkt võrdluspunktiga
+inspector|Align with other rests in the same voice|Lygiuoti su kitomis to paties balso pauzėmis|Joonda sama hääle teiste pausidega
+inspector|Align with preceding dynamic|Lygiuoti pagal ankstesnį dinamikos ženklą|Joonda eelneva dünaamikamärgiga
+inspector|Alignment with adjacent dynamics|Lygiavimas pagal gretimus dinamikos ženklus|Joondamine kõrvalolevate dünaamikamärkidega
+inspector|Alignment with adjacent tempo text|Lygiavimas pagal gretimą tempo tekstą|Joondamine kõrvaloleva tempotekstiga
+inspector|Alignment with notehead|Lygiavimas pagal natos galvutę|Joondamine noodipeaga
+inspector|All voices on instrument|Visi instrumento balsai|Instrumendi kõik hääled
+inspector|All voices on this staff only|Visi balsai tik šioje penklinėje|Kõik hääled ainult sellel noodijoonestikul
+inspector|Always display an accidental|Visada rodyti alteracijos ženklą|Kuva alati alteratsioonimärk
+inspector|Arrange|Dėlioti|Paiguta
+inspector|Augmented|Padidintas|Suurendatud
+inspector|Auto (diatonic)|Automatiškai (diatoniškai)|Automaatne (diatooniline)
+inspector|Automatically hide all empty staves|Automatiškai slėpti visas tuščias penklines|Peida kõik tühjad noodijoonestikud automaatselt
+inspector|Avoid barlines|Vengti takto brūkšnių|Väldi taktijooni
+inspector|Beam direction|Sijos kryptis|Sidejoone suund
+inspector|Beam type|Sijos tipas|Sidejoone tüüp
+inspector|Before|Prieš|Enne
+inspector|Beginning text|Pradžios tekstas|Algustekst
+inspector|Both|Abu|Mõlemad
+inspector|Bottom padding|Apatinis vidinis tarpas|Alumine sisemine veeris
+inspector|Break beam left|Atskirti siją iš kairės|Katkesta sidejoon vasakul
+inspector|Break inner beams (16th)|Atskirti vidines sijas (šešioliktinės)|Katkesta sisemised sidejooned (kuueteistkümnendiknoodid)
+inspector|Break inner beams (8th)|Atskirti vidines sijas (aštuntinės)|Katkesta sisemised sidejooned (kaheksandiknoodid)
+inspector|Center between staves|Centruoti tarp penklinių|Paiguta noodijoonestike vahele keskele
+inspector|Center on notehead|Centruoti pagal natos galvutę|Joonda noodipea keskpunktiga
+inspector|Chord bracket|Akordo skliaustas|Akordi sulg
+inspector|Chords per row|Akordų skaičius eilutėje|Akorde reas
+inspector|Clearance for notation|Tarpas natų ženklams|Vaba ruum noodikirjale
+inspector|Clearance for notation above|Tarpas natų ženklams viršuje|Vaba ruum noodikirja kohal
+inspector|Clearance for notation below|Tarpas natų ženklams apačioje|Vaba ruum noodikirja all
+inspector|Click to add or remove points|Spustelėkite norėdami pridėti ar pašalinti taškus|Punktide lisamiseks või eemaldamiseks klõpsa
+inspector|Column gap|Tarpas tarp stulpelių|Veergude vahe
+inspector|Combine with voices that share the same stem direction|Sujungti su balsais, kurių natų koteliai nukreipti ta pačia kryptimi|Ühenda sama noodivarre suunaga hääled
+inspector|Create a system containing only the selected measure(s)|Sukurti sistemą, kurioje yra tik pasirinkti taktai|Loo süsteem ainult valitud taktidega
+inspector|Create system from selection|Sukurti sistemą iš pasirinkimo|Loo valikust süsteem
+inspector|Cue note visibility|Mažųjų nuorodinių natų matomumas|Vihjenootide nähtavus

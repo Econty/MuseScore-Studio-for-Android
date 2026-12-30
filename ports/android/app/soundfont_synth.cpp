@@ -314,8 +314,12 @@ void SoundFontSynth::positionAt(const ScorePlayback& playback, const SoundPlan& 
 bool SoundFontSynth::render(const ScorePlayback& playback, const SoundPlan& plan, std::span<int16_t> stereo,
                             std::span<const int16_t> clicks, MixerMeters* meters, std::span<float> precision)
 {
-    const size_t tail = m_mixer.hasTail() ? maxTailFrames : minTailFrames;
-    if (m_releasing && (m_tailFrames >= maxTailFrames || (m_tailFrames >= tail
+    // Native delay can exceed the old fixed two-second effect tail.
+    // Keep the established voice-release limit without inserts, and bound
+    // feedback/cascaded time effects by the mixer-advertised finite duration.
+    const size_t tail = m_mixer.hasTail() ? size_t(std::ceil(m_mixer.tailSeconds()*sampleRate)) : minTailFrames;
+    const size_t tailLimit = std::max(maxTailFrames,tail);
+    if (m_releasing && (m_tailFrames >= tailLimit || (m_tailFrames >= tail
         && !fluid_synth_get_active_voice_count(m_synth.get())
         && (!m_upperBank || !fluid_synth_get_active_voice_count(m_upperBank->m_synth.get()))))) {
         return false;

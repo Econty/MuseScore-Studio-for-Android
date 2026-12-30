@@ -1,0 +1,201 @@
+domain|source|uk|bg|sk
+interface|Choose tracks on import|Вибирати доріжки під час імпорту|Избор на писти при импорт|Vybrať stopy pri importe
+interface|Choose…|Вибрати…|Избор…|Vybrať…
+interface|Chord diagram alignment|Вирівнювання діаграми акорду|Подравняване на акордовата диаграма|Zarovnanie diagramu akordu
+interface|Chord label…|Позначення акорду…|Означение на акорд…|Označenie akordu…
+interface|Chord symbol playback duration|Тривалість відтворення акордового позначення|Трайност на възпроизвеждане на акордовия символ|Dĺžka prehrávania akordovej značky
+interface|Clear MIDI remote assignments|Очистити призначення дистанційного керування MIDI|Изчистване на назначенията за дистанционно MIDI управление|Vymazať priradenia diaľkového ovládania MIDI
+interface|Clear cell|Очистити клітинку|Изчистване на клетката|Vymazať bunku
+interface|Clear dots|Очистити крапки|Изчистване на точките|Vymazať bodky
+interface|Clef relative to barline|Ключ відносно тактової риски|Ключ спрямо тактовата черта|Kľúč vzhľadom na taktovú čiaru
+interface|Clef to barline: (sp)|Відстань від ключа до тактової риски: (sp)|Разстояние от ключ до тактова черта: (sp)|Vzdialenosť kľúča od taktovej čiary: (sp)
+interface|Clef to key signature: (sp)|Відстань від ключа до ключових знаків: (sp)|Разстояние от ключ до ключови знаци: (sp)|Vzdialenosť kľúča od predznamenania: (sp)
+interface|Clef to note: (sp)|Відстань від ключа до ноти: (sp)|Разстояние от ключ до нота: (sp)|Vzdialenosť kľúča od noty: (sp)
+interface|Clef to time signature: (sp)|Відстань від ключа до розміру: (sp)|Разстояние от ключ до тактов размер: (sp)|Vzdialenosť kľúča od taktového označenia: (sp)
+interface|Clef/key signature to first note: (sp)|Відстань від ключа/ключових знаків до першої ноти: (sp)|Разстояние от ключ/ключови знаци до първата нота: (sp)|Vzdialenosť kľúča/predznamenania od prvej noty: (sp)
+interface|Close Score|Закрити партитуру|Затваряне на партитурата|Zavrieť partitúru
+interface|Close score…|Закрити партитуру…|Затваряне на партитурата…|Zavrieť partitúru…
+interface|Closed|Закрито|Затворено|Zavreté
+interface|Cloud|Хмара|Облак|Cloud
+interface|Cloud scores|Хмарні партитури|Облачни партитури|Partitúry v cloude
+interface|Cloud storage providers|Постачальники хмарних сховищ|Доставчици на облачно хранилище|Poskytovatelia cloudových úložísk
+interface|Coda variation|Варіант коди|Вариант на кодата|Variant kódy
+interface|Codetta|Кодета|Кодета|Kodeta
+interface|Combine voices|Об’єднати голоси|Обединяване на гласовете|Zlúčiť hlasy
+interface|Combined PDF…|Об’єднаний PDF…|Обединен PDF…|Zlúčené PDF…
+interface|Compose to video in MuseScore Studio: Introducing Vienna Video Pro|Пишіть музику до відео в MuseScore Studio: представляємо Vienna Video Pro|Композирайте към видео в MuseScore Studio: представяме Vienna Video Pro|Komponujte k videu v MuseScore Studio: predstavujeme Vienna Video Pro
+interface|Composer size (pt)|Розмір шрифту імені композитора (pt)|Размер на шрифта на името на композитора (pt)|Veľkosť písma mena skladateľa (pt)
+interface|Confirm|Підтвердити|Потвърждаване|Potvrdiť
+interface|Connect USB MIDI|Підключити USB MIDI|Свързване на USB MIDI|Pripojiť USB MIDI
+interface|Connect barline to next staff|З’єднати тактову риску з наступним нотоносцем|Свързване на тактовата черта със следващото петолиние|Spojiť taktovú čiaru s nasledujúcou osnovou
+interface|Connected · %1|Підключено · %1|Свързано · %1|Pripojené · %1
+interface|Continuation text|Текст продовження|Текст за продължение|Text pokračovania
+interface|Continuation text offset X (sp)|Зміщення тексту продовження X (sp)|Отместване на текста за продължение X (sp)|Posun textu pokračovania X (sp)
+interface|Continuation text offset Y (sp)|Зміщення тексту продовження Y (sp)|Отместване на текста за продължение Y (sp)|Posun textu pokračovania Y (sp)
+interface|Continue at label|Продовжити від позначки|Продължаване от означението|Pokračovať od značky
+interface|Continue height: (sp)|Висота продовження: (sp)|Височина на продължението: (sp)|Výška pokračovania: (sp)
+interface|Continuous||Непрекъснато|Súvislé
+interface|Copy diagnostics|Копіювати діагностику|Копиране на диагностиката|Kopírovať diagnostiku
+interface|Copy…|Копіювати…|Копиране…|Kopírovať…
+interface|Corner rounding|Заокруглення кутів|Заобляне на ъглите|Zaoblenie rohov
+interface|Could not back up the original. Use Save As.|Не вдалося створити резервну копію оригіналу. Скористайтеся «Зберегти як».|Неуспешно архивиране на оригинала. Използвайте „Запазване като“.|Nepodarilo sa zálohovať originál. Použite „Uložiť ako“.
+interface|Could not change the instrument name|Не вдалося змінити назву інструмента|Името на инструмента не можа да бъде променено|Nepodarilo sa zmeniť názov nástroja
+interface|Could not check GitHub|Не вдалося перевірити GitHub|Неуспешна проверка на GitHub|Nepodarilo sa skontrolovať GitHub
+interface|Could not clear recent files|Не вдалося очистити список недавніх файлів|Неуспешно изчистване на последните файлове|Nepodarilo sa vymazať nedávne súbory
+interface|Could not copy lyrics|Не вдалося скопіювати текст пісні|Неуспешно копиране на текста на песента|Nepodarilo sa skopírovať text piesne
+interface|Could not copy the selection|Не вдалося скопіювати виділене|Неуспешно копиране на избраното|Nepodarilo sa skopírovať výber
+interface|Could not create a recovery copy|Не вдалося створити копію для відновлення|Неуспешно създаване на копие за възстановяване|Nepodarilo sa vytvoriť kópiu na obnovu
+interface|Could not create the PDF. Check available storage.|Не вдалося створити PDF. Перевірте вільне місце.|PDF файлът не можа да бъде създаден. Проверете свободното място.|Nepodarilo sa vytvoriť PDF. Skontrolujte voľné miesto v úložisku.
+interface|Could not edit project properties|Не вдалося змінити властивості проєкту|Неуспешно редактиране на свойствата на проекта|Nepodarilo sa upraviť vlastnosti projektu
+interface|Could not export all parts|Не вдалося експортувати всі партії|Неуспешно изнасяне на всички партии|Nepodarilo sa exportovať všetky party
+interface|Could not export audio. Check sounds and available storage.|Не вдалося експортувати аудіо. Перевірте звуки та вільне місце.|Неуспешен износ на аудио. Проверете звуците и свободното място.|Nepodarilo sa exportovať zvuk. Skontrolujte zvuky a voľné miesto v úložisku.
+interface|Could not export the page. Check available storage or use 150 dpi for PNG.|Не вдалося експортувати сторінку. Перевірте вільне місце або використайте 150 dpi для PNG.|Неуспешен износ на страницата. Проверете свободното място или използвайте 150 dpi за PNG.|Nepodarilo sa exportovať stranu. Skontrolujte voľné miesto alebo použite 150 dpi pre PNG.
+interface|Could not export the palette|Не вдалося експортувати палітру|Неуспешен износ на палитрата|Nepodarilo sa exportovať paletu
+interface|Could not export the part|Не вдалося експортувати партію|Неуспешен износ на партията|Nepodarilo sa exportovať part
+interface|Could not export the score|Не вдалося експортувати партитуру|Неуспешен износ на партитурата|Nepodarilo sa exportovať partitúru
+interface|Could not import the selected palette|Не вдалося імпортувати вибрану палітру|Неуспешен импорт на избраната палитра|Nepodarilo sa importovať vybranú paletu
+interface|Could not install SoundFont|Не вдалося встановити SoundFont|Неуспешно инсталиране на SoundFont|Nepodarilo sa nainštalovať SoundFont
+interface|Could not load extension settings|Не вдалося завантажити налаштування розширення|Неуспешно зареждане на настройките на разширението|Nepodarilo sa načítať nastavenia rozšírenia
+interface|Could not load the selected style|Не вдалося завантажити вибраний стиль|Неуспешно зареждане на избрания стил|Nepodarilo sa načítať vybraný štýl
+interface|Could not open MuseScore.com|Не вдалося відкрити MuseScore.com|MuseScore.com не можа да бъде отворен|Nepodarilo sa otvoriť MuseScore.com
+interface|Could not open course|Не вдалося відкрити курс|Курсът не можа да бъде отворен|Nepodarilo sa otvoriť kurz
+interface|Could not open the MIDI input|Не вдалося відкрити MIDI-вхід|MIDI входът не можа да бъде отворен|Nepodarilo sa otvoriť vstup MIDI
+interface|Could not open the handbook|Не вдалося відкрити посібник|Ръководството не можа да бъде отворено|Nepodarilo sa otvoriť príručku
+interface|Could not open video|Не вдалося відкрити відео|Видеото не можа да бъде отворено|Nepodarilo sa otvoriť video
+interface|Could not paste at the selected position|Не вдалося вставити у вибрану позицію|Неуспешно поставяне на избраната позиция|Nepodarilo sa vložiť na vybranú pozíciu
+interface|Could not read the downloaded score|Не вдалося прочитати завантажену партитуру|Изтеглената партитура не можа да бъде прочетена|Nepodarilo sa prečítať stiahnutú partitúru
+interface|Could not read the selected score|Не вдалося прочитати вибрану партитуру|Избраната партитура не можа да бъде прочетена|Nepodarilo sa prečítať vybranú partitúru
+interface|Could not read the selected wallpaper|Не вдалося прочитати вибране фонове зображення|Избраното фоново изображение не можа да бъде прочетено|Nepodarilo sa prečítať vybranú tapetu
+interface|Could not read this drumset|Не вдалося прочитати цю ударну установку|Този ударен комплект не можа да бъде прочетен|Nepodarilo sa prečítať túto súpravu bicích
+interface|Could not remove the Library copy|Не вдалося вилучити копію з бібліотеки|Неуспешно премахване на копието от библиотеката|Nepodarilo sa odstrániť kópiu z knižnice
+interface|Could not reopen the score|Не вдалося повторно відкрити партитуру|Неуспешно повторно отваряне на партитурата|Nepodarilo sa znova otvoriť partitúru
+interface|Could not save MIDI bindings|Не вдалося зберегти прив’язки MIDI|Неуспешно запазване на MIDI съответствията|Nepodarilo sa uložiť priradenia MIDI
+interface|Could not save extension settings|Не вдалося зберегти налаштування розширення|Неуспешно запазване на настройките на разширението|Nepodarilo sa uložiť nastavenia rozšírenia
+interface|Could not save interface preferences|Не вдалося зберегти налаштування інтерфейсу|Неуспешно запазване на настройките на интерфейса|Nepodarilo sa uložiť nastavenia rozhrania
+interface|Could not save packages. Check storage.|Не вдалося зберегти пакети. Перевірте сховище.|Неуспешно запазване на пакетите. Проверете хранилището.|Nepodarilo sa uložiť balíky. Skontrolujte úložisko.
+interface|Could not save the drumset|Не вдалося зберегти ударну установку|Неуспешно запазване на ударния комплект|Nepodarilo sa uložiť súpravu bicích
+interface|Could not save the score|Не вдалося зберегти партитуру|Неуспешно запазване на партитурата|Nepodarilo sa uložiť partitúru
+interface|Could not save the selection|Не вдалося зберегти виділене|Неуспешно запазване на избраното|Nepodarilo sa uložiť výber
+interface|Could not save the sounds. Check storage.|Не вдалося зберегти звуки. Перевірте сховище.|Неуспешно запазване на звуците. Проверете хранилището.|Nepodarilo sa uložiť zvuky. Skontrolujte úložisko.
+interface|Could not save the style|Не вдалося зберегти стиль|Неуспешно запазване на стила|Nepodarilo sa uložiť štýl
+interface|Could not save the unrolled score|Не вдалося зберегти партитуру з розгорнутими повтореннями|Неуспешно запазване на партитурата с разгънати повторения|Nepodarilo sa uložiť partitúru s rozpísanými opakovaniami
+interface|Could not save the workspace|Не вдалося зберегти робочий простір|Неуспешно запазване на работното пространство|Nepodarilo sa uložiť pracovný priestor
+interface|Could not save to Library. Check available storage.|Не вдалося зберегти до бібліотеки. Перевірте вільне місце.|Неуспешно запазване в библиотеката. Проверете свободното място.|Nepodarilo sa uložiť do knižnice. Skontrolujte voľné miesto.
+interface|Could not start audio export|Не вдалося розпочати експорт аудіо|Неуспешно стартиране на износа на аудио|Nepodarilo sa spustiť export zvuku
+interface|Could not swap with clipboard|Не вдалося поміняти місцями з буфером обміну|Неуспешна размяна с клипборда|Nepodarilo sa zameniť s obsahom schránky
+interface|Count-in|Відлік перед початком|Отброяване преди началото|Odpočítanie pred začiatkom
+interface|Courtesy Accidentals · Add|Попереджувальні знаки альтерації · Додати|Предупредителни алтерации · Добавяне|Upozorňujúce posuvky · Pridať
+interface|Courtesy clefs|Попереджувальні ключі|Предупредителни ключове|Upozorňujúce kľúče
+interface|Courtesy key signatures|Попереджувальні ключові знаки|Предупредителни ключови знаци|Upozorňujúce predznamenania
+interface|Courtesy time signatures|Попереджувальні розміри|Предупредителни тактови размери|Upozorňujúce taktové označenia
+interface|Create all|Створити все|Създаване на всички|Vytvoriť všetko
+interface|Create system header|Створити заголовок системи|Създаване на заглавна част на системата|Vytvoriť záhlavie systému
+interface|Creation date (YYYY-MM-DD)|Дата створення (YYYY-MM-DD)|Дата на създаване (YYYY-MM-DD)|Dátum vytvorenia (YYYY-MM-DD)
+interface|Crescendo and diminuendo lines — Common|Лінії крещендо й дименуендо — звичайні|Линии крешчендо и диминуендо — обичайни|Čiary crescenda a diminuenda – bežné
+interface|Crescendo and diminuendo lines — Simple|Лінії крещендо й дименуендо — прості|Линии крешчендо и диминуендо — прости|Čiary crescenda a diminuenda – jednoduché
+interface|Current category|Поточна категорія|Текуща категория|Aktuálna kategória
+interface|Current page|Поточна сторінка|Текуща страница|Aktuálna strana
+interface|Custom Tuplet…|Власний нерегулярний ритмічний поділ…|Потребителско неправилно ритмично деление…|Vlastné nepravidelné rytmické delenie…
+interface|Custom beam position|Власна позиція в’язки|Потребителска позиция на реброто|Vlastná poloha trámca
+interface|Custom fields|Власні поля|Потребителски полета|Vlastné polia
+interface|Custom fields…|Власні поля…|Потребителски полета…|Vlastné polia…
+interface|Custom image|Власне зображення|Потребителско изображение|Vlastný obrázok
+interface|Custom label|Власна позначка|Потребителско означение|Vlastné označenie
+interface|Custom noteheads|Власні головки нот|Потребителски нотни главички|Vlastné hlavičky nôt
+interface|Custom repeat play count|Власна кількість відтворень повтору|Потребителски брой изпълнения на повторение|Vlastný počet prehratí opakovania
+interface|Customize Note Input Toolbar…|Налаштувати панель введення нот…|Персонализиране на лентата за въвеждане на ноти…|Prispôsobiť panel zadávania nôt…
+interface|Customize note input toolbar|Налаштувати панель введення нот|Персонализиране на лентата за въвеждане на ноти|Prispôsobiť panel zadávania nôt
+interface|Customize the editor|Налаштувати редактор|Персонализиране на редактора|Prispôsobiť editor
+interface|Cutaway staff|Переривчастий нотоносець|Прекъснато петолиние|Osnova s výrezmi
+interface|Da double coda|Da double coda (від подвійної коди)|Da double coda (от двойна кода)|Da double coda (od dvojitej kódy)
+interface|Dash before first syllable|Дефіс перед першим складом|Тире преди първата сричка|Spojovník pred prvou slabikou
+interface|Dash height ratio|Співвідношення висоти штриха|Съотношение на височината на тирето|Pomer výšky pomlčky
+interface|Dash length|Довжина штриха|Дължина на тирето|Dĺžka pomlčky
+interface|Dash length (note line)|Довжина штриха (нотна лінія)|Дължина на тирето (нотна линия)|Dĺžka pomlčky (notová čiara)
+interface|Dash length:|Довжина штриха:|Дължина на тирето:|Dĺžka pomlčky:
+interface|Dash spacing|Інтервал між штрихами|Разстояние между тиретата|Rozostup pomlčiek
+interface|Dash spacing (note line)|Інтервал між штрихами (нотна лінія)|Разстояние между тиретата (нотна линия)|Rozostup pomlčiek (notová čiara)
+interface|Dash thickness: (sp)|Товщина штриха: (sp)|Дебелина на тирето: (sp)|Hrúbka pomlčky: (sp)
+interface|Decrease|Зменшити|Намаляване|Zmenšiť
+interface|Default|Типове||
+interface|Delete selection|Видалити виділене|Изтриване на избраното|Odstrániť výber
+interface|Delete this variant|Видалити цей варіант|Изтриване на този вариант|Odstrániť tento variant
+interface|Desktop size (1:1 pixels)|Настільний розмір (1:1 пікселів)|Размер като на настолен компютър (1:1 пиксели)|Veľkosť počítačového rozhrania (1:1 pixely)
+interface|Detach Palettes|Відкріпити палітри|Откачване на палитрите|Odpojiť palety
+interface|Detach Properties|Відкріпити властивості|Откачване на свойствата|Odpojiť vlastnosti
+interface|Diagnostics copied|Діагностику скопійовано|Диагностиката е копирана|Diagnostika skopírovaná
+interface|Dip vibrato|Вібрато зі зниженням висоти|Вибрато с понижаване на тона|Vibráto s poklesom tónu
+interface|Disconnect MIDI|Від’єднати MIDI|Прекъсване на MIDI връзката|Odpojiť MIDI
+interface|Display Mode|Режим відображення|Режим на показване|Režim zobrazenia
+interface|Display Mode…|Режим відображення…|Режим на показване…|Režim zobrazenia…
+interface|Distance after head of last note: (sp)|Відстань після головки останньої ноти: (sp)|Разстояние след главичката на последната нота: (sp)|Vzdialenosť za hlavičkou poslednej noty: (sp)
+interface|Distance after stem of last note: (sp)|Відстань після штиля останньої ноти: (sp)|Разстояние след шийката на последната нота: (sp)|Vzdialenosť za nožičkou poslednej noty: (sp)
+interface|Distance before head of first note: (sp)|Відстань перед головкою першої ноти: (sp)|Разстояние пред главичката на първата нота: (sp)|Vzdialenosť pred hlavičkou prvej noty: (sp)
+interface|Distance before stem of first note: (sp)|Відстань перед штилем першої ноти: (sp)|Разстояние пред шийката на първата нота: (sp)|Vzdialenosť pred nožičkou prvej noty: (sp)
+interface|Distance from notehead: (sp)|Відстань від головки ноти: (sp)|Разстояние от нотната главичка: (sp)|Vzdialenosť od hlavičky noty: (sp)
+interface|Distance from staff: (sp)|Відстань від нотоносця: (sp)|Разстояние от петолинието: (sp)|Vzdialenosť od osnovy: (sp)
+interface|Distance from stem: (sp)|Відстань від штиля: (sp)|Разстояние от шийката: (sp)|Vzdialenosť od nožičky: (sp)
+interface|Distance to note: (sp)|Відстань до ноти: (sp)|Разстояние до нотата: (sp)|Vzdialenosť od noty: (sp)
+interface|Dive line thickness (TAB) (sp)|Товщина лінії зниження тремоло-важелем (TAB) (sp)|Дебелина на линията за понижение с тремоло лост (TAB) (sp)|Hrúbka čiary poklesu tremolovou pákou (TAB) (sp)
+interface|Dive line thickness (sp)|Товщина лінії зниження тремоло-важелем (sp)|Дебелина на линията за понижение с тремоло лост (sp)|Hrúbka čiary poklesu tremolovou pákou (sp)
+interface|Dive position on tablature|Позиція зниження тремоло-важелем у табулатурі|Позиция на понижението с тремоло лост в табулатурата|Poloha poklesu tremolovou pákou v tabulatúre
+interface|Dives above staff|Зниження тремоло-важелем над нотоносцем|Понижения с тремоло лоста над петолинието|Poklesy tremolovou pákou nad osnovou
+interface|Dock bottom|Закріпити внизу|Закачване долу|Pripojiť dole
+interface|Dock bottom left|Закріпити внизу ліворуч|Закачване долу вляво|Pripojiť vľavo dole
+interface|Dock bottom right|Закріпити внизу праворуч|Закачване долу вдясно|Pripojiť vpravo dole
+interface|Dock left|Закріпити ліворуч|Закачване вляво|Pripojiť vľavo
+interface|Dock right|Закріпити праворуч|Закачване вдясно|Pripojiť vpravo
+interface|Dock top|Закріпити вгорі|Закачване горе|Pripojiť hore
+interface|Dock top left|Закріпити вгорі ліворуч|Закачване горе вляво|Pripojiť vľavo hore
+interface|Dock top right|Закріпити вгорі праворуч|Закачване горе вдясно|Pripojiť vpravo hore
+interface|Dot|Крапка|Точка|Bodka
+interface|Dot size: (sp)|Розмір крапки: (sp)|Размер на точката: (sp)|Veľkosť bodky: (sp)
+interface|Dot to dot distance: (sp)|Відстань між крапками: (sp)|Разстояние между точките: (sp)|Vzdialenosť medzi bodkami: (sp)
+interface|Dotted tempo beat|Темпова доля з крапкою|Метрично време с точка|Tempová doba s bodkou
+interface|Double Dot|Подвійна крапка|Двойна точка|Dvojitá bodka
+interface|Double barline distance: (sp)|Відстань між подвійними тактовими рисками: (sp)|Разстояние между двойните тактови черти: (sp)|Vzdialenosť dvojitej taktovej čiary: (sp)
+interface|Double barline thickness: (sp)|Товщина подвійної тактової риски: (sp)|Дебелина на двойната тактова черта: (sp)|Hrúbka dvojitej taktovej čiary: (sp)
+interface|Double before courtesy|Подвійна перед попереджувальним знаком|Двойна пред предупредителен знак|Dvojitá pred upozorňujúcou značkou
+interface|Double dot|Подвійна крапка|Двойна точка|Dvojitá bodka
+interface|Double heavy barline|Подвійна товста тактова риска|Двойна дебела тактова черта|Dvojitá hrubá taktová čiara
+interface|Double-tap title to close|Двічі торкніться заголовка, щоб закрити|Докоснете заглавието два пъти, за да затворите|Dvojitým ťuknutím na nadpis zavriete
+interface|Download all sounds|Завантажити всі звуки|Изтегляне на всички звуци|Stiahnuť všetky zvuky
+interface|Download missing sounds|Завантажити відсутні звуки|Изтегляне на липсващите звуци|Stiahnuť chýbajúce zvuky
+interface|Download selected|Завантажити вибране|Изтегляне на избраното|Stiahnuť vybrané
+interface|Download selected · %1.%2 MiB|Завантажити вибране · %1.%2 МіБ|Изтегляне на избраното · %1.%2 MiB|Stiahnuť vybrané · %1.%2 MiB
+interface|Download your own MSCZ or MSCX from My scores, then open it below. Changes are local; upload the revised file through MuseScore.com to update the online score.|Завантажте свій MSCZ або MSCX з «Моїх партитур» і відкрийте його нижче. Зміни локальні; для оновлення онлайн-партитури завантажте змінений файл через MuseScore.com.|Изтеглете свой MSCZ или MSCX от „Моите партитури“, след което го отворете по-долу. Промените са локални; качете редактирания файл чрез MuseScore.com, за да обновите онлайн партитурата.|Stiahnite vlastný MSCZ alebo MSCX z Mojich partitúr a otvorte ho nižšie. Zmeny sú miestne; na aktualizáciu online partitúry nahrajte upravený súbor cez MuseScore.com.
+interface|Downloaded sounds failed verification.|Завантажені звуки не пройшли перевірку.|Изтеглените звуци не преминаха проверката.|Stiahnuté zvuky neprešli overením.
+interface|Downloads|Завантаження|Изтегляния|Stiahnuté súbory
+interface|Downloads / MuseScore|Завантаження / MuseScore|Изтегляния / MuseScore|Stiahnuté súbory / MuseScore
+interface|Drag title to an edge or corner to dock|Перетягніть заголовок до краю або кута, щоб закріпити|Плъзнете заглавието към ръб или ъгъл, за да закачите|Potiahnutím nadpisu k okraju alebo rohu panel pripojíte
+interface|Drag to move and pinch to zoom.|Перетягуйте для переміщення та зводьте або розводьте пальці для масштабування.|Плъзнете за преместване и съберете или раздалечете два пръста за мащабиране.|Ťahaním posúvajte a zovretím alebo roztiahnutím prstov meňte mierku.
+interface|Draw lines through frets|Малювати лінії крізь номери ладів|Чертане на линии през номерата на прагчетата|Kresliť čiary cez čísla pražcov
+interface|Drop 2|Drop 2|Drop 2|Drop 2
+interface|Drum %1|Барабан %1|Барабан %1|Bubon %1
+interface|Drum sound name|Назва звуку ударного інструмента|Име на звука на ударния инструмент|Názov zvuku bicieho nástroja
+interface|Drum sound shortcut|Клавіатурне скорочення для звуку ударних|Клавишна комбинация за звука на ударните|Klávesová skratka zvuku bicieho nástroja
+interface|Drumset saved|Ударну установку збережено|Ударният комплект е запазен|Súprava bicích uložená
+interface|Duration font size (pt)|Розмір шрифту тривалості (pt)|Размер на шрифта за трайност (pt)|Veľkosť písma dĺžky (pt)
+interface|Duration symbol font|Шрифт символів тривалості|Шрифт на знаците за трайност|Písmo symbolov dĺžky
+interface|Duration vertical offset (sp)|Вертикальне зміщення тривалості (sp)|Вертикално отместване на трайността (sp)|Zvislý posun dĺžky (sp)
+interface|Dynamic change speed|Швидкість зміни динаміки|Скорост на промяна на динамиката|Rýchlosť zmeny dynamiky
+interface|Dynamic symbol scale|Масштаб динамічного символу|Мащаб на динамичния знак|Mierka symbolu dynamiky
+interface|Dynamic velocity|Сила звучання динаміки|Сила на звучене на динамиката|Úderová sila dynamiky
+interface|Dynamics font|Шрифт динаміки|Шрифт на динамиката|Písmo dynamiky
+interface|Dynamics scale (%)|Масштаб динаміки (%)|Мащаб на динамиката (%)|Mierka dynamiky (%)
+interface|Dynamics · Offset above (sp)|Динаміка · Зміщення вгорі (sp)|Динамика · Отместване отгоре (sp)|Dynamika · Posun nahor (sp)
+interface|Dynamics · Offset below (sp)|Динаміка · Зміщення внизу (sp)|Динамика · Отместване отдолу (sp)|Dynamika · Posun nadol (sp)
+interface|Dynamics — Common|Динаміка — звичайна|Динамика — обичайна|Dynamika – bežná
+interface|Dynamics — Simple|Динаміка — проста|Динамика — проста|Dynamika – jednoduchá
+interface|Ease in and out|Плавний початок і завершення|Плавно начало и край|Plynulý začiatok a koniec
+interface|Edit Rehearsal Mark…|Редагувати репетиційну позначку…|Редактиране на репетиционен знак…|Upraviť orientačnú značku…
+interface|Edit Selected Text|Редагувати вибраний текст|Редактиране на избрания текст|Upraviť vybraný text
+interface|Edit mine|Редагувати мої|Редактиране на моите|Upraviť moje
+interface|Edit score|Редагувати партитуру|Редактиране на партитурата|Upraviť partitúru
+interface|Editing|Редагування|Редактиране|Úpravy
+interface|Editing and Review save panel layouts.|Режими редагування й перегляду зберігають розташування панелей.|Режимите за редактиране и преглед запазват оформлението на панелите.|Režimy úprav a kontroly ukladajú rozloženie panelov.
+interface|Editing enabled|Редагування ввімкнено|Редактирането е включено|Úpravy povolené
+interface|Editor controls|Елементи керування редактором|Контроли на редактора|Ovládacie prvky editora
+interface|Eighth Grace Note After|Восьмий післязвучний форшлаг|Осминов нахшлаг|Osminový záraz
+interface|Element Properties|Властивості елемента|Свойства на елемента|Vlastnosti prvku
+interface|Element Properties…|Властивості елемента…|Свойства на елемента…|Vlastnosti prvku…

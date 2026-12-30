@@ -1,0 +1,214 @@
+domain|source|uk|bg|sk
+interface|  ·  Installed|  ·  Установлено|  ·  Инсталирано|  ·  Nainštalované
+interface|  ·  Selected||  ·  Избрано|  ·  Vybrané
+interface| (channel %1)| (канал %1)| (канал %1)| (kanál %1)
+interface| (empty)| (порожньо)| (празно)| (prázdne)
+interface| Hz| Гц| Hz| Hz
+interface| MiB| МіБ| MiB| MiB
+interface| bit| біт| бит| bit
+interface| copy| копія| копие| kópia
+interface| dB| дБ| dB| dB
+interface| kbps| кбіт/с| кбит/с| kbit/s
+interface|%1 MiB|%1 МіБ|%1 MiB|%1 MiB
+interface|%1 notehead|Головка ноти %1|Нотна главичка %1|Hlavička noty %1
+interface|%1 of %2 pages|%1 з %2 сторінок|%1 от %2 страници|%1 z %2 strán
+interface|150 dpi|150 dpi|150 dpi|150 dpi
+interface|16th Grace Note|Шістнадцятий форшлаг|Шестнадесетинов форшлаг|Šestnástinový príraz
+interface|16th Grace Note After|Шістнадцятий післязвучний форшлаг|Шестнадесетинов нахшлаг|Šestnástinový záraz
+interface|300 dpi|300 dpi|300 dpi|300 dpi
+interface|32nd Grace Note|Тридцять другий форшлаг|Тридесетивторинов форшлаг|Tridsaťdruhinový príraz
+interface|32nd Grace Note After|Тридцять другий післязвучний форшлаг|Тридесетивторинов нахшлаг|Tridsaťdruhinový záraz
+interface|A variant already uses this trigger|Цей тригер уже використовується іншим варіантом|Вариант вече използва този тригер|Tento spúšťač už používa iný variant
+interface|About & updates|Про програму & оновлення|За програмата & актуализации|O programe & aktualizácie
+interface|Accent and marcato marks — Common|Акценти та маркато — звичайні|Акценти и маркато — обичайни|Akcenty a marcato – bežné
+interface|Accent and marcato marks — Simple|Акценти та маркато — прості|Акценти и маркато — прости|Akcenty a marcato – jednoduché
+interface|Accent and staccato|Акцент і стакато|Акцент и стакато|Akcent a staccato
+interface|Accent and tenuto|Акцент і тенуто|Акцент и тенуто|Akcent a tenuto
+interface|Accidental brackets|Дужки знаків альтерації|Скоби около алтерациите|Zátvorky posuviek
+interface|Accidental stacking order|Порядок розташування знаків альтерації|Ред на подреждане на алтерациите|Poradie usporiadania posuviek
+interface|Accidental to accidental distance: (sp)|Відстань між знаками альтерації: (sp)|Разстояние между алтерациите: (sp)|Vzdialenosť medzi posuvkami: (sp)
+interface|Accidental to note distance: (sp)|Відстань від знака альтерації до ноти: (sp)|Разстояние от алтерация до нота: (sp)|Vzdialenosť posuvky od noty: (sp)
+interface|Actual duration|Фактична тривалість|Действителна трайност|Skutočná dĺžka
+interface|Actual duration (e.g. 3/4)|Фактична тривалість (напр. 3/4)|Действителна трайност (напр. 3/4)|Skutočná dĺžka (napr. 3/4)
+interface|Add Instruments…|Додати інструменти…|Добавяне на инструменти…|Pridať nástroje…
+interface|Add Rehearsal Mark…|Додати репетиційну позначку…|Добавяне на репетиционен знак…|Pridať orientačnú značku…
+interface|Add elements to My palette before exporting|Перед експортом додайте елементи до «Моєї палітри»|Добавете елементи в „Моята палитра“ преди износа|Pred exportom pridajte prvky do Mojej palety
+interface|Add field…|Додати поле…|Добавяне на поле…|Pridať pole…
+interface|Add instruments|Додати інструменти|Добавяне на инструменти|Pridať nástroje
+interface|Add or remove items|Додати або вилучити елементи|Добавяне или премахване на елементи|Pridať alebo odstrániť položky
+interface|Add to score|Додати до партитури|Добавяне в партитурата|Pridať do partitúry
+interface|Adjacent measure|Сусідній такт|Съседен такт|Susedný takt
+interface|Advance Real-time Input|Просунути введення в реальному часі|Преминаване напред при въвеждане в реално време|Posunúť zadávanie v reálnom čase
+interface|Advance real-time input|Просунути введення в реальному часі|Преминаване напред при въвеждане в реално време|Posunúť zadávanie v reálnom čase
+interface|Align letters on standard staves|Вирівнювати літери на звичайних нотоносцях|Подравняване на буквите на стандартни петолиния|Zarovnať písmená na štandardných osnovách
+interface|Align letters on tablature staves|Вирівнювати літери на табулатурних нотоносцях|Подравняване на буквите на табулатурните петолиния|Zarovnať písmená na tabulatúrnych osnovách
+interface|Align system to margin|Вирівняти систему за полем|Подравняване на системата по полето|Zarovnať systém k okraju
+interface|Align with other rests|Вирівняти за іншими паузами|Подравняване с другите паузи|Zarovnať s ostatnými pomlčkami
+interface|All categories|Усі категорії|Всички категории|Všetky kategórie
+interface|All instrument voices|Усі голоси інструмента|Всички гласове на инструмента|Všetky hlasy nástroja
+interface|All pages|Усі сторінки|Всички страници|Všetky strany
+interface|All sounds installed|Усі звуки встановлено|Всички звуци са инсталирани|Všetky zvuky sú nainštalované
+interface|All staff voices|Усі голоси нотоносця|Всички гласове на петолинието|Všetky hlasy osnovy
+interface|Allow double sharps / flats|Дозволити дубль-дієзи й дубль-бемолі|Разрешаване на двойни диези и бемоли|Povoliť dvojité krížiky a béčka
+interface|Always double|Завжди подвійна|Винаги двойна|Vždy dvojitá
+interface|Always show cue note|Завжди показувати зменшену ноту|Винаги показване на умалена нота|Vždy zobraziť notu malej veľkosti
+interface|Always single|Завжди одинарна|Винаги единична|Vždy jednoduchá
+interface|Amateur range: highest pitch|Аматорський діапазон: найвища нота|Любителски диапазон: най-висок тон|Amatérsky rozsah: najvyšší tón
+interface|Amateur range: lowest pitch|Аматорський діапазон: найнижча нота|Любителски диапазон: най-нисък тон|Amatérsky rozsah: najnižší tón
+interface|Amazing Grace|Amazing Grace|Amazing Grace|Amazing Grace
+interface|Android API %1|Android API %1|Android API %1|Android API %1
+interface|Android MIDI is unavailable|MIDI в Android недоступний|MIDI в Android не е достъпен|MIDI v Androide nie je dostupné
+interface|Android did not return a document|Android не повернув документ|Android не върна документ|Android nevrátil dokument
+interface|Android keyboard|Клавіатура Android|Клавиатура на Android|Klávesnica Android
+interface|Android port by Econty|Порт для Android від Econty|Порт за Android от Econty|Port pre Android od Econty
+interface|Android’s file picker is unavailable|Засіб вибору файлів Android недоступний|Изборът на файлове в Android не е достъпен|Výber súborov Androidu nie je dostupný
+interface|Announcing MuseScore 4 - a gigantic overhaul!|Представляємо MuseScore 4 — масштабне оновлення!|Представяме MuseScore 4 — мащабно обновление!|Predstavujeme MuseScore 4 – obrovské prepracovanie!
+interface|Any alteration|Будь-який знак альтерації|Всяка алтерация|Ľubovoľná posuvka
+interface|App keyboard|Клавіатура програми|Клавиатура на приложението|Klávesnica aplikácie
+interface|Append Measures…|Додати такти в кінці…|Добавяне на тактове в края…|Pridať takty na koniec…
+interface|Append One Measure|Додати один такт в кінці|Добавяне на един такт в края|Pridať jeden takt na koniec
+interface|Apply capo to string %1|Застосувати каподастр до струни %1|Прилагане на каподастър към струна %1|Použiť kapodaster na strunu %1
+interface|Apply to voices|Застосувати до голосів|Прилагане към гласовете|Použiť na hlasy
+interface|Arpeggio extension above|Подовження арпеджіо вгору|Удължаване на арпежа нагоре|Predĺženie arpeggia nahor
+interface|Arpeggio extension below|Подовження арпеджіо вниз|Удължаване на арпежа надолу|Predĺženie arpeggia nadol
+interface|Arrow|Стрілка|Стрелка|Šípka
+interface|Arrow height: (sp)|Висота стрілки: (sp)|Височина на стрелката: (sp)|Výška šípky: (sp)
+interface|Arrow width: (sp)|Ширина стрілки: (sp)|Ширина на стрелката: (sp)|Šírka šípky: (sp)
+interface|Articulation placement|Розташування артикуляції|Разположение на артикулацията|Umiestnenie artikulácie
+interface|Articulation size (%)|Розмір артикуляції (%)|Размер на артикулацията (%)|Veľkosť artikulácie (%)
+interface|Assign a sound to edit its variants|Призначте звук, щоб редагувати його варіанти|Задайте звук, за да редактирате вариантите му|Priraďte zvuk, aby ste mohli upraviť jeho varianty
+interface|Assigned to drumset|Призначено до ударної установки|Зададено към ударния комплект|Priradené k súprave bicích
+interface|Attach to end of preceding note|Прикріпити до кінця попередньої ноти|Прикрепяне към края на предходната нота|Pripojiť ku koncu predchádzajúcej noty
+interface|Attach to following marking|Прикріпити до наступної позначки|Прикрепяне към следващото означение|Pripojiť k nasledujúcej značke
+interface|Attach to preceding marking|Прикріпити до попередньої позначки|Прикрепяне към предходното означение|Pripojiť k predchádzajúcej značke
+interface|Attached duration|Приєднана тривалість|Прикрепена трайност|Pripojená dĺžka
+interface|Audio export cancelled|Експорт аудіо скасовано|Износът на аудио е отменен|Export zvuku bol zrušený
+interface|Audio exported|Аудіо експортовано|Аудиото е изнесено|Zvuk bol exportovaný
+interface|Audio focus unavailable|Аудіофокус недоступний|Аудиофокусът не е достъпен|Priorita zvuku nie je dostupná
+interface|Audio output…|Аудіовихід…|Аудиоизход…|Zvukový výstup…
+interface|Audio playback unavailable|Відтворення аудіо недоступне|Възпроизвеждането на аудио не е достъпно|Prehrávanie zvuku nie je dostupné
+interface|Audition notes|Прослуховувати ноти|Прослушване на нотите|Predhrávať noty
+interface|Augmentation dot position|Позиція крапки подовження|Позиция на точката за удължаване|Poloha predlžovacej bodky
+interface|Augmentation dot size (%)|Розмір крапки подовження (%)|Размер на точката за удължаване (%)|Veľkosť predlžovacej bodky (%)
+interface|Automatic Beaming|Автоматичне групування в’язками|Автоматично групиране с ребра|Automatické trámcovanie
+interface|Automatic capo text|Автоматичний текст каподастра|Автоматичен текст за каподастър|Automatický text kapodastra
+interface|Automatic height|Автоматична висота|Автоматична височина|Automatická výška
+interface|Automatic label|Автоматична мітка|Автоматичен етикет|Automatické označenie
+interface|Automatic placement|Автоматичне розташування|Автоматично позициониране|Automatické umiestňovanie
+interface|Automatically hide all empty staves|Автоматично приховувати всі порожні нотоносці||Automaticky skryť všetky prázdne osnovy
+interface|Autoplace min. distance (sp)|Мінімальна відстань автопозиціювання (sp)|Мин. разстояние при автоматично позициониране (sp)|Minimálna vzdialenosť automatického umiestňovania (sp)
+interface|Autoplace min. distance: (sp)|Мінімальна відстань автопозиціювання: (sp)|Мин. разстояние при автоматично позициониране: (sp)|Minimálna vzdialenosť automatického umiestňovania: (sp)
+interface|Autoplace, distance to dynamics: (sp)|Автопозиціювання, відстань до динаміки: (sp)|Автоматично позициониране, разстояние до динамиката: (sp)|Automatické umiestňovanie, vzdialenosť od dynamiky: (sp)
+interface|Aux 2|Aux 2|Aux 2|Aux 2
+interface|Aux 2 send|Посилання на Aux 2|Изпращане към Aux 2|Odosielanie do Aux 2
+interface|Available storage|Доступне місце в сховищі|Свободно място в хранилището|Dostupné miesto v úložisku
+interface|Back to Score to edit|Повернутися до партитури для редагування|Връщане към партитурата за редактиране|Vrátiť sa k partitúre na úpravy
+interface|Background color|Колір тла|Цвят на фона|Farba pozadia
+interface|Barline before courtesy key signature|Тактова риска перед попереджувальними ключовими знаками|Тактова черта пред предупредителни ключови знаци|Taktová čiara pred upozorňujúcim predznamenaním
+interface|Barline before courtesy time signature|Тактова риска перед попереджувальним розміром|Тактова черта пред предупредителен тактов размер|Taktová čiara pred upozorňujúcim taktovým označením
+interface|Barline end (half spaces)|Кінець тактової риски (півміжлінійні інтервали)|Край на тактовата черта (половин междулинейни разстояния)|Koniec taktovej čiary (polovice medzier osnovy)
+interface|Barline start (half spaces)|Початок тактової риски (півміжлінійні інтервали)|Начало на тактовата черта (половин междулинейни разстояния)|Začiatok taktovej čiary (polovice medzier osnovy)
+interface|Barline to accidental: (sp)|Відстань від тактової риски до знака альтерації: (sp)|Разстояние от тактова черта до алтерация: (sp)|Vzdialenosť taktovej čiary od posuvky: (sp)
+interface|Barline to clef: (sp)|Відстань від тактової риски до ключа: (sp)|Разстояние от тактова черта до ключ: (sp)|Vzdialenosť taktovej čiary od kľúča: (sp)
+interface|Barline to grace note: (sp)|Відстань від тактової риски до форшлагу: (sp)|Разстояние от тактова черта до форшлаг: (sp)|Vzdialenosť taktovej čiary od prírazu: (sp)
+interface|Barline to key signature: (sp)|Відстань від тактової риски до ключових знаків: (sp)|Разстояние от тактова черта до ключови знаци: (sp)|Vzdialenosť taktovej čiary od predznamenania: (sp)
+interface|Barline to note: (sp)|Відстань від тактової риски до ноти: (sp)|Разстояние от тактова черта до нота: (sp)|Vzdialenosť taktovej čiary od noty: (sp)
+interface|Barline to time signature: (sp)|Відстань від тактової риски до розміру: (sp)|Разстояние от тактова черта до тактов размер: (sp)|Vzdialenosť taktovej čiary od taktového označenia: (sp)
+interface|Barline width (sp)|Ширина тактової риски (sp)|Ширина на тактовата черта (sp)|Šírka taktovej čiary (sp)
+interface|Barre|Баре|Баре|Barré
+interface|Baseline|Базова лінія|Базова линия|Základná línia
+interface|Beam height left|Висота в’язки ліворуч|Височина на реброто вляво|Výška trámca vľavo
+interface|Beam height right|Висота в’язки праворуч|Височина на реброто вдясно|Výška trámca vpravo
+interface|Beam thickness (sp)|Товщина в’язки (sp)|Дебелина на реброто (sp)|Hrúbka trámca (sp)
+interface|Beat unit|Одиниця долі|Единица на метричното време|Jednotka doby
+interface|Beats per measure|Доль у такті|Времена в такта|Počet dôb v takte
+interface|Below staff|Під нотоносцем|Под петолинието|Pod osnovou
+interface|Bend end (fraction of note)|Кінець підтягування (частка тривалості ноти)|Край на извиването (част от трайността на нотата)|Koniec ohybu (zlomok dĺžky noty)
+interface|Bend line thickness (TAB) (sp)|Товщина лінії підтягування (TAB) (sp)|Дебелина на линията за извиване (TAB) (sp)|Hrúbka čiary ohybu (TAB) (sp)
+interface|Bend line thickness (sp)|Товщина лінії підтягування (sp)|Дебелина на линията за извиване (sp)|Hrúbka čiary ohybu (sp)
+interface|Bend start (fraction of note)|Початок підтягування (частка тривалості ноти)|Начало на извиването (част от трайността на нотата)|Začiatok ohybu (zlomok dĺžky noty)
+interface|Bend target time|Час досягнення цілі підтягування|Време за достигане на целта на извиването|Čas dosiahnutia cieľa ohybu
+interface|Bluetooth MIDI disconnected|Bluetooth MIDI від’єднано|Bluetooth MIDI е прекъснат|Bluetooth MIDI bolo odpojené
+interface|Bluetooth MIDI permission denied|Відмовлено в дозволі Bluetooth MIDI|Отказано разрешение за Bluetooth MIDI|Povolenie Bluetooth MIDI bolo zamietnuté
+interface|Bluetooth MIDI scan failed|Помилка пошуку Bluetooth MIDI|Неуспешно сканиране за Bluetooth MIDI|Vyhľadávanie Bluetooth MIDI zlyhalo
+interface|Border width (sp)|Ширина рамки (sp)|Ширина на рамката (sp)|Šírka okraja (sp)
+interface|Bottom chord note|Нижня нота акорду|Най-ниска нота на акорда|Spodná nota akordu
+interface|Bottom margin|Нижнє поле|Долно поле|Dolný okraj
+interface|Bottom octave|Нижня октава|Долна октава|Spodná oktáva
+interface|Bottom pitch (MIDI)|Нижня висота (MIDI)|Долна височина (MIDI)|Spodná výška tónu (MIDI)
+interface|Brace distance: (sp)|Відстань до фігурної дужки: (sp)|Разстояние до аколадата: (sp)|Vzdialenosť zloženej zátvorky: (sp)
+interface|Brace staves|Нотоносців у фігурній дужці|Петолиния в аколада|Osnovy v zloženej zátvorke
+interface|Brace thickness: (sp)|Товщина фігурної дужки: (sp)|Дебелина на аколадата: (sp)|Hrúbka zloženej zátvorky: (sp)
+interface|Bracket column position|Позиція стовпця скоби|Позиция на колоната на скобата|Poloha stĺpca zátvorky
+interface|Bracket distance: (sp)|Відстань до скоби: (sp)|Разстояние до скобата: (sp)|Vzdialenosť zátvorky: (sp)
+interface|Bracket hook height: (sp)|Висота гачка скоби: (sp)|Височина на куката на скобата: (sp)|Výška háčika zátvorky: (sp)
+interface|Bracket hook length (sp)|Довжина гачка скоби (sp)|Дължина на куката на скобата (sp)|Dĺžka háčika zátvorky (sp)
+interface|Bracket span (staves)|Охоплення скоби (нотоносців)|Обхват на скобата (петолиния)|Rozsah zátvorky (osnovy)
+interface|Bracket staves|Нотоносців у скобі|Петолиния в скобата|Osnovy v zátvorke
+interface|Bracket thickness: (sp)|Товщина скоби: (sp)|Дебелина на скобата: (sp)|Hrúbka zátvorky: (sp)
+interface|Bracket width (sp)|Ширина скоби (sp)|Ширина на скобата (sp)|Šírka zátvorky (sp)
+interface|Brackets and braces|Скоби й фігурні дужки|Скоби и аколади|Zátvorky a zložené zátvorky
+interface|Braille input|Введення шрифтом Брайля|Въвеждане на брайл|Zadávanie Braillovým písmom
+interface|Braille input off|Введення шрифтом Брайля вимкнено|Брайловото въвеждане е изключено|Zadávanie Braillovým písmom vypnuté
+interface|Braille music|Нотний запис Брайлем|Брайлов нотен запис|Hudobný zápis Braillovým písmom
+interface|Break Inner Beam (16th)|Розірвати внутрішню в’язку (16-ті)|Прекъсване на вътрешното ребро (шестнадесетини)|Prerušiť vnútorný trámec (šestnástiny)
+interface|Break Inner Beam (32nd)|Розірвати внутрішню в’язку (32-гі)|Прекъсване на вътрешното ребро (тридесетивторини)|Prerušiť vnútorný trámec (tridsaťdruhiny)
+interface|Breath or caesura pause (s)|Пауза дихання або цезури (с)|Пауза за дишане или цезура (s)|Pauza pri nádychu alebo cezúre (s)
+interface|Built-in Extensions|Вбудовані розширення|Вградени разширения|Vstavané rozšírenia
+interface|By duration|За тривалістю|По трайност|Podľa dĺžky
+interface|By note name|За назвою ноти|По име на нота|Podľa názvu noty
+interface|Cancelling…|Скасування…|Отмяна…|Ruší sa…
+interface|Cannot add the repeat marking here|Тут неможливо додати позначення повторення|Тук не може да се добави означение за повторение|Sem nemožno pridať značku opakovania
+interface|Cannot change the instrument here|Тут неможливо змінити інструмент|Тук не може да се промени инструментът|Tu nemožno zmeniť nástroj
+interface|Cannot change the selected measures|Неможливо змінити вибрані такти|Избраните тактове не могат да бъдат променени|Vybrané takty nemožno zmeniť
+interface|Cannot insert measures here|Тут неможливо вставити такти|Тук не могат да се вмъкнат тактове|Sem nemožno vložiť takty
+interface|Cannot replace the instrument|Неможливо замінити інструмент|Инструментът не може да бъде заменен|Nástroj nemožno nahradiť
+interface|Cap width after (measures)|Ширина завершення після (такти)|Ширина на завършека след (тактове)|Šírka zakončenia za (takty)
+interface|Capo active|Каподастр увімкнено|Каподастърът е активен|Kapodaster aktívny
+interface|Capo chord symbols|Акордові позначення для каподастра|Акордови означения за каподастър|Akordové značky pre kapodaster
+interface|Capo fret|Лад каподастра|Прагче на каподастъра|Pražec kapodastra
+interface|Capo label|Позначення каподастра|Означение за каподастър|Označenie kapodastra
+interface|Catalog change failed|Не вдалося змінити каталог|Неуспешна промяна на каталога|Zmena katalógu zlyhala
+interface|Categories|Категорії|Категории|Kategórie
+interface|Center|Центр|Център|Stred
+interface|Center across staff group|Центрувати відносно групи нотоносців|Центриране спрямо групата петолиния|Vycentrovať v skupine osnov
+interface|Center dynamic on notehead|Центрувати динамічне позначення за головкою ноти|Центриране на динамиката спрямо нотната главичка|Vycentrovať dynamiku na hlavičke noty
+interface|Center on barline|Центрувати за тактовою рискою|Центриране спрямо тактовата черта|Vycentrovať na taktovej čiare
+interface|Center on symbol|Центрувати за символом|Центриране спрямо знака|Vycentrovať na symbole
+interface|Center syllables with dashes|Центрувати склади з дефісами|Центриране на сричките с тирета|Vycentrovať slabiky so spojovníkmi
+interface|Check drumset mappings|Перевірте зіставлення звуків ударної установки|Проверете съответствията на ударния комплект|Skontrolujte mapovanie súpravy bicích
+interface|Check for updates|Перевірити оновлення|Проверка за актуализации|Skontrolovať aktualizácie
+interface|Check for updates…|Перевірити оновлення…|Проверка за актуализации…|Skontrolovať aktualizácie…
+interface|Check paper size and margins|Перевірте розмір паперу та поля|Проверете размера на хартията и полетата|Skontrolujte veľkosť papiera a okraje
+interface|Check spacing and font sizes|Перевірте інтервали та розміри шрифтів|Проверете разстоянията и размерите на шрифтовете|Skontrolujte rozostupy a veľkosti písma
+interface|Check the duration and staff visibility|Перевірте тривалість і видимість нотоносця|Проверете трайността и видимостта на петолинието|Skontrolujte dĺžku a viditeľnosť osnovy
+interface|Check the staff settings|Перевірте налаштування нотоносця|Проверете настройките на петолинието|Skontrolujte nastavenia osnovy
+interface|Check the style values|Перевірте значення параметрів стилю|Проверете стойностите на стила|Skontrolujte hodnoty štýlu
+interface|Check the usable pitch range|Перевірте допустимий діапазон висот|Проверете допустимия тонов диапазон|Skontrolujte použiteľný tónový rozsah
+interface|Check the value and try again|Перевірте значення та спробуйте знову|Проверете стойността и опитайте отново|Skontrolujte hodnotu a skúste znova
+interface|Check the value for this marking|Перевірте значення цієї позначки|Проверете стойността за това означение|Skontrolujte hodnotu tejto značky
+interface|Checking GitHub…|Перевірка GitHub…|Проверка на GitHub…|Kontrola GitHub…
+interface|Choose|Вибрати|Избор|Vybrať
+interface|Choose New score, then add instruments|Виберіть «Нова партитура», а потім додайте інструменти|Изберете „Нова партитура“, след което добавете инструменти|Vyberte „Nová partitúra“ a pridajte nástroje
+interface|Choose Open on Home or File → Open.|Виберіть «Відкрити» на головній сторінці або «Файл → Відкрити».|Изберете „Отваряне“ в началния екран или „Файл → Отваряне“.|Vyberte „Otvoriť“ na domovskej obrazovke alebo „Súbor → Otvoriť“.
+interface|Choose a cloud storage provider in the Android file picker, if installed. Its document provider manages uploads and synchronization.|Виберіть установлений сервіс хмарного сховища в засобі вибору файлів Android. Його постачальник документів керує передаванням і синхронізацією.|Изберете инсталирана услуга за облачно хранилище в прозореца за избор на файлове в Android. Доставчикът ѝ на документи управлява качването и синхронизирането.|Vo výbere súborov Androidu vyberte nainštalovaného poskytovateľa cloudového úložiska. Jeho poskytovateľ dokumentov spravuje nahrávanie a synchronizáciu.
+interface|Choose a duration on the toolbar.|Виберіть тривалість на панелі інструментів.|Изберете трайност от лентата с инструменти.|Vyberte dĺžku na paneli nástrojov.
+interface|Choose a ratio such as 5:4 that fits the duration|Виберіть співвідношення, наприклад 5:4, що відповідає тривалості|Изберете съотношение, например 5:4, което съответства на трайността|Vyberte pomer, napríklad 5:4, ktorý zodpovedá dĺžke
+interface|Choose an unused Ctrl shortcut|Виберіть невикористане скорочення з Ctrl|Изберете неизползвана клавишна комбинация с Ctrl|Vyberte nepoužívanú skratku s Ctrl
+interface|Choose chord shape|Виберіть аплікатуру акорду|Изберете апликатура на акорда|Vyberte hmat akordu
+interface|Choose image file|Вибрати файл зображення|Избор на файл с изображение|Vybrať súbor obrázka
+interface|Choose instrument|Вибрати інструмент|Избор на инструмент|Vybrať nástroj
+interface|Choose template|Вибрати шаблон|Избор на шаблон|Vybrať šablónu
+instrument|Basses|Баси|Басови инструменти|Basy
+instrument|Chromatic percussion|Хроматичні ударні|Хроматични ударни|Chromatické bicie
+instrument|Drum kits|Ударні установки|Ударни комплекти|Súpravy bicích
+instrument|Ensembles|Ансамблі|Ансамбли|Súbory
+instrument|Ethnic instruments|Етнічні інструменти|Етнически инструменти|Etnické nástroje
+instrument|Percussive instruments|Ударні інструменти|Ударни инструменти|Bicie nástroje
+instrument|Pianos|Фортепіано|Пиана|Klavíry
+instrument|Pipes|Флейти й дудки|Флейти и свирки|Píšťaly
+instrument|Reeds|Язичкові інструменти|Езичкови инструменти|Jazýčkové nástroje
+instrument|Sound effects|Звукові ефекти|Звукови ефекти|Zvukové efekty
+instrument|Synth effects|Ефекти синтезатора|Синтезаторни ефекти|Syntetizátorové efekty
+instrument|Synth leads|Сольні тембри синтезатора|Водещи синтезаторни тембри|Sólo zvuky syntetizátora
+instrument|Synth pads|Фонові тембри синтезатора|Фонови синтезаторни тембри|Podkladové zvuky syntetizátora

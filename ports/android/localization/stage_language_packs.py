@@ -49,9 +49,9 @@ def enable_all(rows):
         assert re.fullmatch(r"[a-zA-Z0-9_@]+",code)
         registry.append({"code":code,"enum":"Locale_"+re.sub(r"[^A-Za-z0-9_]","_",code),
                          "name":names.get(code,code),"asset":True})
-    # Protect persisted enum IDs and keep Russian compiled as an offline fallback.
+    # Persist enum IDs; English alone is compiled, every registered locale is an asset.
     for entry in registry:
-        if entry["code"]!="ru":entry["asset"]=True
+        entry["asset"]=True
     assert set(r["code"] for r in registry)==codes
     REGISTRY.write_text(json.dumps(registry,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     folder=APP/"localization_generated"
@@ -105,7 +105,7 @@ def stage(output, write_report=False):
                      "original_plural_translations":sum(bool(x) for x in plurals.values()),
                      "missing_port":len(missing),"counts":dict(counts)}
     if write_report:(output/"language-pack-report.json").write_text(json.dumps(stats,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    print(f"Staged {len(stats)} external language packs (Russian is compiled): {sum(v['bytes'] for v in stats.values()):,} raw bytes")
+    print(f"Staged {len(stats)} external language packs (English is the source fallback): {sum(v['bytes'] for v in stats.values()):,} raw bytes")
     return stats
 
 def main():

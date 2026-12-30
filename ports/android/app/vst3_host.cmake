@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Opt-in host foundation with official SDK 3.8.0 MIT headers. No runtime
+# network fetch, audio modules, installer or unverified transfer.
+set(MUSE_NATIVE_VST3_SDK "" CACHE PATH "Local official Steinberg VST3 SDK root")
+option(MUSE_ANDROID_VST3_SIDELOAD "Enable approved Android-native VST3 downloads in a non-Play sideload build" OFF)
+option(MUSE_ANDROID_PLAY_DISTRIBUTION "Build for Google Play; external executable-code downloads prohibited" OFF)
+if(ANDROID AND MUSE_ANDROID_VST3_SIDELOAD)
+    if(MUSE_ANDROID_PLAY_DISTRIBUTION OR NOT ANDROID_ABI STREQUAL "arm64-v8a" OR NOT MUSE_NATIVE_VST3_SDK)
+        message(FATAL_ERROR "Android VST3 requires a non-Play arm64-v8a sideload build and local SDK")
+    endif()
+endif()
+if(MUSE_NATIVE_VST3_SDK AND (NOT ANDROID OR MUSE_ANDROID_VST3_SIDELOAD))
+    if(NOT ANDROID AND (NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"
+       OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$"))
+        message(FATAL_ERROR "Desktop native VST3 currently supports Linux x86_64 only")
+    endif()
+    if(NOT EXISTS "${MUSE_NATIVE_VST3_SDK}/pluginterfaces/vst/ivstaudioprocessor.h")
+        message(FATAL_ERROR "VST3 SDK missing pluginterfaces submodule; use the complete official SDK")
+    endif()
+    add_library(android_vst3_host STATIC vst3_host.cpp)
+    target_include_directories(android_vst3_host PRIVATE "${MUSE_NATIVE_VST3_SDK}")
+    if(ANDROID)
+        # Proven Android path: Java MessageDigest on same FD, Android public
+        # android_dlopen_ext. Do not depend on private platform libcrypto.
+        target_link_libraries(android_vst3_host PRIVATE dl log)
+        target_compile_definitions(android_mixer_fx PUBLIC MUSE_ANDROID_VST3_SIDELOAD)
+        target_compile_definitions(musescore_android PRIVATE MUSE_VST3_HOST MUSE_ANDROID_VST3_SIDELOAD)
+        target_link_libraries(musescore_android PRIVATE android_vst3_host)
+        # An empty audited catalog must not dead-strip the host from sideload builds.
+        target_link_options(musescore_android PRIVATE "LINKER:--undefined=muse_android_vst3_host_anchor")
+    else()
+        find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+        target_link_libraries(android_vst3_host PRIVATE OpenSSL::Crypto ${CMAKE_DL_LIBS})
+    endif()
+    target_compile_definitions(android_mixer_fx PUBLIC MUSE_VST3_HOST)
+    target_link_libraries(android_mixer_fx PUBLIC android_vst3_host)
+    if(TARGET musescore_linux)
+        target_compile_definitions(musescore_linux PRIVATE MUSE_VST3_HOST)
+        target_link_libraries(musescore_linux PRIVATE android_vst3_host)
+    endif()
+    if(NOT ANDROID)
+    # Opt-in only: verified stereo mixer slots, no third-party binaries,
+    # no claim of entire desktop plug-in ABI compatibility.
+    add_library(android_vst3_fixture MODULE EXCLUDE_FROM_ALL ../tests/vst3_fixture.cpp)
+    target_include_directories(android_vst3_fixture PRIVATE "${MUSE_NATIVE_VST3_SDK}")
+    set_target_properties(android_vst3_fixture PROPERTIES PREFIX "" SUFFIX ".vst3")
+    add_executable(android_vst3_host_test EXCLUDE_FROM_ALL ../tests/vst3_host.cpp)
+    target_link_libraries(android_vst3_host_test PRIVATE android_vst3_host android_mixer_fx)
+    target_include_directories(android_vst3_host_test PRIVATE "${MU_ROOT}/src/framework" "${MU_ROOT}/src/framework/global")
+    target_compile_options(android_vst3_host_test PRIVATE -UNDEBUG)
+    add_dependencies(android_vst3_host_test android_vst3_fixture)
+    endif()
+endif()

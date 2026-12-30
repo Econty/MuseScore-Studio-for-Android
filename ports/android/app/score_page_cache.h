@@ -5,9 +5,11 @@
 
 #include <GLES2/gl2.h>
 #include <memory>
+#include <functional>
 
 #include "draw/types/geometry.h"
 
+namespace muse::draw { class Painter; }
 namespace muse::android {
 class GlesPainter;
 class ScoreSession;
@@ -31,6 +33,10 @@ public:
     void release();
     static RasterPage capturePrintedPage(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
                                          size_t page, unsigned dpi, bool transparent);
+
+    static RasterPage captureDrawing(const std::shared_ptr<GlesPainter>& provider, const SizeF& bounds,
+                                     unsigned dpi, bool transparent,
+                                     const std::function<void(draw::Painter&, const RectF&)>& draw);
 
 private:
     bool allocate(int width, int height);

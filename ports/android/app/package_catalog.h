@@ -2,6 +2,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -13,7 +14,7 @@
 #include "sound_packs.h"
 
 namespace muse::android {
-enum class PackageKind : uint8_t { Sound, Language };
+enum class PackageKind : uint8_t { Sound, Language, Vst3 };
 
 // Persisted language enum and original sound-pack index are separate domains.
 struct PackageId {
@@ -31,7 +32,37 @@ struct LanguagePackage {
 };
 #include "localization_generated/release_language_packages.inc"
 
-inline constexpr unsigned packageCatalogSchema = 1;
+// Only maintainer-reviewed, redistributable standalone native VST3 ELF files.
+struct Vst3Package {
+    size_t id;
+    const char* label;
+    const char* filename;
+    const char* version;
+    const char* remoteTag;
+    const char* sha256;
+    uint64_t bytes;
+    const char* platform;
+    const char* abi;
+    const char* license;
+    const char* licenseUrl;
+};
+#include "vst3_package_catalog.inc"
+
+#if defined(MUSE_VST3_HOST) && defined(__linux__) && defined(__x86_64__) && !defined(__ANDROID__)
+inline constexpr bool vst3HostEnabled=true;
+inline constexpr std::string_view vst3HostPlatform="linux",vst3HostAbi="x86_64";
+#elif defined(MUSE_VST3_HOST) && defined(MUSE_ANDROID_VST3_SIDELOAD) && defined(__ANDROID__) && defined(__aarch64__)
+inline constexpr bool vst3HostEnabled=true;
+inline constexpr std::string_view vst3HostPlatform="android",vst3HostAbi="arm64-v8a";
+#else
+inline constexpr bool vst3HostEnabled=false;
+inline constexpr std::string_view vst3HostPlatform="",vst3HostAbi="";
+#endif
+constexpr bool vst3TargetCompatible(std::string_view platform, std::string_view abi) {
+    return vst3HostEnabled && platform==vst3HostPlatform && abi==vst3HostAbi;
+}
+
+inline constexpr unsigned packageCatalogSchema = 2;
 inline constexpr std::string_view packageOrigin = "https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/refs/tags/";
 inline constexpr uint64_t maxPackageBytes = 128ULL * 1024 * 1024;
 
@@ -42,7 +73,12 @@ struct PackageSpec {
     std::string_view remoteTag;     // Empty means not configured for network.
     std::string_view sha256;
     uint64_t bytes;
-    std::string_view locale;        // Empty for a soundfont.
+    std::string_view locale;        // Empty for a soundfont or a VST3 module.
+    std::string_view platform = {};
+    std::string_view abi = {};
+    std::string_view license = {};  // SPDX identifier or LicenseRef-…
+    std::string_view licenseUrl = {};
+    std::string_view label = {}; // plugin's published product name
 };
 
 constexpr bool safePackageComponent(std::string_view value)
@@ -55,13 +91,24 @@ constexpr bool safePackageComponent(std::string_view value)
     return true;
 }
 
-constexpr bool validPackage(const PackageSpec& pack)
+constexpr bool validPackageMetadata(const PackageSpec& pack)
 {
     if (!safePackageComponent(pack.filename) || !safePackageComponent(pack.version)
         || (!pack.remoteTag.empty() && !safePackageComponent(pack.remoteTag))
         || !pack.bytes || pack.bytes > maxPackageBytes || pack.sha256.size()!=64)
         return false;
     for (char c : pack.sha256) if (!((c>='0' && c<='9') || (c>='a' && c<='f'))) return false;
+    if (pack.id.kind==PackageKind::Vst3) {
+        return pack.locale.empty() && pack.filename.ends_with(".vst3")
+            && safePackageComponent(pack.platform) && safePackageComponent(pack.abi)
+            && ((pack.platform=="linux" && pack.abi=="x86_64")
+                ||(pack.platform=="android" && pack.abi=="arm64-v8a"))
+            && safePackageComponent(pack.license) && pack.licenseUrl.starts_with("https://")
+            && pack.licenseUrl.size()>8 && pack.licenseUrl.find_first_of("\r\n\t ")==std::string_view::npos
+            && !pack.label.empty() && pack.bytes>=64;
+    }
+    if (!pack.platform.empty() || !pack.abi.empty() || !pack.license.empty()
+        || !pack.licenseUrl.empty() || !pack.label.empty()) return false;
     if (pack.id.kind==PackageKind::Sound)
         return pack.locale.empty() && pack.filename.ends_with(".sf3");
     if (pack.id.kind!=PackageKind::Language || !safePackageComponent(pack.locale)
@@ -69,8 +116,20 @@ constexpr bool validPackage(const PackageSpec& pack)
     return pack.filename.substr(0,pack.filename.size()-4)==pack.locale;
 }
 
+constexpr bool validPackage(const PackageSpec& pack)
+{
+    return validPackageMetadata(pack) && (pack.id.kind!=PackageKind::Vst3 || vst3TargetCompatible(pack.platform,pack.abi));
+}
+
 inline constexpr std::optional<PackageSpec> packageSpec(PackageId id)
 {
+    if (id.kind==PackageKind::Vst3) {
+        for (const auto& p:vst3Packages) {
+            if (p.id==id.index && vst3TargetCompatible(p.platform,p.abi))
+                return PackageSpec{id,p.filename,p.version,p.remoteTag,p.sha256,p.bytes,{},
+                                   p.platform,p.abi,p.license,p.licenseUrl,p.label};
+        }
+    }
     if (id.kind==PackageKind::Sound && id.index<soundPackCount) {
         const auto& p=soundPacks[id.index];
         return PackageSpec{id,p.filename,soundPackRelease,soundPackRelease,p.sha256,p.bytes,{}};
@@ -92,12 +151,25 @@ constexpr bool validPackageCatalog()
     }
     for (size_t i=0;i<std::size(languagePackages);++i) {
         const auto& lang=languagePackages[i];
-        if (lang.language==InterfaceLanguage::System || lang.language==InterfaceLanguage::English || lang.language==InterfaceLanguage::Russian)
+        if (lang.language==InterfaceLanguage::System || lang.language==InterfaceLanguage::English)
             return false;
         auto p=packageSpec({PackageKind::Language,size_t(lang.language)});
         if (!p || !validPackage(*p)) return false;
         for (size_t j=0;j<i;++j)
             if (languagePackages[j].language==lang.language || std::string_view(languagePackages[j].locale)==lang.locale) return false;
+    }
+    for (size_t i=0;i<vst3Packages.size();++i) {
+        const auto& p=vst3Packages[i];
+        if (p.id>2147483647u) return false;
+        for(size_t j=0;j<i;++j)
+            if(vst3Packages[j].id==p.id ||
+               (std::string_view(vst3Packages[j].filename)==p.filename &&
+                std::string_view(vst3Packages[j].platform)==p.platform &&
+                std::string_view(vst3Packages[j].abi)==p.abi))return false;
+        PackageSpec spec{{PackageKind::Vst3,p.id},p.filename,p.version,p.remoteTag,p.sha256,p.bytes,{},
+                         p.platform,p.abi,p.license,p.licenseUrl,p.label};
+        if(!validPackageMetadata(spec)||spec.remoteTag.empty())return false;
+        if(vst3TargetCompatible(p.platform,p.abi)&&!packageSpec(spec.id))return false;
     }
     return true;
 }
@@ -110,6 +182,9 @@ inline std::vector<PackageId> allPackages(PackageKind kind)
         for (size_t i=0;i<soundPackCount;++i) ids.push_back({kind,i});
     if (kind==PackageKind::Language)
         for (const auto& p:languagePackages) ids.push_back({kind,size_t(p.language)});
+    if (kind==PackageKind::Vst3)
+        for (const auto& p:vst3Packages)
+            if(auto spec=packageSpec({kind,p.id}); spec&&validPackage(*spec)) ids.push_back({kind,p.id});
     return ids;
 }
 
@@ -121,6 +196,8 @@ inline std::filesystem::path packagePath(const std::filesystem::path& appRoot, P
     if (!pack || !validPackage(*pack)) return {};
     if (id.kind==PackageKind::Sound)
         return appRoot/"sounds"/soundPackRelease/std::string(pack->filename);
+    if (id.kind==PackageKind::Vst3)
+        return appRoot/"vst3"/std::string(pack->platform)/std::string(pack->abi)/std::string(pack->filename);
     return appRoot/"localization"/languagePackageFingerprint/std::string(pack->filename);
 }
 
@@ -132,7 +209,7 @@ inline std::optional<std::string> packageUrl(const PackageSpec& spec)
 
 inline bool languageOffered(InterfaceLanguage lang)
 {
-    return lang==InterfaceLanguage::System || lang==InterfaceLanguage::English || lang==InterfaceLanguage::Russian
+    return lang==InterfaceLanguage::System || lang==InterfaceLanguage::English
         || packageSpec({PackageKind::Language,size_t(lang)}).has_value();
 }
 

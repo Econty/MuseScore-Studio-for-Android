@@ -1,0 +1,237 @@
+domain|source|bg|en_US
+interface|%1/%2 time|Размер %1/%2|
+interface|Always hide|Винаги скривай|
+interface|Always show|Винаги показвай|
+interface|Birl|Бирл|
+interface|Blue|Синьо|
+interface|Bottom note|Най-ниска нота|
+interface|Break multi-measure rest|Прекъсване на многотактовата пауза|
+interface|By interval|По интервал|
+interface|Chord Symbol|Акорден символ|
+interface|Chord symbol|Акорден символ|
+interface|Chord symbols|Акордни символи|
+interface|Create key signature|Създаване на ключови знаци|
+interface|Create system from selection|Създаване на система от селекцията|
+interface|Create time signature|Създаване на тактов размер|
+interface|D throw|Троу на ре|
+interface|Dark|Тъмна|
+interface|Don't hide empty staves in first system|Не скривай празните петолиния в първата система|
+interface|Don’t hide empty staves in first system|Не скривай празните петолиния в първата система|
+interface|Dotted barline|Пунктирана тактова черта|
+interface|Double grace|Двоен форшлаг|
+interface|Double strike on B|Двоен удар на си|
+interface|Double strike on C|Двоен удар на до|
+interface|Double strike on D|Двоен удар на ре|
+interface|Double strike on E|Двоен удар на ми|
+interface|Double strike on F|Двоен удар на фа|
+interface|Double strike on high A|Двоен удар на горно ла|
+interface|Double strike on high G|Двоен удар на горно сол|
+interface|Double strike on low A|Двоен удар на долно ла|
+interface|Doubling on B|Удвояване на си|
+interface|Doubling on C|Удвояване на до|
+interface|Doubling on D|Удвояване на ре|
+interface|Doubling on E|Удвояване на ми|
+interface|Doubling on F|Удвояване на фа|
+interface|Doubling on high A|Удвояване на горно ла|
+interface|Doubling on high G|Удвояване на горно сол|
+interface|Doubling on low A|Удвояване на долно ла|
+interface|Doubling on low G|Удвояване на долно сол|
+interface|Downprall line|Линия на мордент надолу|
+interface|Even page margins|Полета на четните страници|
+interface|Export|Експортиране|
+interface|First page number:|Номер на първата страница:|
+interface|Flag style|Стил на флагчетата|
+interface|G grace note double strike on B|Двоен удар с форшлаг сол на си|
+interface|G grace note double strike on C|Двоен удар с форшлаг сол на до|
+interface|G grace note double strike on D|Двоен удар с форшлаг сол на ре|
+interface|G grace note double strike on E|Двоен удар с форшлаг сол на ми|
+interface|G grace note double strike on F|Двоен удар с форшлаг сол на фа|
+interface|G grace note double strike on low A|Двоен удар с форшлаг сол на долно ла|
+interface|G grace note grip on B|Грип с форшлаг сол на си|
+interface|G grace note grip on C|Грип с форшлаг сол на до|
+interface|G grace note grip on D|Грип с форшлаг сол на ре|
+interface|G grace note grip on E|Грип с форшлаг сол на ми|
+interface|G grace note grip on F|Грип с форшлаг сол на фа|
+interface|G grace note grip on low A|Грип с форшлаг сол на долно ла|
+interface|G grace note on B|Форшлаг сол на си|
+interface|G grace note on C|Форшлаг сол на до|
+interface|G grace note on D|Форшлаг сол на ре|
+interface|G grace note on E|Форшлаг сол на ми|
+interface|G grace note on F|Форшлаг сол на фа|
+interface|G grace note on low A|Форшлаг сол на долно ла|
+interface|G grace note triple strike on B|Троен удар с форшлаг сол на си|
+interface|G grace note triple strike on C|Троен удар с форшлаг сол на до|
+interface|G grace note triple strike on D|Троен удар с форшлаг сол на ре|
+interface|G grace note triple strike on E|Троен удар с форшлаг сол на ми|
+interface|G grace note triple strike on F|Троен удар с форшлаг сол на фа|
+interface|G grace note triple strike on low A|Троен удар с форшлаг сол на долно ла|
+interface|Green|Зелено|
+interface|Grip|Грип|
+interface|Half D throw|Половин троу на ре|
+interface|Half double strike on B|Половин двоен удар на си|
+interface|Half double strike on C|Половин двоен удар на до|
+interface|Half double strike on D|Половин двоен удар на ре|
+interface|Half double strike on E|Половин двоен удар на ми|
+interface|Half double strike on F|Половин двоен удар на фа|
+interface|Half double strike on high A|Половин двоен удар на горно ла|
+interface|Half double strike on high G|Половин двоен удар на горно сол|
+interface|Half double strike on low A|Половин двоен удар на долно ла|
+interface|Half doubling on B|Половин удвояване на си|
+interface|Half doubling on C|Половин удвояване на до|
+interface|Half doubling on D|Половин удвояване на ре|
+interface|Half doubling on E|Половин удвояване на ми|
+interface|Half doubling on F|Половин удвояване на фа|
+interface|Half doubling on low A|Половин удвояване на долно ла|
+interface|Half doubling on low G|Половин удвояване на долно сол|
+interface|Half grip on B|Половин грип на си|
+interface|Half grip on C|Половин грип на до|
+interface|Half grip on D|Половин грип на ре|
+interface|Half grip on E|Половин грип на ми|
+interface|Half grip on F|Половин грип на фа|
+interface|Half grip on high A|Половин грип на горно ла|
+interface|Half grip on high G|Половин грип на горно сол|
+interface|Half grip on low A|Половин грип на долно ла|
+interface|Half heavy D throw|Половин тежко троу на ре|
+interface|Half pele on B|Половин пеле на си|
+interface|Half pele on C|Половин пеле на до|
+interface|Half pele on D|Половин пеле на ре|
+interface|Half pele on E|Половин пеле на ми|
+interface|Half pele on F|Половин пеле на фа|
+interface|Half pele on high G|Половин пеле на горно сол|
+interface|Half pele on low A|Половин пеле на долно ла|
+interface|Half strike on B|Половин удар на си|
+interface|Half strike on C|Половин удар на до|
+interface|Half strike on D|Половин удар на ре|
+interface|Half strike on E|Половин удар на ми|
+interface|Half strike on F|Половин удар на фа|
+interface|Half strike on high G|Половин удар на горно сол|
+interface|Half strike on low A|Половин удар на долно ла|
+interface|Half triple strike on B|Половин троен удар на си|
+interface|Half triple strike on C|Половин троен удар на до|
+interface|Half triple strike on D|Половин троен удар на ре|
+interface|Half triple strike on E|Половин троен удар на ми|
+interface|Half triple strike on F|Половин троен удар на фа|
+interface|Half triple strike on high A|Половин троен удар на горно ла|
+interface|Half triple strike on high G|Половин троен удар на горно сол|
+interface|Half triple strike on low A|Половин троен удар на долно ла|
+interface|Heavy D throw|Тежко троу на ре|
+interface|Hidden|Скрито|
+interface|Horizontal|Хоризонтално|
+interface|Inch (in)|Инч (in)|
+interface|Instrument names|Имена на инструментите|
+interface|Jazz|Джаз|
+interface|Key|Тоналност|
+interface|Light|Светла|
+interface|Measure number mode:|Режим на номерация на тактовете:|
+interface|Measures per system|Тактове на система|
+interface|Millimeter (mm)|Милиметър (mm)|
+interface|Note-anchored line|Линия, закрепена към нота|
+interface|Odd page margins|Полета на нечетните страници|
+interface|Open recent|Отваряне на скорошни файлове|
+interface|Pele on B|Пеле на си|
+interface|Pele on C|Пеле на до|
+interface|Pele on D|Пеле на ре|
+interface|Pele on E|Пеле на ми|
+interface|Pele on F|Пеле на фа|
+interface|Pele on low A|Пеле на долно ла|
+interface|Play Repeats|Възпроизвеждане на повторенията|
+interface|Play repeats|Възпроизвеждане на повторенията|
+interface|Playback setup|Настройка на възпроизвеждането|
+interface|Portrait|Портретна|
+interface|Prallprall line|Линия на двоен горен мордент|
+interface|Preferences|Предпочитания|
+interface|Preferences…|Предпочитания…|
+interface|Red|Червено|
+interface|Reset all formatting|Нулиране на цялото форматиране|
+interface|Reset all formatting?|Нулиране на цялото форматиране?|
+interface|Reset all page settings to default|Възстановяване на стандартните настройки на страницата|
+interface|Save As…|Запазване като…|
+interface|Search|Търсене|
+interface|Search:|Търсене:|
+interface|Search: |Търсене: |
+interface|Search…|Търсене…|
+interface|Show empty staves|Показване на празните петолиния|
+interface|Single grace B|Единичен форшлаг си|
+interface|Single grace C|Единичен форшлаг до|
+interface|Single grace D|Единичен форшлаг ре|
+interface|Single grace E|Единичен форшлаг ми|
+interface|Single grace F|Единичен форшлаг фа|
+interface|Single grace high A|Единичен форшлаг горно ла|
+interface|Single grace high G|Единичен форшлаг горно сол|
+interface|Single grace low A|Единичен форшлаг долно ла|
+interface|Single grace low G|Единичен форшлаг долно сол|
+interface|Staff Type|Тип петолиние|
+interface|Staff Type…|Тип петолиние…|
+interface|Staff space (sp):|Междулиние (sp):|
+interface|Staff type|Тип петолиние|
+interface|Taorluath|Таорлуат|
+interface|Thumb double strike on B|Двоен удар с палец на си|
+interface|Thumb double strike on C|Двоен удар с палец на до|
+interface|Thumb double strike on D|Двоен удар с палец на ре|
+interface|Thumb double strike on E|Двоен удар с палец на ми|
+interface|Thumb double strike on F|Двоен удар с палец на фа|
+interface|Thumb double strike on high G|Двоен удар с палец на горно сол|
+interface|Thumb double strike on low A|Двоен удар с палец на долно ла|
+interface|Thumb doubling on B|Удвояване с палец на си|
+interface|Thumb doubling on C|Удвояване с палец на до|
+interface|Thumb doubling on D|Удвояване с палец на ре|
+interface|Thumb doubling on E|Удвояване с палец на ми|
+interface|Thumb doubling on F|Удвояване с палец на фа|
+interface|Thumb doubling on low A|Удвояване с палец на долно ла|
+interface|Thumb doubling on low G|Удвояване с палец на долно сол|
+interface|Thumb grace note pele on B|Пеле с форшлаг с палец на си|
+interface|Thumb grace note pele on C|Пеле с форшлаг с палец на до|
+interface|Thumb grace note pele on D|Пеле с форшлаг с палец на ре|
+interface|Thumb grace note pele on E|Пеле с форшлаг с палец на ми|
+interface|Thumb grace note pele on F|Пеле с форшлаг с палец на фа|
+interface|Thumb grace note pele on high G|Пеле с форшлаг с палец на горно сол|
+interface|Thumb grace note pele on low A|Пеле с форшлаг с палец на долно ла|
+interface|Thumb grip on B|Грип с палец на си|
+interface|Thumb grip on C|Грип с палец на до|
+interface|Thumb grip on D|Грип с палец на ре|
+interface|Thumb grip on E|Грип с палец на ми|
+interface|Thumb grip on F|Грип с палец на фа|
+interface|Thumb grip on high G|Грип с палец на горно сол|
+interface|Thumb grip on low A|Грип с палец на долно ла|
+interface|Thumb strike on B|Удар с палец на си|
+interface|Thumb strike on C|Удар с палец на до|
+interface|Thumb strike on D|Удар с палец на ре|
+interface|Thumb strike on E|Удар с палец на ми|
+interface|Thumb strike on F|Удар с палец на фа|
+interface|Thumb strike on high G|Удар с палец на горно сол|
+interface|Thumb strike on low A|Удар с палец на долно ла|
+interface|Thumb triple strike on B|Троен удар с палец на си|
+interface|Thumb triple strike on C|Троен удар с палец на до|
+interface|Thumb triple strike on D|Троен удар с палец на ре|
+interface|Thumb triple strike on E|Троен удар с палец на ми|
+interface|Thumb triple strike on F|Троен удар с палец на фа|
+interface|Thumb triple strike on high G|Троен удар с палец на горно сол|
+interface|Thumb triple strike on low A|Троен удар с палец на долно ла|
+interface|Tools|Инструменти|
+interface|Top note|Най-висока нота|
+interface|Tremolos|Тремоло|
+interface|Triple strike on B|Троен удар на си|
+interface|Triple strike on C|Троен удар на до|
+interface|Triple strike on D|Троен удар на ре|
+interface|Triple strike on E|Троен удар на ми|
+interface|Triple strike on F|Троен удар на фа|
+interface|Triple strike on high A|Троен удар на горно ла|
+interface|Triple strike on high G|Троен удар на горно сол|
+interface|Triple strike on low A|Троен удар на долно ла|
+interface|Tuplets|Неправилни ритмични групи|
+interface|Unit|Мерна единица|
+interface|Upprall line|Линия на мордент нагоре|
+instrument|Choral|Хорова музика|
+instrument|Common|Обичайни|
+instrument|Early Music|Старинна музика|
+instrument|Electronic Music|Електронна музика|
+instrument|Free Reed|Свободно трептящи пластинки|
+instrument|Jazz|Джаз|
+instrument|Percussion - Marching|Ударни — маршови|
+instrument|Percussion - Pitched|Ударни — с определена височина|
+instrument|Percussion - Unpitched|Ударни — без определена височина|
+instrument|Piccolo|Пиколо|
+instrument|Pop/Rock|Поп/рок|
+instrument|Vocals|Вокали|
+instrument|Woodwinds|Дървени духови|
+instrument|World Music|Световна музика|

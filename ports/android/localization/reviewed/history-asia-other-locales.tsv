@@ -1,0 +1,50 @@
+domain|source|ja|ko|tr|nb|ro|sl|hr|hu
+interface|Add courtesy accidentals|注意用臨時記号を追加|주의 임시표 추가|Uyarı amaçlı değiştirici işaret ekle|Legg til påminnelsesfortegn|Adaugă alterații de precauție|Dodaj opozorilne predznake|Dodaj upozoravajuće predznake|Figyelmeztető módosítójelek hozzáadása
+interface|Add instrument to part|パートに楽器を追加|파트에 악기 추가|Partiye çalgı ekle|Legg til instrument i stemme|Adaugă instrument în partidă|Dodaj glasbilo v part|Dodaj instrument u dionicu|Hangszer hozzáadása szólamhoz
+interface|Add key signature|調号を追加|조표 추가|Donanım ekle|Legg til toneartsfortegn|Adaugă armură|Dodaj predznake tonalitete|Dodaj predznake tonaliteta|Előjegyzés hozzáadása
+interface|Add notation line|記譜線を追加|기보선 추가|Nota yazım çizgisi ekle|Legg til notasjonslinje|Adaugă linie de notație|Dodaj notacijsko črto|Dodaj notacijsku crtu|Jelölővonal hozzáadása
+interface|Add repeat barline|反復小節線を追加|반복 마디줄 추가|Tekrar ölçü çizgisi ekle|Legg til repetisjonstaktstrek|Adaugă bară de repetiție|Dodaj ponavljalno taktnico|Dodaj takticu ponavljanja|Ismétlő ütemvonal hozzáadása
+interface|Add repeat jump|反復ジャンプを追加|반복 이동 추가|Tekrar atlaması ekle|Legg til repetisjonshopp|Adaugă salt de repetiție|Dodaj skok ponavljanja|Dodaj skok ponavljanja|Ismétlési ugrás hozzáadása
+interface|Add repeat marker|反復マーカーを追加|반복 표시 추가|Tekrar işareti ekle|Legg til repetisjonsmarkør|Adaugă marcaj de repetiție|Dodaj oznako ponavljanja|Dodaj oznaku ponavljanja|Ismétlési jel hozzáadása
+interface|Add volta|反復括弧を追加|볼타 괄호 추가|Volta ekle|Legg til voltaklamme|Adaugă voltă|Dodaj volto|Dodaj voltu|Volta hozzáadása
+interface|Apply layout break|レイアウトの区切りを適用|레이아웃 나누기 적용|Yerleşim kesmesi uygula|Bruk layoutskift|Aplică întrerupere de aranjare|Uporabi prelom postavitve|Primijeni prijelom rasporeda|Tördelés alkalmazása
+interface|Apply palette element|パレット要素を適用|팔레트 요소 적용|Palet ögesi uygula|Bruk palettelement|Aplică element din paletă|Uporabi element palete|Primijeni element palete|Palettaelem alkalmazása
+interface|Arrange elements|要素を配置|요소 정렬|Ögeleri düzenle|Ordne elementer|Aranjează elemente|Razporedi elemente|Rasporedi elemente|Elemek elrendezése
+interface|Change fretboard shape|フレットボード図の形を変更|프렛보드 도형 변경|Perde tahtası diyagramının şeklini değiştir|Endre formen på grepdiagram|Schimbă forma diagramei de grif|Spremeni obliko diagrama prijema|Promijeni oblik dijagrama hvata|Fogólapdiagram alakjának módosítása
+interface|Change instrument here|ここで楽器を変更|이 위치에서 악기 변경|Burada çalgıyı değiştir|Bytt instrument her|Schimbă instrumentul aici|Zamenjaj glasbilo tukaj|Promijeni instrument ovdje|Hangszerváltás itt
+interface|Change note duration|音符の音価を変更|음표 길이 변경|Nota süresini değiştir|Endre noteverdi|Schimbă durata notei|Spremeni trajanje note|Promijeni trajanje note|Hangérték módosítása
+interface|Change staff bracket|譜表括弧を変更|보표 괄호 변경|Dizek ayracını değiştir|Endre notesystemklamme|Schimbă acolada portativului|Spremeni oklepaj črtovja|Promijeni zagradu crtovlja|Kottasorkapocs módosítása
+interface|Change staff voice visibility|譜表の声部の表示を変更|보표 성부 표시 변경|Dizekteki sesin görünürlüğünü değiştir|Endre stemmens synlighet i notesystemet|Schimbă vizibilitatea vocii pe portativ|Spremeni vidnost glasu v črtovju|Promijeni vidljivost glasa u crtovlju|Kottasor szólamának láthatósága
+interface|Color notes by pitch|音高に応じて音符を着色|음높이에 따라 음표 색칠|Notaları perdeye göre renklendir|Fargelegg noter etter tonehøyde|Colorează notele după înălțime|Obarvaj note glede na višino|Oboji note prema visini|Hangjegyek színezése hangmagasság szerint
+interface|Continue lyric syllable|歌詞の音節を続ける|가사 음절 이어 쓰기|Şarkı sözü hecesini sürdür|Fortsett sangtekststavelse|Continuă silaba versului|Nadaljuj zlog besedila|Nastavi slog teksta|Dalszöveg szótagjának folytatása
+interface|Copy part|パートをコピー|파트 복사|Partiyi kopyala|Kopier stemme|Copiază partida|Kopiraj part|Kopiraj dionicu|Szólam másolása
+interface|Create custom part|カスタムパートを作成|사용자 정의 파트 만들기|Özel parti oluştur|Opprett egendefinert stemme|Creează partidă personalizată|Ustvari part po meri|Izradi prilagođenu dionicu|Egyéni szólam létrehozása
+interface|Delete time|時間範囲を削除|시간 구간 삭제|Zaman aralığını sil|Slett tidsavsnitt|Șterge intervalul de timp|Izbriši časovni odsek|Izbriši vremenski odsječak|Időtartomány törlése
+interface|Drag element|要素をドラッグ|요소 끌기|Ögeyi sürükle|Dra element|Trage elementul|Povleci element|Povuci element|Elem húzása
+interface|Drag handle|ハンドルをドラッグ|핸들 끌기|Tutamacı sürükle|Dra håndtak|Trage mânerul|Povleci ročico|Povuci ručicu|Fogantyú húzása
+interface|Edit element properties|要素のプロパティを編集|요소 속성 편집|Öge özelliklerini düzenle|Rediger elementegenskaper|Editează proprietățile elementului|Uredi lastnosti elementa|Uredi svojstva elementa|Elem tulajdonságainak szerkesztése
+interface|Edit fretboard fingering|フレットボード図の運指を編集|프렛보드 운지법 편집|Perde tahtası diyagramının parmak düzenini değiştir|Rediger fingersettingen i grepdiagrammet|Editează digitația diagramei de grif|Uredi prstni red diagrama prijema|Uredi prstomet dijagrama hvata|Fogólapdiagram ujjrendjének szerkesztése
+interface|Edit instrument string tuning|楽器の弦の調弦を編集|악기 현 조율 편집|Çalgının tel akordunu düzenle|Rediger instrumentets strengstemming|Editează acordajul corzilor instrumentului|Uredi uglasitev strun glasbila|Uredi ugodbu žica instrumenta|Hangszer húrhangolásának szerkesztése
+interface|Edit layout|レイアウトを編集|레이아웃 편집|Yerleşimi düzenle|Rediger layout|Editează aranjarea|Uredi postavitev|Uredi raspored|Elrendezés szerkesztése
+interface|Edit repeat marking|反復記号を編集|반복 기호 편집|Tekrar işaretini düzenle|Rediger repetisjonstegn|Editează indicația de repetiție|Uredi znak za ponavljanje|Uredi oznaku ponavljanja|Ismétlési jel szerkesztése
+interface|Edit tremolo curve|トレモロ曲線を編集|트레몰로 곡선 편집|Tremolo eğrisini düzenle|Rediger tremolokurve|Editează curba tremoloului|Uredi krivuljo tremola|Uredi krivulju tremola|Tremológörbe szerkesztése
+interface|Edit volta endings|反復括弧の終端を編集|볼타 끝부분 편집|Volta bitişlerini düzenle|Rediger voltasluttene|Editează terminațiile voltelor|Uredi konce volt|Uredi završetke volti|Volta végpontjainak szerkesztése
+interface|Enter drum note|ドラム音符を入力|드럼 음표 입력|Davul notası gir|Legg inn trommenote|Introdu notă de tobă|Vnesi noto bobna|Unesi notu bubnja|Dobhang bevitele
+interface|Enter note at keyboard|キーボードから音符を入力|키보드로 음표 입력|Klavyeden nota gir|Legg inn note med tastatur|Introdu notele de la tastatură|Vnesi noto s tipkovnico|Unesi notu tipkovnicom|Hangjegy bevitele billentyűzettel
+interface|Enter percussion note|打楽器の音符を入力|타악기 음표 입력|Vurmalı çalgı notası gir|Legg inn slagverksnote|Introdu notă de percuție|Vnesi noto tolkal|Unesi notu udaraljki|Ütőhangszeres hang bevitele
+interface|Feather beam|羽根状連桁を変更|부채꼴 빔 변경|Yelpaze biçimli kirişleri değiştir|Endre viftebjelke|Modifică bara de grupare în evantai|Spremeni pahljačasto prečko|Promijeni lepezastu gredu|Legyezős gerenda módosítása
+interface|Hyphenate lyrics|歌詞にハイフンを追加|가사에 하이픈 넣기|Şarkı sözlerini kısa çizgiyle hecele|Del sangtekst med bindestrek|Desparte versurile în silabe cu cratimă|Razdeli zloge besedila z vezajem|Rastavi slogove teksta spojnicom|Dalszöveg szótagolása
+interface|Lock systems|段をロック|보표단 잠그기|Sistemleri kilitle|Lås systemer|Blochează sistemele|Zakleni sisteme|Zaključaj sustave|Szisztémák zárolása
+interface|Remove instrument from part|パートから楽器を削除|파트에서 악기 제거|Partiden çalgıyı kaldır|Fjern instrument fra stemme|Elimină instrumentul din partidă|Odstrani glasbilo iz parta|Ukloni instrument iz dionice|Hangszer eltávolítása a szólamból
+interface|Remove repeat barline|反復小節線を削除|반복 마디줄 제거|Tekrar ölçü çizgisini kaldır|Fjern repetisjonstaktstrek|Elimină bara de repetiție|Odstrani ponavljalno taktnico|Ukloni takticu ponavljanja|Ismétlő ütemvonal eltávolítása
+interface|Reorder fretboard legend|フレットボード図の凡例を並べ替え|프렛보드 범례 재정렬|Perde tahtası diyagramı açıklamalarını yeniden sırala|Omorganiser forklaringen til grepdiagrammer|Reordonează legenda diagramelor de grif|Preuredi legendo diagramov prijema|Promijeni redoslijed legende dijagrama hvata|Fogólapdiagram-jelmagyarázat átrendezése
+interface|Reset element properties|要素のプロパティをリセット|요소 속성 초기화|Öge özelliklerini sıfırla|Tilbakestill elementegenskaper|Resetează proprietățile elementului|Ponastavi lastnosti elementa|Resetiraj svojstva elementa|Elem tulajdonságainak visszaállítása
+interface|Reset property|プロパティをリセット|속성 초기화|Özelliği sıfırla|Tilbakestill egenskap|Resetează proprietatea|Ponastavi lastnost|Resetiraj svojstvo|Tulajdonság visszaállítása
+interface|Set barline span preset|小節線範囲のプリセットを設定|마디줄 범위 프리셋 설정|Ölçü çizgisi uzanımı önayarını belirle|Angi forhåndsinnstilling for taktstrekspenn|Setează presetarea întinderii barei de măsură|Nastavi prednastavitev razpona taktnice|Postavi predložak raspona taktice|Ütemvonal-kiterjedés előbeállítása
+interface|Set soloist|ソリストに設定|독주자로 설정|Solist olarak ayarla|Angi solist|Setează ca solist|Nastavi solista|Postavi solista|Szólista beállítása
+interface|Toggle concert pitch|実音表示を切り替え|실음 표시 전환|Konser perdesini aç/kapat|Veksle klingende tonehøyde|Comută înălțimea de concert|Preklopi koncertno višino|Prebaci na koncertnu visinu|Hangzó hangmagasság váltása
+interface|Toggle connected barlines|連結小節線を切り替え|연결 마디줄 전환|Birleşik ölçü çizgilerini aç/kapat|Veksle sammenkoblede taktstreker|Comută barele de măsură conectate|Preklopi povezane taktnice|Prebaci povezane taktice|Összekötött ütemvonalak váltása
+interface|Toggle part staff|パートの譜表を切り替え|파트 보표 전환|Parti dizeğini aç/kapat|Veksle notesystem i stemme|Comută portativul partidei|Preklopi črtovje parta|Prebaci crtovlje dionice|Szólam kottasorának váltása
+interface|Toggle part voice|パートの声部を切り替え|파트 성부 전환|Parti sesini aç/kapat|Veksle stemmens røst|Comută vocea partidei|Preklopi glas parta|Prebaci glas dionice|Szólam hangjának váltása
+interface|Toggle single-note tremolo|単音トレモロを切り替え|단일 음표 트레몰로 전환|Tek nota tremolosunu aç/kapat|Veksle enkeltnotetremolo|Comută tremoloul pe o singură notă|Preklopi tremolo na eni noti|Prebaci tremolo jedne note|Egyhangos tremoló váltása
+interface|Toggle staff visibility|譜表の表示を切り替え|보표 표시 전환|Dizek görünürlüğünü aç/kapat|Veksle notesystemets synlighet|Comută vizibilitatea portativului|Preklopi vidnost črtovja|Prebaci vidljivost crtovlja|Kottasor láthatóságának váltása

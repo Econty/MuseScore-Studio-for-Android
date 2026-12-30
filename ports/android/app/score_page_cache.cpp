@@ -94,7 +94,14 @@ void ScorePageCache::paint(GlesPainter& provider) const
 RasterPage ScorePageCache::capturePrintedPage(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score,
                                               size_t page, unsigned dpi, bool transparent)
 {
-    const auto bounds = score.pageSize(page);
+    return captureDrawing(provider, score.pageSize(page), dpi, transparent,
+        [&](draw::Painter& painter, const RectF& visible) { score.paintPrintedPage(painter, page, visible); });
+}
+
+RasterPage ScorePageCache::captureDrawing(const std::shared_ptr<GlesPainter>& provider, const SizeF& bounds,
+                                          unsigned dpi, bool transparent,
+                                          const std::function<void(draw::Painter&, const RectF&)>& drawContent)
+{
     const double scale = dpi / draw::DPI;
     const double pixelWidth = std::ceil(bounds.width() * scale), pixelHeight = std::ceil(bounds.height() * scale);
     constexpr size_t maxPixels = 32 * 1024 * 1024;
@@ -147,7 +154,7 @@ RasterPage ScorePageCache::capturePrintedPage(const std::shared_ptr<GlesPainter>
             painter.translate(-x, -y);
             painter.scale(scale, scale);
             const RectF visible(x / scale, y / scale, tileWidth / scale, tileHeight / scale);
-            score.paintPrintedPage(painter, page, visible);
+            drawContent(painter, visible);
             painter.endDraw();
             if (!readFramebufferTile(raster, Rect(x, y, tileWidth, tileHeight), tile)) {
                 return {};

@@ -1,0 +1,111 @@
+domain|source|uk|bg|sk
+interface|and location in Android’s file picker.|і розташування в засобі вибору файлів Android.|и местоположението в прозореца за избор на файлове на Android.|a umiestnenie vo výbere súborov Androidu.
+interface|browse or search your saved scores.|щоб переглядати або шукати збережені партитури.|за да преглеждате или търсите запазените си партитури.|na prehliadanie alebo vyhľadávanie uložených partitúr.
+interface|commands|команд|команди|príkazov
+interface|instrument cell to select its measure.|комірки інструмента, щоб вибрати його такт.|клетката на инструмента, за да изберете неговия такт.|bunku nástroja na výber jeho taktu.
+interface|local copy. Open Library on Home to|локальну копію. Відкрийте бібліотеку на головній сторінці,|локално копие. Отворете библиотеката от началния екран,|miestnu kópiu. Otvorte knižnicu na domovskej obrazovke
+interface|measure(s) per system|тактів у системі|такта на система|taktov na notový systém
+interface|or start with a template. Open Amazing|або почніть із шаблону. Відкрийте Amazing|или започнете с шаблон. Отворете Amazing|alebo začnite so šablónou. Otvorte Amazing
+interface|Pedal lines|Лінії педалі||
+interface|Percussion panel columns|Стовпці панелі ударних|Колони на панела за ударни инструменти|Stĺpce panela bicích
+interface|Pickup measure (beats)|Затакт (долі)|Предтакт (времена)|Predtaktie (doby)
+interface|Pinch or drag an edge|Зведіть пальці або потягніть край|Съберете два пръста или плъзнете ръб|Priblížte prsty alebo potiahnite okraj
+interface|Place frets on lines|Розташовувати лади на лініях|Поставяне на прагчетата върху линиите|Umiestniť pražce na čiarach
+interface|Play / Pause|Відтворити / призупинити|Възпроизвеждане / Пауза|Prehrať / Pozastaviť
+interface|Play a note or press a controller|Зіграйте ноту або натисніть контролер|Изсвирете нота или натиснете контролер|Zahrajte notu alebo stlačte ovládač
+interface|Play until label|Мітка завершення відтворення|Означение за край на възпроизвеждането|Značka konca prehrávania
+interface|Play voice 1|Відтворювати голос 1|Възпроизвеждане на глас 1|Prehrávať hlas 1
+interface|Play voice 2|Відтворювати голос 2|Възпроизвеждане на глас 2|Prehrávať hlas 2
+interface|Play voice 3|Відтворювати голос 3|Възпроизвеждане на глас 3|Prehrávať hlas 3
+interface|Play voice 4|Відтворювати голос 4|Възпроизвеждане на глас 4|Prehrávať hlas 4
+interface|Playback MIDI note|Відтворити MIDI-ноту|Възпроизвеждане на MIDI нота|Prehrať MIDI notu
+interface|Playback only|Лише відтворення|Само възпроизвеждане|Iba prehrávanie
+interface|Playback tempo (25–200%)|Темп відтворення (25–200%)|Темпо на възпроизвеждане (25–200%)|Tempo prehrávania (25–200%)
+interface|Playback Tempo…|Темп відтворення…|Темпо на възпроизвеждане…|Tempo prehrávania…
+interface|Playback time|Час відтворення|Време на възпроизвеждане|Čas prehrávania
+interface|Playback variant|Варіант відтворення|Вариант на възпроизвеждане|Variant prehrávania
+interface|Position of dynamics and hairpins|Положення динаміки та вилок|Положение на динамиката и динамичните вилки|Poloha dynamiky a dynamických klinov
+interface|Preparing sounds…|Підготовка звуків…|Подготовка на звуците…|Príprava zvukov…
+interface|Press Ctrl + letter|Натисніть Ctrl + літеру|Натиснете Ctrl + буква|Stlačte Ctrl + písmeno
+interface|Press Ctrl or Ctrl+Shift with a letter|Натисніть Ctrl або Ctrl+Shift разом із літерою|Натиснете Ctrl или Ctrl+Shift заедно с буква|Stlačte Ctrl alebo Ctrl+Shift s písmenom
+interface|Prev|Попер.|Пред.|Predch.
+interface|Preview incoming MIDI notes|Прослуховувати вхідні MIDI-ноти|Прослушване на входящите MIDI ноти|Prehrávať prichádzajúce MIDI noty
+interface|Preview percussion pads|Прослуховувати педи ударних|Прослушване на падовете за ударни инструменти|Prehrávať pady bicích
+interface|Previous measure|Попередній такт|Предишен такт|Predchádzajúci takt
+interface|Previous note|Попередня нота|Предишна нота|Predchádzajúca nota
+interface|Previous page|Попередня сторінка|Предишна страница|Predchádzajúca strana
+interface|Print (PDF)…|Друк (PDF)…|Печат (PDF)…|Tlač (PDF)…
+interface|Professional range: highest pitch|Професійний діапазон: найвища нота|Професионален диапазон: най-висок тон|Profesionálny rozsah: najvyšší tón
+interface|Professional range: lowest pitch|Професійний діапазон: найнижча нота|Професионален диапазон: най-нисък тон|Profesionálny rozsah: najnižší tón
+interface|Publish preview: export a file, then publish from the website.|Перегляд для публікації: експортуйте файл і опублікуйте його на сайті.|Преглед за публикуване: експортирайте файл, след което го публикувайте от уебсайта.|Náhľad publikovania: exportujte súbor a potom ho zverejnite na webovej stránke.
+interface|Quadruple dot|Чотири крапки|Четири точки|Štyri bodky
+interface|Quadruple Dot|Чотири крапки|Четири точки|Štyri bodky
+interface|Quantization|Квантування|Квантуване|Kvantizácia
+interface|Quantization 1/16|Квантування 1/16|Квантуване 1/16|Kvantizácia 1/16
+interface|Quantization 1/32|Квантування 1/32|Квантуване 1/32|Kvantizácia 1/32
+interface|Quantization 1/64|Квантування 1/64|Квантуване 1/64|Kvantizácia 1/64
+interface|Quantization 1/8|Квантування 1/8|Квантуване 1/8|Kvantizácia 1/8
+interface|Quarter Grace Note|Чвертна форшлагова нота|Четвъртина форшлаг|Štvrťová ozdobná nota
+interface|Quick start|Швидкий початок|Бързо начало|Rýchly štart
+interface|Raise Pitch by a Semitone|Підвищити висоту на півтон|Повишаване на височината с полутон|Zvýšiť výšku o poltón
+interface|Range|Діапазон|Диапазон|Rozsah
+interface|Range of measures and staves|Діапазон тактів і нотних станів|Диапазон от тактове и петолиния|Rozsah taktov a notových osnov
+interface|Range selected|Діапазон вибрано|Диапазонът е избран|Rozsah vybraný
+interface|Rasgueado — Common|Расгеадо — поширені|Расгеадо — обичайни|Rasgueado — bežné
+interface|Rasgueado — Simple|Расгеадо — прості|Расгеадо — прости|Rasgueado — jednoduché
+interface|Read score|Читати партитуру|Четене на партитура|Čítať partitúru
+interface|Reading mode|Режим читання|Режим на четене|Režim čítania
+interface|Real-time (automatic)|У реальному часі (автоматично)|В реално време (автоматично)|V reálnom čase (automaticky)
+interface|Real-time (manual)|У реальному часі (вручну)|В реално време (ръчно)|V reálnom čase (ručne)
+interface|Recent|Нещодавні|Последни|Nedávne
+interface|Recent files cleared|Список нещодавніх файлів очищено|Списъкът с последните файлове е изчистен|Zoznam nedávnych súborov bol vymazaný
+interface|Recent scores|Нещодавні партитури|Последни партитури|Nedávne partitúry
+interface|Reconnecting… Progress saved|Повторне підключення… Прогрес збережено|Повторно свързване… Напредъкът е запазен|Opätovné pripájanie… Priebeh uložený
+interface|Recover unsaved scores|Відновити незбережені партитури|Възстановяване на незапазени партитури|Obnoviť neuložené partitúry
+interface|Reduce window motion|Зменшити анімацію вікон|Намаляване на движението на прозорците|Obmedziť pohyb okien
+interface|Reflect transposition in linked tab|Відображати транспонування у зв'язаній табулатурі|Отразяване на транспонирането в свързаната табулатура|Zohľadniť transpozíciu v prepojenej tabulatúre
+interface|Rehearsal|Репетиція|Репетиция|Skúška
+interface|Remove bracket|Видалити дужку|Премахване на скобата|Odstrániť zátvorku
+interface|Remove from Library…|Видалити з бібліотеки…|Премахване от библиотеката…|Odstrániť z knižnice…
+interface|Remove instrument|Видалити інструмент|Премахване на инструмента|Odstrániť nástroj
+interface|Remove part|Видалити партію|Премахване на партията|Odstrániť part
+interface|Remove selected staff|Видалити вибраний нотний стан|Премахване на избраното петолиние|Odstrániť vybranú notovú osnovu
+interface|Remove this Library copy?|Видалити цю копію з бібліотеки?|Премахване на това копие от библиотеката?|Odstrániť túto kópiu z knižnice?
+interface|Removed from Library. The score is still open.|Видалено з бібліотеки. Партитура залишається відкритою.|Премахнато от библиотеката. Партитурата остава отворена.|Odstránené z knižnice. Partitúra zostáva otvorená.
+interface|Rename workspace|Перейменувати робочий простір|Преименуване на работното пространство|Premenovať pracovný priestor
+interface|Rename…|Перейменувати…|Преименуване…|
+interface|Reorder chord diagrams|Змінити порядок діаграм акордів|Преподреждане на диаграмите на акордите|Zmeniť poradie akordových diagramov
+interface|Repeat barline to dots distance: (sp)|Відстань від тактової риски репризи до крапок: (sp)|Разстояние от повторителната тактова черта до точките: (sp)|Vzdialenosť repetičnej taktovej čiary od bodiek: (sp)
+interface|Repeat display text|Текст позначення повтору|Текст на означението за повторение|Text označenia opakovania
+interface|Repeat duration symbols|Повторювати позначення тривалостей|Повтаряне на символите за трайност|Opakovať symboly dĺžok nôt
+interface|Repeat endings (comma-separated)|Закінчення повторів (через кому)|Окончания на повторенията (разделени със запетая)|Zakončenia opakovaní (oddelené čiarkou)
+interface|Repeat number position|Положення номера повтору|Положение на номера на повторението|Poloha čísla opakovania
+interface|Repeats and Rehearsal Marks|Повтори та репетиційні позначки|Повторения и репетиционни означения|Opakovania a skúšobné značky
+interface|Repeats and Rehearsal Marks…|Повтори та репетиційні позначки…|Повторения и репетиционни означения…|Opakovania a skúšobné značky…
+interface|Repitch|Змінити висоту нот|Промяна на височината на нотите|Zmeniť výšku nôt
+interface|Replace the original score?|Замінити оригінальну партитуру?|Замяна на оригиналната партитура?|Nahradiť pôvodnú partitúru?
+interface|Replay|Відтворити знову|Повторно възпроизвеждане|Prehrať znova
+interface|Reset current preset|Скинути поточний набір налаштувань|Възстановяване на текущата предварителна настройка|Obnoviť aktuálnu predvoľbu
+interface|Reset filters|Скинути фільтри|Нулиране на филтрите|Obnoviť filtre
+interface|Reset Score Positions|Скинути положення елементів партитури|Възстановяване на позициите в партитурата|Obnoviť polohy prvkov partitúry
+interface|Reset selected properties|Скинути вибрані властивості|Възстановяване на избраните свойства|Obnoviť vybrané vlastnosti
+interface|Reset shortcuts|Скинути клавіатурні скорочення|Възстановяване на клавишните комбинации|Obnoviť klávesové skratky
+interface|Restart measure numbering|Почати нумерацію тактів заново|Ново номериране на тактовете|Začať číslovanie taktov odznova
+interface|Resume|Продовжити|Продължаване|Pokračovať
+interface|Resume download|Продовжити завантаження|Продължаване на изтеглянето|Pokračovať v sťahovaní
+interface|Return to start|Повернутися на початок|Връщане в началото|Vrátiť sa na začiatok
+interface|Reverse final barline|Обернути фінальну тактову риску|Обръщане на финалната тактова черта|
+interface|Reverse string order|Зворотний порядок струн|Обратен ред на струните|Obrátiť poradie strún
+interface|Review|Переглянути|Преглед|Skontrolovať
+interface|Rhythm|Ритм|Ритъм|Rytmus
+interface|Rhythm and Tuplets|Ритм і особливі ритмічні групи|Ритъм и особени ритмични групи|Rytmus a nepravidelné rytmické skupiny
+interface|Rhythm and Tuplets…|Ритм і особливі ритмічні групи…|Ритъм и особени ритмични групи…|Rytmus a nepravidelné rytmické skupiny…
+interface|Right|Праворуч||
+interface|Right bracket|Права дужка|Дясна скоба|Pravá zátvorka
+interface|Right divider alignment|Вирівнювання правого роздільника|Подравняване на десния разделител|Zarovnanie pravého oddeľovača
+interface|Right divider scale (%)|Масштаб правого роздільника (%)|Мащаб на десния разделител (%)|Mierka pravého oddeľovača (%)
+interface|Right divider symbol|Символ правого роздільника|Символ на десния разделител|Symbol pravého oddeľovača
+interface|Right margin|Праве поле|Дясно поле|Pravý okraj
+interface|Right system divider|Правий роздільник систем|Десен разделител между системите|Pravý oddeľovač notových systémov
+interface|Rosette|Розетка|Розетка|Rozeta
+interface|Round and square noteheads|Круглі та квадратні нотні голівки|Кръгли и квадратни главички на нотите|Okrúhle a hranaté hlavičky nôt

@@ -17,6 +17,9 @@ apk_stage=$(mktemp -d -- "$build_dir/package.XXXXXXXX")
 trap 'rm -rf -- "$apk_stage"' EXIT
 version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$port_dir/AndroidManifest.xml")
 apk="$build_dir/MuseScore-Android-$version-$ANDROID_ABI.apk"
+if [[ "${MUSE_ANDROID_VST3_SIDELOAD:-0}" == 1 ]]; then
+    apk="$build_dir/MuseScore-Android-$version-$ANDROID_ABI-vst3-sideload.apk"
+fi
 
 for required in "$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" "$build_tools/aapt2" "$build_tools/zipalign" \
     "$build_tools/apksigner" "$build_tools/d8" "$build_tools/core-lambda-stubs.jar" \
@@ -31,11 +34,25 @@ if ! command -v "$JAVAC" >/dev/null; then
     exit 1
 fi
 
+vst3_options=(-DMUSE_ANDROID_VST3_SIDELOAD=OFF -DMUSE_NATIVE_VST3_SDK="")
+if [[ "${MUSE_ANDROID_VST3_SIDELOAD:-0}" == 1 ]]; then
+    : "${MUSE_NATIVE_VST3_SDK:?Set path to audited official Steinberg SDK}"
+    if [[ "${MUSE_ANDROID_PLAY_DISTRIBUTION:-0}" == 1 ]]; then
+        echo "External native VST3 downloads are not available in a Play distribution" >&2
+        exit 1
+    fi
+    vst3_options=(-DMUSE_ANDROID_VST3_SIDELOAD=ON "-DMUSE_NATIVE_VST3_SDK=$MUSE_NATIVE_VST3_SDK")
+fi
+if [[ "${MUSE_ANDROID_PLAY_DISTRIBUTION:-0}" == 1 ]]; then
+    vst3_options+=(-DMUSE_ANDROID_PLAY_DISTRIBUTION=ON)
+else
+    vst3_options+=(-DMUSE_ANDROID_PLAY_DISTRIBUTION=OFF)
+fi
 cmake -S "$port_dir" -B "$project" -G Ninja \
     -DCMAKE_BUILD_TYPE=MinSizeRel \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static \
-    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON "${vst3_options[@]}"
 cmake --build "$project" --target musescore_android --parallel "${ANDROID_BUILD_JOBS:-2}"
 
 asset_dir="$apk_stage/assets"
@@ -57,6 +74,9 @@ cp "$port_dir/../../src/framework/audio/thirdparty/lame/COPYING" "$asset_dir/not
 cp "$port_dir/../../src/framework/audio/thirdparty/opus/opus-1.5.2/COPYING" "$asset_dir/notices/Opus.txt"
 cp "$port_dir/../../src/framework/audio/thirdparty/opusenc/libopusenc-0.2.1/COPYING" "$asset_dir/notices/OpusEnc.txt"
 cp "$port_dir/../../share/sound/MS Basic_License.md" "$asset_dir/notices/MS_Basic_License.md"
+if [[ "${MUSE_ANDROID_VST3_SIDELOAD:-0}" == 1 ]]; then
+    cp "$MUSE_NATIVE_VST3_SDK/LICENSE.txt" "$asset_dir/notices/Steinberg-VST3-SDK.txt"
+fi
 harfbuzz_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_HARFBUZZ:PATH=//p' "$project/CMakeCache.txt")
 cp "${harfbuzz_source:-$project/_deps/harfbuzz-src}/COPYING" "$asset_dir/notices/HarfBuzz.txt"
 nanosvg_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_NANOSVG:PATH=//p' "$project/CMakeCache.txt")

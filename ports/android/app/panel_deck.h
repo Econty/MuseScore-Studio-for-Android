@@ -33,6 +33,11 @@ public:
     void restore(const PanelPlacements& layout);
     const PanelPlacements& layout() const { return m_layout; }
     void setStage(const RectF& stage);
+    // Navigator is a split of the score view, not a dock tab or an overlay.
+    RectF splitNavigator(const RectF& scoreCanvas, bool vertical);
+    bool navigatorDocked() const;
+    RectF navigatorDockStage() const { return m_navigatorCanvas.isValid()?m_navigatorCanvas:floatingStage(); }
+    bool navigatorBottomDocked() const { return navigatorDocked()&&m_layout[panelIndex(Panel::Navigator)].edge==DockEdge::Bottom; }
     void setReducedMotion(bool reduced);
     bool reducedMotion() const { return m_reducedMotion; }
     void setOutlineDrag(bool enabled) { m_outlineDrag=enabled; }
@@ -144,6 +149,7 @@ private:
     PanelPlacements m_layout {};
     std::array<Window, panelIndex(Panel::Count)> m_windows {};
     RectF m_stage;
+    RectF m_navigatorCanvas;
     SizeF m_minimum;
     size_t m_layer = 0;
     std::optional<Panel> m_active;

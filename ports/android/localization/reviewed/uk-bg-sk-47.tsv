@@ -1,0 +1,121 @@
+domain|source|uk|bg|sk|en_US
+interface|Run|Запустити|Стартиране|Spustiť|
+interface|Russian|Російська|Руски|Ruština|
+interface|Save .drm…|Зберегти .drm…|Запазване на .drm…|Uložiť .drm…|
+interface|Save changes to your score?|Зберегти зміни в партитурі?|Запазване на промените в партитурата?|Uložiť zmeny v partitúre?|
+interface|Save to Library|Зберегти в бібліотеці|Запазване в библиотеката|Uložiť do knižnice|
+interface|Save with Repeats Unrolled…|Зберегти з розгорнутими повторами…|Запазване с разгънати повторения…|Uložiť s rozpísanými opakovaniami…|
+interface|Save your work|Збережіть свою роботу|Запазете работата си|Uložte svoju prácu|
+interface|Saved a copy|Копію збережено|Копието е запазено|Kópia uložená|
+interface|Saved an unrolled copy|Розгорнуту копію збережено|Разгънатото копие е запазено|Rozpísaná kópia uložená|
+interface|Saved to Library|Збережено в бібліотеці|Запазено в библиотеката|Uložené do knižnice|
+interface|Sawtooth vibrato|Пилкоподібне вібрато|Трионообразно вибрато|Pílové vibrato|
+interface|Scale (%)|Масштаб (%)|Мащаб (%)|Mierka (%)|
+interface|Scale text with staff|Масштабувати текст разом із нотним станом|Мащабиране на текста с петолинието|Meniť mierku textu spolu s notovou osnovou|
+interface|Scale with staff|Масштабувати разом із нотним станом|Мащабиране с петолинието|Meniť mierku spolu s notovou osnovou|
+interface|Score & parts|Партитура й партії|Партитура и партии|Partitúra a party|
+interface|Score Controls Toolbar|Панель керування партитурою|Лента за управление на партитурата|Panel nástrojov na ovládanie partitúry|
+interface|Score details|Відомості про партитуру|Подробности за партитурата|Podrobnosti o partitúre|
+interface|Score exported|Партитуру експортовано|Партитурата е експортирана|Partitúra exportovaná|
+interface|Score Library…|Бібліотека партитур…|Библиотека с партитури…|Knižnica partitúr…|
+interface|Score saved|Партитуру збережено|Партитурата е запазена|Partitúra uložená|
+interface|Score zoom has its own control.|Масштаб партитури має окреме керування.|Мащабът на партитурата има отделно управление.|Priblíženie partitúry má vlastný ovládací prvok.|
+interface|Script alignment|Вирівнювання індексів|Подравняване на индексите|Zarovnanie indexov|
+interface|Search instruments|Шукати інструменти|Търсене на инструменти|Hľadať nástroje|
+interface|Search instruments or templates|Шукати інструменти або шаблони|Търсене на инструменти или шаблони|Hľadať nástroje alebo šablóny|
+interface|Search instruments…|Шукати інструменти…|Търсене на инструменти…|Hľadať nástroje…|
+interface|Search library|Шукати в бібліотеці|Търсене в библиотеката|Hľadať v knižnici|
+interface|Search palette elements|Шукати елементи палітри|Търсене на елементи в палитрата|Hľadať prvky palety|
+interface|Search scores…|Шукати партитури…|Търсене на партитури…|Hľadať partitúry…|
+interface|Search videos…|Шукати відео…|Търсене на видеа…|Hľadať videá…|
+interface|Searching for a Bluetooth MIDI keyboard…|Пошук MIDI-клавіатури Bluetooth…|Търсене на Bluetooth MIDI клавиатура…|Vyhľadáva sa klávesnica Bluetooth MIDI…|
+interface|Second chord note|Друга нота акорду|Втора нота на акорда|Druhá nota akordu|
+interface|Second Ending|Друга вольта|Втора волта|Druhá volta|
+interface|Second Ending (Open)|Друга вольта (відкрита)|Втора волта (отворена)|Druhá volta (otvorená)|
+interface|Section|Розділ|Раздел|Časť|
+interface|Segment duration|Тривалість сегмента|Трайност на сегмента|Trvanie segmentu|
+interface|Select a note or rest|Виберіть ноту або паузу|Изберете нота или пауза|Vyberte notu alebo pomlčku|
+interface|Select a percussion staff|Виберіть нотний стан ударних|Изберете петолиние за ударни инструменти|Vyberte notovú osnovu bicích|
+interface|Select a range to loop|Виберіть діапазон для циклічного відтворення|Изберете диапазон за циклично възпроизвеждане|Vyberte rozsah na opakované prehrávanie|
+interface|Select a score in Android’s file picker.|Виберіть партитуру в засобі вибору файлів Android.|Изберете партитура в прозореца за избор на файлове на Android.|Vyberte partitúru vo výbere súborov Androidu.|
+interface|Select a single tremolo bar to edit its settings|Виберіть один важіль тремоло, щоб змінити його налаштування|Изберете един лост за тремоло, за да редактирате настройките му|Vyberte jednu páku tremola na úpravu jej nastavení|
+interface|Select in Timeline|Вибрати на часовій шкалі|Избиране във времевата линия|Vybrať na časovej osi|
+interface|Select one item first|Спочатку виберіть один елемент|Първо изберете един елемент|Najprv vyberte jeden prvok|
+interface|Select one or more chord symbols|Виберіть один або кілька символів акордів|Изберете един или повече символи на акорди|Vyberte jeden alebo viac akordových symbolov|
+interface|Select pages…|Вибрати сторінки…|Избиране на страници…|Vybrať strany…|
+interface|Select parts|Вибрати партії|Избиране на партии|Vybrať party|
+interface|Select Similar|Вибрати подібні|Избиране на подобни|Vybrať podobné|
+interface|Select Similar on This Staff|Вибрати подібні на цьому нотному стані|Избиране на подобни в това петолиние|Vybrať podobné na tejto notovej osnove|
+interface|Select the elements displayed in common and simple tablature staves|Виберіть елементи, що відображаються на звичайних і простих табулатурних нотних станах|Изберете елементите, показвани в обичайните и опростените табулатурни петолиния|Vyberte prvky zobrazované v bežných a jednoduchých tabulatúrnych osnovách|
+interface|Select tracks with up to four voices each|Виберіть доріжки з максимум чотирма голосами в кожній|Изберете писти с до четири гласа всяка|Vyberte stopy s najviac štyrmi hlasmi v každej|
+interface|Selected||Избрано|Vybrané|
+interface|Selected voice|Вибраний голос|Избран глас|Vybraný hlas|
+interface|Selection Actions|Дії з виділенням|Действия с избраното|Akcie výberu|
+interface|Selection Actions…|Дії з виділенням…|Действия с избраното…|Akcie výberu…|
+interface|Selection as one system|Виділення як одна система|Избраното като една система|Výber ako jeden notový systém|
+interface|Selection copied inside MuseScore|Виділене скопійовано в MuseScore|Избраното е копирано в MuseScore|Výber skopírovaný v MuseScore|
+interface|Selection copied to Android clipboard|Виділене скопійовано до буфера обміну Android|Избраното е копирано в клипборда на Android|Výber skopírovaný do schránky Androidu|
+interface|Selection only|Лише виділення|Само избраното|Iba výber|
+interface|Selection saved|Виділене збережено|Избраното е запазено|Výber uložený|
+interface|Separate odd / even footers|Окремі нижні колонтитули парних і непарних сторінок|Отделни долни колонтитули за четни и нечетни страници|Samostatné päty párnych a nepárnych strán|
+interface|Separate odd / even headers|Окремі верхні колонтитули парних і непарних сторінок|Отделни горни колонтитули за четни и нечетни страници|Samostatné hlavičky párnych a nepárnych strán|
+interface|Server unavailable. Progress saved.|Сервер недоступний. Прогрес збережено.|Сървърът е недостъпен. Напредъкът е запазен.|Server nie je dostupný. Priebeh uložený.|
+interface|Services|Служби|Услуги|Služby|
+interface|Setup…|Налаштувати…|Настройване…|Nastaviť…|
+interface|Set…|Встановити…|Задаване…|Nastaviť…|
+interface|Seventh chord note|Сьома нота акорду|Седма нота на акорда|Siedma nota akordu|
+interface|Sforzato|Сфорцато|Сфорцато|Sforzato|
+interface|Shape %1 of %2|Форма %1 із %2|Форма %1 от %2|Tvar %1 z %2|
+interface|Shape note noteheads|Фігурні нотні голівки|Фигурни главички на нотите|Tvarované hlavičky nôt|
+interface|Shape note noteheads supplement|Додаткові фігурні нотні голівки|Допълнителни фигурни главички на нотите|Doplnkové tvarované hlavičky nôt|
+interface|Shape sustained notes|Змінювати динаміку тривалих нот|Промяна на динамиката на продължителните ноти|Tvarovať dynamiku držaných nôt|
+interface|Short stem|Короткий штиль|Късо стебло|Krátka nožička|
+interface|Short values|Короткі тривалості|Кратки трайности|Krátke notové hodnoty|
+interface|Shortcut in use|Скорочення вже використовується|Клавишната комбинация вече се използва|Klávesová skratka sa už používa|
+interface|Shortcut is reserved, in use, or could not be saved|Скорочення зарезервоване, використовується або не збереглося|Клавишната комбинация е запазена, използва се или не може да бъде съхранена|Skratka je rezervovaná, používa sa alebo ju nebolo možné uložiť|
+interface|Shortest stem (sp)|Найкоротший штиль (sp)|Най-късо стебло (sp)|Najkratšia nožička (sp)|
+interface|Show brackets when spanning a single staff||Показване на скоби, обхващащи едно петолиние|Zobrazovať zátvorky pri jednej notovej osnove|
+interface|Show clef|Показувати ключ|||
+interface|Show first measure number|Показувати номер першого такту|Показване на номера на първия такт|Zobrazovať číslo prvého taktu|
+interface|Show first page number|Показувати номер першої сторінки|Показване на номера на първата страница|Zobrazovať číslo prvej strany|
+interface|Show footer|Показувати нижній колонтитул|Показване на долния колонтитул|Zobrazovať pätu|
+interface|Show glissando text|Показувати текст глісандо|Показване на текста на глисандото|Zobrazovať text glissanda|
+interface|Show header|Показувати верхній колонтитул|Показване на горния колонтитул|Zobrazovať hlavičku|
+interface|Show hold line|Показувати лінію утримання|Показване на линията за задържане|Zobrazovať čiaru držania|
+interface|Show ornament accidental|Показувати знак альтерації мелізму|Показване на знака за алтерация на орнамента|Zobrazovať posuvku ozdoby|
+interface|Show ornament cue note|Показувати допоміжну ноту мелізму|Показване на помощната нота на орнамента|Zobrazovať pomocnú notu ozdoby|
+interface|Show page numbers|Показувати номери сторінок|Показване на номерата на страниците|Zobrazovať čísla strán|
+interface|Show selected staff|Показувати вибраний нотний стан|Показване на избраното петолиние|Zobrazovať vybranú notovú osnovu|
+interface|Show staff %1 · |Показувати нотний стан %1 · |Показване на петолиние %1 · |Zobrazovať notovú osnovu %1 · |
+interface|Show staff properties|Показати властивості нотного стану|Показване на свойствата на петолинието|Zobraziť vlastnosti notovej osnovy|
+interface|Show tied fret marks|Показувати номери ладів, зв'язані лігою|Показване на номерата на прагчетата, свързани с лигатура|Zobrazovať čísla pražcov spojené ligatúrou|
+interface|Show unassigned MIDI notes|Показувати непризначені MIDI-ноти|Показване на неприсвоените MIDI ноти|Zobrazovať nepriradené MIDI noty|
+interface|Show ‘H’ and ‘P’ on standard staves|Показувати «H» і «P» на стандартних нотних станах|Показване на „H“ и „P“ на стандартни петолиния|Zobrazovať „H“ a „P“ na štandardných osnovách|
+interface|Show ‘H’ and ‘P’ on tablature staves|Показувати «H» і «P» на табулатурних нотних станах|Показване на „H“ и „P“ на табулатурни петолиния|Zobrazovať „H“ a „P“ na tabulatúrnych osnovách|
+interface|Show/hide|Показати/приховати|Показване/скриване|Zobraziť/skryť|
+interface|Sight-reading mode|Режим читання з листа|Режим на четене от лист|Režim hry z listu|
+interface|Sign in / My scores|Увійти / Мої партитури|Влизане / Моите партитури|Prihlásiť sa / Moje partitúry|
+interface|Sign in or manage your MuseScore.com account in your browser. The port never reads your password, account cookies or tokens.|Увійдіть або керуйте обліковим записом MuseScore.com у браузері. Порт не читає ваш пароль, файли cookie облікового запису чи токени.|Влезте или управлявайте профила си в MuseScore.com в браузъра. Портът не чете паролата ви, бисквитките на профила или токените.|Prihláste sa alebo spravujte účet MuseScore.com v prehliadači. Port nikdy nečíta vaše heslo, súbory cookie účtu ani tokeny.|
+interface|Single notes in mixed chords|Окремі ноти в змішаних акордах|Отделни ноти в смесени акорди|Jednotlivé noty v zmiešaných akordoch|
+interface|Single selection|Одиничне виділення|Единичен избор|Jednoduchý výber|
+interface|Single system (fixed spacing)|Одна система (фіксовані інтервали)|Една система (фиксирани разстояния)|Jeden notový systém (pevné rozostupy)|
+interface|Six notes|Шість нот|Шест ноти|Šesť nôt|
+interface|Sixteenth note|Шістнадцята нота|Шестнадесетина нота|Šestnástinová nota|
+interface|Sixth chord note|Шоста нота акорду|Шеста нота на акорда|Šiesta nota akordu|
+interface|Size (pt)|Розмір (pt)|Размер (pt)|Veľkosť (pt)|
+interface|Slash noteheads|Нотні голівки-косі риски|Главички на нотите с наклонена черта|Šikmé hlavičky nôt|
+interface|Slashed stem|Перекреслений штиль|Зачертано стебло|Prečiarknutá nožička|
+interface|Slide line|Лінія глісандо|Линия на глисандо|Čiara glissanda|
+interface|Slide playback|Відтворення ковзання|Възпроизвеждане на плъзгането|Prehrávanie sklzu|
+interface|Slow|Повільно|Бавно|Pomaly|
+interface|Slur|||Legátový oblúčik|
+interface|Slur end width (sp)|Товщина кінців ліги (sp)|Дебелина на краищата на лигатурата (sp)|Hrúbka koncov oblúčika (sp)|
+interface|Slur middle width (sp)|Товщина середини ліги (sp)|Дебелина в средата на лигатурата (sp)|Hrúbka stredu oblúčika (sp)|
+interface|Slur or tie direction|Напрям фразувальної або зв'язувальної ліги|Посока на фразировъчната или удължителната лигатура|Smer legátového oblúčika alebo ligatúry|
+interface|Slur or tie line|Лінія фразувальної або зв'язувальної ліги|Линия на фразировъчната или удължителната лигатура|Čiara legátového oblúčika alebo ligatúry|
+interface|Slurs — Common|Ліги — поширені|Лигатури — обичайни|Legátové oblúčiky — bežné|
+interface|Slurs — Simple|Ліги — прості|Лигатури — прости|Legátové oblúčiky — jednoduché|
+interface|Small clef size (%)|Розмір малого ключа (%)|Размер на малкия ключ (%)|Veľkosť malého kľúča (%)|
+interface|Small note size (%)|Розмір малої ноти (%)|Размер на малката нота (%)|Veľkosť malej noty (%)|
+interface|Small staff scale|Масштаб малого нотного стану|Мащаб на малкото петолиние|Mierka malej notovej osnovy|
+interface|Small staff size (%)|Розмір малого нотного стану (%)|Размер на малкото петолиние (%)|Veľkosť malej notovej osnovy (%)|

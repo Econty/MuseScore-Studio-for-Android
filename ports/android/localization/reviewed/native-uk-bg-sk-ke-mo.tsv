@@ -1,0 +1,101 @@
+domain|source|uk|bg|sk
+interface|Keyboard Shortcuts…|Клавіатурні скорочення…|Клавишни комбинации…|Klávesové skratky…
+interface|Keyboard shortcut|Клавіатурне скорочення|Клавишна комбинация|Klávesová skratka
+interface|Kit|Набір|Комплект|Súprava
+interface|Language pack unavailable|Мовний пакет недоступний|Езиковият пакет не е наличен|Jazykový balík nie je dostupný
+interface|Leading space (sp)|Початковий проміжок (sp)|Начално разстояние (sp)|Počiatočná medzera (sp)
+interface|Ledger line extension|Подовження додаткової лінійки|Удължение на добавъчната линия|Predĺženie pomocnej čiary
+interface|Ledger line width (sp)|Товщина додаткової лінійки (sp)|Дебелина на добавъчната линия (sp)|Hrúbka pomocnej čiary (sp)
+interface|Left|Ліворуч||
+interface|Left divider alignment|Вирівнювання лівого роздільника|Подравняване на левия разделител|Zarovnanie ľavého oddeľovača
+interface|Left divider scale (%)|Масштаб лівого роздільника (%)|Мащаб на левия разделител (%)|Mierka ľavého oddeľovača (%)
+interface|Left divider symbol|Символ лівого роздільника|Символ на левия разделител|Symbol ľavého oddeľovača
+interface|Left margin|Ліве поле|Ляво поле|Ľavý okraj
+interface|Left system divider|Лівий роздільник систем|Ляв разделител на системите|Ľavý oddeľovač sústav
+interface|Legal|Legal|Legal|Legal
+interface|Let ring — Common|Дозволити звучати — поширені|Оставяне да звучи — обичайни|Nechať znieť — bežné
+interface|Let ring — Simple|Дозволити звучати — прості|Оставяне да звучи — прости|Nechať znieť — jednoduché
+interface|Letter|Letter|Letter|Letter
+interface|Level meters|Індикатори рівня|Индикатори за ниво|Ukazovatele úrovne
+interface|Library|Бібліотека|Библиотека|Knižnica
+interface|Line bracket|Лінійна дужка|Линейна скоба|Čiarová zátvorka
+interface|Line gap: (sp)|Проміжок між лініями: (sp)|Разстояние между линиите: (sp)|Medzera medzi čiarami: (sp)
+interface|Line spacing (sp)|Міжрядковий інтервал (sp)|Междуредие (sp)|Riadkovanie (sp)
+interface|Line thickness: (sp)|Товщина лінії: (sp)|Дебелина на линията: (sp)|Hrúbka čiary: (sp)
+interface|Linear|Лінійна|Линейна|Lineárna
+interface|List|Список|Списък|Zoznam
+interface|Literal chord voicing|Буквальне розташування акорду|Буквално разположение на акорда|Doslovné rozloženie akordu
+interface|Load standard chord definitions before custom XML|Завантажувати стандартні визначення акордів перед власним XML|Зареждане на стандартните определения на акорди преди потребителския XML|Načítať štandardné definície akordov pred vlastným XML
+interface|Lock aspect ratio|Зберігати співвідношення сторін|Запазване на пропорциите|Zachovať pomer strán
+interface|Lock layout with|Зафіксувати розміщення за допомогою|Заключване на оформлението чрез|Uzamknúť rozloženie pomocou
+interface|Loop Selection (A–B)|Циклічне відтворення виділеного (A–B)|Циклично възпроизвеждане на избраното (A–B)|Opakovať výber (A–B)
+interface|Lower Pitch by a Semitone|Знизити висоту на півтон|Понижаване на височината с полутон|Znížiť výšku o poltón
+interface|Lower ornament interval|Інтервал нижнього звука прикраси|Интервал на долния тон на украшението|Interval dolného tónu ozdoby
+interface|Lower ornament interval quality|Вид інтервалу нижнього звука прикраси|Вид на интервала на долния тон на украшението|Druh intervalu dolného tónu ozdoby
+interface|Lyrics (.lrc)|Текст пісні (.lrc)|Песенен текст (.lrc)|Text piesne (.lrc)
+interface|Lyrics copied to clipboard|Текст пісні скопійовано до буфера обміну|Песенният текст е копиран в клипборда|Text piesne bol skopírovaný do schránky
+interface|Lyrics size (pt)|Розмір тексту пісні (pt)|Размер на песенния текст (pt)|Veľkosť textu piesne (pt)
+interface|MEI (.mei)|MEI (.mei)|MEI (.mei)|MEI (.mei)
+interface|MIDI %1  ·  Edit…|MIDI %1  ·  Редагувати…|MIDI %1  ·  Редактиране…|MIDI %1  ·  Upraviť…
+interface|MIDI (.mid)|MIDI (.mid)|MIDI (.mid)|MIDI (.mid)
+interface|MIDI Input and Remote…|Введення MIDI та дистанційне керування…|MIDI вход и дистанционно управление…|Vstup MIDI a diaľkové ovládanie…
+interface|MIDI and KAR|MIDI та KAR|MIDI и KAR|MIDI a KAR
+interface|MIDI input connected|Вхід MIDI підключено|MIDI входът е свързан|Vstup MIDI je pripojený
+interface|MIDI input disconnected|Вхід MIDI відключено|MIDI входът е прекъснат|Vstup MIDI je odpojený
+interface|MP3 audio (.mp3)|Аудіо MP3 (.mp3)|Аудио MP3 (.mp3)|Zvuk MP3 (.mp3)
+interface|MSCZ files…|Файли MSCZ…|Файлове MSCZ…|Súbory MSCZ…
+interface|Manage Built-in Extensions…|Керувати вбудованими розширеннями…|Управление на вградените разширения…|Spravovať vstavané rozšírenia…
+interface|Manage Extensions…|Керувати розширеннями…|Управление на разширенията…|Spravovať rozšírenia…
+interface|Manage workspaces…|Керувати робочими областями…|Управление на работните пространства…|Spravovať pracovné priestory…
+interface|Marcato and staccato|Маркато і стакато|Маркато и стакато|Marcato a staccato
+interface|Marcato and tenuto|Маркато і тенуто|Маркато и тенуто|Marcato a tenuto
+interface|Margin within barlines: (sp)|Поле всередині тактових рисок: (sp)|Поле между тактовите черти: (sp)|Okraj medzi taktovými čiarami: (sp)
+interface|Margins|Поля|Полета|Okraje
+interface|Marker label|Мітка позначки|Етикет на маркера|Označenie značky
+interface|Marker position|Положення позначки|Позиция на маркера|Poloha značky
+interface|Marks|Позначки|Знаци|Značky
+interface|Master channel|Головний канал|Главен канал|Hlavný kanál
+interface|Max. chord symbol shift above staff (sp)|Макс. зсув позначення акорду над станом (sp)|Макс. отместване на акордовия символ над петолинието (sp)|Max. posun akordovej značky nad osnovou (sp)
+interface|Max. chord symbol shift below staff (sp)|Макс. зсув позначення акорду під станом (sp)|Макс. отместване на акордовия символ под петолинието (sp)|Max. posun akordovej značky pod osnovou (sp)
+interface|Max. dash length: (sp)|Макс. довжина штриха: (sp)|Макс. дължина на щриха: (sp)|Max. dĺžka čiarky: (sp)
+interface|Max. distance from chord symbol to barline (sp)|Макс. відстань від позначення акорду до тактової риски (sp)|Макс. разстояние от акордовия символ до тактовата черта (sp)|Max. vzdialenosť akordovej značky od taktovej čiary (sp)
+interface|Max. grand staff distance: (sp)|Макс. відстань між станами фортепіанної системи: (sp)|Макс. разстояние между петолинията на пианната система: (sp)|Max. vzdialenosť osnov klavírnej sústavy: (sp)
+interface|Max. page fill distance: (sp)|Макс. відстань для заповнення сторінки: (sp)|Макс. разстояние за запълване на страницата: (sp)|Max. vzdialenosť pri vyplnení strany: (sp)
+interface|Max. space between dashes: (sp)|Макс. проміжок між штрихами: (sp)|Макс. промеждутък между щрихите: (sp)|Max. medzera medzi čiarkami: (sp)
+interface|Max. staff distance: (sp)|Макс. відстань між нотними станами: (sp)|Макс. разстояние между петолинията: (sp)|Max. vzdialenosť medzi osnovami: (sp)
+interface|Max. system distance: (sp)|Макс. відстань між системами: (sp)|Макс. разстояние между системите: (sp)|Max. vzdialenosť medzi sústavami: (sp)
+interface|Maximum slope (%)|Максимальний нахил (%)|Максимален наклон (%)|Maximálny sklon (%)
+interface|Measure and beat|Такт і доля|Такт и време|Takt a doba
+interface|Measure number interval|Інтервал нумерації тактів|Интервал на номериране на тактовете|Interval číslovania taktov
+interface|Measure number offset|Зсув номера такту|Отместване на номера на такта|Posun čísla taktu
+interface|Measure range on multimeasure rests|Діапазон номерів тактів на багатотактових паузах|Диапазон на номерата на тактовете при многотактови паузи|Rozsah taktov pri viac taktových pomlčkách
+interface|Measure spacing|Відстань між тактами|Разстояние между тактовете|Rozostupy taktov
+interface|Min. dash length: (sp)|Мін. довжина штриха: (sp)|Мин. дължина на щриха: (sp)|Min. dĺžka čiarky: (sp)
+interface|Min. distance at the start of system (sp)|Мін. відстань на початку системи (sp)|Мин. разстояние в началото на системата (sp)|Min. vzdialenosť na začiatku sústavy (sp)
+interface|Min. distance from chord symbol to staff (sp)|Мін. відстань від позначення акорду до стану (sp)|Мин. разстояние от акордовия символ до петолинието (sp)|Min. vzdialenosť akordovej značky od osnovy (sp)
+interface|Min. line length (sp)|Мін. довжина лінії (sp)|Мин. дължина на линията (sp)|Min. dĺžka čiary (sp)
+interface|Min. margin to current staff: (sp)|Мін. поле до поточного стану: (sp)|Мин. поле до текущото петолиние: (sp)|Min. odstup od aktuálnej osnovy: (sp)
+interface|Min. margin to other staves: (sp)|Мін. поле до інших станів: (sp)|Мин. поле до другите петолиния: (sp)|Min. odstup od ostatných osnov: (sp)
+interface|Min. space between chord symbols: (sp)|Мін. проміжок між позначеннями акордів: (sp)|Мин. промеждутък между акордовите символи: (sp)|Min. medzera medzi akordovými značkami: (sp)
+interface|Min. space between dash and text: (sp)|Мін. проміжок між дефісом і текстом: (sp)|Мин. промеждутък между тирето и текста: (sp)|Min. medzera medzi spojovníkom a textom: (sp)
+interface|Min. space between lyrics: (sp)|Мін. проміжок між рядками тексту пісні: (sp)|Мин. промеждутък между редовете на песенния текст: (sp)|Min. medzera medzi textami piesne: (sp)
+interface|Min. space to fretboard diagram: (sp)|Мін. проміжок до діаграми грифа: (sp)|Мин. промеждутък до диаграмата на грифа: (sp)|Min. medzera po hmatový diagram: (sp)
+interface|Min. space to notation: (sp)|Мін. проміжок до нотного запису: (sp)|Мин. промеждутък до нотния запис: (sp)|Min. medzera po notový zápis: (sp)
+interface|Min. staff distance: (sp)|Мін. відстань між станами: (sp)|Мин. разстояние между петолинията: (sp)|Min. vzdialenosť medzi osnovami: (sp)
+interface|Min. system distance: (sp)|Мін. відстань між системами: (sp)|Мин. разстояние между системите: (sp)|Min. vzdialenosť medzi sústavami: (sp)
+interface|Min. vertical distance: (sp)|Мін. вертикальна відстань: (sp)|Мин. вертикално разстояние: (sp)|Min. zvislá vzdialenosť: (sp)
+interface|Minimum beam length (sp)|Мінімальна довжина ребра (sp)|Минимална дължина на реброто (sp)|Minimálna dĺžka trámca (sp)
+interface|Minimum distance (sp)|Мінімальна відстань (sp)|Минимално разстояние (sp)|Minimálna vzdialenosť (sp)
+interface|Minimum fill of last system (%)|Мінімальне заповнення останньої системи (%)|Минимално запълване на последната система (%)|Minimálne vyplnenie poslednej sústavy (%)
+interface|Minimum line length (sp)|Мінімальна довжина лінії (sp)|Минимална дължина на линията (sp)|Minimálna dĺžka čiary (sp)
+interface|Minimum measure width (sp)|Мінімальна ширина такту (sp)|Минимална ширина на такта (sp)|Minimálna šírka taktu (sp)
+interface|Minimum note distance (sp)|Мінімальна відстань між нотами (sp)|Минимално разстояние между нотите (sp)|Minimálna vzdialenosť medzi notami (sp)
+interface|Minimum vertical distance (sp)|Мінімальна вертикальна відстань (sp)|Минимално вертикално разстояние (sp)|Minimálna zvislá vzdialenosť (sp)
+interface|Minimum width: (sp)|Мінімальна ширина: (sp)|Минимална ширина: (sp)|Minimálna šírka: (sp)
+interface|Missing sounds|Відсутні звуки|Липсващи звуци|Chýbajúce zvuky
+interface|Mixed|Змішано|Смесено|Zmiešané
+interface|Mordents — Common|Морденти — поширені|Морденти — обичайни|Mordenty — bežné
+interface|Mordents — Simple|Морденти — прості|Морденти — прости|Mordenty — jednoduché
+interface|More commands|Більше команд|Още команди|Ďalšie príkazy
+interface|More elements…|Більше елементів…|Още елементи…|Ďalšie prvky…
+interface|Move|Перемістити|Преместване|Presunúť

@@ -94,7 +94,7 @@ int setting(std::istream& input, int minimum, int maximum, int fallback)
 InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 {
     std::ifstream file(path);
-    const int version = setting(file, 1, 10, 0);
+    const int version = setting(file, 1, 13, 0);
     if (!version) {
         return {};
     }
@@ -166,6 +166,9 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
     }
     if (version >= 9) result.disableAnimations = setting(file, 0, 1, 0);
     if (version >= 10) result.outlineWindowDrag = setting(file, 0, 1, 0);
+    if (version >= 11) result.compactToolbars = setting(file, 0, 1, 1);
+    if (version >= 12) result.effectMode = setting(file, 0, 2, 0);
+    if (version >= 13) result.roundScorePages = setting(file, 0, 1, 1);
     return result;
 }
 
@@ -179,7 +182,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     FILE* file = fdopen(fd, "w");
     bool written = false;
     if (file) {
-        written = std::fprintf(file, "10 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
+        written = std::fprintf(file, "13 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
                                preferences.splashSeconds, static_cast<int>(preferences.language), static_cast<int>(preferences.theme),
                                preferences.auditionNotes, preferences.followPlayback,
                                preferences.startWithNewScore, preferences.accent, preferences.defaultZoom,
@@ -201,7 +204,8 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
         written = written && writeCustom(preferences.paper);
         for (const auto& background : preferences.backgrounds) written = written && writeCustom(background);
         written = written && std::fprintf(file, " %d %d %d", preferences.snapToGrid, preferences.horizontalGrid, preferences.verticalGrid) > 0;
-        written = written && std::fprintf(file, " %d %d", preferences.disableAnimations, preferences.outlineWindowDrag) > 0;
+        written = written && std::fprintf(file, " %d %d %d %d", preferences.disableAnimations, preferences.outlineWindowDrag, preferences.compactToolbars,preferences.effectMode) > 0;
+        written = written && std::fprintf(file, " %d", preferences.roundScorePages) > 0;
         written = written && std::fputc('\n', file) != EOF;
         written = std::fclose(file) == 0 && written;
     } else {
@@ -224,7 +228,7 @@ bool setInterfaceLanguage(InterfaceLanguage language, std::string_view systemLoc
 {
     const auto selected = localization::resolve(language, systemLocale);
     if (selected == activeLanguage) return true;
-    if (selected == InterfaceLanguage::English || selected == InterfaceLanguage::Russian) {
+    if (selected == InterfaceLanguage::English) {
         activePack.reset();
     } else {
         if (!reader) return false;
@@ -246,6 +250,12 @@ std::string_view activeInterfaceLanguageCode()
 String uiText(std::u16string_view text)
 {
     return String(std::u16string(localized(text, TranslationDomain::Interface)).c_str());
+}
+
+String interfaceLanguageDisplayName(InterfaceLanguage language)
+{
+    const auto name = interfaceLanguageName(language);
+    return language == InterfaceLanguage::System ? uiText(name) : String(std::u16string(name).c_str());
 }
 
 String uiMessage(const String& source)
@@ -306,6 +316,8 @@ draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme)
     if (theme == InterfaceTheme::Light) {
         return color;
     }
+    if(color.red()==interfaceLearningViewport.red()&&color.green()==interfaceLearningViewport.green()&&color.blue()==interfaceLearningViewport.blue())
+        return theme==InterfaceTheme::Dark?Color(15,18,24,color.alpha()):Color(232,232,232,color.alpha());
     const double luminance = .2126 * color.red() + .7152 * color.green() + .0722 * color.blue();
     const int alpha = color.alpha();
     // Semantic checkbox colors, identical to the explicit preferences palette.

@@ -4,6 +4,17 @@
 #include <cmath>
 
 namespace muse::android {
+struct LearningHeader {
+    bool inlineTabs=false;
+    double titleWidth=0., tabsX=0., tabsY=0., contentY=0.;
+};
+inline LearningHeader learningHeader(double width,double titleWidth,double searchWidth,double tabWidth)
+{
+    const double title=std::min(std::max(0.,width-searchWidth-8.),titleWidth+8.);
+    const bool inlineTabs=title+12.+2.*tabWidth+12.+searchWidth<=width;
+    return {inlineTabs,inlineTabs?title:std::max(0.,width-searchWidth-8.),
+            inlineTabs?title+12.:0.,inlineTabs?3.:40.,inlineTabs?43.:78.};
+}
 struct LearningGrid {
     int columns;
     double tile;

@@ -66,16 +66,21 @@ constexpr DockEdge panelDestination(Panel p, DockEdge edge)
     if (verticalPanel(p)) {
         return horizontalDock(edge);
     }
-    if (p == Panel::Drumset) {
-        return DockEdge::Bottom;
-    }
-    if (horizontalPanel(p) || p == Panel::Playback || p == Panel::Extensions) {
+    // Unlike the desktop Drumset Tools pane's fixed 64 px strip, the port
+    // deliberately lets it float and dock at top or bottom like Percussion.
+    // Playback redocks only to the fixed header, not to the deck edges.
+    if (p == Panel::Playback) return DockEdge::None;
+    if (horizontalPanel(p) || p == Panel::Extensions) {
         return verticalDock(edge);
     }
     if (p == Panel::NoteInput || p == Panel::ScoreControls) {
         return verticalDock(edge) == DockEdge::Top ? DockEdge::Top : DockEdge::None;
     }
-    return edge; // Navigator retains the port's edge and corner snaps.
+    if (p==Panel::Navigator) {
+        const auto side=horizontalDock(edge);
+        return side!=DockEdge::None?side:verticalDock(edge)==DockEdge::Bottom?DockEdge::Bottom:DockEdge::None;
+    }
+    return edge;
 }
 
 struct PanelPlacement {

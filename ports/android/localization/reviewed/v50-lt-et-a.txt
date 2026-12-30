@@ -1,0 +1,64 @@
+domain|source|lt|et
+interface|Apply capo to string %1|Taikyti kapodasterį %1 stygai|Rakenda kapo keelele %1
+interface|Apply layout break|Taikyti maketo lūžį|Rakenda paigutuspiir
+interface|Apply palette element|Taikyti paletės elementą|Rakenda paletielement
+interface|Apply to voices|Taikyti balsams|Rakenda häältele
+interface|Arpeggio extension above|Arpeggio pratęsimas aukštyn|Arpedžo pikendus üles
+interface|Arpeggio extension below|Arpeggio pratęsimas žemyn|Arpedžo pikendus alla
+interface|Arrange elements|Išdėstyti elementus|Paiguta elemendid
+interface|Arrow|Rodyklė|Nool
+interface|Arrow down (lower by one quarter-tone)|Rodyklė žemyn (pažeminti ketvirčiu tono)|Nool alla (madalda veerandtooni võrra)
+interface|Arrow height: (sp)|Rodyklės aukštis: (sp)|Noole kõrgus: (sp)
+interface|Arrow up (raise by one quarter-tone)|Rodyklė aukštyn (paaukštinti ketvirčiu tono)|Nool üles (kõrgenda veerandtooni võrra)
+interface|Arrow width: (sp)|Rodyklės plotis: (sp)|Noole laius: (sp)
+interface|Articulation alignment when positioned at the stem|Artikuliacijos ženklo lygiavimas prie kotelio|Artikulatsioonimärgi joondus noodivarre juures
+interface|Articulation placement|Artikuliacijos ženklo vieta|Artikulatsioonimärgi asetus
+interface|Articulation size (%)|Artikuliacijos ženklo dydis (%)|Artikulatsioonimärgi suurus (%)
+interface|Assign a sound to edit its variants|Priskirkite garsą, kad galėtumėte redaguoti jo variantus|Määra heli, et muuta selle variante
+interface|Assigned to drumset|Priskirta būgnų rinkiniui|Määratud trummikomplektile
+interface|Attach to end of preceding note|Prijungti prie ankstesnės natos pabaigos|Kinnita eelmise noodi lõppu
+interface|Attach to following marking|Prijungti prie paskesnio ženklo|Kinnita järgmise tähise külge
+interface|Attach to preceding marking|Prijungti prie ankstesnio ženklo|Kinnita eelmise tähise külge
+interface|Attached duration|Susietoji trukmė|Seotud kestus
+interface|Attack|Garso ataka|Heli atakk
+interface|Audio driver|Garso tvarkyklė|Helidraiver
+interface|Audio export cancelled|Garso eksportas atšauktas|Heli eksport tühistatud
+interface|Audio exported|Garsas eksportuotas|Heli eksporditud
+interface|Audio focus unavailable|Garso atkūrimo prioritetas nepasiekiamas|Helifookus pole saadaval
+interface|Audio output…|Garso išvestis…|Heliväljund…
+interface|Audio playback unavailable|Garso atkūrimas nepasiekiamas|Heli taasesitus pole saadaval
+interface|Audition notes|Perklausyti natas|Kuula noote
+interface|Augmentation dot position|Trukmę ilginančio taško vieta|Pikenduspunkti asetus
+interface|Augmentation dot size (%)|Trukmę ilginančio taško dydis (%)|Pikenduspunkti suurus (%)
+interface|Auto save every|Automatiškai išsaugoti kas|Salvesta automaatselt iga
+interface|Auto scale|Automatinis mastelis|Automaatne mastaapimine
+interface|Automatic Beaming|Automatinis natų grupavimas sijomis|Automaatne nootide ühendamine sidejoontega
+interface|Automatic capo text|Automatinis kapodasterio tekstas|Automaatne kapotekst
+interface|Automatic height|Automatinis aukštis|Automaatne kõrgus
+interface|Automatic label|Automatinė etiketė|Automaatne silt
+interface|Automatic placement|Automatinė padėtis|Automaatne paigutus
+interface|Automatically capitalize note names|Automatiškai rašyti natų pavadinimus didžiosiomis raidėmis|Kirjuta noodinimed automaatselt suurtähtedega
+interface|Automatically hide all empty staves|Automatiškai slėpti visas tuščias penklines|Peida kõik tühjad noodijoonestikud automaatselt
+interface|Autoplace min. distance (sp)|Maž. automatinio išdėstymo atstumas (sp)|Automaatpaigutuse min vahe (sp)
+interface|Autoplace min. distance: (sp)|Maž. automatinio išdėstymo atstumas: (sp)|Automaatpaigutuse min vahe: (sp)
+interface|Autoplace, distance to dynamics: (sp)|Automatinis išdėstymas, atstumas iki dinamikos ženklų: (sp)|Automaatpaigutus, kaugus dünaamikamärkidest: (sp)
+interface|Aux 2|Aux 2|Aux 2
+interface|Aux 2 send|Siuntimas į Aux 2|Saatmine Aux 2 kanalisse
+interface|Available storage|Laisva saugyklos vieta|Vaba salvestusruum
+interface|Back to Score to edit|Grįžti į partitūrą redaguoti|Redigeerimiseks naase partituurile
+interface|Background color|Fono spalva|Taustavärv
+interface|Barline before courtesy key signature|Takto brūkšnys prieš primenamuosius tonacijos ženklus|Taktijoon enne meeldetuletavaid võtmemärke
+interface|Barline before courtesy time signature|Takto brūkšnys prieš primenamąjį metro ženklą|Taktijoon enne meeldetuletavat taktimõõtu
+interface|Barline end (half spaces)|Takto brūkšnio pabaiga (pusės tarpueilio)|Taktijoone lõpp (poolte reavahede kaupa)
+interface|Barline start (half spaces)|Takto brūkšnio pradžia (pusės tarpueilio)|Taktijoone algus (poolte reavahede kaupa)
+interface|Barline to accidental: (sp)|Nuo takto brūkšnio iki alteracijos ženklo: (sp)|Taktijoonest alteratsioonimärgini: (sp)
+interface|Barline to clef: (sp)|Nuo takto brūkšnio iki rakto: (sp)|Taktijoonest noodivõtmeni: (sp)
+interface|Barline to grace note: (sp)|Nuo takto brūkšnio iki puošiamosios natos: (sp)|Taktijoonest kaunistusnoodini: (sp)
+interface|Barline to key signature: (sp)|Nuo takto brūkšnio iki tonacijos ženklų: (sp)|Taktijoonest võtmemärkideni: (sp)
+interface|Barline to note: (sp)|Nuo takto brūkšnio iki natos: (sp)|Taktijoonest noodini: (sp)
+interface|Barline to time signature: (sp)|Nuo takto brūkšnio iki metro ženklo: (sp)|Taktijoonest taktimõõduni: (sp)
+interface|Barline type|Takto brūkšnio tipas|Taktijoone tüüp
+interface|Barline width (sp)|Takto brūkšnio storis (sp)|Taktijoone paksus (sp)
+interface|Barre|Barė|Barree
+interface|Baseline|Bazinė linija|Baasjoon
+interface|Bass note scale|Boso natos mastelis|Bassinoodi mastaap

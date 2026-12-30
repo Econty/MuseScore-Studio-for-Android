@@ -1,14 +1,18 @@
-# MuseScore Studio for Android and Linux · v2026.12.66
+# MuseScore Studio for Android and Linux · v2026.12.67
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md) · [Release checklist](RELEASE_CHECKLIST.md)
 
-This port is based on MuseScore Studio `v4.7.7` (`b750c43e316cf6a00e70451870b231b12f400bda`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES. Manual device selection routes OpenAL output through AAudio.
+This port is based on MuseScore Studio `v4.7.8` (`f40e076428f6d549a05bb20cba7ac155c449a057`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES. Manual device selection routes OpenAL output through AAudio.
 
-**Release v2026.12.66** · [Android 11+ APK (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Android-v2026.12.66-arm64-v8a.apk) · [Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.66/MuseScore-Linux-v2026.12.66-x86_64.tar.gz) · [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.66) · [Release notes](releases/v2026.12.66.md) · [New downloads and splash screenshots](docs/release65/README.md) · [Release checklist](RELEASE_CHECKLIST.md)
+**Release v2026.12.67** · [Android 11+ APK (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67/MuseScore-Android-v2026.12.67-arm64-v8a.apk) · [Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67/MuseScore-Linux-v2026.12.67-x86_64.tar.gz) · [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.67) · [Release notes](releases/v2026.12.67.md) · [Latest interface screenshots](docs/release67/README.md) · [Release checklist](RELEASE_CHECKLIST.md)
 
 The separate Windows preview remains v2026.12.63. Physical-device installation and upgrading of the final Android release still need confirmation. Back up important scores before updating.
 
-## New in v2026.12.66 — The Floating Workspace & E-Ink Update
+## New in v2026.12.67 — The Sound & Studio Update
+
+Six native audio effects, optional authorized VST3 support, categorized mixer, 37 complete optional language packs, AAC/MNX/BRF/MP4 export, improved compact toolbars and optional score page corners. [All 33 improvements](releases/v2026.12.67.md).
+
+## Previous release v2026.12.66 — The Floating Workspace & E-Ink Update
 
 Free-floating windows may cross the screen edges, while magnetic docking remains. Two independent General preferences disable animations and show only a window outline while dragging. The new release has 34 populated locale catalogs (33 downloadable packs), plus centered scores, a playback camera toggle and adaptive learning thumbnails. [All 17 improvements](releases/v2026.12.66.md).
 
@@ -203,7 +207,7 @@ When updating MS Basic, change `RELEASE` in the generator and publish the result
 ```sh
 cmake -S ports/android -B build-android-host -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel
 cmake --build build-android-host --target android_score_smoke
-python3 ports/android/stage_assets.py build-android-host/assets
+python3 ports/android/stage_assets.py build-android-host/assets --bundle-locales
 build-android-host/app/android_score_smoke build-android-host/assets
 build-android-host/app/android_score_smoke build-android-host/assets demos/adeste.mscx
 build-android-host/app/android_score_smoke build-android-host/assets demos/goldberg.mscz
@@ -214,9 +218,9 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The [v2026.12.64 release page](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64) is the distribution location for the Linux x86-64 archive. The packaged Linux binary was built on Debian 13 and requires glibc 2.38 or newer and libstdc++ with GLIBCXX_3.4.32. Extract the archive and run `./start.sh`. You can pass a score path as its first argument.
+The [v2026.12.67 release page](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.67) is the distribution location for the Linux x86-64 archive. The packaged Linux binary was built on Debian 13 and requires glibc 2.38 or newer and libstdc++ with GLIBCXX_3.4.32. Extract the archive and run `./start.sh`. You can pass a score path as its first argument.
 
-The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, `libstb-dev`, `libcurl4-openssl-dev`, `libssl-dev`, and `pkg-config`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
+The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, `libstb-dev`, `libcurl4-openssl-dev`, `libssl-dev`, `libfontconfig-dev` (optional system font fallback), and `pkg-config`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 
 ```sh
 cmake -S ports/android -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel -DMUSE_BUILD_LINUX_UI=ON

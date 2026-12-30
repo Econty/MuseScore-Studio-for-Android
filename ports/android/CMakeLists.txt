@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 cmake_minimum_required(VERSION 3.22)
-project(MuseScoreAndroid VERSION 4.7.7 LANGUAGES C CXX)
+project(MuseScoreAndroid VERSION 4.7.8 LANGUAGES C CXX)
+# Engine release and revision shared by the UI and IApplication metadata.
+add_compile_definitions(MUSE_ANDROID_ENGINE_VERSION="${PROJECT_VERSION}" MUSE_ANDROID_ENGINE_REVISION="f40e076")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

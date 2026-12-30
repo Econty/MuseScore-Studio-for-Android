@@ -75,6 +75,15 @@ static ByteArray readFile(const std::filesystem::path& path)
     return input ? bytes : ByteArray();
 }
 
+// Host smoke uses explicit developer-staged language assets, never bundled Russian.
+static std::filesystem::path smokeAssets;
+static bool smokeLanguage(android::InterfaceLanguage language, std::string_view system)
+{
+    return android::setInterfaceLanguage(language, system, [](const std::string& path) {
+        return readFile(smokeAssets / path);
+    });
+}
+
 static bool testDocumentGuard()
 {
     using namespace android;
@@ -205,6 +214,19 @@ static bool testNoteEntry()
     setup.strips[42] = { 1.5f, false, true };
     setup.strips[42].balance = -.5f;
     setup.strips[42].fx[1] = MixerFx::Reverb;
+    for(size_t i=0;i<nativeMixerEffects.size();++i) {
+        auto& strip=setup.strips[100+i];
+        const auto effect=nativeMixerEffects[i];
+        if(!selectMixerEffect(strip,0,effect)||!selectMixerEffect(strip,1,MixerFx::Reverb))return false;
+        const auto kind=*nativeFxKind(effect);
+        const auto metadata=nativeFxParameters(kind);
+        if(metadata.empty())return false;
+        strip.nativeFx[0][0]=validNativeFxValue(kind,0,metadata[0].min);
+        const auto values=strip.nativeFx[0];
+        if(!selectMixerEffect(strip,0,toggleEffect(effect))||activeEffect(strip.fx[0])||strip.nativeFx[0]!=values)return false;
+        if(!selectMixerEffect(strip,0,effect)||!activeEffect(strip.fx[0])||strip.nativeFx[0]!=values)return false;
+        if(i%2==0)selectMixerEffect(strip,0,toggleEffect(effect));
+    }
     setup.strips[42].sendActive[1] = true;
     setup.strips[42].sends[1] = .25f;
     setup.presets[trackId] = 32;
@@ -1409,7 +1431,7 @@ static bool testLayoutDialogs()
         || !score.selectTimelineRange({ 1, 0 }, { 1, 0 })) {
         return false;
     }
-    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
+    if (!smokeLanguage(InterfaceLanguage::Russian, "en")) return false;
     bool valid = uiText(u"Page Settings…") == u"Параметры страницы…"
                  && uiText(u"System Layout…") == u"Тактов на систему…";
     size_t sectionCount = 0;
@@ -1497,7 +1519,7 @@ static bool testUnifiedFormControls()
     }
     const int id=int(field);
     for(const auto language:{InterfaceLanguage::English,InterfaceLanguage::Russian}) {
-        setInterfaceLanguage(language,"en");
+        if (!smokeLanguage(language,"en")) return false;
         for(double width:{370.,620.,980.}) {
             LayoutDialog dialog(LayoutDialogKind::Style,score);
             dialog.change(Action::LayoutTab,tab,score);
@@ -2363,7 +2385,7 @@ static bool testElementInspector()
     if (!click(Action::InspectorPopup, u"Back")) {
         return false;
     }
-    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
+    if (!smokeLanguage(InterfaceLanguage::Russian, "en")) return false;
     const auto narrow = render(2000., 202.);
     setInterfaceLanguage(InterfaceLanguage::English, "en");
     if (std::none_of(narrow.begin(), narrow.end(), [](const auto& b) {
@@ -3321,7 +3343,7 @@ static bool testIrregularMeasureMarks()
     if (!reopened.openScore("irregular-marks.mscz", score.saveScore())
         || reopened.showsMark(ScoreDisplayMark::IrregularMeasures)
         || capture(reopened, false) != std::array<int, 2> {}) return false;
-    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
+    if (!smokeLanguage(InterfaceLanguage::Russian, "en")) return false;
     const bool russian = control(202., u"Такты нестандартной длительности", false, true);
     setInterfaceLanguage(InterfaceLanguage::English, "en");
     if (!russian || !control(300., u"Irregular measures", true, false)
@@ -3833,7 +3855,7 @@ static bool testPalettes()
                 && find(Group::Type::Dynamic)->cells.size() > 30, "expanded key, meter and dynamics palettes")) {
         return false;
     }
-    setInterfaceLanguage(InterfaceLanguage::Russian, "en");
+    if (!smokeLanguage(InterfaceLanguage::Russian, "en")) return false;
     const auto clefs = palettes.search(u"КЛЮЧИ", false);
     const auto treble = palettes.search(u"скрипичный", false);
     setInterfaceLanguage(InterfaceLanguage::English, "en");
@@ -4144,6 +4166,9 @@ static bool testAndroidPreferencesAndExtensions()
     changed.startWithNewScore = true;
     changed.disableAnimations = true;
     changed.outlineWindowDrag = true;
+    changed.compactToolbars = false;
+    changed.effectMode=2;
+    changed.roundScorePages=false;
     changed.accent = 2;
     changed.defaultZoom = 130;
     changed.zoomPrecision = 9;
@@ -4164,14 +4189,36 @@ static bool testAndroidPreferencesAndExtensions()
     changed.followPlayback = false;
     static_assert(interfaceDensity(3., 0) == 1. && interfaceDensity(2.5, 20) == .5);
     const bool saved = saveInterfacePreferences(path, changed) && loadInterfacePreferences(path) == changed;
-    // v9 appended the animation flag; v10 adds a separate outline-drag flag.
-    std::ifstream v10(path);
-    std::string legacyV9;
-    std::getline(v10,legacyV9);
+    // v13 adds visual page corner rounding; v12 defaults to rounded.
+    std::ifstream v13(path);
+    std::string legacyV12;
+    std::getline(v13,legacyV12);
+    legacyV12.replace(0,2,"12");
+    legacyV12.erase(legacyV12.rfind(' '));
+    std::ofstream(path)<<legacyV12<<'\n';
+    auto v12Expected=changed;
+    v12Expected.roundScorePages=true;
+    const bool pageRoundingMigration=loadInterfacePreferences(path)==v12Expected;
+    // v12 adds global effect mode; older configurations default to Novice.
+    std::string legacyV11=legacyV12;
+    legacyV11.replace(0,2,"11");
+    legacyV11.erase(legacyV11.rfind(' '));
+    std::ofstream(path)<<legacyV11<<'\n';
+    auto v11Expected=v12Expected;
+    v11Expected.effectMode=0;
+    const bool effectMigration=loadInterfacePreferences(path)==v11Expected;
+    std::string legacyV10=legacyV11;
+    legacyV10.replace(0,2,"10");
+    legacyV10.erase(legacyV10.rfind(' '));
+    std::ofstream(path)<<legacyV10<<'\n';
+    auto v10Expected=v11Expected;
+    v10Expected.compactToolbars=true;
+    const bool toolbarMigration=loadInterfacePreferences(path)==v10Expected;
+    std::string legacyV9=legacyV10;
     legacyV9.replace(0,2,"9");
     legacyV9.erase(legacyV9.rfind(' '));
     std::ofstream(path)<<legacyV9<<'\n';
-    auto v9Expected=changed;
+    auto v9Expected=v10Expected;
     v9Expected.outlineWindowDrag=false;
     const bool legacyMotion=loadInterfacePreferences(path)==v9Expected;
     auto legacyV8=legacyV9;
@@ -4180,7 +4227,7 @@ static bool testAndroidPreferencesAndExtensions()
     std::ofstream(path)<<legacyV8<<'\n';
     auto v8Expected=v9Expected;
     v8Expected.disableAnimations=false;
-    const bool motionMigration=legacyMotion && loadInterfacePreferences(path)==v8Expected
+    const bool motionMigration=pageRoundingMigration && first.roundScorePages && second.roundScorePages && effectMigration && first.effectMode==0 && toolbarMigration && legacyMotion && first.compactToolbars && second.compactToolbars && loadInterfacePreferences(path)==v8Expected
         && !first.disableAnimations && !second.outlineWindowDrag
         && saveInterfacePreferences(path,changed) && loadInterfacePreferences(path)==changed;
     auto disabledGrid = changed;
@@ -4203,8 +4250,12 @@ static bool testAndroidPreferencesAndExtensions()
     }
     std::error_code error;
     std::filesystem::remove_all(directory, error);
-    setInterfaceLanguage(changed.language, "en");
+    if (!smokeLanguage(changed.language, "en")) return false;
     const bool translated = uiText(u"Preferences") == u"Настройки" && uiText(u"Example Score") == u"Example Score";
+    const bool historyInitial = ScoreSession().historyLabel(0) == u"Исходное состояние";
+    const bool russianAutonyms = interfaceLanguageDisplayName(InterfaceLanguage::English) == u"English"
+        && interfaceLanguageDisplayName(InterfaceLanguage::Russian) == u"Русский"
+        && interfaceLanguageDisplayName(InterfaceLanguage::System) == uiText(u"System default");
     setInterfaceLanguage(InterfaceLanguage::English, "ru");
     const auto extension = readScoreExtension("MuseScore Android Extension 1\r\nSpell pitches\r\nspell-pitches\r\n");
     return expectAndroidFeature(motionMigration, "v8/v9 migration; v10 persists animation and outline preferences")
@@ -4225,6 +4276,9 @@ static bool testAndroidPreferencesAndExtensions()
            && expectAndroidFeature(saved && safeWallpaper, "persist preferences and reject unsafe wallpaper paths")
            && expectAndroidFeature(gridPreferences, "grid defaults enabled and explicit off persists")
            && expectAndroidFeature(translated, "switch locale and fall back")
+           && expectAndroidFeature(historyInitial && ScoreSession().historyLabel(0) == u"Initial state", "initial history state follows locale")
+           && expectAndroidFeature(russianAutonyms && interfaceLanguageDisplayName(InterfaceLanguage::English) == u"English"
+                                   && interfaceLanguageDisplayName(InterfaceLanguage::Russian) == u"Русский", "language picker uses autonyms")
            && expectAndroidFeature(uiText(u"Preferences") == u"Preferences", "explicit language overrides device language")
            && expectAndroidFeature(interfaceColor(draw::Color("#FAFAFA"), InterfaceTheme::Dark).red() < 60, "dark canvas color")
            && expectAndroidFeature(interfaceColor(draw::Color("#111132"), InterfaceTheme::HighContrast).red() == 0, "high contrast ink")
@@ -4472,6 +4526,7 @@ int main(int argc, char** argv)
         return 2;
     }
     const std::filesystem::path assets(argv[1]);
+    smokeAssets = assets;
     const Ret initialized = android::initializeEngraving([&](const std::string& path) { return readFile(assets / path); }, ".");
     if (!initialized) {
         std::cerr << initialized.text() << '\n';

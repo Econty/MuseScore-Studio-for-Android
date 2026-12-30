@@ -113,6 +113,11 @@ def write_original_map():
     UPSTREAM_MAP.write_text(header+body+"\n]}\n",encoding="utf-8")
     print(f"Complete upstream inventory: {len(catalog)} identities, {sum(x['plural'] for x in catalog.values())} numerus")
 
+@lru_cache(maxsize=1)
+def history_action_map():
+    path = PORT / "localization" / "history_action_map.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
 def build_map():
     rows = []
     all_ids = {}
@@ -125,6 +130,19 @@ def build_map():
             norm[normalized(item["source"])].append(item)
         local = read_pairs(APP / OLD[domain])
         for key, translation in local.items():
+            # History labels have independent stable native IDs, even if they
+            # share an upstream undo action with an existing menu caption.
+            action = history_action_map().get(key) if domain == "interface" else None
+            if action:
+                parts = ["android-port", domain, key]
+                id_ = hexid(parts)
+                if id_ in all_ids and all_ids[id_] != parts:
+                    raise ValueError(f"key collision for history action {key!r}")
+                all_ids[id_] = parts
+                rows.append({"domain": domain, "id": id_, "source": key,
+                             "identity": parts, "match": "history-reviewed",
+                             "references": [action["reference"]] if "reference" in action else []})
+                continue
             refs = exact.get(key, [])
             method = "exact"
             if not refs and normalized(key):
@@ -296,6 +314,27 @@ def collect_locale(rows, locale):
             if value:
                 if id_ in translated and translated[id_]!=value:raise ValueError(f"Conflicting port IDs {id_}: {key}")
                 translated[id_]=value
+        # Reuse an explicitly reviewed equivalent UI caption only if that
+        # exact caption already has a value. Never invent or copy a missing
+        # English label. This second pass is order-independent.
+        if domain == "interface":
+            source_rows = {r["source"]: r for r in rows if r["domain"] == domain}
+            for row in list(missing):
+                action = history_action_map().get(row["source"])
+                if row["domain"] != domain or not action or "native_alias" not in action:
+                    continue
+                alias = source_rows.get(action["native_alias"])
+                if not alias or alias["id"] not in translated:
+                    continue
+                value = adapt(row["source"], alias["source"], translated[alias["id"]])
+                if alias["source"].endswith("…") and not row["source"].endswith("…"):
+                    value=value.removesuffix("…").removesuffix("...").rstrip()
+                if not valid_supplement(row["source"], value):
+                    continue
+                translated[row["id"]] = value
+                missing.remove(row)
+                counts["history-alias"] += 1
+                counts["missing"] -= 1
         port_entries[domain]=translated
     plural_entries={id_:originals.get(id_,{}).get("forms") or [] for id_,entry in canonical.items() if entry["plural"]}
     for id_, record in supplemental.get("plural",{}).items():

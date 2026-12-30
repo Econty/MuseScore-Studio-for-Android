@@ -27,6 +27,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowInsetsAnimation;
+import android.view.ViewTreeObserver;
+import java.util.List;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.accessibility.AccessibilityManager;
@@ -85,7 +88,90 @@ public final class FileActivity extends NativeActivity {
         }
     };
     private ScoreEditText textInput;
-    private int previousSoftInputMode;
+    // IME panning belongs to the native renderer; never let the framework
+    // also resize or pan the NativeActivity surface.
+    private View imeContent;
+    private int imeOcclusion = 0;
+    private int imeAnimations;
+    private boolean imeMonitorScheduled;
+    private final Runnable imeMonitor = new Runnable() {
+        @Override public void run() {
+            imeMonitorScheduled = false;
+            if (imeAnimations == 0) publishImeInsets(getWindow().getDecorView().getRootWindowInsets());
+            if (textInput != null || imeOcclusion > 0) scheduleImeMonitor();
+        }
+    };
+    private void scheduleImeMonitor() {
+        if (!imeMonitorScheduled && imeContent != null) {
+            imeMonitorScheduled = true;
+            imeContent.postDelayed(imeMonitor, 100);
+        }
+    }
+    private int unoccludedDecorBottom, unoccludedDecorWidth;
+    private final ViewTreeObserver.OnGlobalLayoutListener imeLayoutListener = () -> {
+        if (imeAnimations == 0) publishImeInsets(getWindow().getDecorView().getRootWindowInsets());
+    };
+
+    private int overlappingImeHeight(WindowInsets insets) {
+        if (insets == null) return 0;
+        int inset = insets.getInsets(WindowInsets.Type.ime()).bottom;
+        final View decor = getWindow().getDecorView();
+        final View content = imeContent;
+        if (content == null || decor.getHeight() <= 0 || content.getHeight() <= 0) return Math.max(0, inset);
+        int[] decorPosition = new int[2], contentPosition = new int[2];
+        decor.getLocationOnScreen(decorPosition);
+        content.getLocationOnScreen(contentPosition);
+        int decorBottom = decorPosition[1] + decor.getHeight();
+        if (inset <= 0) {
+            if (imeAnimations == 0) {
+                unoccludedDecorBottom = decorBottom;
+                unoccludedDecorWidth = decor.getWidth();
+            }
+            return 0;
+        }
+        // Some OEMs resize the decor despite adjustNothing. The unoccluded
+        // bottom for the same orientation avoids counting the resize twice.
+        int fullBottom = unoccludedDecorWidth == decor.getWidth()
+                ? Math.max(decorBottom, unoccludedDecorBottom) : decorBottom;
+        int keyboardTop = fullBottom - inset;
+        int contentBottom = contentPosition[1] + content.getHeight();
+        // Navigation/system bars already outside the native content are not
+        // counted twice. A floating hardware/soft keyboard with no bottom
+        // inset leaves the application untouched.
+        return Math.max(0, Math.min(content.getHeight(), contentBottom - keyboardTop));
+    }
+
+    private void publishImeInsets(WindowInsets insets) {
+        int value = overlappingImeHeight(insets);
+        if (value != imeOcclusion) {
+            imeOcclusion = value;
+            if (nativeHandle != 0) onImeOcclusion(nativeHandle, value);
+        }
+    }
+
+    private void installImeViewportListener() {
+        int mode = getWindow().getAttributes().softInputMode & ~WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST;
+        getWindow().setSoftInputMode(mode | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        imeContent = findViewById(android.R.id.content);
+        if (imeContent == null) return;
+        imeContent.getViewTreeObserver().addOnGlobalLayoutListener(imeLayoutListener);
+        imeContent.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(
+                WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            @Override public void onPrepare(WindowInsetsAnimation animation) {
+                if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) ++imeAnimations;
+            }
+            @Override public WindowInsets onProgress(WindowInsets insets, List<WindowInsetsAnimation> runningAnimations) {
+                if (imeAnimations > 0) publishImeInsets(insets);
+                return insets;
+            }
+            @Override public void onEnd(WindowInsetsAnimation animation) {
+                if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) {
+                    imeAnimations = Math.max(0, imeAnimations - 1);
+                    if (imeAnimations == 0) publishImeInsets(getWindow().getDecorView().getRootWindowInsets());
+                }
+            }
+        });
+    }
 
     private boolean readerPresentation = false;
     private boolean readerPreviouslyAwake = false;
@@ -134,6 +220,7 @@ public final class FileActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        installImeViewportListener();
         audio = getSystemService(android.media.AudioManager.class);
         focus = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(new android.media.AudioAttributes.Builder()
@@ -195,6 +282,13 @@ public final class FileActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        if (imeContent != null) {
+            if (imeContent.getViewTreeObserver().isAlive()) imeContent.getViewTreeObserver().removeOnGlobalLayoutListener(imeLayoutListener);
+            imeContent.setWindowInsetsAnimationCallback(null);
+            imeContent.removeCallbacks(imeMonitor);
+            imeMonitorScheduled = false;
+            imeContent = null;
+        }
         if (accessibilityManager != null) {
             accessibilityManager.removeAccessibilityStateChangeListener(accessibilityListener);
         }
@@ -290,7 +384,7 @@ public final class FileActivity extends NativeActivity {
         });
         // The OpenGL textbox uses the real IME inset rather than assuming a keyboard height.
         editor.setOnApplyWindowInsetsListener((view, insets) -> {
-            editor.queueUpdate();
+            if (imeAnimations == 0) publishImeInsets(getWindow().getDecorView().getRootWindowInsets());
             return insets;
         });
         editor.setOnEditorActionListener(new TextView.OnEditorActionListener() {
@@ -309,9 +403,6 @@ public final class FileActivity extends NativeActivity {
                 return true;
             }
         });
-        previousSoftInputMode = getWindow().getAttributes().softInputMode;
-        int mode = previousSoftInputMode & ~WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST;
-        getWindow().setSoftInputMode(mode | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         textInput = editor;
         addContentView(editor, new FrameLayout.LayoutParams(1, 1));
         if (!editor.requestFocus()) {
@@ -323,9 +414,9 @@ public final class FileActivity extends NativeActivity {
     }
 
     private int textInputOccludedHeight() {
-        WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
-        return insets != null && insets.isVisible(WindowInsets.Type.ime())
-            ? insets.getInsets(WindowInsets.Type.ime()).bottom : 0;
+        // The animation callback supplies intermediate insets. A final root
+        // inset (e.g. on older OEM implementations) is the fallback.
+        return imeAnimations > 0 ? imeOcclusion : overlappingImeHeight(getWindow().getDecorView().getRootWindowInsets());
     }
 
     private void replaceTextInput(String value) {
@@ -350,6 +441,7 @@ public final class FileActivity extends NativeActivity {
     }
 
     private void showTextKeyboard() {
+        scheduleImeMonitor(); // Fallback for OEMs which skip the inset animation callback.
         EditText editor = textInput;
         if (editor != null && editor.requestFocus()) {
             editor.post(new Runnable() {
@@ -360,6 +452,14 @@ public final class FileActivity extends NativeActivity {
                     }
                 }
             });
+        }
+    }
+
+    private void hideTextKeyboard() {
+        EditText editor = textInput;
+        if (editor != null) {
+            WindowInsetsController controller = editor.getWindowInsetsController();
+            if (controller != null) controller.hide(WindowInsets.Type.ime());
         }
     }
 
@@ -374,7 +474,8 @@ public final class FileActivity extends NativeActivity {
             controller.hide(WindowInsets.Type.ime());
         }
         ((ViewGroup) editor.getParent()).removeView(editor);
-        getWindow().setSoftInputMode(previousSoftInputMode);
+        if (imeContent != null) imeContent.requestApplyInsets();
+        scheduleImeMonitor();
     }
 
     // Keep Binder transactions comfortably below Android's shared 1 MiB buffer.
@@ -523,4 +624,5 @@ public final class FileActivity extends NativeActivity {
     private native void onMidiStatus(long handle, String status);
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);
     private native void onTextInput(long handle, long session, String text, int start, int end, boolean done);
+    private native void onImeOcclusion(long handle, int pixels);
 }

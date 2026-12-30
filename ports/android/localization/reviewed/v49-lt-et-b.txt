@@ -1,0 +1,64 @@
+domain|source|lt|et
+interface|Add field…|Pridėti lauką…|Lisa väli…
+interface|Add fretboard diagram|Pridėti grifo diagramą|Lisa sõrmlaua diagramm
+interface|Add grace note|Pridėti puošiamąją natą|Lisa kaunistusnoot
+interface|Add instrument to part|Pridėti instrumentą prie partijos|Lisa partiile instrument
+interface|Add instruments|Pridėti instrumentų|Lisa instrumente
+interface|Add key signature|Pridėti tonacijos ženklus|Lisa võtmemärgid
+interface|Add linked staff|Pridėti susietą penklinę|Lisa seotud noodijoonestik
+interface|Add notation line|Pridėti notacijos liniją|Lisa noodikirja joon
+interface|Add note line|Pridėti natas jungiančią liniją|Lisa noote ühendav joon
+interface|Add note to chord|Pridėti natą prie akordo|Lisa akordile noot
+interface|Add notehead parentheses|Pridėti skliaustus aplink natos galvutę|Lisa noodipea ümber sulud
+interface|Add or remove items|Pridėti arba pašalinti elementus|Lisa või eemalda elemente
+interface|Add parentheses|Pridėti skliaustus|Lisa sulud
+interface|Add rehearsal mark|Pridėti repeticijos žymę|Lisa proovimärk
+interface|Add repeat barline|Pridėti kartojimo takto brūkšnį|Lisa korduse taktijoon
+interface|Add repeat jump|Pridėti kartojimo šuolį|Lisa kordushüpe
+interface|Add repeat marker|Pridėti kartojimo žymeklį|Lisa korduse märge
+interface|Add system locks to each system|Užfiksuoti kiekvieną natų sistemą|Lukusta iga noodisüsteem
+interface|Add tie|Pridėti jungiamąjį lankelį|Lisa sidekaar
+interface|Add time signature|Pridėti metro ženklą|Lisa taktimõõt
+interface|Add to score|Pridėti prie partitūros|Lisa partituuri
+interface|Add tuplet|Pridėti netaisyklingą ritminę grupę|Lisa ebakorrapärane noodirühm
+interface|Add volta|Pridėti voltą|Lisa volta
+interface|Adjacent measure|Gretimas taktas|Kõrvalolev takt
+interface|Advance Real-time Input|Tęsti įvedimą realiuoju laiku|Jätka reaalajas sisestamist
+interface|Advance real-time input|Tęsti įvedimą realiuoju laiku|Jätka reaalajas sisestamist
+interface|After|Po|Pärast
+interface|Align accidentals an octave apart across subchords|Lygiuoti oktavos atstumu esančius alteracijos ženklus skirtingose akordo grupėse|Joonda oktavi kaugusel olevad alteratsioonimärgid eri alamakordides
+interface|Align accidentals on offset octaves|Lygiuoti alteracijos ženklus paslinktose oktavose|Joonda alteratsioonimärgid nihutatud oktavides
+interface|Align letters on standard staves|Lygiuoti raides įprastose penklinėse|Joonda tähed tavalisel noodijoonestikul
+interface|Align letters on tablature staves|Lygiuoti raides tabulatūrose|Joonda tähed tabulatuurijoonestikul
+interface|Align system to margin|Lygiuoti natų sistemą pagal paraštę|Joonda noodisüsteem veerise järgi
+interface|Align to the left page margin|Lygiuoti pagal kairiąją puslapio paraštę|Joonda lehe vasaku veerise järgi
+interface|Align to the right page margin|Lygiuoti pagal dešiniąją puslapio paraštę|Joonda lehe parema veerise järgi
+interface|Align verse numbers|Lygiuoti posmų numerius|Joonda salminumbrid
+interface|Align with other rests|Lygiuoti su kitomis pauzėmis|Joonda teiste pausidega
+interface|All caps (for Solfeggio and French)|Visos didžiosios raidės (solfedžiui ir prancūzų kalbai)|Suurtähed (solfedžo ja prantsuse keele puhul)
+interface|All categories|Visos kategorijos|Kõik kategooriad
+interface|All instrument voices|Visi instrumento balsai|Kõik instrumendi hääled
+interface|All pages|Visi puslapiai|Kõik leheküljed
+interface|All sounds installed|Visi garsai įdiegti|Kõik helid on paigaldatud
+interface|All staff voices|Visi penklinės balsai|Kõik noodijoonestiku hääled
+interface|Allow double sharps / flats|Leisti dubldiezus ir dublbemolius|Luba topeltdieese ja topeltbemolle
+interface|Allow reordering palettes|Leisti keisti palečių eilės tvarką|Luba palettide ümberjärjestamist
+interface|Always double|Visada dvigubas|Alati kahekordne
+interface|Always show cue note|Visada rodyti pagalbinę natą|Kuva vihjenoot alati
+interface|Always show parenthesized fret marks when articulation markings are present|Visada rodyti skliaustuose esančias skirsnių žymas, kai yra artikuliacijos ženklų|Kuva artikulatsioonimärkide korral alati sulgudes olevad krihvimärgid
+interface|Always single|Visada viengubas|Alati ühekordne
+interface|Amateur|Mėgėjas|Harrastaja
+interface|Amateur range: highest pitch|Mėgėjo diapazonas: aukščiausias garsas|Harrastaja helivahemik: kõrgeim heli
+interface|Amateur range: lowest pitch|Mėgėjo diapazonas: žemiausias garsas|Harrastaja helivahemik: madalaim heli
+interface|Amazing Grace|Amazing Grace|Amazing Grace
+interface|Android API %1|Android API %1|Android API %1
+interface|Android MIDI is unavailable|Android MIDI nepasiekiama|Androidi MIDI pole saadaval
+interface|Android did not return a document|Android negrąžino dokumento|Android ei tagastanud dokumenti
+interface|Android keyboard|Android klaviatūra|Androidi klaviatuur
+interface|Android port by Econty|Android versiją sukūrė Econty|Androidi versiooni autor on Econty
+interface|Android’s file picker is unavailable|Android failų parinkiklis nepasiekiamas|Androidi failivalija pole saadaval
+interface|Announcing MuseScore 4 - a gigantic overhaul!|Pristatome MuseScore 4 – iš esmės atnaujintą programą!|Tutvustame MuseScore 4 – põhjalikult uuendatud programmi!
+interface|Any alteration|Bet kuris alteracijos ženklas|Mistahes alteratsioonimärk
+interface|App keyboard|Programos klaviatūra|Rakenduse klaviatuur
+interface|Append Measures…|Pridėti taktų pabaigoje…|Lisa takte lõppu…
+interface|Append One Measure|Pridėti vieną taktą pabaigoje|Lisa lõppu üks takt

@@ -67,4 +67,16 @@ int main()
         }
         std::fclose(file);
     }
+    // Original desktop WAV "32-bit float" option must be IEEE float, not integer PCM.
+    auto* wav = std::tmpfile();
+    assert(wav);
+    AudioQuality floatQuality = quality;
+    floatQuality.bits = 32;
+    assert(writeAudio(fileno(wav), AudioExportFormat::Wave, silent, {}, {}, {}, cancelled, [](unsigned) {}, floatQuality));
+    std::array<unsigned char, 44> header{};
+    assert(pread(fileno(wav), header.data(), header.size(), 0) == 44);
+    assert(header[20] == 3 && header[21] == 0 && header[34] == 32 && header[32] == 8);
+    assert((lseek(fileno(wav), 0, SEEK_END) - 44) % 8 == 0);
+    std::fclose(wav);
+
 }

@@ -45,6 +45,21 @@ inline double radius(const RectF& bounds, Shape shape)
     return std::min(preferred, limit);
 }
 
+// Only the visual paper in workspace/reader is rounded. Keep a subtle
+// radius even at extreme zoom so small pages retain almost all content.
+inline double scorePaperRadius(const RectF& paper, bool enabled = true)
+{
+    return enabled && paper.isValid()?std::min(radius(paper,Shape::Window),.025*std::min(paper.width(),paper.height())):0.;
+}
+inline bool visibleRoundedCorner(const RectF& paper,const RectF& viewport,double r)
+{
+    if(r<=0.||!paper.intersects(viewport))return false;
+    for(const double x:{paper.left(),paper.right()-r})
+        for(const double y:{paper.top(),paper.bottom()-r})
+            if(RectF(x,y,r,r).intersects(viewport))return true;
+    return false;
+}
+
 // A docked surface touches the workspace edge and always has square
 // outer corners, regardless of its window category or the display density.
 inline double outerRadius(const RectF& bounds, Shape shape, bool docked)

@@ -1,0 +1,407 @@
+id	context	source	bg
+8af13cba98d7be50	FontStyleSelect	Bold	Получер
+66652bd81771edf3	FontStyleSelect	Italic	Курсив
+ca7d5c080539ab61	FontStyleSelect	Underline	Подчертаване
+39fb4bac23943a80	KeyEdit	Add time signature to master palette	Добавяне на тактовия размер към основната палитра
+5e53d0753118f9d3	MasterPalette	Master palette	Главна палитра
+55022818bc051a10	MeasurePropertiesBase	Measure properties	Свойства на такта
+faf8c0108e324e58	MeasurePropertiesBase	Exclude from measure count	Изключване от броенето на тактове
+64de8f974bcb677b	MeasurePropertiesBase	Break multimeasure rest	Прекъсване на многотактовата пауза
+8fe856872ffb2770	MeasurePropertiesBase	Add to measure number:	Добавяне към номера на такта:
+e415cb69af7624b7	MeasurePropertiesBase	Measure number mode:	Режим на номерация на тактовете:
+055fa38650ae5221	MeasurePropertiesBase	Always show	Винаги показвай
+0916cb14cab94780	MeasurePropertiesBase	Always hide	Винаги скривай
+91f085eac36f902d	NoteGroups	Note Groups	Нотни групи
+8cc4795e8e83c8f8	NoteGroups	Beam groups	Групиране на гредите
+28205fdac650df53	NoteGroups	Reset note grouping	Нулиране на групирането на нотите
+a6ace5dc4e6da3ee	NoteGroups	Reset	Нулиране
+646d5383b7fa11de	PageSettingsBase	Page settings	Настройки на страницата
+18caf12c7e6bceca	PageSettingsBase	Reset all page settings to default	Възстановяване на стандартните настройки на страницата
+ba112d1fe13dbefa	PageSettingsBase	Apply to all parts	Прилагане към всички партии
+c740a82067a03ea9	PageSettingsBase	Portrait	Портретна
+45d6638658d9cc2b	PageSettingsBase	Distance between two lines on a standard 5-line staff	Разстояние между две линии на стандартно петолиние
+bfc1574f7e5024da	PageSettingsBase	Staff space (sp):	Междулиние (sp):
+1a10ec99e732254c	PageSettingsBase	Unit	Мерна единица
+88322f7aae605fb0	PageSettingsBase	Inch (in)	Инч (in)
+2c2acfbc0dc09e09	PageSettingsBase	Millimeter (mm)	Милиметър (mm)
+44f1269500da5845	PageSettingsBase	Odd page margins	Полета на нечетните страници
+edd3a38560b7573a	PageSettingsBase	Even page margins	Полета на четните страници
+ecb770cb7ab8a9f2	PageSettingsBase	First page number:	Номер на първата страница:
+5300672644c92e70	RealizeHarmonyDialogBase	Show more…	Показване на още…
+73f31667016c3fc3	SelectDialog	Same subtype:	Същия подтип:
+2b5e48fe3152ba6b	SelectDialog	Same staff	Същото петолиние
+395868ec943c4493	SelectDialog	Same voice	Същия глас
+49bbb5ae24d3088b	SelectDialog	Same duration	Същата трайност
+988848cc88a6e58f	SelectDialog	Element type:	Тип елемент:
+cf636488ef42d616	SelectDialog	Same system	Същата система
+8e31ba2fb903b1ce	SelectDialog	In selection	В селекцията
+4c3c15eca0fb0e5b	SelectDialog	Replace selection	Замяна на селекцията
+aab35ed1d50bfb9d	SelectDialog	Add to selection	Добавяне към селекцията
+9db0411028a2cb40	SelectDialog	Search in selection	Търсене в селекцията
+b9a8c0d4b1324f43	SelectDialog	Subtract from selection	Изваждане от селекцията
+c973ecc50e5559ee	SelectNoteDialog	Select notes	Избор на ноти
+50633060f4c12b9f	SelectNoteDialog	Same type:	Същия тип:
+f71994a4eafd23db	SelectNoteDialog	Same voice	Същия глас
+c0589520f9e67b3b	SelectNoteDialog	Same pitch:	Същата височина:
+acc461bcc38eae13	SelectNoteDialog	Same staff	Същото петолиние
+bd4cfe72219d268c	SelectNoteDialog	Same note name:	Същото име на нотата:
+559043dc4c1679cb	SelectNoteDialog	Same duration:	Същата трайност:
+1cd730876b19f8e5	SelectNoteDialog	Same notehead:	Същата нотна глава:
+8d6b883fc9fc4f26	SelectNoteDialog	In selection	В селекцията
+cbcd7bad0c4f5d2e	SelectNoteDialog	Same system	Същата система
+0a8f57cc88164d05	SelectNoteDialog	Same note type:	Същия вид нота:
+262fab51fba7eeb3	SelectNoteDialog	Replace selection	Замяна на селекцията
+4e0c4a9a86c934c5	SelectNoteDialog	Add to selection	Добавяне към селекцията
+271a9de0b2d60778	SelectNoteDialog	Search in selection	Търсене в селекцията
+6f7442e5a3ad9b8b	SelectNoteDialog	Subtract from selection	Изваждане от селекцията
+3e52f87f6e3c04a9	SpecialCharactersDialog	Special characters	Специални знаци
+13bcd1f857a1d444	SymbolDialogBase	Search	Търсене
+1dcff2eaa5abd2dd	SymbolDialogBase	System flag	Маркер на системата
+6fa25c27c8f44b5f	TimeDialogBase	Add time signature to master palette	Добавяне на тактовия размер към основната палитра
+3c183d6fc962cde4	TimeSigProperties	Time Signature Properties	Свойства на тактовия размер
+9218d447ce837b9d	TimeSigProperties	Beam groups	Групиране на гредите
+808683285eba744a	TransposeDialogBase	Transpose chromatically	Хроматично транспониране
+b7ef6a9dff0273f3	TransposeDialogBase	By interval	По интервал
+0db62291b172001a	TransposeDialogBase	Interval type	Вид на интервала
+5102804285cbd4f3	TransposeDialogBase	Transpose diatonically	Диатонично транспониране
+a9655c96cc0eccaf	TransposeDialogBase	Second	Секунда
+7cc7f25816173548	TransposeDialogBase	Third	Терца
+388d6d8d7738d797	TransposeDialogBase	Fourth	Кварта
+b6d4ab92a6b7a73c	TransposeDialogBase	Fifth	Квинта
+3658c13ab430b951	TransposeDialogBase	Sixth	Секста
+fbd9f50fef7d388c	TransposeDialogBase	Seventh	Септима
+e72aca697f3917c4	TransposeDialogBase	Keep degree alterations	Запазване на алтерациите на степените
+676aa0cb2d13d3b6	TransposeDialogBase	Single ♯ and ♭ only	Само единични ♯ и ♭
+2e8458088d861c0c	TransposeDialogBase	Use double ♯ and ♭	Използване на двойни ♯ и ♭
+16738aadeb7f92ad	TupletDialog	Create tuplet	Създаване на неправилна ритмична група
+ffb21480ec94be36	TupletDialog	Ratio:	Съотношение:
+1f9b70f3eff3f258	TupletDialog	Ratio	Съотношение
+d6a801089ec76920	VoicingSelect	Duration:	Трайност:
+a9f9b0ca260914a6	VoicingSelect	Interpretation:	Интерпретация:
+57a7a9ce9ac9fda7	VoicingSelect	Jazz	Джаз
+580865c9616c5630	VoicingSelect	Root only	Само основен тон
+db13e324ea97b6e6	VoicingSelect	Four note	Четири ноти
+e35505c7488d615e	VoicingSelect	Three note	Три ноти
+e14582861138943d	VoicingSelect	Chord/rest duration	Продължителност на акорда/паузата
+d2b702eb8a9b3744	appshell/menu/add	&Intervals	&Интервали
+1a5567a481e3dda5	appshell/menu/add	T&uplets	&Неправилни ритмични групи
+452771fab39d3e87	appshell/menu/add	&Measures	&Тактове
+1320864a59418f58	appshell/menu/add	&Frames	&Рамки
+fb2c5f9265264169	appshell/menu/add	&Text	&Текст
+3f47cfa7bc313e09	appshell/menu/add	&Lines	&Линии
+1f5af82c98aec794	appshell/menu/file	Open &recent	Отваряне на &скорошни файлове
+362902de4a68dec7	appshell/menu/plugins	&Plugins	&Добавки
+38f06a6c198bd24f	appshell/menu/tools	&Measures	&Тактове
+51cdc6aa631c08f5	appshell/menu/tools	&Tools	&Инструменти
+d37bcc18c8fd1cc2	appshell/menu/view	W&orkspaces	&Работни пространства
+5e368d7cf2aa9b93	appshell/menu/view	&Show	&Показване
+736387dd6d4ea6bf	appshell/menu/view	&View	&Изглед
+adf3fe055be6f3d5	diagnostics	Save diagnostic files?	Запазване на диагностичните файлове?
+05b4af107cda3940	diagnostics	Save diagnostic files	Запазване на диагностичните файлове
+3d0fd91c269acd01	engraving/bagpipeembellishment	Single grace low G	Единичен форшлаг долно сол
+4e62cf1c306aca57	engraving/bagpipeembellishment	Single grace low A	Единичен форшлаг долно ла
+9b2944fd0a2c6e7c	engraving/bagpipeembellishment	Single grace B	Единичен форшлаг си
+a3d2bffd0f146d27	engraving/bagpipeembellishment	Single grace C	Единичен форшлаг до
+89d64efd005c7126	engraving/bagpipeembellishment	Single grace D	Единичен форшлаг ре
+927fc9fd05446fd1	engraving/bagpipeembellishment	Single grace E	Единичен форшлаг ми
+788358fcf68c73d0	engraving/bagpipeembellishment	Single grace F	Единичен форшлаг фа
+5530c2960c7205e7	engraving/bagpipeembellishment	Single grace high G	Единичен форшлаг горно сол
+43ddcc9602a20891	engraving/bagpipeembellishment	Single grace high A	Единичен форшлаг горно ла
+f5c59c9a78dd0d9f	engraving/bagpipeembellishment	Double grace	Двоен форшлаг
+79b933e46295b2c3	engraving/bagpipeembellishment	Half doubling on low G	Половин удвояване на долно сол
+adb215e48005aac5	engraving/bagpipeembellishment	Half doubling on low A	Половин удвояване на долно ла
+feddc4634c8f9e7e	engraving/bagpipeembellishment	Half doubling on B	Половин удвояване на си
+07873f6351779d29	engraving/bagpipeembellishment	Half doubling on C	Половин удвояване на до
+1030ba63565f9bd4	engraving/bagpipeembellishment	Half doubling on D	Половин удвояване на ре
+18da35635b479a7f	engraving/bagpipeembellishment	Half doubling on E	Половин удвояване на ми
+2183b063602f992a	engraving/bagpipeembellishment	Half doubling on F	Половин удвояване на фа
+5c389fe2f277e27a	engraving/bagpipeembellishment	Doubling on high G	Удвояване на горно сол
+283fbde2d507ea78	engraving/bagpipeembellishment	Doubling on high A	Удвояване на горно ла
+ff24c18cd287c041	engraving/bagpipeembellishment	Half strike on low A	Половин удар на долно ла
+56731581ae44cb32	engraving/bagpipeembellishment	Half strike on B	Половин удар на си
+5f1c9081b32cc9dd	engraving/bagpipeembellishment	Half strike on C	Половин удар на до
+227a338190d4d330	engraving/bagpipeembellishment	Half strike on D	Половин удар на ре
+2b23ae8195bcd1db	engraving/bagpipeembellishment	Half strike on E	Половин удар на ми
+33cd29819aa4d086	engraving/bagpipeembellishment	Half strike on F	Половин удар на фа
+0f78e0f99fa10fa5	engraving/bagpipeembellishment	Half strike on high G	Половин удар на горно сол
+74d0843b4364fd82	engraving/bagpipeembellishment	Grip	Грип
+c18a8544173d2c9f	engraving/bagpipeembellishment	Half D throw	Половин троу на ре
+98b2aced8088d42e	engraving/bagpipeembellishment	Doubling on low G	Удвояване на долно сол
+aa05a2ed8a58d184	engraving/bagpipeembellishment	Doubling on low A	Удвояване на долно ла
+61b68b929e500dff	engraving/bagpipeembellishment	Doubling on B	Удвояване на си
+590d109299680f54	engraving/bagpipeembellishment	Doubling on C	Удвояване на до
+50639592948010a9	engraving/bagpipeembellishment	Doubling on D	Удвояване на ре
+47ba1a928f9811fe	engraving/bagpipeembellishment	Doubling on E	Удвояване на ми
+3f109f928ab01353	engraving/bagpipeembellishment	Doubling on F	Удвояване на фа
+5d46f4d9c81e0eb2	engraving/bagpipeembellishment	Thumb doubling on low G	Удвояване с палец на долно сол
+294e12d9aaae16b0	engraving/bagpipeembellishment	Thumb doubling on low A	Удвояване с палец на долно ла
+652bbcd74fee10e3	engraving/bagpipeembellishment	Thumb doubling on B	Удвояване с палец на си
+5c8241d74b061238	engraving/bagpipeembellishment	Thumb doubling on C	Удвояване с палец на до
+99249ed76d5e08e5	engraving/bagpipeembellishment	Thumb doubling on D	Удвояване с палец на ре
+907b23d768760a3a	engraving/bagpipeembellishment	Thumb doubling on E	Удвояване с палец на ми
+87d1a8d7638e0b8f	engraving/bagpipeembellishment	Thumb doubling on F	Удвояване с палец на фа
+c0e6c2dd2229ac9f	engraving/bagpipeembellishment	G grace note on low A	Форшлаг сол на долно ла
+10f4eafd0391bf84	engraving/bagpipeembellishment	G grace note on B	Форшлаг сол на си
+199e65fd0879be2f	engraving/bagpipeembellishment	G grace note on C	Форшлаг сол на до
+ffa1f4fcf9c1c22e	engraving/bagpipeembellishment	G grace note on D	Форшлаг сол на ре
+084b6ffcfea9c0d9	engraving/bagpipeembellishment	G grace note on E	Форшлаг сол на ми
+ee4efefceff1c4d8	engraving/bagpipeembellishment	G grace note on F	Форшлаг сол на фа
+7a497fb12f860b59	engraving/bagpipeembellishment	Double strike on low A	Двоен удар на долно ла
+a23d2bea5d914aea	engraving/bagpipeembellishment	Double strike on B	Двоен удар на си
+aae6a6ea62794995	engraving/bagpipeembellishment	Double strike on C	Двоен удар на до
+6e4449ea402152e8	engraving/bagpipeembellishment	Double strike on D	Двоен удар на ре
+76edc4ea45095193	engraving/bagpipeembellishment	Double strike on E	Двоен удар на ми
+7f973fea49f1503e	engraving/bagpipeembellishment	Double strike on F	Двоен удар на фа
+9d882c6dcc31cc9d	engraving/bagpipeembellishment	Double strike on high G	Двоен удар на горно сол
+698f4a6daec1d49b	engraving/bagpipeembellishment	Double strike on high A	Двоен удар на горно ла
+3127943d267e8c40	engraving/bagpipeembellishment	Thumb strike on low A	Удар с палец на долно ла
+49f033a2a16a7613	engraving/bagpipeembellishment	Thumb strike on B	Удар с палец на си
+4146b8a29c827768	engraving/bagpipeembellishment	Thumb strike on C	Удар с палец на до
+7de915a2beda6e15	engraving/bagpipeembellishment	Thumb strike on D	Удар с палец на ре
+753f9aa2b9f26f6a	engraving/bagpipeembellishment	Thumb strike on E	Удар с палец на ми
+6c961fa2b50a70bf	engraving/bagpipeembellishment	Thumb strike on F	Удар с палец на фа
+e77e61952f2030e6	engraving/bagpipeembellishment	Thumb strike on high G	Удар с палец на горно сол
+9eb89a441b6c45d1	engraving/bagpipeembellishment	Birl	Бирл
+9d2a2f3f1496848a	engraving/bagpipeembellishment	D throw	Троу на ре
+d5736f6864c66800	engraving/bagpipeembellishment	Half heavy D throw	Половин тежко троу на ре
+3e9c3708abd2a006	engraving/bagpipeembellishment	Taorluath	Таорлуат
+8f2f025ac3f5564d	engraving/bagpipeembellishment	Heavy D throw	Тежко троу на ре
+5525d1f9789fea2a	engraving/bagpipeembellishment	Half double strike on low A	Половин двоен удар на долно ла
+e33891dc3ce6a579	engraving/bagpipeembellishment	Half double strike on B	Половин двоен удар на си
+da8f16dc37fea6ce	engraving/bagpipeembellishment	Half double strike on C	Половин двоен удар на до
+f48b87dc46b6a2cf	engraving/bagpipeembellishment	Half double strike on D	Половин двоен удар на ре
+ebe20cdc41cea424	engraving/bagpipeembellishment	Half double strike on E	Половин двоен удар на ми
+05de7ddc5086a025	engraving/bagpipeembellishment	Half double strike on F	Половин двоен удар на фа
+4ee6bb922523dc14	engraving/bagpipeembellishment	Half double strike on high G	Половин двоен удар на горно сол
+3d93c5921b53debe	engraving/bagpipeembellishment	Half double strike on high A	Половин двоен удар на горно ла
+3706ecee80dd53bb	engraving/bagpipeembellishment	Half grip on low A	Половин грип на долно ла
+83642b22cea8af98	engraving/bagpipeembellishment	Half grip on B	Половин грип на си
+8c0da622d390ae43	engraving/bagpipeembellishment	Half grip on C	Половин грип на до
+b75d0d22ec18a79a	engraving/bagpipeembellishment	Half grip on D	Половин грип на ре
+c0068822f100a645	engraving/bagpipeembellishment	Half grip on E	Половин грип на ми
+a60a1722e248aa44	engraving/bagpipeembellishment	Half grip on F	Половин грип на фа
+7232f75028a42c3b	engraving/bagpipeembellishment	Half grip on high G	Половин грип на горно сол
+a62bd9504614243d	engraving/bagpipeembellishment	Half grip on high A	Половин грип на горно ла
+13bf003281a8f6d7	engraving/bagpipeembellishment	Half pele on low A	Половин пеле на долно ла
+4904e37cd01012fc	engraving/bagpipeembellishment	Half pele on B	Половин пеле на си
+51ae5e7cd4f811a7	engraving/bagpipeembellishment	Half pele on C	Половин пеле на до
+37b1ed7cc64015a6	engraving/bagpipeembellishment	Half pele on D	Половин пеле на ре
+405b687ccb281451	engraving/bagpipeembellishment	Half pele on E	Половин пеле на ми
+265ef77cbc701850	engraving/bagpipeembellishment	Half pele on F	Половин пеле на фа
+ef04ab821917a367	engraving/bagpipeembellishment	Half pele on high G	Половин пеле на горно сол
+d982da0450885465	engraving/bagpipeembellishment	G grace note grip on low A	Грип с форшлаг сол на долно ла
+e6095bbd71668d1e	engraving/bagpipeembellishment	G grace note grip on B	Грип с форшлаг сол на си
+eeb2d6bd764e8bc9	engraving/bagpipeembellishment	G grace note grip on C	Грип с форшлаг сол на до
+f75c51bd7b368a74	engraving/bagpipeembellishment	G grace note grip on D	Грип с форшлаг сол на ре
+0005ccbd801e891f	engraving/bagpipeembellishment	G grace note grip on E	Грип с форшлаг сол на ми
+08af47bd850687ca	engraving/bagpipeembellishment	G grace note grip on F	Грип с форшлаг сол на фа
+ec6839f434c0ec12	engraving/bagpipeembellishment	Thumb grip on low A	Грип с палец на долно ла
+df3f23db98ca0381	engraving/bagpipeembellishment	Thumb grip on B	Грип с палец на си
+d695a8db93e204d6	engraving/bagpipeembellishment	Thumb grip on C	Грип с палец на до
+f09219dba29a00d7	engraving/bagpipeembellishment	Thumb grip on D	Грип с палец на ре
+e7e89edb9db2022c	engraving/bagpipeembellishment	Thumb grip on E	Грип с палец на ми
+01e50fdbac69fe2d	engraving/bagpipeembellishment	Thumb grip on F	Грип с палец на фа
+7ee6e4e3d052cf3c	engraving/bagpipeembellishment	Thumb grip on high G	Грип с палец на горно сол
+749802c3e2e4c5de	engraving/bagpipeembellishment	Pele on low A	Пеле на долно ла
+d722b8147b7703c5	engraving/bagpipeembellishment	Pele on B	Пеле на си
+ce793d14768f051a	engraving/bagpipeembellishment	Pele on C	Пеле на до
+a329d6145e070bc3	engraving/bagpipeembellishment	Pele on D	Пеле на ре
+9a805b14591f0d18	engraving/bagpipeembellishment	Pele on E	Пеле на ми
+b47ccc1467d70919	engraving/bagpipeembellishment	Pele on F	Пеле на фа
+67866d19a6b08a4e	engraving/bagpipeembellishment	Thumb grace note pele on low A	Пеле с форшлаг с палец на долно ла
+d29f771ede5d8c55	engraving/bagpipeembellishment	Thumb grace note pele on B	Пеле с форшлаг с палец на си
+c9f5fc1ed9758daa	engraving/bagpipeembellishment	Thumb grace note pele on C	Пеле с форшлаг с палец на до
+9ea6951ec0ed9453	engraving/bagpipeembellishment	Thumb grace note pele on D	Пеле с форшлаг с палец на ре
+95fd1a1ebc0595a8	engraving/bagpipeembellishment	Thumb grace note pele on E	Пеле с форшлаг с палец на ми
+aff98b1ecabd91a9	engraving/bagpipeembellishment	Thumb grace note pele on F	Пеле с форшлаг с палец на фа
+089782cb1f1ad528	engraving/bagpipeembellishment	Thumb grace note pele on high G	Пеле с форшлаг с палец на горно сол
+8a648d54f827ea8c	engraving/bagpipeembellishment	G grace note double strike on low A	Двоен удар с форшлаг сол на долно ла
+e3a1b9593e0645e7	engraving/bagpipeembellishment	G grace note double strike on B	Двоен удар с форшлаг сол на си
+daf83e59391e473c	engraving/bagpipeembellishment	G grace note double strike on C	Двоен удар с форшлаг сол на до
+d24ec35934364891	engraving/bagpipeembellishment	G grace note double strike on D	Двоен удар с форшлаг сол на ре
+c9a548592f4e49e6	engraving/bagpipeembellishment	G grace note double strike on E	Двоен удар с форшлаг сол на ми
+c0fbcd592a664b3b	engraving/bagpipeembellishment	G grace note double strike on F	Двоен удар с форшлаг сол на фа
+faa626fc89f738b5	engraving/bagpipeembellishment	Thumb double strike on low A	Двоен удар с палец на долно ла
+50ac4f97a2219bce	engraving/bagpipeembellishment	Thumb double strike on B	Двоен удар с палец на си
+5955ca97a7099a79	engraving/bagpipeembellishment	Thumb double strike on C	Двоен удар с палец на до
+61ff4597abf19924	engraving/bagpipeembellishment	Thumb double strike on D	Двоен удар с палец на ре
+6aa8c097b0d997cf	engraving/bagpipeembellishment	Thumb double strike on E	Двоен удар с палец на ми
+73523b97b5c1967a	engraving/bagpipeembellishment	Thumb double strike on F	Двоен удар с палец на фа
+830728435dbe62d9	engraving/bagpipeembellishment	Thumb double strike on high G	Двоен удар с палец на горно сол
+32fdf24e2f951af4	engraving/bagpipeembellishment	Triple strike on low A	Троен удар на долно ла
+32f502f7802e6b0f	engraving/bagpipeembellishment	Triple strike on B	Троен удар на си
+2a4b87f77b466c64	engraving/bagpipeembellishment	Triple strike on C	Троен удар на до
+21a20cf7765e6db9	engraving/bagpipeembellishment	Triple strike on D	Троен удар на ре
+18f891f771766f0e	engraving/bagpipeembellishment	Triple strike on E	Троен удар на ми
+104f16f76c8e7063	engraving/bagpipeembellishment	Triple strike on F	Троен удар на фа
+29317fc3a4afa4ea	engraving/bagpipeembellishment	Triple strike on high G	Троен удар на горно сол
+f5389dc3873face8	engraving/bagpipeembellishment	Triple strike on high A	Троен удар на горно ла
+30947529312f100b	engraving/bagpipeembellishment	Half triple strike on low A	Половин троен удар на долно ла
+f239ca28aee71e88	engraving/bagpipeembellishment	Half triple strike on B	Половин троен удар на си
+fae34528b3cf1d33	engraving/bagpipeembellishment	Half triple strike on C	Половин троен удар на до
+2632ac28cc57168a	engraving/bagpipeembellishment	Half triple strike on D	Половин троен удар на ре
+2edc2728d13f1535	engraving/bagpipeembellishment	Half triple strike on E	Половин троен удар на ми
+14dfb628c2871934	engraving/bagpipeembellishment	Half triple strike on F	Половин троен удар на фа
+8b4bac5011e4350b	engraving/bagpipeembellishment	Half triple strike on high G	Половин троен удар на горно сол
+bf448e502f542d0d	engraving/bagpipeembellishment	Half triple strike on high A	Половин троен удар на горно ла
+da9c4d0da7048199	engraving/bagpipeembellishment	G grace note triple strike on low A	Троен удар с форшлаг сол на долно ла
+80959f8b24c27aaa	engraving/bagpipeembellishment	G grace note triple strike on B	Троен удар с форшлаг сол на си
+893f1a8b29aa7955	engraving/bagpipeembellishment	G grace note triple strike on C	Троен удар с форшлаг сол на до
+4c9cbd8b075282a8	engraving/bagpipeembellishment	G grace note triple strike on D	Троен удар с форшлаг сол на ре
+5546388b0c3a8153	engraving/bagpipeembellishment	G grace note triple strike on E	Троен удар с форшлаг сол на ми
+5defb38b11227ffe	engraving/bagpipeembellishment	G grace note triple strike on F	Троен удар с форшлаг сол на фа
+4c47065614e3e1e0	engraving/bagpipeembellishment	Thumb triple strike on low A	Троен удар с палец на долно ла
+71eda53cd6e0c6b3	engraving/bagpipeembellishment	Thumb triple strike on B	Троен удар с палец на си
+69442a3cd1f8c808	engraving/bagpipeembellishment	Thumb triple strike on C	Троен удар с палец на до
+a5e6873cf450beb5	engraving/bagpipeembellishment	Thumb triple strike on D	Троен удар с палец на ре
+9d3d0c3cef68c00a	engraving/bagpipeembellishment	Thumb triple strike on E	Троен удар с палец на ми
+9493913cea80c15f	engraving/bagpipeembellishment	Thumb triple strike on F	Троен удар с палец на фа
+0bdb03984e47e086	engraving/bagpipeembellishment	Thumb triple strike on high G	Троен удар с палец на горно сол
+4016656fa7be05a0	engraving/brackettype	Brace	Фигурна скоба
+a06b680bbc2d88ce	engraving/brackettype	Square	Квадратна скоба
+6ef70e6e60d1e527	engraving/hairpintype	Custom	Потребителски
+bee53835262d41e2	engraving/layoutbreaktype	Section break	Прекъсване на раздел
+830d81ddbbea4e52	engraving/spacertype	Staff spacer up	Разделител над петолинието
+ee9463f3bb83a21b	engraving/spacertype	Staff spacer down	Разделител под петолинието
+3908117446573b33	engraving/timesig	Common time	Размер 4/4
+c2ee40622c9aad62	engraving/timesig	%1/%2 time	Размер %1/%2
+cb43e3acb1f56f4a	engraving/tremolotype	Eighth through stem	Осмина през опашката
+e1864757745951c0	engraving/tremolotype	16th through stem	Шестнадесетина през опашката
+1aac3a9e2b57e3e8	engraving/tremolotype	32nd through stem	Тридесетивторина през опашката
+edc8ed39a7891537	engraving/tremolotype	64th through stem	Шестдесетичетвъртина през опашката
+e5f0a446d71881d5	engraving/tremolotype	Eighth between notes	Осмина между нотите
+70bc390ae0db49b7	engraving/tremolotype	16th between notes	Шестнадесетина между нотите
+2fb587e4fc527d7f	engraving/tremolotype	32nd between notes	Тридесетивторина между нотите
+636653806dda30a6	engraving/tremolotype	64th between notes	Шестдесетичетвъртина между нотите
+5bc32bdccd794e02	engraving/trilltype	Upprall line	Линия на мордент нагоре
+d1e277b24b3a156b	engraving/trilltype	Downprall line	Линия на мордент надолу
+d7210844911737ea	engraving/trilltype	Prallprall line	Линия на двоен горен мордент
+4c076ba6982f6684	iex_midi	Staff name	Име на петолинието
+325d5e11f17b0468	iex_midi	Sound	Звук
+bb54df9944ccba5f	iex_midi	64th	Шестдесетичетвъртина
+d42fcaa6fc9cf7c6	iex_midi	128th	Сто двадесет и осмина
+117841042459062a	iex_midi	Max. quantization	Макс. квантуване
+6f88fa8f220d22ac	iex_midi	Max. voices	Макс. брой гласове
+3d6b302a23d729be	iex_midi	2-plets	Дуоли
+6159f33567cfa09d	iex_midi	3-plets	Триоли
+cd13c94cdb5c87d8	iex_midi	4-plets	Квартоли
+a599960f0fb5420f	iex_midi	5-plets	Квинтоли
+e321cd422e894579	iex_midi	7-plets	Септоли
+b7bbf9cf14465e9b	iex_midi	9-plets	Нониоли
+94d5656d8fac2a62	iex_midi	Time signature	Тактов размер
+a1048da887abcf10	iex_midi	Is human\nperformance	Човешко\nизпълнение
+999bef7a03c682e9	iex_midi	Split staff	Разделяне на петолинието
+53289bed77f269f2	iex_midi	Clef\nchanges	Промени на\nключа
+cf9be14af9ecb1dd	iex_midi	Simplify\ndurations	Опростяване на\nтрайностите
+bb519ba2a652f9bc	iex_midi	Show\nstaccato	Показване на\nстакато
+df67fea894aa0d86	iex_midi	Dotted\nnotes	Ноти с\nточка
+600f42e93ccc2564	iex_midi	Show\ntempo text	Показване на\nтекст за темпото
+58f7a0904ce5fe8d	iex_midi	Show\nchord symbols	Показване на\nакордни символи
+71f10b102dcd0527	iex_midi	Recognize\npickup measure	Разпознаване на\nзатакт
+3e99fdb5d5e3dff6	iex_midi	None (1:1)	Без (1:1)
+66c09ce1e88a046f	iex_midi	Swing (2:1)	Суинг (2:1)
+eec491feaf8d6a0d	iex_midi	Shuffle (3:1)	Шафъл (3:1)
+9de6df8a3918807c	iex_midi	Detect swing	Разпознаване на суинг
+33dae6a95ba1da68	iex_midi	All	Всички
+fdb239381dc5a451	iex_musicxml	Do you want to try to load this file anyway?	Искате ли все пак да опитате да заредите този файл?
+b9848beadb123d30	iex_musicxml	Warning:	Предупреждение:
+2845ac00fdaf8a1d	iex_musicxml	Critical error:	Критична грешка:
+a471768cdac6cbc4	iex_musicxml	Fatal error:	Фатална грешка:
+f9e172deb6c0b908	iex_musicxml	Unknown error:	Неизвестна грешка:
+5ab38bcf3b1daf5c	inspector 	Expression	Изразителност
+8b35a980a4c9ea65	layoutpanel/instrumentsettingspopup	Always hide	Винаги скривай
+d8e1ee67ac1da1ad	layoutpanel/instrumentsettingspopup	Reset all formatting	Нулиране на цялото форматиране
+789d9d5f689ec867	layoutpanel/staffsettingspopup	Staff type	Тип петолиние
+8cf927ee9558b500	layoutpanel/staffsettingspopup	Always hide	Винаги скривай
+d5636d77dabb3270	notation/editstaff	Unknown	Неизвестно
+c2e7bb38177c2d66	notation/editstringdata	Always open	Винаги отворена
+ac6a81e69c10a75e	notation/staffpartproperties	The instrument name is invalid.	Името на инструмента е невалидно.
+55e1013bc47bf587	project/properties	File path:	Път до файла:
+1070eec9034eeadf	project/properties	Revision:	Ревизия:
+f70c6c287bed5a3d	project/properties	API-Level:	Ниво на API:
+a5b2a123db14bc73	project/properties	Property	Свойство
+6279d0cf7af24e14	project/properties	Project properties	Свойства на проекта
+a3f9a24b730b4a66	system	The file does not exist	Файлът не съществува
+9e5a6b1434ef80d1	system	The file already exists	Файлът вече съществува
+483de7ac553ca748	system	The file could not be removed	Файлът не може да бъде премахнат
+08ef90ff77fc64a0	system	The directory is not empty	Папката не е празна
+e234b0b23fd6235d	system	The directory could not be cleared	Папката не може да бъде изчистена
+bf3e4049040416eb	system	An error occurred when reading from the file	Възникна грешка при четене от файла
+138cb2d967efd0dc	system	An error occurred when writing to the file	Възникна грешка при запис във файла
+3cc46baaa44bdced	system	An error occurred when making a path	Възникна грешка при създаване на път
+1571396e5c418c56	system	An error occurred when copying the file	Възникна грешка при копиране на файла
+56a2cf94b8c47606	toast	Error	Грешка
+763f9af45323f63c	toast	Warning	Предупреждение
+e525c97fe076d4ee	toast	Information	Информация
+e84ca4790cdd6deb	toast	Success	Успех
+9b12e3e50db3bd80	tours	Watch video	Гледане на видео
+f28bac89042cb209	tours	Next	Напред
+179477c20431ec51	ui	Current path:	Текущ път:
+e431fb19e39e33da	ui	Choose file	Избор на файл
+8f0c7b155cd114df	ui	Choose directory	Избор на папка
+5586dedeaf1fc748	ui	Directories	Папки
+2df7ce2ea308dae3	ui	Add directory	Добавяне на папка
+1e1db9214c41af6a	ui	Path	Път
+eb5ca6508e6d6ae0	ui	Directories list	Списък с папки
+92811291f35835e6	ui	Menu	Меню
+1604bd00167ed2be	ui	sorted ascending	сортирано във възходящ ред
+c5abc4158868d48e	ui	sorted descending	сортирано в низходящ ред
+dc7896ebb0b5c89b	ui	not sorted	несортирано
+8a875d87936f4a45	ui	Search	Търсене
+2b7457fcb12df120	ui	Red	Червено
+248eaffe08b45de0	ui	Green	Зелено
+bb86d7467e8176b9	ui	Blue	Синьо
+c9a4d5276fbdc3ab	ui	Key	Тоналност
+49e37145acc69d1d	ui	Hidden	Скрито
+e0bf233f4c142743	ui	Light	Светла
+97159ec3cad85d11	ui	Dark	Тъмна
+f33bd103b5321e52	ui	White	Бяло
+5c368cc562484de0	ui	Black	Черно
+b98455092f4d0e8e	ui	direction is horizontal	посоката е хоризонтална
+20ff66ba97369b58	ui	direction is vertical	посоката е вертикална
+5002ddc506a34831	ui	direction is both	посоката е и в двете направления
+887d792f9724fe7b	uicomponents	Save all	Запазване на всичко
+545664e36b4a2634	uicomponents	Don’t save	Без запазване
+b56ef08ffa503998	uicomponents	Yes	Да
+b03216c00f16e1d6	uicomponents	Yes to all	Да за всички
+bceb7a6d426a6a92	uicomponents	No	Не
+a587eb90950dbc78	uicomponents	No to all	Не за всички
+a437a478cde6bda9	uicomponents	Abort	Прекратяване
+395c00722d00df53	uicomponents	Ignore	Игнориране
+adf58d50a30ee4b1	uicomponents	Discard	Отхвърляне
+ff1ac864dcef67b8	uicomponents	Reset	Нулиране
+4179dccb5c21bdb5	uicomponents	Restore defaults	Възстановяване на стандартните настройки
+20f341d32296dab0	uicomponents	Next	Напред
+6332c38982d92481	uicomponents	Done	Готово
+b47669588a19918a	update	A new version of MuseScore Studio is available!	Налична е нова версия на MuseScore Studio!
+26f6dfaff45531b0	update	Release notes	Бележки към версията
+38046a699bc76b51	update	Skip this version	Пропускане на тази версия
+a398e4aaaab05373	update	Remind me later	Напомни ми по-късно
+42f2288eff3d5ab4	update	Install update	Инсталиране на актуализацията
+a289f493961f9177	update	Read the %1 release notes	Прочетете бележките към версия %1
+1817a5474891bb12	update	You’re up to date!	Използвате най-новата версия!
+9e8e43f2e4665b21	update	Cannot connect to server	Не може да се установи връзка със сървъра
+44316f4d0752520f	update	Sorry - please try again later	Съжаляваме, опитайте отново по-късно
+51ebae57dfe4eb37	update	MuseScore Studio needs to close to complete the installation. If you have any unsaved changes, you will be prompted to save them before MuseScore Studio closes.	MuseScore Studio трябва да се затвори, за да завърши инсталацията. Ако имате незапазени промени, ще бъдете подканени да ги запазите, преди MuseScore Studio да се затвори.
+cb8b005bc5149be0	update	Updating MuseScore Studio	Актуализиране на MuseScore Studio
+e944522d1cd52a84	update	Downloading MuseScore Studio %1	Изтегляне на MuseScore Studio %1
+ac9c7a49256ec4b4	engraving/instruments/genre	Common	Обичайни
+74d74aeea6b0349c	engraving/instruments/genre	Pop/Rock	Поп/рок
+2d469a9a3e1bfff0	engraving/instruments/genre	Jazz	Джаз
+6ab2067fd53d213e	engraving/instruments/genre	Choral	Хорова музика
+2dd44ee2aa53c8e8	engraving/instruments/genre	Orchestra	Оркестър
+fd42ec928478a234	engraving/instruments/genre	Concert Band	Концертен духов оркестър
+f6efa93f6ac64cff	engraving/instruments/genre	Marching Band	Маршов оркестър
+9080289b6a2bbde4	engraving/instruments/genre	Electronic Music	Електронна музика
+816a18ada3baffc0	engraving/instruments/genre	World Music	Световна музика
+a8814b7762f9c2e7	engraving/instruments/genre	Early Music	Старинна музика
+64567fdc4aa703eb	engraving/instruments/group	Woodwinds	Дървени духови
+1d23d7c2463be289	engraving/instruments/group	Free Reed	Свободно трептящи пластинки
+d33b1294cad9a666	engraving/instruments/group	Brass	Медни духови инструменти
+ea92e3702eb97c3c	engraving/instruments/group	Percussion - Pitched	Ударни — с определена височина
+c7243a5f1f623825	engraving/instruments/group	Percussion - Unpitched	Ударни — без определена височина
+deb757921ee659e4	engraving/instruments/group	Percussion - Marching	Ударни — маршови
+f7b3fde2cc6fdfbb	engraving/instruments/group	Vocals	Вокали
+7306f3d498d07a11	engraving/instruments/group	Keyboards	Клавишни инструменти
+ae4568decf7dc3e6	project/templatecategory	Choral	Хорова музика
+1822bd05d53dcf98	project/templatecategory	Jazz	Джаз

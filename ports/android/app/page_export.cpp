@@ -186,13 +186,23 @@ bool PdfWriter::addPage(const SizeF& paper, const PdfPage& page, const RasterPag
     auto commands = pdfText();
     auto resources = pdfText();
     if (page.needsRaster) {
-        std::string rgb;
+        std::string rgb, alpha;
         rgb.reserve(raster->rgba.size() / 4 * 3);
+        alpha.reserve(raster->rgba.size() / 4);
+        bool hasAlpha = false;
         for (size_t pixel = 0; pixel < raster->rgba.size(); pixel += 4) {
             rgb.append(reinterpret_cast<const char*>(raster->rgba.data() + pixel), 3);
+            alpha.push_back(static_cast<char>(raster->rgba[pixel + 3]));
+            hasAlpha = hasAlpha || raster->rgba[pixel + 3] != 255;
         }
-        const auto descriptor = "/Type /XObject /Subtype /Image /ColorSpace /DeviceRGB /BitsPerComponent 8 /Width "
-                                + std::to_string(raster->size.width()) + " /Height " + std::to_string(raster->size.height());
+        const auto dimensions = " /BitsPerComponent 8 /Width " + std::to_string(raster->size.width())
+                                + " /Height " + std::to_string(raster->size.height());
+        auto descriptor = "/Type /XObject /Subtype /Image /ColorSpace /DeviceRGB" + dimensions;
+        if (hasAlpha) {
+            const size_t mask = stream(alpha, "/Type /XObject /Subtype /Image /ColorSpace /DeviceGray" + dimensions);
+            if (!mask) return false;
+            descriptor += " /SMask " + std::to_string(mask) + " 0 R";
+        }
         const size_t image = stream(rgb, descriptor);
         if (!image) {
             return false;

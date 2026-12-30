@@ -518,6 +518,12 @@ int main(int argc, char** argv)
         } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_STYLE")) {
             exitCode = muse::android::linux_ui::verifyStyleUi(&activity, output) ? 0 : 1;
             running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_EXPORT")) {
+            exitCode = muse::android::linux_ui::verifyExportUi(&activity,output) ? 0 : 1;
+            running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_NATIVE_FX")) {
+            exitCode = muse::android::linux_ui::verifyNativeFxUi(&activity,output) ? 0 : 1;
+            running = false;
         } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_MOTION")) {
             exitCode = muse::android::linux_ui::verifyMotionUi(&activity, output) ? 0 : 1;
             running = false;

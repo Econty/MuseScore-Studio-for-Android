@@ -788,7 +788,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
                        m_useTemplateSettings ? u"Keep template settings" : u"Use custom score settings",
                        Action::CatalogTemplateSetup, 0, !m_useTemplateSettings, true, true);
         }
-        auto step = [&](size_t index, const String& name, const String& value, Action action, bool down, bool up) {
+        auto step = [&](size_t index, const char16_t* name, const String& value, Action action, bool down, bool up) {
             const double x = left + (index % 2) * width;
             const double y = controlsTop + (index / 2) * height;
             const double row = height / 2.;
@@ -801,7 +801,7 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
                                             u"B major", u"F♯ major", u"C♯ major" };
         if (!m_templates || !m_useTemplateSettings) {
             step(0, u"Number of measures", String::number(s.measures), Action::CatalogMeasures, s.measures > 1, s.measures < 256);
-            step(1, u"Key signature", keys[s.keyFifths + 7], Action::CatalogKey, s.keyFifths > -7, s.keyFifths < 7);
+            step(1, u"Key signature", uiText(keys[s.keyFifths + 7]), Action::CatalogKey, s.keyFifths > -7, s.keyFifths < 7);
             step(2, u"Beats per measure", String::number(s.numerator), Action::CatalogBeats, s.numerator > 1, s.numerator < 32);
             step(3, u"Beat unit", String(u"1/") + String::number(s.denominator), Action::CatalogBeatUnit, s.denominator > 1,
                  s.denominator < 32);
