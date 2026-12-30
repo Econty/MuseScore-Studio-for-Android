@@ -1,0 +1,207 @@
+name: Publish verified MuseScore v2026.12.67
+on:
+  push:
+    branches:
+      - release-publish/v2026.12.67
+permissions:
+  contents: write
+concurrency:
+  group: publish-musescore-v2026.12.67
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Econty/MuseScore-Studio-for-Android' && github.ref == 'refs/heads/release-publish/v2026.12.67'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 79475340fba472df33a452751aea6672349bc78e
+          fetch-depth: 1
+          persist-credentials: true
+      - name: Download and verify only public release materials
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/muse-v67"
+          mkdir -p "$dir"
+          cd "$dir"
+          fetch() {
+            local id="$1" name="$2" size="$3" sha="$4"
+            curl --fail --location --retry 2 --max-time 180 "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" -o "$name"
+            test "$(stat -c %s "$name")" -eq "$size"
+            printf '%s  %s\n' "$sha" "$name" | sha256sum -c -
+          }
+          fetch '1snqy01crVpU9GBCJmE9k2Q0vqbV3wi3k' 'MuseScore-Android-v2026.12.67-arm64-v8a.apk' '18325638' '29bf321cf4620c69648c611f85b7ec41230c6e33a4f8220e34337746cedf51a1'
+          fetch '134gInh5bzwPagA5rg-O7oXplrDMN2LnH' 'MuseScore-Linux-v2026.12.67-x86_64.tar.gz' '17201380' 'b4c06678a60f180c1367bb12f08dcacf5cec1d576c905eb8643266d4ea238636'
+          fetch '1qS7pL6RrnC0HP5y6qc49yrXVHKC6ZLDK' 'source.patch.gz' '10140727' '6c3a146f08715d8801986460d3656131bc404f2841c3341e5613dc3ab55b3965'
+          fetch '1L7QSxeBk78aFO8cVXMlCeGi7IWS7ZEA3' 'language-packs.tar.gz' '5796593' '89cc9571ed68736f0886c341fb2718905f169f3e24e6ec17042b6d0a5854eb04'
+          fetch '1WA7eB_Zeiaxl_1-vbLEjh7TrRuoL6ip7' 'MuseScore-v2026.12.67-Sound-and-Studio.gif' '3452887' 'b9827e4596370d6026cad1cb7af203bb5a936920d657ce4151636dfa86564e56'
+          fetch '1YAIGzSqRgGo7m1K-nQkIOV0Qbm1Vjc--' 'vst3-test-package.tar.gz' '144965' 'eeaaa89b077550813829847ed0dd051b55d82c69c80f343a3601303b83f0fbc1'
+          gzip -t MuseScore-Linux-v2026.12.67-x86_64.tar.gz source.patch.gz language-packs.tar.gz vst3-test-package.tar.gz
+          unzip -tq MuseScore-Android-v2026.12.67-arm64-v8a.apk
+          sha256sum MuseScore-Android-v2026.12.67-arm64-v8a.apk MuseScore-Linux-v2026.12.67-x86_64.tar.gz MuseScore-v2026.12.67-Sound-and-Studio.gif > SHA256SUMS
+      - name: Prepare verified source and exact language and VST3 package tags
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/muse-v67"
+          base=79475340fba472df33a452751aea6672349bc78e
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
+          test "$(git rev-parse HEAD)" = "$base"
+          test -z "$(git ls-remote origin refs/tags/v2026.12.67)"
+          if gh release view v2026.12.67 >/dev/null 2>&1; then echo 'Release already exists; refusing to overwrite.'; exit 1; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gzip -dc "$dir/source.patch.gz" > "$dir/source.patch"
+          git apply --check --index "$dir/source.patch"
+          git apply --index "$dir/source.patch"
+          git diff --cached --check
+          test -f ports/android/docs/release67/MuseScore-v2026.12.67-Sound-and-Studio.gif
+          cmp ports/android/docs/release67/MuseScore-v2026.12.67-Sound-and-Studio.gif "$dir/MuseScore-v2026.12.67-Sound-and-Studio.gif"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'muse-v67'
+          pack=root/'packs';pack.mkdir()
+          with tarfile.open(root/'language-packs.tar.gz') as t:
+              for m in t.getmembers():
+                  if m.isdir() and m.name in ('.','./'): continue
+                  assert m.isfile() and re.fullmatch(r'(?:\./)?(?:[A-Za-z0-9_@.-]+\.mlp|language-packages\.json)',m.name),m.name
+                  (pack/pathlib.Path(m.name).name).write_bytes(t.extractfile(m).read())
+          manifest=json.loads((pack/'language-packages.json').read_text())
+          assert manifest['schema']==1 and manifest['version']=='v2026.12.67' and manifest['remote_tag']=='lang-v2026.12.67'
+          assert manifest['fingerprint']=='f337dc0294c5b010' and len(manifest['packages'])==37
+          header=pathlib.Path('ports/android/app/localization_generated/release_language_packages.inc').read_text()
+          assert 'lang-v2026.12.67' in header and manifest['fingerprint'] in header
+          assert set(x.name for x in pack.iterdir())=={p['filename'] for p in manifest['packages']}|{'language-packages.json'}
+          for p in manifest['packages']:
+              d=(pack/p['filename']).read_bytes()
+              assert len(d)==p['bytes'] and hashlib.sha256(d).hexdigest()==p['sha256']
+              assert '"'+p['filename']+'"' in header and p['sha256'] in header and str(p['bytes'])+'ULL' in header
+          assert sum(p['bytes'] for p in manifest['packages'])==22818781
+          print('All 37 catalog packages verified against the source manifest.')
+          vst=root/'vst';vst.mkdir()
+          filenames={'Gain.android-arm64.vst3','GPL-3.0.txt','README.md','Steinberg-VST3-SDK-MIT.txt','packages.json','vst3_fixture.cpp'}
+          with tarfile.open(root/'vst3-test-package.tar.gz') as t:
+              for m in t.getmembers():
+                  if m.isdir() and m.name in ('.','./'): continue
+                  name=pathlib.Path(m.name).name
+                  assert m.isfile() and re.fullmatch(r'(?:\./)?[A-Za-z0-9._-]+',m.name) and name in filenames,m.name
+                  (vst/name).write_bytes(t.extractfile(m).read())
+          assert set(x.name for x in vst.iterdir())==filenames
+          assert (vst/'packages.json').read_bytes()==pathlib.Path('ports/android/vst3/packages.json').read_bytes()
+          assert (vst/'vst3_fixture.cpp').read_bytes()==pathlib.Path('ports/android/tests/vst3_fixture.cpp').read_bytes()
+          catalog=json.loads((vst/'packages.json').read_text())
+          assert catalog['schema']==1 and len(catalog['packages'])==1
+          v=catalog['packages'][0]
+          assert v['id']==999 and v['platform']=='android' and v['abi']=='arm64-v8a' and v['remoteTag']=='vst3-v2026.12.67'
+          data=(vst/v['filename']).read_bytes()
+          assert len(data)==v['bytes']==479320 and hashlib.sha256(data).hexdigest()==v['sha256']=='4e45c50eb4cd9dfd4dc2403f06197acc82a177590da9567fa67f0daf47bb457a'
+          vh=pathlib.Path('ports/android/app/vst3_package_catalog.inc').read_text()
+          assert v['filename'] in vh and v['sha256'] in vh and v['remoteTag'] in vh
+          print('Optional GPL Gain test module and notices verified.')
+          PY
+          git commit -m 'MuseScore Studio v2026.12.67 — The Sound & Studio Update'
+          git rev-parse HEAD > "$dir/source-commit"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/muse-v67-language-index"
+          git read-tree --empty
+          for file in "$dir/packs/"*; do
+            blob=$(git hash-object -w "$file")
+            git update-index --add --cacheinfo "100644,$blob,$(basename "$file")"
+          done
+          tree=$(git write-tree)
+          commit=$(printf '%s\n' 'MuseScore Studio v2026.12.67 language packages' | git commit-tree "$tree")
+          unset GIT_INDEX_FILE
+          if [ -n "$(git ls-remote origin refs/tags/lang-v2026.12.67)" ]; then
+            git fetch --no-tags origin refs/tags/lang-v2026.12.67
+            test "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$tree"
+            echo 'Existing language tag matches the exact verified package tree.'
+          else
+            git tag lang-v2026.12.67 "$commit"
+            git push origin refs/tags/lang-v2026.12.67
+          fi
+          export GIT_INDEX_FILE="$RUNNER_TEMP/muse-v67-vst-index"
+          git read-tree --empty
+          for file in "$dir/vst/"*; do
+            blob=$(git hash-object -w "$file")
+            git update-index --add --cacheinfo "100644,$blob,$(basename "$file")"
+          done
+          tree=$(git write-tree)
+          commit=$(printf '%s\n' 'MuseScore Studio v2026.12.67 optional Gain VST3 test module' | git commit-tree "$tree")
+          unset GIT_INDEX_FILE
+          if [ -n "$(git ls-remote origin refs/tags/vst3-v2026.12.67)" ]; then
+            git fetch --no-tags origin refs/tags/vst3-v2026.12.67
+            test "$(git rev-parse 'FETCH_HEAD^{tree}')" = "$tree"
+          else
+            git tag vst3-v2026.12.67 "$commit"
+            git push origin refs/tags/vst3-v2026.12.67
+          fi
+      - name: Verify all 37 language, 17 sound and one VST3 package URLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,time,urllib.request,urllib.parse,concurrent.futures
+          origin='https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/refs/tags/'
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'muse-v67'
+          manifest=json.loads((root/'packs/language-packages.json').read_text())
+          language=[('lang-v2026.12.67',p['filename'],p['bytes'],p['sha256']) for p in manifest['packages']]
+          sounds=re.findall(r'\{ "([^"]+\.sf3)", "[^"]+", (\d+), "([a-f0-9]{64})" \}',pathlib.Path('ports/android/app/sound_pack_catalog.h').read_text())
+          assert len(sounds)==17 and len(language)==37
+          vst=json.loads((root/'vst/packages.json').read_text())['packages']
+          items=language+[('ms-basic-1',n,int(s),h) for n,s,h in sounds]+[(p['remoteTag'],p['filename'],p['bytes'],p['sha256']) for p in vst]
+          assert len(items)==55
+          def verify(item):
+              tag,name,size,sha=item
+              url=origin+tag+'/'+urllib.parse.quote(name,safe='@.-_')
+              for attempt in range(6):
+                  try:
+                      request_url=url if attempt==0 else url+'?verify='+str(time.time_ns())
+                      with urllib.request.urlopen(request_url,timeout=35) as response:
+                          data=response.read(size+1)
+                      assert len(data)==size and hashlib.sha256(data).hexdigest()==sha
+                      print('OK',tag,name,size,flush=True);return
+                  except Exception as exc:
+                      print("Retry",tag,name,attempt+1,repr(exc),flush=True)
+                      if attempt==5: raise RuntimeError(f"Package verification failed: {tag}/{name}") from exc
+                      time.sleep(8)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              list(pool.map(verify,items))
+          print('All 55 package URLs verified against the exact embedded manifests.')
+          PY
+      - name: Publish source tag and verified release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/muse-v67"
+          base=79475340fba472df33a452751aea6672349bc78e
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
+          test "$(git rev-parse HEAD)" = "$(cat "$dir/source-commit")"
+          git tag v2026.12.67 HEAD
+          git push --atomic origin HEAD:refs/heads/main refs/tags/v2026.12.67
+          sed 's#../docs/release67/MuseScore-v2026.12.67-Sound-and-Studio.gif#https://raw.githubusercontent.com/Econty/MuseScore-Studio-for-Android/v2026.12.67/ports/android/docs/release67/MuseScore-v2026.12.67-Sound-and-Studio.gif#' ports/android/releases/v2026.12.67.md > "$dir/release-notes.md"
+          cat >> "$dir/release-notes.md" <<'NOTES'
+
+          ## Verified release downloads
+          - Android APK: ARM64, Android 11+, compact native library, same release certificate and signing lineage. Back up important scores before upgrading.
+          - Linux x86-64: glibc 2.38+, SDL2, EGL/GLES, OpenAL, libcurl/OpenSSL and C++ runtime; extract and run `./start.sh`.
+          - 37 language packs, 17 sound packs and one optional GPL Gain VST3 test module: downloaded directly from GitHub, independently checked against embedded SHA-256 and byte counts.
+          - The GIF and SHA256SUMS are available below. The private Gain and keyboard functions were confirmed on an Android device; the exact final APK is signed and structurally verified, physical launch still pending. No proprietary MuseFX or arbitrary VST3 compatibility is claimed.
+          - [Описание релиза на русском](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.67/ports/android/releases/v2026.12.67.ru.md) · [English screenshot gallery](https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.67/ports/android/docs/release67/README.md)
+          NOTES
+          cd "$dir"
+          gh release create v2026.12.67 --verify-tag --title 'MuseScore Studio v2026.12.67 — The Sound & Studio Update' --notes-file release-notes.md --draft \
+            MuseScore-Android-v2026.12.67-arm64-v8a.apk MuseScore-Linux-v2026.12.67-x86_64.tar.gz MuseScore-v2026.12.67-Sound-and-Studio.gif SHA256SUMS
+          gh release view v2026.12.67 --json assets,isDraft > release.json
+          jq -e '.isDraft and (.assets|length)==4' release.json
+          for f in MuseScore-Android-v2026.12.67-arm64-v8a.apk MuseScore-Linux-v2026.12.67-x86_64.tar.gz MuseScore-v2026.12.67-Sound-and-Studio.gif SHA256SUMS;do
+            jq -e --arg n "$f" --argjson s "$(stat -c %s "$f")" '.assets|any(.name==$n and .size==$s)' release.json
+          done
+          gh release edit v2026.12.67 --draft=false --latest
+          gh release view v2026.12.67 --json tagName,url,isDraft,assets
