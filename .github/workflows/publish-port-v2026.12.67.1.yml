@@ -1,0 +1,97 @@
+name: Publish verified MuseScore v2026.12.67.1
+on:
+  push:
+    branches:
+      - release-publish/v2026.12.67.1
+    paths:
+      - .github/workflows/publish-port-v2026.12.67.1.yml
+permissions:
+  contents: write
+concurrency:
+  group: publish-musescore-v2026.12.67.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Econty/MuseScore-Studio-for-Android' && github.ref == 'refs/heads/release-publish/v2026.12.67.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: true
+      - name: Verify exact release assets and source payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/muse-v67.1"
+          mkdir -p "$dir"
+          base64 --decode .github/release-payloads/v2026.12.67.1-source.patch.gz.b64 > "$dir/source.patch.gz"
+          echo "fffe155cf811f93b1dd29ab2869162972b04273de9a6c93f6776fdaaa9d3ba88  $dir/source.patch.gz" | sha256sum -c -
+          gzip -dc "$dir/source.patch.gz" > "$dir/source.patch"
+          cd "$dir"
+          fetch() {
+            local id="$1" name="$2" size="$3" sha="$4"
+            curl --fail --location --retry 3 --max-time 180 "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" -o "$name"
+            test "$(stat -c %s "$name")" -eq "$size"
+            printf '%s  %s\n' "$sha" "$name" | sha256sum -c -
+          }
+          fetch '1nvLn9aK4fiENXIgpw0W2N35xsa760VAG' 'MuseScore-Android-v2026.12.67.1-arm64-v8a.apk' '18333830' '8f0ec5ef0c260520d4f96014db044658859f6501b7dd706f0bfb68cc0de2e5aa'
+          fetch '1O54REDrIQixPKXSQgwqZ-pWbrqLiR2En' 'MuseScore-Linux-v2026.12.67.1-x86_64.tar.gz' '17200811' '82752c7df59ad25a5619faf2a413e29262798f7da754506c60d90d3e50caca8d'
+          fetch '1BLTfhgnFV0JsxGyB0dND7xSr_9PFdpWp' 'SHA256SUMS' '222' 'f555f59470dc41c9df35c171422648c2c5fe52631a095fa29d5c5477c5b559ef'
+          sha256sum -c SHA256SUMS
+          unzip -tq MuseScore-Android-v2026.12.67.1-arm64-v8a.apk
+          gzip -t MuseScore-Linux-v2026.12.67.1-x86_64.tar.gz
+      - name: Apply the audited hotfix to the exact v67 base
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/muse-v67.1"
+          base=30496281aa7bdcc5cb908c9896e019bb5fec879d
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
+          test -z "$(git ls-remote origin refs/tags/v2026.12.67.1)"
+          if gh release view v2026.12.67.1 >/dev/null 2>&1; then echo "Release exists; refusing overwrite."; exit 1; fi
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = "$base"
+          git checkout --detach FETCH_HEAD
+          git apply --index --check "$dir/source.patch"
+          git apply --index "$dir/source.patch"
+          git diff --cached --check
+          test "$(git diff --cached --name-only | wc -l)" -eq 23
+          git diff --cached --exit-code -- ports/android/app/localization_generated/release_language_packages.inc ports/android/app/sound_pack_catalog.h ports/android/app/vst3_package_catalog.inc ports/android/vst3/packages.json
+          test "$(git ls-remote origin refs/tags/lang-v2026.12.67 | cut -f1)" = 42bec300931aff0630649df24510b4b2d5b7863a
+          test "$(git ls-remote origin refs/tags/vst3-v2026.12.67 | cut -f1)" = d92fc479edfe0e96f5afd0854f59f094104a0e9c
+          test "$(git ls-remote origin refs/tags/ms-basic-1 | cut -f1)" = 0fa9aacc1d4871048d7616be2aeeebceb7f4946e
+          grep -q 'versionCode="202612671"' ports/android/AndroidManifest.xml
+          grep -q 'versionName="v2026.12.67.1"' ports/android/AndroidManifest.xml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'MuseScore Studio v2026.12.67.1 — Workspace & Navigator Hotfix'
+          git rev-parse HEAD > "$dir/source-commit"
+          sed -e 's#(v2026.12.67.md)#(https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.67/ports/android/releases/v2026.12.67.md)#g' -e 's#(v2026.12.67.1.ru.md)#(https://github.com/Econty/MuseScore-Studio-for-Android/blob/v2026.12.67.1/ports/android/releases/v2026.12.67.1.ru.md)#g' ports/android/releases/v2026.12.67.1.md > "$dir/release-notes.md"
+      - name: Publish source tag, verified binaries and checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Econty/MuseScore-Studio-for-Android
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/muse-v67.1"
+          base=30496281aa7bdcc5cb908c9896e019bb5fec879d
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
+          test "$(git rev-parse HEAD)" = "$(cat "$dir/source-commit")"
+          git tag v2026.12.67.1 HEAD
+          git push --atomic origin HEAD:refs/heads/main refs/tags/v2026.12.67.1
+          cd "$dir"
+          gh release create v2026.12.67.1 --verify-tag --title 'MuseScore Studio v2026.12.67.1 — Workspace & Navigator Hotfix' --notes-file release-notes.md --draft \
+            MuseScore-Android-v2026.12.67.1-arm64-v8a.apk MuseScore-Linux-v2026.12.67.1-x86_64.tar.gz SHA256SUMS
+          gh release view v2026.12.67.1 --json assets,isDraft > release.json
+          jq -e '.isDraft and (.assets|length)==3' release.json
+          for f in MuseScore-Android-v2026.12.67.1-arm64-v8a.apk MuseScore-Linux-v2026.12.67.1-x86_64.tar.gz SHA256SUMS;do
+            jq -e --arg n "$f" --argjson s "$(stat -c %s "$f")" '.assets|any(.name==$n and .size==$s)' release.json
+          done
+          gh release edit v2026.12.67.1 --draft=false --latest
+          gh release view v2026.12.67.1 --json tagName,url,isDraft,assets
