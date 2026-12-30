@@ -31,7 +31,7 @@ inline bool startsHeaderPlaybackDrag(double dx, double dy, bool touch)
 }
 inline constexpr double desktopHeaderButtonWidth = 32.;
 inline constexpr int desktopCompactButtonCount = 5;
-// The desktop toolbar is right-aligned, with its Parts/Mixer group directly before it.
+// Window overview, Parts and Mixer are a separate rightmost group.
 // At narrower logical widths only the highest-priority complete icon slots are shown.
 inline DesktopHeaderLayout desktopHeaderLayout(double width, double navigationEnd, double partsMixerWidth, bool playbackToolbar = true)
 {
@@ -41,8 +41,9 @@ inline DesktopHeaderLayout desktopHeaderLayout(double width, double navigationEn
     const bool inlinePlayback = playbackToolbar && room >= nonTransport + desktopPlaybackWidth;
     const double transportWidth = inlinePlayback ? desktopPlaybackWidth : 68.;
     if (room >= nonTransport + transportWidth) {
-        const double playback = right - transportWidth;
-        return { true, playback - nonTransport, playback, 0, inlinePlayback };
+        const double group = right - desktopOverviewWidth - partsMixerWidth;
+        const double playback = group - 8. - transportWidth;
+        return { true, group, playback, 0, inlinePlayback };
     }
     const int count = std::clamp(static_cast<int>(std::floor(room / desktopHeaderButtonWidth)),0,desktopCompactButtonCount);
     return { false,right-count*desktopHeaderButtonWidth,right,count,false };
@@ -63,7 +64,9 @@ inline PlaybackHeaderDockTarget playbackHeaderDockTarget(const DesktopHeaderLayo
                                                           double width, double top, double bottom)
 {
     if (width <= 0. || bottom <= top) return {};
-    const double right = std::max(0., width - (layout.full ? 68. : 6.));
+    const double right = layout.full && layout.playbackInline
+        ? std::min(width,layout.playbackLeft+dockedPlaybackNaturalWidth())
+        : std::max(0., width - 6.);
     const double left = layout.full ? layout.playbackLeft
         : layout.compactCount > 0 ? layout.groupLeft : std::max(0., right - 44.);
     return { std::clamp(left, 0., right), top, right, bottom };
@@ -76,6 +79,14 @@ inline PlaybackHeaderDockTarget dockedPlaybackHeaderTarget(const DesktopHeaderLa
     if(layout.playbackInline) return playbackHeaderDockTarget(layout,width,menuTop,headerBottom);
     if(width<=0.||extraHeight<=0.) return {};
     return {0.,headerBottom,width,headerBottom+extraHeight};
+}
+// When detached, no transport row reserves space. Its drag target remains
+// in the upper header itself, even at widths that need a wrapped docked row.
+inline PlaybackHeaderDockTarget detachedPlaybackHeaderTarget(const DesktopHeaderLayout& prospective,
+    double width,double menuTop,double headerBottom)
+{
+    if(prospective.playbackInline) return playbackHeaderDockTarget(prospective,width,menuTop,headerBottom);
+    return {0.,menuTop,std::max(0.,width),headerBottom};
 }
 
 }

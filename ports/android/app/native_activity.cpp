@@ -104,6 +104,7 @@
 #include "video_export.h"
 #include "dialog_window.h"
 #include "window_controls.h"
+#include "scale_preview_fade.h"
 #include "panel_deck.h"
 #include "window_theme.h"
 #include "form_controls.h"
@@ -826,7 +827,7 @@ public:
         cancelScoreGesture();
         m_score.finishScoreText(true);
         closeAndroidKeyboard();
-        m_adjustInterfaceScale = false;
+        endInterfaceScalePreview(false);
         m_preferencesView.channelDrag = -1;
         m_partTabDrag.reset();
         cancelDialogInput();
@@ -1698,7 +1699,7 @@ public:
         // otherwise reserve real wrapped toolbar rows before the score.
         m_compactToolbars = !m_home && m_score.pageCount() && m_preferences.compactToolbars;
         const auto headerLayout = desktopHeaderGeometry(width).second;
-        m_playbackExtraHeight = !m_compactToolbars && !m_home && m_playbackToolbar && m_score.pageCount() && !headerLayout.playbackInline
+        m_playbackExtraHeight = !m_compactToolbars && !m_home && headerPlaybackVisible() && m_score.pageCount() && !headerLayout.playbackInline
                                  ? layoutDockedPlayback(std::max(0.,width-6.)).height+2. : 0.;
         // Reserve additional Score Controls rows independently.
         if (m_compactToolbars || !m_headerScoreControlsGesture || !m_headerScoreControlsGesture->active) {
@@ -1736,6 +1737,7 @@ public:
             m_scoreCanvas = RectF(0., m_headerHeight, width, std::max(0., height - m_headerHeight - statusBarHeight()));
         } else if (!m_home) {
             m_deck.setStage(m_canvas);
+            m_deck.setViewport(RectF(0., 0., width, height));
             m_deck.advance(now);
             if (m_deck.mode() == PanelDeck::Mode::Resize) {
                 // A stationary hold may become a resize with no MOVE event.
@@ -1753,7 +1755,6 @@ public:
             const auto bottom = m_deck.sidebar(DockEdge::Bottom);
             m_scoreCanvas = m_canvas.adjusted(leftWidth, m_headerHeight - m_canvas.top() + (top ? m_deck.bounds(*top).height() : 0.),
                                               -rightWidth, bottom ? -m_deck.bounds(*bottom).height() : 0.);
-            m_scoreCanvas = m_deck.splitNavigator(m_scoreCanvas, m_score.layoutMode() == LayoutMode::SYSTEM);
         }
         const auto playback = !m_home && (panelOpen(Panel::Playback) || panelOpen(Panel::Mixer)) ? m_score.playbackEvents() : nullptr;
         if (playback && panelOpen(Panel::Mixer) && !m_audio.active()) {
@@ -1803,7 +1804,8 @@ public:
         if (navigator == frames.end()) {
             m_pageNavigator.release();
         } else if (!(m_scoreDrag && m_dragging)) {
-            m_pageNavigator.prepare(m_provider, m_score, panelContent(navigator->bounds), m_density, paper, m_deck.navigatorBottomDocked());
+            const auto body=m_deck.dockedSidebar(Panel::Navigator) ? navigator->bounds.adjusted(5.,partTabHeight,-5.,-5.) : panelContent(navigator->bounds);
+            m_pageNavigator.prepare(m_provider,m_score,body,m_density,paper,m_deck.navigatorHorizontalDocked(),m_page);
         }
 
         m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
@@ -1833,7 +1835,7 @@ public:
             }
             renderScore(painter, scorePages, paper);
             m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
-            if (!m_publish) renderPanelDeck(painter, frames, playback, position.value_or(0.));
+            if (!m_publish) renderPanelDeck(painter, frames, playback, position.value_or(0.), false);
             if (m_statusBar) {
                 renderFooter(painter, width, height);
             }
@@ -1842,6 +1844,7 @@ public:
             }
         }
         renderHeader(painter, width, position.value_or(0.));
+        if (!m_home && !m_publish) renderPanelDeck(painter, frames, playback, position.value_or(0.), true);
         renderMenu(painter, width, height);
         renderViewModeMenu(painter, width, height);
         renderPartsDialog(painter, RectF(0., 0., width, height));
@@ -1961,27 +1964,64 @@ public:
         if (m_windowOverview) {
             renderWindowOverview(painter, RectF(0., 0., width, height));
         }
-        if (m_preferencesOpen) {
-            painter.save();
-            const double scale = m_preferencesDensity / m_density;
-            painter.scale(scale, scale);
-            const RectF preferencesScreen(0., 0., width / scale, height / scale);
-            const auto panel = dialogBounds(preferencesScreen, Action::PreferencesDone, { 880., 672. }, { 338., 230. });
-            const bool allSoundsInstalled = m_preferencesView.tab == PreferencesTab::Audio
-                                            && missingSoundPacks(m_soundCache, allSoundPacks()).empty();
-            m_provider->setInterfaceTheme(InterfaceTheme::Light);
-            if (m_preferencesView.imageEditor >= 0) {
-                for (size_t i = 0; i < wallpaperFiles.size(); ++i) {
-                    m_preferencesView.previews[i] = wallpaper({ 0, int(i), true });
+        const bool scaleFadeAnimating=m_preferencesOpen&&m_scalePreviewFade.active(now);
+        if(m_preferencesOpen) {
+            const double opacity=m_scalePreviewFade.value(now);
+            if(opacity>.001) {
+                painter.save();
+                const double scale=m_preferencesDensity/m_density;
+                painter.scale(scale,scale);
+                m_provider->setOpacity(opacity);
+                const RectF preferencesScreen(0.,0.,width/scale,height/scale);
+                const auto panel=m_adjustInterfaceScale&&m_scalePreviewPanel.isValid()?m_scalePreviewPanel:
+                    dialogBounds(preferencesScreen,Action::PreferencesDone,{880.,672.},{338.,230.});
+                const bool allSoundsInstalled=m_preferencesView.tab==PreferencesTab::Audio
+                    &&missingSoundPacks(m_soundCache,allSoundPacks()).empty();
+                m_provider->setInterfaceTheme(InterfaceTheme::Light);
+                if(m_preferencesView.imageEditor>=0) {
+                    for(size_t i=0;i<wallpaperFiles.size();++i)
+                        m_preferencesView.previews[i]=wallpaper({0,int(i),true});
                 }
+                if(m_adjustInterfaceScale) {
+                    // Render the fading panel at its original physical geometry,
+                    // with no live input regions or mutation of the saved scroll.
+                    auto view=m_preferencesView;
+                    std::vector<EditorButton> ignored;
+                    drawPreferences(painter,ignored,preferencesScreen,panel,view,m_preferences,allSoundsInstalled);
+                } else {
+                    m_interfaceSlider=drawPreferences(painter,m_buttons,preferencesScreen,panel,m_preferencesView,m_preferences,allSoundsInstalled);
+                }
+                m_provider->setInterfaceTheme(m_preferences.theme,m_preferences.accent);
+                m_provider->setOpacity(1.);
+                if(!m_adjustInterfaceScale&&!scaleFadeAnimating) {
+                    if(const auto* window=activeDialog()) {
+                        drawDockCue(painter,window->stage(),window->bounds(),window->candidate());
+                        drawResizeCue(painter,window->bounds(),window->resizeHighlight(now));
+                    }
+                }
+                painter.restore();
             }
-            m_interfaceSlider = drawPreferences(painter, m_buttons, preferencesScreen, panel, m_preferencesView, m_preferences, allSoundsInstalled);
-            m_provider->setInterfaceTheme(m_preferences.theme, m_preferences.accent);
-            if (const auto* window = activeDialog()) {
-                drawDockCue(painter, window->stage(), window->bounds(), window->candidate());
-                drawResizeCue(painter, window->bounds(), window->resizeHighlight(now));
+            if((m_adjustInterfaceScale||scaleFadeAnimating)&&m_interfaceScaleDragTrack.isValid()) {
+                painter.save();
+                const double scale=m_scalePreviewDragDensity/m_density;
+                painter.scale(scale,scale);
+                m_provider->setOpacity(1.-opacity);
+                m_provider->setInterfaceTheme(InterfaceTheme::Light);
+                drawInterfaceScaleControl(painter,m_interfaceScaleDragTrack,m_preferences,true);
+                m_provider->setInterfaceTheme(m_preferences.theme,m_preferences.accent);
+                m_provider->setOpacity(1.);
+                painter.restore();
+                // Do not let either background or disappearing modal controls
+                // receive a touch while the actual slider owns the pointer.
+                m_buttons.clear();
+                const double inputScale=m_preferencesDensity/m_density;
+                m_buttons.push_back({RectF(0.,0.,width/inputScale,height/inputScale),Action::BlockInput});
+                m_visibleDialogs.insert(Action::PreferencesDone);
+                if(m_adjustInterfaceScale)m_drawnDialog.reset();
+            } else if(!m_adjustInterfaceScale) {
+                m_interfaceScaleDragTrack={};
+                m_scalePreviewPanel={};
             }
-            painter.restore();
         }
         const auto* dialog = activeDialog();
         if (!m_preferencesOpen && dialog) {
@@ -2001,7 +2041,8 @@ public:
         renderPaletteDrag(painter, screen);
         renderScoreLens(painter, screen, now);
         renderSemanticFocus(painter);
-        animateDialogClose(painter, size, now);
+        if(m_adjustInterfaceScale||scaleFadeAnimating)clearDialogFrames();
+        else animateDialogClose(painter, size, now);
 #ifdef MUSE_LINUX_UI
         linux_ui::inspectControls(m_preferencesOpen ? m_preferencesDensity : m_density, m_buttons);
 #endif
@@ -2014,7 +2055,7 @@ public:
         if (!m_surface.swap()) {
             __android_log_print(ANDROID_LOG_WARN, logTag, "Unable to swap the EGL surface");
         }
-        if (m_scroll.active() || (!m_home && m_deck.animating(now)) || (dialog && dialog->animating(now))) {
+        if (scaleFadeAnimating || m_scroll.active() || (!m_home && m_deck.animating(now)) || (dialog && dialog->animating(now))) {
             requestFrame();
         }
     }
@@ -2758,7 +2799,127 @@ public:
         for(int i=0;i<10;++i)if(!frame())return false;
         if(!drag(Panel::Properties,PointF(-176.,0.))||!drag(Panel::Palettes,PointF(156.,0.)))return false;
         for(int i=0;i<7;++i)if(!frame())return false;
-        std::fprintf(stderr,"MOTION_UI PASS: both checkboxes persisted, outline preview and instant placement, menu reveals instantly, multiple real floating panels move outside both screen edges and return at identical sizes; %u GLES frames\n",index);
+        // Verify the hotfix in the painted GLES scene as well as the geometry unit test.
+        // These are restored workspace positions, not screenshot overlays.
+        m_deck.setReducedMotion(true);
+        PanelPlacements hotfix{};
+        hotfix[panelIndex(Panel::Properties)]={true,DockEdge::None,240.,-8.,310.,250.,1,true};
+        m_deck.restore(hotfix);render();
+        if(visiblePanelAt(PointF(340.,12.))!=Panel::Properties||!capture("hotfix-overlap-top.ppm"))return false;
+        const auto full=m_deck.panelViewport(Panel::Properties);
+        hotfix[panelIndex(Panel::Properties)].y=full.bottom()-30.;
+        m_deck.restore(hotfix);render();
+        if(visiblePanelAt(PointF(340.,full.bottom()-10.))!=Panel::Properties||!capture("hotfix-overlap-bottom.ppm"))return false;
+        const std::array<DockEdge,4> edges{DockEdge::Left,DockEdge::Right,DockEdge::Top,DockEdge::Bottom};
+        const std::array<const char*,4> names{"hotfix-navigator-left.ppm","hotfix-navigator-right.ppm","hotfix-navigator-top.ppm","hotfix-navigator-bottom.ppm"};
+        for(size_t i=0;i<edges.size();++i) {
+            PanelPlacements navigator{};
+            navigator[panelIndex(Panel::Navigator)]={true,edges[i],.5,.5,0.,0.,1};
+            m_deck.restore(navigator);render();
+            if(m_deck.sidebar(edges[i])!=Panel::Navigator||!find(Action::Page,int(m_page))||!capture(names[i]))return false;
+        }
+        // Enlarging the navigator makes a real multi-lane thumbnail grid.
+        PanelPlacements expandedNavigator{};
+        expandedNavigator[panelIndex(Panel::Navigator)]={true,DockEdge::Left,.5,.5,300.,0.,1};
+        m_deck.restore(expandedNavigator);render();
+        auto firstPage=find(Action::Page,0), secondPage=find(Action::Page,1);
+        if(!firstPage||!secondPage||firstPage->bounds.top()!=secondPage->bounds.top()||
+           firstPage->bounds.left()>=secondPage->bounds.left()||!capture("hotfix-navigator-grid.ppm"))return false;
+        expandedNavigator[panelIndex(Panel::Navigator)]={true,DockEdge::Bottom,.5,.5,0.,340.,1};
+        m_deck.restore(expandedNavigator);render();
+        firstPage=find(Action::Page,0);secondPage=find(Action::Page,1);
+        if(!firstPage||!secondPage||firstPage->bounds.left()!=secondPage->bounds.left()||
+           firstPage->bounds.top()>=secondPage->bounds.top()||!capture("hotfix-navigator-grid-bottom.ppm"))return false;
+        PanelPlacements headerDock{};
+        headerDock[panelIndex(Panel::ScoreControls)]={true,DockEdge::None,280.,275.,550.,210.,1,true};
+        m_deck.restore(headerDock);render();
+        const auto headerFrom=m_deck.grip(Panel::ScoreControls).center();
+        const auto headerTo=m_headerScoreControlsDockTarget.center();
+        if(!m_headerScoreControlsDockTarget.isValid())return false;
+        input(AMOTION_EVENT_ACTION_DOWN,headerFrom);
+        input(AMOTION_EVENT_ACTION_MOVE,headerFrom+PointF(0.,-22.));
+        input(AMOTION_EVENT_ACTION_MOVE,headerTo);
+        if(m_deck.mode()!=PanelDeck::Mode::Move||!capture("hotfix-header-drag.ppm"))return false;
+        input(AMOTION_EVENT_ACTION_UP,headerTo);render();
+        if(!m_deck.dockedScoreControls()||!capture("hotfix-header-docked.ppm"))return false;
+        // Test the shared six-dot playback grip and the same compact/wide
+        // control ownership. There must be exactly one usable Play control.
+        m_deck.restore(PanelPlacements{});m_playbackToolbar=true;render();
+        auto playCount=[&]{return std::count_if(m_buttons.begin(),m_buttons.end(),[](const auto& b){return b.action==Action::Play&&b.bounds.isValid();});};
+        const auto groupIsRightmost=[&] {
+            const auto play=find(Action::Play),win=find(Action::WindowOverview),parts=find(Action::Parts),mixer=find(Action::Mixer);
+            if(!play||!win||!parts||!mixer||!m_headerPlaybackGrip.isValid())return false;
+            return m_headerPlaybackGrip.right()<=play->bounds.left()
+                &&play->bounds.right()<=win->bounds.left()
+                &&win->bounds.right()<=parts->bounds.left()
+                &&parts->bounds.right()<=mixer->bounds.left()
+                &&mixer->bounds.right()>=m_scoreCanvas.right()-16.;
+        };
+        if(!m_headerPlaybackGrip.isValid()||!headerPlaybackVisible()||playCount()!=1||!groupIsRightmost()||!capture("hotfix-playback-docked.ppm"))return false;
+        const bool savedCompact=m_preferences.compactToolbars;
+        m_preferences.compactToolbars=false;render();
+        if(!groupIsRightmost()||playCount()!=1||!capture("hotfix-playback-wide.ppm"))return false;
+        m_preferences.compactToolbars=savedCompact;render();
+        const auto playbackGrip=m_headerPlaybackGrip.center();
+        const auto playbackTarget=playbackGrip+PointF(-180.,230.);
+        input(AMOTION_EVENT_ACTION_DOWN,playbackGrip);
+        input(AMOTION_EVENT_ACTION_MOVE,playbackGrip+PointF(0.,23.));
+        input(AMOTION_EVENT_ACTION_MOVE,playbackTarget);
+        input(AMOTION_EVENT_ACTION_UP,playbackTarget);render();
+        if(!panelOpen(Panel::Playback)||headerPlaybackVisible()||m_headerPlaybackGrip.isValid()||playCount()!=1||!capture("hotfix-playback-floating.ppm"))return false;
+        const auto detachedGrip=m_deck.grip(Panel::Playback).center();
+        const auto target=m_headerPlaybackDockTarget;
+        if(!target.valid())return false;
+        const auto destination=PointF((target.left+target.right)*.5,(target.top+target.bottom)*.5);
+        input(AMOTION_EVENT_ACTION_DOWN,detachedGrip);
+        input(AMOTION_EVENT_ACTION_MOVE,detachedGrip+PointF(0.,-22.));
+        input(AMOTION_EVENT_ACTION_MOVE,destination);
+        if(!capture("hotfix-playback-returning.ppm"))return false;
+        input(AMOTION_EVENT_ACTION_UP,destination);render();
+        if(panelOpen(Panel::Playback)||!headerPlaybackVisible()||!m_headerPlaybackGrip.isValid()||playCount()!=1||!capture("hotfix-playback-redocked.ppm"))return false;
+        // Real touch drag on the Appearance scale slider, including its fade
+        // transition. Reduced-motion behavior is checked independently.
+        m_deck.setReducedMotion(false);
+        if(!click(Action::Preferences)||!click(Action::PreferencesPage,int(PreferencesTab::Appearance)))return false;
+        m_preferencesView.scroll=m_preferencesView.maxScroll;render();
+        if(!m_interfaceSlider.isValid()||!capture("scale-preferences-before.ppm"))return false;
+        const auto scaleTrack=m_interfaceSlider;
+        const double scaleDensity=m_preferencesDensity;
+        const int scaleBefore=m_preferences.scale;
+        const PointF scaleStart(scaleTrack.left()+scaleTrack.width()*.65,scaleTrack.center().y());
+        const PointF scaleEnd(scaleTrack.left()+scaleTrack.width()*.3,scaleTrack.center().y());
+        auto scaleTouch=[&](int act,const PointF& p){linux_ui::fixtureTouch(m_input,act,p.x()*scaleDensity,p.y()*scaleDensity);};
+        scaleTouch(AMOTION_EVENT_ACTION_DOWN,scaleStart);
+        if(!m_scalePreviewFade.active(windowClock())||!m_adjustInterfaceScale)return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        if(!capture("scale-fade-out.ppm"))return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(220));render();
+        if(!m_adjustInterfaceScale||find(Action::PreferencesDone)||!m_preferencesOpen||
+           m_preferencesDensity!=scaleDensity||m_scalePreviewFade.value(windowClock())!=0.||!capture("scale-preview-first.ppm"))return false;
+        scaleTouch(AMOTION_EVENT_ACTION_MOVE,scaleEnd);render();
+        if(m_preferences.scale!=interfaceScaleAt(scaleTrack,scaleEnd.x())||m_preferencesDensity!=scaleDensity||
+           find(Action::PreferencesDone)||!capture("scale-preview-second.ppm"))return false;
+        scaleTouch(AMOTION_EVENT_ACTION_UP,scaleEnd);
+        if(!m_scalePreviewFade.active(windowClock()))return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        if(!capture("scale-fade-in.ppm"))return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(220));render();
+        if(m_adjustInterfaceScale||!m_preferencesOpen||m_preferencesDensity!=m_density||
+           !find(Action::PreferencesDone)||!m_interfaceSlider.isValid()||!capture("scale-preferences-after.ppm"))return false;
+        activate(Action::PreferencesCancel);render();
+        if(m_preferencesOpen||m_preferences.scale!=scaleBefore)return false;
+        m_deck.setReducedMotion(true);
+        if(!click(Action::Preferences)||!click(Action::PreferencesPage,int(PreferencesTab::Appearance)))return false;
+        m_preferencesView.scroll=m_preferencesView.maxScroll;render();
+        const PointF instant=m_interfaceSlider.center();
+        if(!m_interfaceSlider.isValid())return false;
+        input(AMOTION_EVENT_ACTION_DOWN,instant);render();
+        if(m_scalePreviewFade.active(windowClock())||m_scalePreviewFade.value(windowClock())!=0.||find(Action::PreferencesDone))return false;
+        linux_ui::fixtureTouch(m_input,AMOTION_EVENT_ACTION_CANCEL,instant.x()*m_scalePreviewDragDensity,instant.y()*m_scalePreviewDragDensity);render();
+        if(m_adjustInterfaceScale||m_scalePreviewFade.active(windowClock())||m_scalePreviewFade.value(windowClock())!=1.||!find(Action::PreferencesDone))return false;
+        activate(Action::PreferencesCancel);render();
+        m_deck.setReducedMotion(m_preferences.disableAnimations);
+        std::fprintf(stderr,"MOTION_UI PASS: viewport, four navigator docks, header and playback grip docking, live interface scale preview, single transport ownership and earlier motion regressions; %u GLES frames\n",index);
         return true;
     }
 
@@ -3076,7 +3237,7 @@ private:
         } else if(!m_home) {
             rect=m_deck.outlineBounds();
             if(const auto panel=m_deck.inputPanel(); rect && panel) {
-                cueStage=*panel==Panel::Navigator?m_deck.navigatorDockStage():m_deck.panelStage(*panel);
+                cueStage=m_deck.panelStage(*panel);
                 cueEdge=m_deck.candidate();
             }
         }
@@ -3549,11 +3710,25 @@ private:
         requestFrame();
     }
 
+    void endInterfaceScalePreview(bool cancel)
+    {
+        if(!m_adjustInterfaceScale)return;
+        if(cancel)setInterfaceScale(m_interfaceScaleBeforeDrag);
+        m_adjustInterfaceScale=false;
+        m_scalePreviewFade.begin(1.,windowClock(),!m_deck.reducedMotion());
+        m_preferencesDensity=m_density;
+        m_preferencesView.revealInterfaceScale=true;
+        m_scroll.stop();
+        m_list={};
+        requestFrame();
+    }
+
     bool finishPreferences(bool save)
     {
         if (!m_preferencesOpen) {
             return true;
         }
+        endInterfaceScalePreview(false);
         if (!save) {
             setInterfaceScale(m_originalPreferences.scale);
             m_preferences = m_originalPreferences;
@@ -3582,6 +3757,9 @@ private:
         m_followPlayback = m_preferences.followPlayback;
         m_brailleShortValues = m_preferences.shortBraille;
         m_preferencesOpen = false;
+        m_scalePreviewFade.reset();
+        m_interfaceScaleDragTrack={};
+        m_scalePreviewPanel={};
         applyMotionPreference();
         applySnapPreferences();
         pruneCustomWallpapers(false);
@@ -3890,12 +4068,23 @@ private:
 
     static void drawDockGrip(Painter& painter, const RectF& rect, const Color& color = windowTheme::title)
     {
+        // Shared six-dot glyph: keep the original dot size and touch target,
+        // increase pitch, and align the artwork closer to the dock content.
+        constexpr double dot=2., pitch=5., rightInset=8.;
+        const double glyphWidth=dot+pitch, glyphHeight=dot+2.*pitch;
+        if(rect.width()<glyphWidth||rect.height()<glyphHeight)return;
+        const double left=std::max(rect.left(),rect.right()-rightInset-glyphWidth);
+        const double top=rect.center().y()-glyphHeight*.5;
         for (int row = 0; row < 3; ++row) {
             for (int column = 0; column < 2; ++column) {
-                painter.fillRect(RectF(rect.center().x() - 3. + 4. * column,
-                                       rect.center().y() - 5. + 4. * row, 2., 2.), color);
+                painter.fillRect(RectF(left+pitch*column,top+pitch*row,dot,dot),color);
             }
         }
+    }
+
+    bool headerPlaybackVisible() const
+    {
+        return playbackHeaderVisible(m_playbackToolbar, panelOpen(Panel::Playback));
     }
 
     std::pair<double,DesktopHeaderLayout> desktopHeaderGeometry(double width) const
@@ -3913,13 +4102,13 @@ private:
         left += 8.;
         const double groupWidth = std::ceil(FontMetrics(editorMenuFont(13)).width(uiText(u"Parts"))) + 40.
                                   + std::ceil(FontMetrics(editorMenuFont(13)).width(uiText(u"Mixer"))) + 40.;
-        return {left,desktopHeaderLayout(width,left,groupWidth,m_playbackToolbar)};
+        return {left,desktopHeaderLayout(width,left,groupWidth,headerPlaybackVisible())};
     }
 
     RectF scoreControlsHeaderSlot(double width) const
     {
         const auto [left,layout]=desktopHeaderGeometry(width);
-        const double available = layout.groupLeft - left - 4.;
+        const double available = (layout.full?layout.playbackLeft:layout.groupLeft) - left - 4.;
         const auto controls = scoreControlItems();
         const double minimum = controls.size()*scoreControlCell+scoreControlsHeaderInset;
         if (available < minimum) return {};
@@ -3948,7 +4137,7 @@ private:
         const RectF grip(slot.left(), slot.top(), panelDockGripWidth, slot.height());
         // Same glyph and 44-unit target as the other docked toolbars.
         m_headerScoreControlsGrip = grip.adjusted(0., 0., 8., 0.);
-        drawDockGrip(painter, grip);
+        drawDockGrip(painter, m_headerScoreControlsGrip);
         m_buttons.push_back({ m_headerScoreControlsGrip, Action::BlockInput, 0, uiText(u"Undock score controls toolbar") });
         renderScoreControls(painter, slot.adjusted(panelTouchGripSize, 1., -2., -1.), true);
     }
@@ -3969,10 +4158,10 @@ private:
         const bool hasScore=m_score.pageCount()!=0;
         const bool scoreDocked=!m_publish&&m_deck.dockedScoreControls();
         const double scoreWidth=scoreDocked?panelTouchGripSize+scoreControlItems().size()*scoreControlCell:0.;
-        const double transportWidth=m_playbackToolbar?dockedPlaybackNaturalWidth(true):0.;
+        const double transportWidth=headerPlaybackVisible()?dockedPlaybackNaturalWidth(true):0.;
         // Keep the desktop's logical ordering: navigation, score controls,
-        // overview / parts / mixer together, transport, undo / redo.
-        const double toolsWidth=compactToolbarGroupWidth+2.*compactToolbarCell;
+        // transport, undo / redo, then the separate rightmost window group.
+        const double toolsWidth=compactToolbarGroupWidth+2.*compactToolbarCell+8.;
         const double gap=2.;
         const double natural=navigationWidth+gap+toolsWidth+scoreWidth+transportWidth;
         const double spacer=std::max(0.,width-natural);
@@ -4008,36 +4197,33 @@ private:
             x+=compactToolbarCell;
         };
         if(scoreDocked) {
-            const RectF grip(x,view.top(),panelDockGripWidth,view.height());
             m_headerScoreControlsGrip=RectF(x,view.top(),panelTouchGripSize,view.height()).intersected(view);
-            drawDockGrip(painter,grip);
+            drawDockGrip(painter,RectF(x,view.top(),panelTouchGripSize,view.height()));
             if(m_headerScoreControlsGrip.isValid())m_buttons.push_back({m_headerScoreControlsGrip,Action::BlockInput,0,uiText(u"Undock score controls toolbar")});
             renderScoreControls(painter,RectF(x+panelTouchGripSize,view.top(),scoreWidth-panelTouchGripSize,view.height()),true,view,true);
             x+=scoreWidth;
         }
         x+=spacer;
-        toolIcon(Icon::LIST,Action::WindowOverview,u"Windows",m_windowOverview,hasScore);
-        toolIcon(Icon::SCORE,Action::Parts,u"Parts",m_partsOpen,hasScore&&!m_publish);
-        toolIcon(Icon::MIXER,Action::Mixer,u"Mixer",panelOpen(Panel::Mixer),hasScore&&!m_publish);
-        if(m_playbackToolbar) {
+        if(headerPlaybackVisible()) {
             renderDockedPlayback(painter,RectF(x,view.top(),transportWidth,view.height()),position,view,true);
             x+=transportWidth;
         }
         toolIcon(Icon::UNDO,Action::Undo,u"Undo",false,m_score.canUndo()&&!m_publish);
         toolIcon(Icon::REDO,Action::Redo,u"Redo",false,m_score.canRedo()&&!m_publish);
+        painter.fillRect(RectF(x+3.,view.top()+6.,1.,std::max(0.,view.height()-12.)),windowTheme::stroke);
+        x+=8.;
+        toolIcon(Icon::LIST,Action::WindowOverview,u"Windows",m_windowOverview,hasScore);
+        toolIcon(Icon::SCORE,Action::Parts,u"Parts",m_partsOpen,hasScore&&!m_publish);
+        toolIcon(Icon::MIXER,Action::Mixer,u"Mixer",panelOpen(Panel::Mixer),hasScore&&!m_publish);
         painter.restore();
         paintHorizontalOverflowDissolve(painter,row,geometry.contentWidth,geometry.scroll,windowTheme::background);
         painter.fillRect(RectF(0.,toolbarBottom-1.,width,1.),windowTheme::stroke);
-        if(m_deck.mode()==PanelDeck::Mode::Move&&m_deck.moved()&&
-           (m_deck.inputPanel()==Panel::Playback||m_deck.inputPanel()==Panel::ScoreControls)) {
-            auto color=windowTheme::accent;color.setAlpha(130);
-            windowTheme::outline(painter,row.adjusted(1.,1.,-1.,-1.),color,1.,windowTheme::controlRadius);
-        }
     }
 
     void renderHeader(Painter& painter, double width, double position)
     {
         m_headerPlaybackDockTarget = {};
+        m_headerPlaybackGrip = {};
         m_headerScoreControlsGrip = {};
         m_headerScoreControlsDockTarget = {};
         painter.fillRect(RectF(0, 0, width, toolbarBottom), windowTheme::background);
@@ -4125,10 +4311,12 @@ private:
         const auto mixerTitle = uiText(u"Mixer");
         const double partsWidth = groupWidth(partsTitle);
         const double mixerWidth = groupWidth(mixerTitle);
-        const auto layout = desktopHeaderLayout(width, left, partsWidth + mixerWidth, m_playbackToolbar);
+        const auto layout = desktopHeaderLayout(width, left, partsWidth + mixerWidth, headerPlaybackVisible());
         m_headerWide = layout.full;
         if (hasScore && !m_publish && m_playbackToolbar) {
-            m_headerPlaybackDockTarget = dockedPlaybackHeaderTarget(layout,width,menuHeight,toolbarBottom,m_playbackExtraHeight);
+            m_headerPlaybackDockTarget = headerPlaybackVisible()
+                ? dockedPlaybackHeaderTarget(layout,width,menuHeight,toolbarBottom,m_playbackExtraHeight)
+                : detachedPlaybackHeaderTarget(desktopHeaderLayout(width,left,partsWidth+mixerWidth,true),width,menuHeight,toolbarBottom);
         }
         const Color disabled("#A1A4B0");
         const auto namedIcon = [&](const RectF& rect, Icon icon, const String& name, Action action, bool selected, bool enabled) {
@@ -4144,10 +4332,11 @@ private:
                        Icon::LIST, Action::WindowOverview, 0, m_windowOverview, hasScore, {}, uiText(u"Windows"));
             namedIcon(RectF(layout.groupLeft + desktopOverviewWidth, y, partsWidth, h), Icon::SCORE, partsTitle, Action::Parts, m_partsOpen, hasScore && !m_publish);
             namedIcon(RectF(layout.groupLeft + desktopOverviewWidth + partsWidth, y, mixerWidth, h), Icon::MIXER, mixerTitle, Action::Mixer, panelOpen(Panel::Mixer), hasScore && !m_publish);
-            if (m_playbackToolbar && layout.playbackInline)
+            if (headerPlaybackVisible() && layout.playbackInline)
                 renderDockedPlayback(painter,RectF(layout.playbackLeft,menuHeight+1.,dockedPlaybackNaturalWidth(),dockedPlaybackRow),position);
-            // Right-aligned so the compact group and desktop controls share the same anchor.
-            const double right = width - 6.;
+            // Undo/redo precede the separately divided rightmost group.
+            painter.fillRect(RectF(layout.groupLeft-4.,y+4.,1.,h-8.),windowTheme::stroke);
+            const double right = layout.groupLeft - 8.;
             tool(painter, RectF(right - 62., y, 29., h), Icon::UNDO, Action::Undo, false, m_score.canUndo() && !m_publish);
             tool(painter, RectF(right - 30., y, 29., h), Icon::REDO, Action::Redo, false, m_score.canRedo() && !m_publish);
         } else {
@@ -4161,9 +4350,11 @@ private:
                 { Icon::SCORE, Action::Parts, m_partsOpen, hasScore && !m_publish }
             }};
             double x = layout.groupLeft;
-            for (int i : {0,4,3,1,2}) {
+            for (int i : {1,2,0,4,3}) {
                 if (i>=layout.compactCount) continue;
                 const auto& item = priority[i];
+                if (i==0 && layout.compactCount>=2)
+                    painter.fillRect(RectF(x-1.,y+4.,1.,h-8.),windowTheme::stroke);
                 if (item.action == Action::WindowOverview) {
                     iconButton(painter, m_buttons, RectF(x, y, desktopHeaderButtonWidth - 2., h),
                                item.icon, item.action, 0, item.selected, item.enabled, {}, uiText(u"Windows"));
@@ -4181,7 +4372,7 @@ private:
             renderDockedPlayback(painter,strip.adjusted(3.,1.,-3.,-1.),position);
         }
         // Draw the same target used for release, above the fixed transport.
-        // No grip is added back; the gear remains the way to open the panel.
+        // The same target also works when the detached player has no fixed row.
         if (m_deck.inputPanel() == Panel::Playback && m_deck.mode() == PanelDeck::Mode::Move
             && m_deck.moved() && m_playbackDockPointer && m_headerPlaybackDockTarget.valid()) {
             const auto& t = m_headerPlaybackDockTarget;
@@ -4193,9 +4384,6 @@ private:
                 overlay.setAlpha(70);
                 windowTheme::fill(painter, target.adjusted(1., 1., -1., -1.), overlay);
             }
-            color.setAlpha(armed ? 255 : 130);
-            windowTheme::outline(painter, target.adjusted(1., 1., -1., -1.), color, armed ? 2. : 1.,
-                                 windowTheme::controlRadius);
         }
 
         if (m_publish) renderPublishToolbar(painter, width);
@@ -6640,12 +6828,17 @@ private:
         text(Item::Loop,u"A–B",Action::PlaybackLoop,uiText(u"Loop Selection (A–B)"),loop,loop||m_score.hasRangeSelection());
         const auto percent=String::number(m_score.playbackTempo())+u"%";
         text(Item::Tempo,percent,Action::PlaybackTempo,uiText(u"Playback Tempo…")+u" "+percent,m_score.playbackTempo()!=100);
-        if(!compact)icon(Item::Mixer,Icon::MIXER,Action::Mixer,uiText(u"Mixer"),panelOpen(Panel::Mixer),!m_publish);
-        icon(Item::Settings,Icon::SETTINGS_COG,Action::PlaybackControls,uiText(u"Playback settings"),panelOpen(Panel::Playback),!m_publish);
+        const auto grip = rect(Item::Grip);
+        drawDockGrip(painter, grip, available && !m_publish ? windowTheme::title : Color("#A1A4B0"));
+        if (available && !m_publish) {
+            m_headerPlaybackGrip = grip.intersected(visible);
+            if (m_headerPlaybackGrip.isValid())
+                m_buttons.push_back({m_headerPlaybackGrip,Action::BlockInput,0,uiText(u"Undock playback toolbar")});
+        }
         const auto whole=static_cast<int>(std::clamp(position*10.,0.,863999.));
         char time[24];
         std::snprintf(time,sizeof(time),"%d:%02d:%02d:%d",whole/36000,whole/600%60,whole/10%60,whole%10);
-        text(Item::Time,String::fromAscii(time),Action::PlaybackControls,uiText(u"Playback settings"),false,!m_publish);
+        fittedText(rect(Item::Time),String::fromAscii(time),available);
         const auto tick=m_playbackCursor?m_playbackCursor->tick:0;
         auto beat=m_score.playbackBeat(tick);
         if(beat.empty())beat=u"1:1";
@@ -7260,9 +7453,10 @@ private:
     }
 
     void renderPanelDeck(Painter& painter, const std::vector<PanelFrame>& frames,
-                         const std::shared_ptr<const ScorePlayback>& playback, double position)
+                         const std::shared_ptr<const ScorePlayback>& playback, double position, bool floatingPass)
     {
         for (const auto& frame : frames) {
+            if (m_deck.freePanel(frame.panel) != floatingPass) continue;
             const RectF panel = frame.bounds;
             const bool toolbar = frame.panel == Panel::NoteInput && m_deck.dockedToolbar();
             const bool sidebar = m_deck.dockedSidebar(frame.panel);
@@ -7275,7 +7469,7 @@ private:
             const auto index = panelIndex(frame.panel);
             const PointF pivot(panel.center().x(), panel.top() + PanelDeck::header / 2.);
             const PointF shift = frame.offset + pivot * (1. - frame.scale);
-            const auto panelArea = m_deck.panelStage(frame.panel);
+            const auto panelArea = m_deck.panelViewport(frame.panel);
             if (!panelArea.isValid()) { continue; }
             painter.save();
             // Only the visible/hit portion is clipped. The floating
@@ -7382,7 +7576,7 @@ private:
                 }
             }
             if (m_deck.inputPanel() == frame.panel) {
-                drawDockCue(painter,frame.panel==Panel::Navigator?m_deck.navigatorDockStage():panelArea,frame.bounds,m_deck.candidate());
+                drawDockCue(painter, m_deck.panelStage(frame.panel), frame.bounds, m_deck.candidate());
             }
         }
     }
@@ -7415,7 +7609,7 @@ private:
             break;
         }
         case Panel::Navigator:
-            m_pageNavigator.paint(painter, *m_provider, m_buttons, bounds, m_page);
+            m_pageNavigator.paint(painter, *m_provider, m_buttons, bounds, m_page,m_preferences.roundScorePages);
             break;
         case Panel::Properties:
             m_inspector.paint(painter, m_buttons, bounds, m_panelScroll[panelIndex(panel)], m_score);
@@ -7754,13 +7948,13 @@ private:
         if (m_home) {
             return at(ListArea::Home);
         }
-        if(m_compactToolbarOverflow>0.&&m_compactToolbarViewport.contains(point))return at(ListArea::CompactToolbars);
         if (const auto panel = visiblePanelAt(point)) {
             if (panelCanScroll(*panel, point)) {
                 return { ListArea::Panel, *panel, point };
             }
             return {};
         }
+        if(m_compactToolbarOverflow>0.&&m_compactToolbarViewport.contains(point))return at(ListArea::CompactToolbars);
         return at(m_partTabs.contains(point) ? ListArea::Tabs : ListArea::None);
     }
 
@@ -12325,6 +12519,9 @@ private:
         case Action::Preferences:
             if (!m_preferencesOpen) {
                 m_preferencesOpen = true;
+                m_scalePreviewFade.reset();
+                m_interfaceScaleDragTrack={};
+                m_scalePreviewPanel={};
                 m_preferencesDensity = m_density;
                 m_originalPreferences = m_preferences;
                 m_preferencesView = {};
@@ -14524,6 +14721,7 @@ private:
             m_compactToolbarPress.reset();
             m_compactToolbarDragging=false;
             if(m_compactToolbarOverflow<=0.||!m_compactToolbarViewport.contains(point)||dismissAction()||m_menu!=Menu::None||m_deck.mode()
+               ||visiblePanelAt(point)
                ||(AMotionEvent_getButtonState(event)&(AMOTION_EVENT_BUTTON_SECONDARY|AMOTION_EVENT_BUTTON_TERTIARY)))return false;
             m_scroll.begin(windowClock());
             m_compactToolbarPress=point;
@@ -14554,12 +14752,61 @@ private:
         return false;
     }
 
+    bool handleHeaderPlaybackMotion(AInputEvent* event, int action, const PointF& point, size_t count, bool mouse)
+    {
+        const double now=windowClock();
+        if(action==AMOTION_EVENT_ACTION_DOWN) {
+            if(!m_headerPlaybackGrip.isValid()||!m_headerPlaybackGrip.contains(point)
+               ||!headerPlaybackVisible()||m_home||m_publish||dismissAction()||m_menu!=Menu::None
+               ||m_deck.mode()||visiblePanelAt(point)
+               ||(AMotionEvent_getButtonState(event)&(AMOTION_EVENT_BUTTON_SECONDARY|AMOTION_EVENT_BUTTON_TERTIARY))) return false;
+            cancelScoreGesture();
+            m_scroll.stop(); m_list={}; m_scrollPanel.reset();
+            m_scrolling=m_scrollingPartTabs=false;
+            m_compactToolbarPress.reset(); m_compactToolbarDragging=false;
+            m_headerPlaybackGesture=HeaderPlaybackGesture{point,!mouse,true};
+            return true;
+        }
+        if(!m_headerPlaybackGesture)return false;
+        auto& state=*m_headerPlaybackGesture;
+        if(action==AMOTION_EVENT_ACTION_MOVE&&count==1&&!state.cancelled) {
+            if(!state.active) {
+                const auto delta=point-state.origin;
+                if(startsHeaderPlaybackDrag(delta.x(),delta.y(),state.touch)) {
+                    state.active=m_deck.beginExternalDrag(Panel::Playback,point,state.touch,now);
+                    if(state.active)m_playbackDockPointer=point;
+                } else if(state.touch&&(std::abs(delta.x())>8.||delta.y()<-5.)) state.cancelled=true;
+            } else if(m_deck.inputPanel()==Panel::Playback) {
+                m_deck.update(point,now);
+                m_playbackDockPointer=point;
+            }
+            requestFrame();return true;
+        }
+        if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL
+           ||action==AMOTION_EVENT_ACTION_POINTER_DOWN||action==AMOTION_EVENT_ACTION_POINTER_UP) {
+            const bool cancelled=state.cancelled||action!=AMOTION_EVENT_ACTION_UP;
+            if(state.active) {
+                if(m_deck.inputPanel()==Panel::Playback)m_deck.finish(point,now,cancelled);
+                if(cancelled||m_headerPlaybackDockTarget.accepts(point.x(),point.y()))
+                    setPanelOpen(Panel::Playback,false);
+                state.active=false;
+                m_playbackDockPointer.reset();
+                saveWorkspace();
+            }
+            if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL)m_headerPlaybackGesture.reset();
+            else state.cancelled=true;
+            requestFrame();
+        }
+        return true;
+    }
+
     bool handleHeaderScoreControlsMotion(AInputEvent* event, int action, const PointF& point, size_t count, bool mouse)
     {
         const double now = windowClock();
         if (action == AMOTION_EVENT_ACTION_DOWN) {
             if (!m_headerScoreControlsGrip.isValid() || !m_headerScoreControlsGrip.contains(point)
                 || m_home || m_publish || dismissAction() || m_menu != Menu::None || m_deck.mode()
+                || visiblePanelAt(point)
                 || (AMotionEvent_getButtonState(event) & (AMOTION_EVENT_BUTTON_SECONDARY | AMOTION_EVENT_BUTTON_TERTIARY))) return false;
             cancelScoreGesture();
             m_scroll.stop(); m_list = {}; m_scrollPanel.reset();
@@ -14704,7 +14951,7 @@ private:
                 m_deck.update(point, now);
                 if (m_scrollPanel && m_deck.moved()) {
                     auto delta = m_last - point;
-                    if (*m_scrollPanel == Panel::NoteInput || (*m_scrollPanel == Panel::Navigator && m_deck.navigatorBottomDocked())) {
+                    if (*m_scrollPanel == Panel::NoteInput || (*m_scrollPanel == Panel::Navigator && m_deck.navigatorHorizontalDocked())) {
                         delta.setY(0.);
                     } else if (*m_scrollPanel != Panel::Timeline && *m_scrollPanel != Panel::Mixer) {
                         delta.setX(0.);
@@ -14743,8 +14990,8 @@ private:
             }
             if (!cancelled && owner == Panel::Playback && *mode == PanelDeck::Mode::Move && moved
                 && m_headerPlaybackDockTarget.accepts(point.x(), point.y())) {
-                // Returning to the toolbar hides only the expanded floating
-                // panel. The fixed controls and gear stay active.
+                // Returning to the toolbar hides the expanded floating panel
+                // and restores its fixed controls.
                 setPanelOpen(Panel::Playback, false);
             }
             if (owner == Panel::Playback) m_playbackDockPointer.reset();
@@ -14867,6 +15114,17 @@ private:
         const auto count = AMotionEvent_getPointerCount(event);
         const bool mouse = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_MOUSE;
         const bool touch = AMotionEvent_getToolType(event, 0) == AMOTION_EVENT_TOOL_TYPE_FINGER;
+        if(m_adjustInterfaceScale) {
+            const double x=AMotionEvent_getX(event,0)/m_scalePreviewDragDensity;
+            if(action==AMOTION_EVENT_ACTION_MOVE||action==AMOTION_EVENT_ACTION_UP)
+                setInterfaceScale(interfaceScaleAt(m_interfaceScaleDragTrack,x));
+            if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL||action==AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                endInterfaceScalePreview(action==AMOTION_EVENT_ACTION_CANCEL);
+                if(action==AMOTION_EVENT_ACTION_POINTER_DOWN)m_ignoreDialogRelease=true;
+            }
+            return true;
+        }
+        if(m_preferencesOpen&&m_scalePreviewFade.active(windowClock()))return true;
         if (action == AMOTION_EVENT_ACTION_DOWN) m_mixerReset.pointerDown();
         else if (action == AMOTION_EVENT_ACTION_CANCEL || action == AMOTION_EVENT_ACTION_POINTER_DOWN
                  || action == AMOTION_EVENT_ACTION_SCROLL) m_mixerReset.cancel();
@@ -15000,17 +15258,8 @@ private:
             }
             return true;
         }
-        if (m_adjustInterfaceScale) {
-            if (action == AMOTION_EVENT_ACTION_MOVE || action == AMOTION_EVENT_ACTION_UP) {
-                setInterfaceScale(interfaceScaleAt(m_interfaceSlider, point.x()));
-            }
-            if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL
-                || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-                m_adjustInterfaceScale = false;
-            }
-            return true;
-        }
-        if (handleHeaderScoreControlsMotion(event, action, point, count, mouse)
+        if (handleHeaderPlaybackMotion(event, action, point, count, mouse)
+            || handleHeaderScoreControlsMotion(event, action, point, count, mouse)
             || handleCompactToolbarMotion(event,action,point,count)
             || handleDialogMotion(event, action, point, count, density) || handleDeckMotion(event, action, point, count, density)) {
             return true;
@@ -15025,7 +15274,7 @@ private:
                     m_scroll.stop();
                 }
                 m_list = target;
-                const bool across = target.area == ListArea::CompactToolbars || target.area == ListArea::Tabs || target.panel == Panel::NoteInput || (target.panel == Panel::Navigator && m_deck.navigatorBottomDocked());
+                const bool across = target.area == ListArea::CompactToolbars || target.area == ListArea::Tabs || target.panel == Panel::NoteInput || (target.panel == Panel::Navigator && m_deck.navigatorHorizontalDocked());
                 const bool shift = (target.panel == Panel::Timeline || target.panel == Panel::Mixer) && (AMotionEvent_getMetaState(event) & AMETA_SHIFT_ON);
                 const PointF delta(across ? -38. * (horizontal ? horizontal : wheel) : -38. * (horizontal + (shift ? wheel : 0.)),
                                    across || shift ? 0. : -38. * wheel);
@@ -15063,8 +15312,16 @@ private:
                 }
             }
             if (m_preferencesOpen && m_interfaceSlider.isValid() && m_preferencesView.body.contains(point) && m_interfaceSlider.padded(7.).contains(point)) {
-                m_adjustInterfaceScale = true;
-                setInterfaceScale(interfaceScaleAt(m_interfaceSlider, point.x()));
+                m_interfaceScaleBeforeDrag=m_preferences.scale;
+                m_scalePreviewDragDensity=m_preferencesDensity;
+                m_scalePreviewPanel=activeDialog()?activeDialog()->bounds():RectF();
+                m_scalePreviewFade.begin(0.,windowClock(),!m_deck.reducedMotion());
+                m_interfaceScaleDragTrack=RectF(m_interfaceSlider.left(),m_interfaceSlider.center().y()-15.,m_interfaceSlider.width(),30.);
+                m_adjustInterfaceScale=true;
+                setInterfaceScale(interfaceScaleAt(m_interfaceScaleDragTrack,point.x()));
+                m_scroll.stop();
+                m_list={};
+                requestFrame();
                 return true;
             }
             const auto dismiss = dismissAction();
@@ -15617,7 +15874,10 @@ private:
     double m_preferencesDensity = 1.;
     bool m_preferencesOpen = false;
     bool m_adjustInterfaceScale = false;
-    RectF m_interfaceSlider;
+    RectF m_interfaceSlider,m_interfaceScaleDragTrack,m_scalePreviewPanel;
+    double m_scalePreviewDragDensity=1.;
+    ScalePreviewFade m_scalePreviewFade;
+    int m_interfaceScaleBeforeDrag=0;
     std::optional<PartTabDrag> m_partTabDrag;
     std::unordered_map<Action, DialogWindow> m_dialogs;
     bool m_windowReadback = false;
@@ -15901,7 +16161,7 @@ private:
         bool active = false;
         bool cancelled = false;
     };
-    std::optional<HeaderPlaybackGesture> m_headerScoreControlsGesture;
+    std::optional<HeaderPlaybackGesture> m_headerScoreControlsGesture, m_headerPlaybackGesture;
     double m_controlsExtraHeight = 0., m_playbackExtraHeight = 0., m_controlsLastTap = -1000.;
     RectF m_scoreControlsScrollViewport;
     bool m_compactToolbars=false,m_compactToolbarDragging=false;
@@ -15909,7 +16169,7 @@ private:
     RectF m_compactToolbarViewport;
     std::optional<PointF> m_compactToolbarPress;
     PointF m_compactToolbarLast;
-    RectF m_headerScoreControlsGrip, m_headerScoreControlsDockTarget;
+    RectF m_headerScoreControlsGrip, m_headerScoreControlsDockTarget, m_headerPlaybackGrip;
     PlaybackHeaderDockTarget m_headerPlaybackDockTarget;
     std::optional<PointF> m_playbackDockPointer;
     PointF m_publishEditorPan;

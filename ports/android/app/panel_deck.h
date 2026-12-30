@@ -33,11 +33,13 @@ public:
     void restore(const PanelPlacements& layout);
     const PanelPlacements& layout() const { return m_layout; }
     void setStage(const RectF& stage);
-    // Navigator is a split of the score view, not a dock tab or an overlay.
-    RectF splitNavigator(const RectF& scoreCanvas, bool vertical);
+    // The full framebuffer is only a floating paint/hit viewport. Magnetic
+    // destinations and initial/recalled placement still use the workspace stage.
+    void setViewport(const RectF& viewport) { m_viewport = viewport; }
+    bool freePanel(Panel panel) const { return !m_dialog && m_layout[panelIndex(panel)].edge == DockEdge::None; }
+    RectF panelViewport(Panel panel) const { return freePanel(panel) && m_viewport.isValid() ? m_viewport : panelStage(panel); }
     bool navigatorDocked() const;
-    RectF navigatorDockStage() const { return m_navigatorCanvas.isValid()?m_navigatorCanvas:floatingStage(); }
-    bool navigatorBottomDocked() const { return navigatorDocked()&&m_layout[panelIndex(Panel::Navigator)].edge==DockEdge::Bottom; }
+    bool navigatorHorizontalDocked() const { return navigatorDocked() && horizontalDockPanel(Panel::Navigator,m_layout[panelIndex(Panel::Navigator)].edge); }
     void setReducedMotion(bool reduced);
     bool reducedMotion() const { return m_reducedMotion; }
     void setOutlineDrag(bool enabled) { m_outlineDrag=enabled; }
@@ -79,7 +81,7 @@ public:
     void cancelEdgeHold();
     // Zero until the hold wins the gesture; then ease in to a steady accent.
     double resizeHighlight(Panel panel, double now) const;
-    bool covered(Panel panel) const;
+    bool covered(Panel panel, bool samePlane = false) const;
     bool animating(double now) const;
 
     enum class Mode { Raise, Body, Move, Resize, Pinch, Held };
@@ -139,6 +141,11 @@ private:
     void reflowHeaderDependentWindows(std::optional<Panel> except = {});
     void remember(Panel panel);
     RectF visibleBounds(Panel panel) const;
+    bool above(Panel a, Panel b) const
+    {
+        if (freePanel(a) != freePanel(b)) return freePanel(a);
+        return m_layout[panelIndex(a)].layer > m_layout[panelIndex(b)].layer;
+    }
     RectF clampRect(Panel panel, const RectF& rect) const;
     RectF snap(Panel panel, const RectF& rect, DockEdge edge) const;
     RectF resize(Panel panel, const RectF& rect, double left, double right, double top, double bottom) const;
@@ -149,7 +156,7 @@ private:
     PanelPlacements m_layout {};
     std::array<Window, panelIndex(Panel::Count)> m_windows {};
     RectF m_stage;
-    RectF m_navigatorCanvas;
+    RectF m_viewport;
     SizeF m_minimum;
     size_t m_layer = 0;
     std::optional<Panel> m_active;

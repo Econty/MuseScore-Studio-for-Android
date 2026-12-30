@@ -1,3 +1,17 @@
+# Release checklist · v2026.12.67.1
+
+## Hotfix validation
+- [x] Four-edge floating windows and magnetic docking; shared playback grip and single transport ownership.
+- [x] Actual 112-frame Linux GLES regression: Navigator on all four edges, responsive grid, scale preview and reduced-motion behavior.
+- [x] 420 thumbnail geometry combinations; rendered page margins 6/6/6 and optical caption centering within one pixel on every dock side.
+- [x] Android release APK 18,333,830 bytes, SHA-256 `8f0ec5ef0c260520d4f96014db044658859f6501b7dd706f0bfb68cc0de2e5aa`; existing release certificate, versionCode 202612671, zipalign and ZIP CRC checks passed.
+- [x] Linux production archive 17,200,811 bytes, SHA-256 `82752c7df59ad25a5619faf2a413e29262798f7da754506c60d90d3e50caca8d`; fixture disabled, no embedded RUNPATH, shared libraries resolved, packaged example opened with 2 pages.
+- [x] Existing v67 downloadable package catalogs unchanged; no unfinished locales included.
+- [ ] Installation and upgrade of this exact APK on a physical Android device.
+- [ ] GitHub release asset and source tag verification after publication.
+
+---
+
 # Release checklist · v2026.12.67
 
 ## v67 pre-release validation

@@ -13,23 +13,29 @@
 #include "gles_painter.h"
 #include "score_page_cache.h"
 #include "score_session.h"
+#include "navigator_grid_layout.h"
 
 namespace muse::android {
 class PageNavigator
 {
 public:
-    void prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score, const RectF& panel, double density, const ScorePaper& paper, bool horizontal = false)
+    void prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score, const RectF& panel, double density, const ScorePaper& paper, bool horizontal = false, size_t currentPage = 0)
     {
-        const bool changed = m_horizontal != horizontal;
+        bool changed = m_horizontal != horizontal;
         m_horizontal = horizontal;
         const RectF list = panel.adjusted(5., 2., -5., -3.);
-        if (changed) { m_scroll = 0.; }
-
         m_list = list.isValid() ? list : RectF();
-        const size_t count = m_list.isValid() ? score.pageCount() : 0;
-        m_scroll = std::clamp(m_scroll, 0., std::max(0., count * rowHeight - span()));
-        m_first = std::min(count, static_cast<size_t>(m_scroll / rowHeight));
-        m_end = std::min(count, m_first + static_cast<size_t>(std::max(0., std::ceil(span() / rowHeight))) + 1);
+        const auto sample=score.pageCount()?score.pageSize(std::min(currentPage,score.pageCount()-1)):SizeF();
+        const double aspect=sample.height()>0.?sample.width()/sample.height():.72;
+        const auto grid=navigatorGrid(m_list.width(),m_list.height(),aspect,horizontal);
+        changed=changed||grid.lanes!=m_grid.lanes||std::abs(grid.stride()-m_grid.stride())>.01;
+        m_grid=grid;
+        if (changed) { m_scroll=0.; reveal(currentPage); }
+        const size_t count = m_list.isValid() && m_grid.stride()>0. ? score.pageCount() : 0;
+        const auto stride=std::max(1.,m_grid.stride());
+        m_scroll = std::clamp(m_scroll, 0., std::max(0., m_grid.groups(count)*stride-span()));
+        m_first = std::min(count,static_cast<size_t>(m_scroll/stride)*m_grid.lanes);
+        m_end = std::min(count,m_first+(static_cast<size_t>(std::max(0.,std::ceil(span()/stride)))+1)*m_grid.lanes);
         for (auto entry = m_pages.begin(); entry != m_pages.end();) {
             const auto page = entry->first;
             if (page >= m_first && page < m_end) {
@@ -43,17 +49,17 @@ public:
             auto& entry = m_pages[page];
             const auto size = score.pageSize(page);
             entry.size = size;
-            entry.scale = size.width() > 0. && size.height() > 0. ? (m_horizontal ? std::min((std::max(1.,m_list.height()-18.)) / size.height(), 84. / size.width()) : std::min(80. / size.height(), (m_list.width() * .47) / size.width())) : 0.;
-            entry.ready = entry.cache.prepare(provider, score, page, RectF(PointF(), size), entry.scale * density, false, 2048 * 2048, paper);
+            const auto geometry=navigatorTile(m_grid.width,m_grid.height,size.width(),size.height());
+            entry.scale=geometry.scale;
+            entry.ready = entry.scale>0. && entry.cache.prepare(provider, score, page, RectF(PointF(), size), entry.scale * density, false, 2048 * 2048, paper);
         }
     }
 
     void paint(draw::Painter& painter, GlesPainter& provider, std::vector<EditorButton>& buttons,
-               const RectF& panel, size_t currentPage) const
+               const RectF& panel, size_t currentPage, bool roundedPages=true) const
     {
         using namespace draw;
         painter.fillRect(panel, windowTheme::background);
-        painter.fillRect(RectF(panel.right() - 1, panel.top(), 1, panel.height()), Color("#CED1D4"));
         if (!m_list.isValid()) {
             return;
         }
@@ -61,26 +67,62 @@ public:
         painter.save();
         painter.setClipRect(m_list);
         for (size_t page = m_first; page < m_end; ++page) {
-            const double offset = page * rowHeight - m_scroll;
-            const RectF row = m_horizontal ? RectF(m_list.left()+offset,m_list.top(),rowHeight-4.,m_list.height())
-                                            : RectF(m_list.left(),m_list.top()+offset,m_list.width(),rowHeight-4.);
+            const double offset=m_grid.offset(page)-m_scroll;
+            const double cross=m_grid.cross(page);
+            const RectF row(m_list.left()+(m_horizontal?offset:cross),
+                            m_list.top()+(m_horizontal?cross:offset),m_grid.width,m_grid.height);
             const RectF target = row.intersected(m_list);
             if (!target.isValid()) {
                 continue;
             }
-            windowTheme::fill(painter, row, Color(page == currentPage ? "#DAE6F4" : "#EBEDF0"));
-            const auto& entry = m_pages.at(page);
+            const bool active=page==currentPage;
+            // Page tiles share the standard rounded control surface, while
+            // the attached dock itself stays square. Hit areas remain contiguous.
+            const auto& entry=m_pages.at(page);
+            const auto geometry=navigatorTile(row.width(),row.height(),entry.size.width(),entry.size.height());
+            if(geometry.scale<=0.)continue;
+            const RectF tile(row.left()+geometry.tileX,row.top()+geometry.tileY,geometry.tileW,geometry.tileH);
+            windowTheme::fill(painter,tile,active?windowTheme::selected:windowTheme::background);
+            if(!active) {
+                auto shade=windowTheme::title;
+                shade.setAlpha(page%2 ? 14 : 6);
+                windowTheme::fill(painter,tile,shade);
+            }
             if (entry.ready) {
-                const PointF origin(m_horizontal ? row.center().x()-entry.size.width()*entry.scale*.5 : row.left()+6., m_horizontal ? row.top()+2. : row.center().y()-entry.size.height()*entry.scale*.5);
+                const PointF origin(row.left()+geometry.sheetX,row.top()+geometry.sheetY);
                 painter.save();
+                const RectF sheet(origin,SizeF(geometry.sheetW,geometry.sheetH));
+                if(roundedPages) {
+                    const double radius=std::min({3.,sheet.width()*.06,sheet.height()*.06});
+                    provider.setRoundedClipRect(sheet,radius);
+                }
                 painter.translate(origin);
                 painter.scale(entry.scale, entry.scale);
                 entry.cache.paint(provider);
                 painter.restore();
             }
-            label(painter, m_horizontal ? row.adjusted(0.,row.height()-18.,0.,0.) : row.adjusted(row.width()*.52,0.,-3.,0.),
-                  uiText(u"Page ") + String::number(page + 1), 12, Color("#111132"));
-            buttons.push_back({ target, Action::Page, static_cast<int>(page) });
+            const auto caption=uiText(u"Page ")+String::number(page+1);
+            // Optically center the real glyph ink rather than font line
+            // metrics, in the complete footer below the thumbnail.
+            const RectF footer(tile.left(),row.top()+geometry.captionY,tile.width(),geometry.captionH);
+            Font captionFont(u"Studio UI",Font::Type::Text);
+            captionFont.setPointSizeF(12.*72./draw::DPI);
+            auto ink=FontMetrics(captionFont).tightBoundingRect(caption);
+            if(ink.isValid()&&footer.isValid()) {
+                const double fit=std::min({1.,std::max(1.,footer.width()-4.)/ink.width(),
+                                            std::max(1.,footer.height()-4.)/ink.height()});
+                if(fit<1.) {
+                    captionFont.setPointSizeF(12.*fit*72./draw::DPI);
+                    ink=FontMetrics(captionFont).tightBoundingRect(caption);
+                }
+                painter.save();
+                painter.setClipRect(footer);
+                painter.setFont(captionFont);
+                painter.setPen(Pen(windowTheme::title));
+                painter.drawText(footer.center()-ink.center(),caption);
+                painter.restore();
+            }
+            buttons.push_back({target,Action::Page,static_cast<int>(page),caption,active});
         }
         painter.restore();
     }
@@ -89,11 +131,11 @@ public:
     void scroll(const PointF& delta) { m_scroll += m_horizontal && std::abs(delta.x()) > .01 ? delta.x() : delta.y(); }
     void reveal(size_t page)
     {
-        const double top = page * rowHeight;
+        const double top = m_grid.offset(page);
         if (!m_list.isValid() || top < m_scroll) {
             m_scroll = top;
-        } else if (top + rowHeight > m_scroll + span()) {
-            m_scroll = top + rowHeight - span();
+        } else if (top + m_grid.stride() > m_scroll + span()) {
+            m_scroll = top + m_grid.stride() - span();
         }
     }
     void release()
@@ -115,7 +157,7 @@ private:
 
     double span() const { return m_horizontal ? m_list.width() : m_list.height(); }
     bool m_horizontal = false;
-    static constexpr double rowHeight = 92.;
+    NavigatorGrid m_grid;
     RectF m_list;
     double m_scroll = 0.;
     size_t m_first = 0;

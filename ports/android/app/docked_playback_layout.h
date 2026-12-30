@@ -3,17 +3,18 @@
 #include <array>
 #include <algorithm>
 #include <cstddef>
+#include "panel_placement.h"
 namespace muse::android {
 // No seek rail or +/-5 in the fixed toolbar: the floating player retains them.
 enum class DockedPlaybackItem : size_t {
-    Start, Play, Stop, Follow, Repeats, Metronome, CountIn, Loop, Tempo,
-    Mixer, Settings, Time, Beat, Bpm, Count
+    Grip, Start, Play, Stop, Follow, Repeats, Metronome, CountIn, Loop, Tempo,
+    Mixer, Time, Beat, Bpm, Count
 };
 // Icon hit targets stay 34 dp tall and wide. Numeric cells have just
 // enough room for standard values and share the same dimensions in both
 // modes; long values fit inside their cell without moving their neighbours.
 inline constexpr std::array<double,size_t(DockedPlaybackItem::Count)> dockedPlaybackWidths{
-    34.,34.,34.,34.,34.,34.,34.,34.,44.,34.,34.,64.,36.,48.
+    panelTouchGripSize,34.,34.,34.,34.,34.,34.,34.,34.,44.,0.,64.,36.,48.
 };
 inline constexpr auto compactPlaybackWidths=[] {
     auto widths=dockedPlaybackWidths;
@@ -21,6 +22,7 @@ inline constexpr auto compactPlaybackWidths=[] {
     return widths;
 }();
 inline constexpr double dockedPlaybackRow = 34.;
+constexpr bool playbackHeaderVisible(bool enabled, bool detached) { return enabled && !detached; }
 constexpr double dockedPlaybackNaturalWidth(bool compact=false)
 {
     double sum=0.;

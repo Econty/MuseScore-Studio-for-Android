@@ -6,7 +6,7 @@
 
 namespace muse::android {
 // Shared geometry for docked toolbar and panel grips.
-inline constexpr double panelDockGripWidth = 36.;
+inline constexpr double panelDockGripWidth = 28.;
 inline constexpr double panelTouchGripSize = 44.;
 enum class Panel : size_t {
     Palettes, Instruments, Navigator, Properties, Layout, SelectionFilter, History,
@@ -50,7 +50,7 @@ constexpr DockEdge combineDock(DockEdge horizontal, DockEdge vertical)
 // NotationPage.qml: verticalPanelDropDestinations and horizontalPanelDropDestinations.
 // Instruments is a separate view of Layout in the port.
 inline constexpr std::array dockTabs { Panel::Palettes, Panel::Layout, Panel::Properties, Panel::Instruments,
-    Panel::SelectionFilter, Panel::History, Panel::Mixer, Panel::Timeline, Panel::Piano, Panel::Percussion, Panel::Drumset };
+    Panel::SelectionFilter, Panel::History, Panel::Mixer, Panel::Timeline, Panel::Piano, Panel::Percussion, Panel::Drumset, Panel::Navigator };
 
 constexpr bool verticalPanel(Panel p)
 {
@@ -60,6 +60,19 @@ constexpr bool verticalPanel(Panel p)
 constexpr bool horizontalPanel(Panel p)
 {
     return p == Panel::Mixer || p == Panel::Timeline || p == Panel::Piano || p == Panel::Percussion || p == Panel::Drumset;
+}
+inline constexpr double navigatorSideWidth=144.;
+inline constexpr double navigatorSideMinimum=116.;
+inline constexpr double navigatorHorizontalHeight=196.;
+// Navigator uses the same dock as Properties on the sides and Mixer at
+// the top/bottom; its orientation is a property of the selected edge.
+constexpr bool verticalDockPanel(Panel p,DockEdge edge)
+{
+    return verticalPanel(p) || (p==Panel::Navigator && horizontalDock(edge)!=DockEdge::None);
+}
+constexpr bool horizontalDockPanel(Panel p,DockEdge edge)
+{
+    return horizontalPanel(p) || (p==Panel::Navigator && verticalDock(edge)!=DockEdge::None);
 }
 constexpr DockEdge panelDestination(Panel p, DockEdge edge)
 {
@@ -78,7 +91,7 @@ constexpr DockEdge panelDestination(Panel p, DockEdge edge)
     }
     if (p==Panel::Navigator) {
         const auto side=horizontalDock(edge);
-        return side!=DockEdge::None?side:verticalDock(edge)==DockEdge::Bottom?DockEdge::Bottom:DockEdge::None;
+        return side!=DockEdge::None ? side : verticalDock(edge);
     }
     return edge;
 }

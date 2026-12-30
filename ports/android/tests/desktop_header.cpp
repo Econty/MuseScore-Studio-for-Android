@@ -16,8 +16,8 @@ int main()
                 const auto result = desktopHeaderLayout(width, nav, group);
                 assert(result.groupLeft >= nav - .001);
                 if (result.full) {
-                    assert(result.groupLeft + desktopOverviewWidth + group <= result.playbackLeft);
-                    assert(result.playbackLeft + (result.playbackInline?desktopPlaybackWidth:68.) <= width - 5.99);
+                    assert(result.groupLeft + desktopOverviewWidth + group <= width - 5.99);
+                    assert(result.playbackLeft >= nav && result.playbackLeft + (result.playbackInline?desktopPlaybackWidth:68.) <= result.groupLeft - 7.99);
                 } else {
                     assert(result.compactCount >= 0 && result.compactCount <= desktopCompactButtonCount);
                     assert(result.groupLeft + result.compactCount * desktopHeaderButtonWidth <= std::max(nav,width-6.)+.001);
@@ -38,9 +38,9 @@ int main()
         }
     }
     // Only the transport grip disappeared; the shared score-control grip remains.
-    static_assert(panelDockGripWidth == 36. && panelTouchGripSize == 44.);
+    static_assert(panelDockGripWidth == 28. && panelTouchGripSize == 44.);
     const auto header = desktopHeaderLayout(1280, 210, 164);
-    assert(header.full && header.playbackLeft >= header.groupLeft + desktopOverviewWidth + 164.);
+    assert(header.full && header.groupLeft >= header.playbackLeft + desktopPlaybackWidth + 8.);
     for (double width : {90.,140.,200.,260.,320.,400.,520.,800.,1280.,1920.}) {
         const double nav = desktopNavigationTabLimit(width, 3) * 3 + 8.;
         const auto layout = desktopHeaderLayout(width, nav, 230.);
@@ -74,11 +74,13 @@ int main()
         assert(transport.height>=dockedPlaybackRow);
         for(size_t i=0;i<transport.cells.size();++i) {
             const auto a=transport.cells[i];
+            if(i==size_t(DockedPlaybackItem::Mixer)) { assert(a.width==0.); continue; }
             assert(a.width>0.&&a.height==dockedPlaybackRow);
             assert(a.x>=0.&&a.x+a.width<=width+.01);
             assert(a.y>=0.&&a.y+a.height<=transport.height+.01);
             for(size_t j=0;j<i;++j) {
                 const auto b=transport.cells[j];
+                if(b.width<=0.)continue;
                 assert(a.x>=b.x+b.width||b.x>=a.x+a.width||a.y>=b.y+b.height||b.y>=a.y+a.height);
             }
         }
@@ -86,6 +88,10 @@ int main()
         const auto bar=desktopHeaderLayout(width,desktopNavigationTabLimit(width,3)*3+8.,200.);
         const auto extra=bar.playbackInline?0.:layoutDockedPlayback(width-6.).height+2.;
         const auto dock=dockedPlaybackHeaderTarget(bar,width,30.,66.,extra);
+        const auto detached=detachedPlaybackHeaderTarget(bar,width,30.,66.);
+        assert(detached.valid()&&detached.top==30.&&detached.bottom==66.);
+        assert(detached.accepts((detached.left+detached.right)*.5,50.));
+        assert(!detached.accepts((detached.left+detached.right)*.5,91.));
         assert(dock.valid());
         assert(dock.accepts((dock.left+dock.right)*.5,(dock.top+dock.bottom)*.5));
         assert(!dock.accepts((dock.left+dock.right)*.5,dock.bottom+25.));
@@ -97,10 +103,15 @@ int main()
     static_assert(panelDestination(Panel::Playback, DockEdge::Top) == DockEdge::None);
     static_assert(panelDestination(Panel::Playback, DockEdge::Bottom) == DockEdge::None);
     static_assert(panelDestination(Panel::Playback, DockEdge::Left) == DockEdge::None);
+    static_assert(playbackHeaderVisible(true,false));
+    static_assert(!playbackHeaderVisible(true,true));
+    static_assert(!playbackHeaderVisible(false,false));
+    static_assert(dockedPlaybackWidths[size_t(DockedPlaybackItem::Grip)]==panelTouchGripSize);
+    static_assert(compactPlaybackWidths[size_t(DockedPlaybackItem::Grip)]==panelTouchGripSize);
     // Hiding transport gives the space back without hiding undo/redo.
     const auto shown = desktopHeaderLayout(1280.,210.,164.,true);
     const auto hidden = desktopHeaderLayout(1280.,210.,164.,false);
-    assert(hidden.full && hidden.groupLeft > shown.groupLeft);
+    assert(hidden.full && hidden.groupLeft == shown.groupLeft && hidden.playbackLeft > shown.playbackLeft);
     assert(hidden.playbackLeft + 68. <= 1274.001);
     assert(desktopHeaderLayout(470.,230.,164.,false).compactCount <= 5);
     for(double width:{90.,150.,200.,260.,320.,500.,800.,1280.,1920.}) {
@@ -140,14 +151,15 @@ int main()
     // Both fixed toolbar modes use identical slot sizes and no spacing gaps.
     // The reserved widths are invariant across playback ticks and reduce the
     // old 638/550 dp toolbar widths while preserving all icon hit targets.
-    static_assert(dockedPlaybackNaturalWidth()==532.);
-    static_assert(dockedPlaybackNaturalWidth(true)==498.);
+    static_assert(dockedPlaybackNaturalWidth()==508.);
+    static_assert(size_t(DockedPlaybackItem::Grip)==0);
+    static_assert(dockedPlaybackNaturalWidth(true)==508.);
     for(const bool compactMode:{false,true}) {
         const auto packed=layoutDockedPlayback(dockedPlaybackNaturalWidth(compactMode),compactMode);
         double x=0.;
         for(size_t i=0;i<packed.cells.size();++i) {
             const auto cell=packed.cells[i];
-            if(compactMode&&i==size_t(DockedPlaybackItem::Mixer))continue;
+            if(i==size_t(DockedPlaybackItem::Mixer))continue;
             assert(cell.x==x&&cell.y==0.&&cell.width>=34.&&cell.height==34.);
             x+=cell.width;
         }

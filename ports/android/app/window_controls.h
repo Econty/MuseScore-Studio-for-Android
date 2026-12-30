@@ -22,6 +22,7 @@ struct PreferencesView {
     double scroll = 0.;
     double maxScroll = 0.;
     bool revealTab = true;
+    bool revealInterfaceScale = false;
     int languageCursor = -1;
     RectF languageMenu;
     double languageScroll = 0.;
@@ -55,6 +56,7 @@ struct WindowPanel {
     int argument = 0;
 };
 
+void drawInterfaceScaleControl(draw::Painter& painter,const RectF& track,const InterfacePreferences& preferences,bool isolated=false);
 RectF drawPreferences(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                               const RectF& panel, PreferencesView& view, const InterfacePreferences& preferences, bool allSoundsInstalled);
 WindowOverviewControls drawWindowOverview(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,

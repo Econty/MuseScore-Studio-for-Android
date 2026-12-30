@@ -207,75 +207,71 @@ int main()
     verify(safe, 0.);
     assert(safe.bounds(instruments).top() == 177.);
     assert(safe.bounds(Panel::Layout) == safe.floatingStage()); // legacy default initially fits
-    const RectF scoreArea(150.,177.,800.,500.);
-    const auto horizontal = safe.splitNavigator(scoreArea, false);
-    assert(safe.layout()[panelIndex(Panel::Navigator)].edge == DockEdge::Bottom);
-    assert(safe.bounds(Panel::Navigator).left()==scoreArea.left());
-    assert(safe.bounds(Panel::Navigator).right()==scoreArea.right());
-    assert(horizontal.bottom()==safe.bounds(Panel::Navigator).top());
-    assert(safe.bounds(Panel::Navigator).bottom()==scoreArea.bottom());
-    assert(!safe.dockedSidebar(Panel::Navigator));
-    const auto vertical = safe.splitNavigator(scoreArea, true);
-    assert(safe.layout()[panelIndex(Panel::Navigator)].edge == DockEdge::Bottom);
-    assert(vertical.bottom()==safe.bounds(Panel::Navigator).top());
-    assert(safe.bounds(Panel::Navigator).bottom()==scoreArea.bottom());
-    safe.splitNavigator(scoreArea, false);
-    const auto nav = safe.bounds(Panel::Navigator);
-    const auto splitter = PointF(nav.center().x(),nav.top()+1.);
+    assert(safe.sidebar(DockEdge::Bottom)==Panel::Navigator && safe.dockedSidebar(Panel::Navigator));
+    const auto nav=safe.bounds(Panel::Navigator);
+    assert(nav.left()==scoreDeck.left() && nav.right()==scoreDeck.right() && nav.bottom()==scoreDeck.bottom());
+    const auto splitter=PointF(nav.center().x(),nav.top()+1.);
     assert(safe.begin(Panel::Navigator,splitter,false,1.)==PanelDeck::Mode::Resize);
     safe.update(splitter-PointF(0.,25.),2.);
     safe.finish(splitter-PointF(0.,25.),3.,false);
-    assert(safe.splitNavigator(scoreArea,false).bottom() < horizontal.bottom());
+    assert(safe.bounds(Panel::Navigator).height()>nav.height());
     safe.detach(Panel::Navigator,4.);
-    const auto freeNav=safe.bounds(Panel::Navigator);
-    assert(safe.splitNavigator(scoreArea,false)==scoreArea);
-    assert(safe.splitNavigator(scoreArea,true)==scoreArea && safe.bounds(Panel::Navigator)==freeNav);
+    assert(!safe.navigatorDocked());
     safe.setOpen(Panel::Navigator,false,5.);
-    // Real title-drag: bottom split, then free
-    // movement beyond the display preserves floating dimensions.
-    PanelDeck navigatorDeck;
-    navigatorDeck.setStage(scoreDeck);
-    PanelPlacements navigatorLayout {};
-    navigatorLayout[panelIndex(Panel::Navigator)]={true,DockEdge::None,300.,320.,250.,180.,1,true};
-    navigatorDeck.restore(navigatorLayout);
-    navigatorDeck.setReducedMotion(true);
-    navigatorDeck.splitNavigator(scoreArea,false);
-    const auto starting = navigatorDeck.bounds(Panel::Navigator);
-    const auto navGrip = starting.topLeft()+PointF(90.,16.);
-    navigatorDeck.begin(Panel::Navigator,navGrip,false,10.);
-    const PointF toward(0.,scoreArea.bottom()-starting.bottom()-4.);
-    navigatorDeck.update(navGrip+toward,20.);
-    assert(navigatorDeck.candidate()==DockEdge::Bottom);
-    navigatorDeck.finish(navGrip+toward,30.,false);
-    assert(navigatorDeck.navigatorDocked());
-    assert(navigatorDeck.splitNavigator(scoreArea,false).bottom()==navigatorDeck.bounds(Panel::Navigator).top());
-    navigatorDeck.detach(Panel::Navigator,40.);
-    const auto detached=navigatorDeck.bounds(Panel::Navigator);
-    const auto drag=detached.topLeft()+PointF(90.,16.);
-    const PointF beyond(-2000.,0.);
-    navigatorDeck.begin(Panel::Navigator,drag,false,50.);
-    navigatorDeck.update(drag+beyond,60.);
-    navigatorDeck.finish(drag+beyond,70.,false);
-    assert(!navigatorDeck.navigatorDocked() && navigatorDeck.bounds(Panel::Navigator)==detached.translated(beyond));
-    navigatorDeck.splitNavigator(scoreArea,true);
-    assert(navigatorDeck.bounds(Panel::Navigator)==detached.translated(beyond));
-    // Real left/right snapping, independent of layout mode and persisted size.
-    for(auto edge:{DockEdge::Left,DockEdge::Right})for(bool system:{false,true}){
-        PanelDeck deck;deck.setStage(scoreDeck);deck.restore(navigatorLayout);deck.setReducedMotion(true);deck.splitNavigator(scoreArea,system);
-        const auto start=deck.bounds(Panel::Navigator);const auto grip=start.topLeft()+PointF(90.,16.);
-        const PointF delta(edge==DockEdge::Left?scoreArea.left()-start.left()+4.:scoreArea.right()-start.right()-4.,0.);
-        deck.begin(Panel::Navigator,grip,false,10.);deck.update(grip+delta,20.);
-        assert(deck.candidate()==edge);deck.finish(grip+delta,30.,false);
-        const auto canvas=deck.splitNavigator(scoreArea,!system);const auto nav=deck.bounds(Panel::Navigator);
-        assert(deck.layout()[panelIndex(Panel::Navigator)].edge==edge);
-        assert(edge==DockEdge::Left?canvas.left()==nav.right():canvas.right()==nav.left());
-        const auto split=PointF(edge==DockEdge::Left?nav.right()-1.:nav.left()+1.,nav.center().y());
-        const PointF resizeDelta(edge==DockEdge::Left?25.:-25.,0.);
-        assert(deck.begin(Panel::Navigator,split,false,40.)==PanelDeck::Mode::Resize);
-        deck.update(split+resizeDelta,50.);deck.finish(split+resizeDelta,60.,false);
-        deck.splitNavigator(scoreArea,system);assert(deck.bounds(Panel::Navigator).width()>nav.width());
-        PanelDeck saved;saved.setStage(scoreDeck);saved.restore(deck.layout());saved.splitNavigator(scoreArea,!system);
-        assert(saved.layout()[panelIndex(Panel::Navigator)].edge==edge&&saved.bounds(Panel::Navigator).width()==deck.bounds(Panel::Navigator).width());
+    // Navigator is a normal dock tab at all four edges, with the same
+    // anchored resize, tab selection, and floating movement as other panes.
+    for(auto destination:{DockEdge::Left,DockEdge::Right,DockEdge::Top,DockEdge::Bottom}){
+        assert(panelDestination(Panel::Navigator,destination)==destination);
+        PanelDeck navigatorDeck;navigatorDeck.setStage(scoreDeck);navigatorDeck.setReducedMotion(true);
+        PanelPlacements navigatorLayout{};
+        navigatorLayout[panelIndex(Panel::Navigator)]={true,DockEdge::None,300.,320.,250.,180.,1,true};
+        navigatorDeck.restore(navigatorLayout);
+        const auto start=navigatorDeck.bounds(Panel::Navigator);
+        const auto area=navigatorDeck.floatingStage();
+        const auto grip=start.topLeft()+PointF(90.,16.);
+        const PointF delta=destination==DockEdge::Left?PointF(area.left()-start.left()+4.,0.):
+            destination==DockEdge::Right?PointF(area.right()-start.right()-4.,0.):
+            destination==DockEdge::Top?PointF(0.,area.top()-start.top()+4.):PointF(0.,area.bottom()-start.bottom()-4.);
+        assert(navigatorDeck.begin(Panel::Navigator,grip,false,10.)==PanelDeck::Mode::Move);
+        navigatorDeck.update(grip+delta,20.);
+        assert(navigatorDeck.candidate()==destination);
+        navigatorDeck.finish(grip+delta,30.,false);
+        const bool horizontal=destination==DockEdge::Top||destination==DockEdge::Bottom;
+        assert(navigatorDeck.sidebar(destination)==Panel::Navigator&&navigatorDeck.navigatorDocked());
+        assert(navigatorDeck.navigatorHorizontalDocked()==horizontal);
+        const auto attached=navigatorDeck.bounds(Panel::Navigator);
+        assert(horizontal ? attached.height()==navigatorHorizontalHeight : attached.width()==navigatorSideWidth);
+        assert(navigatorDeck.grip(Panel::Navigator).width()==std::min(PanelDeck::dockGripWidth,attached.width()));
+        assert(destination==DockEdge::Left?attached.left()==scoreDeck.left():
+            destination==DockEdge::Right?attached.right()==scoreDeck.right():
+            destination==DockEdge::Top?attached.top()==area.top():attached.bottom()==scoreDeck.bottom());
+        const PointF resize=destination==DockEdge::Left?PointF(attached.right()-1.,attached.center().y()):
+            destination==DockEdge::Right?PointF(attached.left()+1.,attached.center().y()):
+            destination==DockEdge::Top?PointF(attached.center().x(),attached.bottom()-1.):PointF(attached.center().x(),attached.top()+1.);
+        const PointF more=destination==DockEdge::Left?PointF(25.,0.):destination==DockEdge::Right?PointF(-25.,0.):
+            destination==DockEdge::Top?PointF(0.,25.):PointF(0.,-25.);
+        assert(navigatorDeck.begin(Panel::Navigator,resize,false,40.)==PanelDeck::Mode::Resize);
+        navigatorDeck.update(resize+more,50.);navigatorDeck.finish(resize+more,60.,false);
+        const auto enlarged=navigatorDeck.bounds(Panel::Navigator);
+        assert(horizontal?enlarged.height()>attached.height():enlarged.width()>attached.width());
+        PanelDeck saved;saved.setStage(scoreDeck);saved.restore(navigatorDeck.layout());
+        assert(saved.sidebar(destination)==Panel::Navigator&&saved.bounds(Panel::Navigator)==enlarged);
+        auto tabs=saved.layout();const auto other=horizontal?Panel::Mixer:Panel::Properties;
+        tabs[panelIndex(other)]={true,destination,0.,0.,enlarged.width(),enlarged.height(),99};
+        saved.restore(tabs);saved.setReducedMotion(true);
+        assert(saved.sidebar(destination)==other);
+        saved.selectSidebar(Panel::Navigator,70.);
+        assert(saved.sidebar(destination)==Panel::Navigator);
+        size_t activeTabs=0;for(const auto& frame:saved.frames(70.))if(frame.interactive)++activeTabs;
+        assert(activeTabs==1);
+        saved.selectSidebar(other,80.);assert(saved.sidebar(destination)==other);
+        saved.selectSidebar(Panel::Navigator,90.);saved.detach(Panel::Navigator,100.);
+        assert(!saved.navigatorDocked());
+        const auto detached=saved.bounds(Panel::Navigator);
+        const auto drag=detached.topLeft()+PointF(90.,16.);const PointF beyond(-2000.,0.);
+        assert(saved.begin(Panel::Navigator,drag,false,110.)==PanelDeck::Mode::Move);
+        saved.update(drag+beyond,120.);saved.finish(drag+beyond,130.,false);
+        assert(saved.bounds(Panel::Navigator)==detached.translated(beyond));
     }
 
     assert(safe.hit(PointF(900., 150.)) == noteInput);
@@ -431,7 +427,7 @@ int main()
     const auto palette = Panel::Palettes;
     const auto grip = gripDeck.grip(palette);
     const auto fingerGrip = gripDeck.touchGrip(palette);
-    assert(grip.width() == 36. && fingerGrip.width() == 44. && fingerGrip.height() == 44.);
+    assert(grip.width() == panelDockGripWidth && fingerGrip.width() == 44. && fingerGrip.height() == 44.);
     const auto nearGrip = fingerGrip.topLeft() + PointF(40., 10.);
     assert(gripDeck.begin(palette, nearGrip, false, 0.) == PanelDeck::Mode::Body);
     gripDeck.finish(nearGrip, 10., false);
@@ -739,6 +735,55 @@ int main()
         reloaded.setOpen(tools, false, 1040.);
         reloaded.setOpen(tools, true, 1050.);
         assert(reloaded.isOpen(tools) && !reloaded.dockedSidebar(tools));
+    }
+
+    // Floating windows paint and hit the full framebuffer, not the
+    // magnetic workspace rectangle. Docked panels keep their old viewport.
+    {
+        PanelDeck overflow;
+        const RectF viewport(0.,0.,1200.,850.);
+        overflow.setStage(RectF(0.,108.,1200.,690.));
+        overflow.setViewport(viewport);
+        overflow.setReducedMotion(true);
+        PanelPlacements placement{};
+        placement[panelIndex(Panel::NoteInput)]={true,DockEdge::Top,0.,0.,0.,0.,9};
+        placement[panelIndex(Panel::Properties)]={true,DockEdge::None,380.,-6.,320.,300.,1,true};
+        overflow.restore(placement);
+        const auto free=Panel::Properties;
+        const auto dock=Panel::NoteInput;
+        const auto initial=overflow.bounds(free);
+        assert(initial.top()==-6.);
+        assert(overflow.panelViewport(free)==viewport);
+        assert(overflow.panelViewport(dock)==overflow.stage());
+        assert(overflow.panelStage(free).top()>overflow.stage().top());
+        for(bool touch:{false,true}) {
+            assert(overflow.hit(PointF(480.,10.),touch)==free);
+            assert(overflow.hit(PointF(480.,120.),touch)==free);
+            assert(!overflow.hit(PointF(480.,-1.),touch));
+        }
+        assert(overflow.covered(dock)&&!overflow.covered(free));
+        assert(overflow.begin(dock,PointF(850.,132.),false,1.)==PanelDeck::Mode::Body);
+        overflow.finish(PointF(850.,132.),2.,false);
+        overflow.recoverTitle(free);
+        assert(overflow.bounds(free)==initial);
+        const PointF title(480.,10.);
+        const PointF delta(0.,812.);
+        assert(overflow.begin(free,title,false,10.)==PanelDeck::Mode::Move);
+        overflow.update(title+delta,20.);
+        assert(overflow.candidate()==DockEdge::None);
+        overflow.finish(title+delta,30.,false);
+        const auto bottom=overflow.bounds(free);
+        assert(bottom==initial.translated(delta));
+        for(bool touch:{false,true}) {
+            assert(overflow.hit(PointF(480.,830.),touch)==free);
+            assert(!overflow.hit(PointF(480.,851.),touch));
+        }
+        overflow.recoverTitle(free);
+        assert(overflow.bounds(free)==bottom);
+        overflow.nudge(PointF(0.,200.),40.);
+        overflow.recoverTitle(free);
+        assert(overflow.bounds(free).intersects(overflow.floatingStage()));
+        assert(overflow.bounds(free).size()==initial.size());
     }
 
     // Two fingers can stay on the physical screen while their shared motion

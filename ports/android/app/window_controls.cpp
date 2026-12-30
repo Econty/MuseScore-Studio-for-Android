@@ -98,6 +98,27 @@ void prefIcon(Painter& painter, const RectF& rect, Icon icon, Color color, doubl
 }
 }
 
+// Draw the same slider in Preferences and in the isolated live preview.
+void drawInterfaceScaleControl(Painter& painter,const RectF& track,const InterfacePreferences& prefs,bool isolated)
+{
+    const bool dark=prefs.theme==InterfaceTheme::Dark;
+    const bool contrast=prefs.theme==InterfaceTheme::HighContrast;
+    const Color field=dark?Color("#414550"):Color("#D7DCE4");
+    const Color text=dark?Color("#F1F1F4"):contrast?Color::BLACK:ink;
+    const Color accent(accentColors[prefs.accent]);
+    const double f=std::clamp(double((prefs.scale?prefs.scale:minInterfaceScale)-minInterfaceScale)
+                        /(maxInterfaceScale-minInterfaceScale),0.,1.);
+    const double x=track.left()+track.width()*f, y=track.center().y();
+    if(isolated) {
+        const Color base=dark?Color("#292C31"):contrast?Color::WHITE:Color("#F5F5F6");
+        windowTheme::fillRadius(painter,track.adjusted(-12.,-5.,68.,5.),base,12.);
+    }
+    windowTheme::fill(painter,RectF(track.left(),y-2.,track.width(),4.),field,windowTheme::Shape::Track);
+    if(f>0.)windowTheme::fill(painter,RectF(track.left(),y-2.,x-track.left(),4.),accent,windowTheme::Shape::Track);
+    windowTheme::fill(painter,RectF(x-8.,y-8.,16.,16.),accent,windowTheme::Shape::Track);
+    prefText(painter,RectF(track.right()+9.,y-15.,55.,30.),prefs.scale?String::number(prefs.scale)+u"%":String(u"1:1"),text,false,AlignCenter);
+}
+
 RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                       const RectF& panel, PreferencesView& view, const InterfacePreferences& prefs, bool allSoundsInstalled)
 {
@@ -219,6 +240,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
 
     view.colorTracks = {};
     RectF slider, language;
+    double scaleRow=0.;
     // Measure first, then draw at the clamped offset. Resizing or changing
     // categories must never leave a scrolled, empty page or stale touch zones.
     auto layout = [&](bool draw) {
@@ -469,17 +491,11 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 check(u"Warm paper", Action::PreferencesPaper, prefs.paper.rgb == warmPaper);
             }
             section(u"Interface scale");
+            if (!draw) scaleRow=y-top;
             if (draw) {
-                const RectF track(left + 8., y, width - 72., 30.);
-                const double f = double((prefs.scale ? prefs.scale : minInterfaceScale) - minInterfaceScale) / (maxInterfaceScale - minInterfaceScale);
-                const double x = track.left() + track.width() * f;
-                windowTheme::fill(painter, RectF(track.left(), y + 13., track.width(), 4.), field, windowTheme::Shape::Track);
-                if (f > 0.) {
-                    windowTheme::fill(painter, RectF(track.left(), y + 13., x - track.left(), 4.), accent, windowTheme::Shape::Track);
-                }
-                windowTheme::fill(painter, RectF(x - 8., y + 7., 16., 16.), accent, windowTheme::Shape::Track);
-                prefText(painter, RectF(right - 55., y, 55., 30.), prefs.scale ? String::number(prefs.scale) + u"%" : String(u"1:1"), text, false, AlignCenter);
-                slider = track.intersected(view.body);
+                const RectF track(left+8.,y,std::max(1.,width-72.),30.);
+                drawInterfaceScaleControl(painter,track,prefs);
+                slider=track.intersected(view.body);
             }
             y += 42.;
             divider();
@@ -603,6 +619,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         return y + 12. - top;
     };
     view.maxScroll = std::max(0., layout(false) - height);
+    if(view.revealInterfaceScale&&view.tab==PreferencesTab::Appearance) {
+        view.scroll=std::max(scaleRow+34.-height,std::min(view.scroll,scaleRow-4.));
+        view.revealInterfaceScale=false;
+    }
     view.scroll = std::clamp(view.scroll, 0., view.maxScroll);
     painter.save();
     painter.setClipRect(view.body);
