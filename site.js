@@ -19,13 +19,4 @@ if(lightbox && typeof lightbox.showModal==='function'){
   lightbox.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();show(current-1)}else if(e.key==='ArrowRight'){e.preventDefault();show(current+1)}});
   lightbox.addEventListener('close',()=>{picture.removeAttribute('src');last?.focus()});
 }
-// Windows is a separately published preview. Keep the download usable if a visitor arrives before release publication.
-const win=document.querySelector('[data-win-download]'), notes=document.querySelector('[data-win-notes]');
-if(win&&notes){
- const release=notes.href, direct=win.href;
- fetch('https://api.github.com/repos/Econty/MuseScore-Studio-for-Android/releases/tags/v2026.12.63-windows',{headers:{Accept:'application/vnd.github+json'}}).then(r=>{
- if(r.status===404){win.href='https://github.com/Econty/MuseScore-Studio-for-Android/releases';notes.href=win.href;notes.textContent=document.documentElement.lang==='ru'?'Windows-релиз готовится →':'Windows preview is being prepared →';}
- else if(r.ok){win.href=direct;notes.href=release;}
- }).catch(()=>{});
-}
 })();
