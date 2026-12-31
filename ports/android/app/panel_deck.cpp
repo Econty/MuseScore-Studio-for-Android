@@ -64,6 +64,7 @@ std::pair<double, double> resizeAxis(double start, double end, double near, doub
 void PanelDeck::restore(const PanelPlacements& layout)
 {
     m_layout = layout;
+    m_transientCanonical.fill(RectF{});m_transientPresented.fill(RectF{});
     if (!m_dialog) {
         for (size_t i = 0; i < m_layout.size(); ++i) {
             auto& state = m_layout[i];
@@ -86,8 +87,38 @@ void PanelDeck::restore(const PanelPlacements& layout)
     }
 }
 
+void PanelDeck::setTransientScale(const SizeF& requested)
+{
+    const SizeF scale(std::clamp(requested.width(),.1,1.),std::clamp(requested.height(),.1,1.));
+    if(scale==m_transientScale)return;
+    // The pointer's coordinates change with the visible window origin.
+    // Complete/cancel the current gesture under its old mapping before
+    // applying a new one; a new gesture at a stable scale remains valid.
+    cancel();
+    for(size_t i=0;i<m_windows.size();++i){
+        auto& window=m_windows[i];
+        if(m_layout[i].edge!=DockEdge::None||!window.bounds.isValid()){
+            m_transientCanonical[i]={};m_transientPresented[i]={};continue;
+        }
+        // A first show snapshots the actual rectangle, including default
+        // relative layouts and offscreen coordinates. Subsequent frames use
+        // that exact canonical rectangle, not the previous scaled result.
+        if(!m_transientCanonical[i].isValid()||window.target!=m_transientPresented[i]){
+            const auto actual=window.target.isValid()?window.target:window.bounds;
+            m_transientCanonical[i]=canonicalFloating(actual);
+        }
+        const auto presented=m_transientCanonical[i].scaled(scale);
+        window.bounds=window.target=window.origin=presented;
+        window.animation=Animation::None;
+        m_transientPresented[i]=presented;
+    }
+    m_transientScale=scale;m_preserveFloatingStage=true;
+    if(!transientScaled()){m_transientCanonical.fill(RectF{});m_transientPresented.fill(RectF{});}
+}
+
 void PanelDeck::setStage(const RectF& stage)
 {
+    const bool preserve=std::exchange(m_preserveFloatingStage,false)||transientScaled();
     if (stage == m_stage) {
         return;
     }
@@ -98,6 +129,7 @@ void PanelDeck::setStage(const RectF& stage)
     for (size_t index = 0; index < m_windows.size(); ++index) {
         if (dragging && *dragging == static_cast<Panel>(index)) continue;
         auto& window = m_windows[index];
+        if(preserve&&m_layout[index].edge==DockEdge::None&&window.bounds.isValid())continue;
         window.origin = window.bounds = window.target = initialBounds(static_cast<Panel>(index));
         window.animation = Animation::None;
     }
@@ -222,6 +254,7 @@ void PanelDeck::reflowHeaderDependentWindows(std::optional<Panel> except)
             continue;
         }
         auto& window = m_windows[i];
+        if(transientScaled()&&m_layout[i].edge==DockEdge::None&&window.bounds.isValid())continue;
         window.bounds = window.target = window.origin = initialBounds(panel);
         window.animation = Animation::None;
     }
@@ -238,8 +271,9 @@ RectF PanelDeck::clampRect(Panel panel, const RectF& rect) const
     if (!area.isValid()) {
         return {};
     }
-    const double width = std::clamp(rect.width(), std::min(m_minimum.width(), area.width()), area.width());
-    const double height = std::clamp(rect.height(), std::min(m_minimum.height(), area.height()), area.height());
+    const auto minimum=m_layout[panelIndex(panel)].edge==DockEdge::None?floatingSize(m_minimum):m_minimum;
+    const double width = std::clamp(rect.width(), std::min(minimum.width(), area.width()), area.width());
+    const double height = std::clamp(rect.height(), std::min(minimum.height(), area.height()), area.height());
     return { std::clamp(rect.left(), area.left(), area.right() - width),
              std::clamp(rect.top(), area.top(), area.bottom() - height), width, height };
 }
@@ -298,12 +332,13 @@ RectF PanelDeck::initialBounds(Panel panel) const
         return {};
     }
     if (layout.edge == DockEdge::None && layout.absolute) {
-        return { layout.x, layout.y, layout.width, layout.height };
+        return presentFloating(RectF(layout.x,layout.y,layout.width,layout.height));
     }
     // Fit legacy/default placements only. Once explicitly positioned,
     // the floating rectangle never changes size to fit the display.
-    const auto base = clampRect(panel, { area.left(), area.top(), layout.width > 0. ? layout.width : size.width,
-                                         layout.height > 0. ? layout.height : size.height });
+    const SizeF desired(layout.width>0.?layout.width:size.width,layout.height>0.?layout.height:size.height);
+    const auto actual=layout.edge==DockEdge::None?floatingSize(desired):desired;
+    const auto base = clampRect(panel, { area.left(), area.top(), actual.width(), actual.height() });
     const auto bounds = base.translated(std::clamp(layout.x, 0., 1.) * (area.width() - base.width()),
                                        std::clamp(layout.y, 0., 1.) * (area.height() - base.height()));
     return snap(panel, bounds, layout.edge);
@@ -319,11 +354,16 @@ void PanelDeck::remember(Panel panel)
     const auto r = m_windows[panelIndex(panel)].target;
     if (state.edge == DockEdge::None) {
         if (!r.isValid()) return;
+        const auto canonical=canonicalFloating(r);
         state.absolute = true;
-        state.x = r.x();
-        state.y = r.y();
-        state.width = r.width();
-        state.height = r.height();
+        state.x = canonical.x();
+        state.y = canonical.y();
+        state.width = canonical.width();
+        state.height = canonical.height();
+        if(transientScaled()){
+            m_transientCanonical[panelIndex(panel)]=canonical;
+            m_transientPresented[panelIndex(panel)]=r;
+        }
         return;
     }
     if (state.absolute) {
@@ -416,6 +456,7 @@ void PanelDeck::setOpen(Panel panel, bool open, double now)
         return;
     }
     if (open) {
+        m_transientCanonical[panelIndex(panel)]={};m_transientPresented[panelIndex(panel)]={};
         window.bounds = window.target = initialBounds(panel);
         recoverTitle(panel);
         raise(panel, now);
@@ -733,8 +774,9 @@ bool PanelDeck::beginExternalDrag(Panel panel, const PointF& point, bool touch, 
     auto& placement = m_layout[panelIndex(panel)];
     auto& window = m_windows[panelIndex(panel)];
     // Retain a user-resized panel, but never use the fixed header's geometry.
-    const double width = placement.width > 0. ? placement.width : dimensions.width;
-    const double height = placement.height > 0. ? placement.height : dimensions.height;
+    const auto presented=floatingSize(SizeF(placement.width>0.?placement.width:dimensions.width,
+                                             placement.height>0.?placement.height:dimensions.height));
+    const double width=presented.width(),height=presented.height();
     placement.edge = DockEdge::None;
     const RectF rect(point.x() - 13., point.y() - 15., width, height);
     if (!rect.isValid()) {
@@ -749,6 +791,7 @@ bool PanelDeck::beginExternalDrag(Panel panel, const PointF& point, bool touch, 
     const auto anchor = rect.topLeft() + PointF(13., 15.);
     m_input = Input { panel, Mode::Move, rect, anchor, {}, {}, {}, {}, 0., now, touch };
     m_input->moved = true;
+    m_input->movePointer = point;
     remember(panel);
     return true;
 }
@@ -807,6 +850,7 @@ void PanelDeck::update(const PointF& point, double now)
     auto& window = m_windows[panelIndex(input.panel)];
     auto& layout = m_layout[panelIndex(input.panel)];
     const auto delta = point - input.start;
+    if (input.mode == Mode::Move) input.movePointer = point;
     if (!input.moved && length(delta) < 5.) {
         return;
     }
@@ -817,7 +861,8 @@ void PanelDeck::update(const PointF& point, double now)
         }
         const auto dimensions = preferred[panelIndex(input.panel)];
         layout.edge = DockEdge::None;
-        const RectF floating(point.x() - 13., point.y() - 15., dimensions.width, dimensions.height);
+        const auto presented=floatingSize(SizeF(dimensions.width,dimensions.height));
+        const RectF floating(point.x()-13.,point.y()-15.,presented.width(),presented.height());
         input.start = point;
         input.startBounds = window.bounds = window.target = floating;
         if (input.panel == Panel::NoteInput) {
@@ -840,8 +885,9 @@ void PanelDeck::update(const PointF& point, double now)
             return;
         }
         const SizeF maximum(area.width() * (integrated ? maxSidebarFraction : 1.), area.height());
-        const SizeF minimum(input.panel==Panel::Navigator&&integrated&&horizontalDock(layout.edge)!=DockEdge::None
+        const SizeF dockMinimum(input.panel==Panel::Navigator&&integrated&&horizontalDock(layout.edge)!=DockEdge::None
                                ? navigatorSideMinimum : m_minimum.width(),m_minimum.height());
+        const auto minimum=layout.edge==DockEdge::None?floatingSize(m_minimum):dockMinimum;
         const auto rect = layout.edge == DockEdge::None
             ? resizeFreeWindowFromEdges(input.startBounds, minimum, input.resizeEdges, delta)
             : resizeWindowFromEdges(input.startBounds, area, minimum, maximum, input.resizeEdges, delta);
@@ -935,10 +981,11 @@ RectF PanelDeck::resize(Panel panel, const RectF& rect, double left, double righ
     }
     const bool free = m_layout[panelIndex(panel)].edge == DockEdge::None;
     const double inf = std::numeric_limits<double>::infinity();
+    const auto minimum=free?floatingSize(m_minimum):m_minimum;
     const auto [l, r] = resizeAxis(rect.left(), rect.right(), left, right,
-                                  std::min(m_minimum.width(), free ? rect.width() : area.width()), free ? -inf : area.left(), free ? inf : area.right());
+                                  std::min(minimum.width(), free ? rect.width() : area.width()), free ? -inf : area.left(), free ? inf : area.right());
     const auto [t, b] = resizeAxis(rect.top(), rect.bottom(), top, bottom,
-                                  std::min(m_minimum.height(), free ? rect.height() : area.height()), free ? -inf : area.top(), free ? inf : area.bottom());
+                                  std::min(minimum.height(), free ? rect.height() : area.height()), free ? -inf : area.top(), free ? inf : area.bottom());
     return { l, t, std::min(r - l, 16384.), std::min(b - t, 16384.) };
 }
 

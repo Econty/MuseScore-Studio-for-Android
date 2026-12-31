@@ -67,6 +67,7 @@ struct InterfacePreferences {
     bool disableAnimations = false;
     bool outlineWindowDrag = false;
     bool compactToolbars = true;
+    int cutoutMode = 0; // Adaptive (default), decorative margins, classic OS-safe edges
     bool roundScorePages = true; // On-screen paper only; export remains rectangular.
     int effectMode = 0; // Novice, Amateur, Professional
     int splashSeconds = defaultSplashSeconds;

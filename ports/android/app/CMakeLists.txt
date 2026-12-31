@@ -39,6 +39,24 @@ target_include_directories(android_score PUBLIC
     "${MU_ROOT}/src/framework/draw"
     "${PROJECT_BINARY_DIR}")
 target_link_libraries(android_score PUBLIC engraving muse::draw muse::global PRIVATE iex_musicxml iex_mei iex_guitarpro iex_tabledit)
+# Experimental on-demand size build. Never enable for a public release until
+# Android install/startup and visual parity have passed on real devices.
+option(MUSE_ANDROID_PACK_FONTS "Compress packaged fonts losslessly with Brotli" OFF)
+if(MUSE_ANDROID_PACK_FONTS)
+    FetchContent_Declare(brotli_fonts
+        URL https://codeload.github.com/google/brotli/tar.gz/refs/tags/v1.1.0
+        URL_HASH SHA256=e720a6ca29428b803f4ad165371771f5398faba397edf6778837a18599ea13ff
+        SOURCE_SUBDIR unused)
+    FetchContent_MakeAvailable(brotli_fonts)
+    file(GLOB BROTLI_FONT_DECODER_SOURCES CONFIGURE_DEPENDS
+        "${brotli_fonts_SOURCE_DIR}/c/common/*.c" "${brotli_fonts_SOURCE_DIR}/c/dec/*.c")
+    add_library(android_font_brotli STATIC ${BROTLI_FONT_DECODER_SOURCES})
+    target_include_directories(android_font_brotli PUBLIC "${brotli_fonts_SOURCE_DIR}/c/include")
+    target_compile_options(android_font_brotli PRIVATE $<$<CONFIG:MinSizeRel>:-Os>)
+    target_link_libraries(android_score PRIVATE android_font_brotli)
+    target_compile_definitions(android_score PRIVATE MUSE_ANDROID_PACK_FONTS)
+endif()
+
 option(MUSE_I18N_TRACE "Enable opt-in native localization lookup diagnostics" OFF)
 if(MUSE_I18N_TRACE)
     target_compile_definitions(android_score PRIVATE MUSE_I18N_TRACE)

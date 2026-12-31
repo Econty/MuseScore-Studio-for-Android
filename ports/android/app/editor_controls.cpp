@@ -3,6 +3,7 @@
 #include "list_scrollbar.h"
 #include "horizontal_overflow_painter.h"
 #include "editor_controls.h"
+#include "ui_cutout_controls.h"
 #include "interface_preferences.h"
 
 #include <algorithm>
@@ -19,9 +20,10 @@ using namespace draw;
 using namespace mu::engraving;
 using Icon = ui::IconCode::Code;
 
-void textButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
+void textButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& original,
                 const String& title, Action action, int argument, bool active, bool enabled, bool leftAligned, const RectF& clip)
 {
+    const auto bounds=uiFitOrOriginal(painter,original,std::min(42.,original.width()),std::min(24.,original.height()));
     const RectF hitArea = clip.isValid() ? bounds.intersected(clip) : bounds;
     if (!hitArea.isValid()) {
         return;
@@ -236,9 +238,10 @@ void drawEditorIcon(Painter& painter, const RectF& bounds, Icon icon, bool enabl
     painter.drawText(bounds, AlignCenter, String::fromUcs4(static_cast<char32_t>(icon)));
 }
 
-void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
+void iconButton(Painter& painter, std::vector<EditorButton>& buttons, const RectF& original,
                 Icon icon, Action action, int argument, bool active, bool enabled, const RectF& clip, const String& title)
 {
+    const auto bounds=uiFitOrOriginal(painter,original,std::min(24.,original.width()),std::min(24.,original.height()));
     if (active) {
         windowTheme::fill(painter, bounds.adjusted(1, 1, -1, -1), Color("#BCD9F3"));
     }
@@ -256,9 +259,9 @@ void drawGridSnapButton(Painter& painter, std::vector<EditorButton>& buttons, co
                clip, uiText(u"Snap to grid"));
 }
 
-double noteInputToolbarWidth(uint64_t visible)
+double noteInputToolbarWidth(uint64_t visible, bool tabInput)
 {
-    double width = 8.;
+    double width = 8. + (tabInput ? 5. * buttonWidth + 100. + separatorWidth : 0.);
     forVisibleToolbarItem(visible, [&](const ToolbarItem& item) {
         width += item.icon == Icon::NONE ? separatorWidth : buttonWidth;
     });
@@ -359,6 +362,25 @@ void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, 
     const bool entry = input && input->noteEntryMode();
     const bool hasSelection = score.hasSelection();
     double x = bounds.left() + 4. - scroll;
+    const auto tab = score.tabInput();
+    if (tab) {
+        const auto control = [&](double w, const String& title, Action action, int value, bool enabled) {
+            const RectF cell(x, bounds.top() + 3., w, bounds.height() - 7.);
+            textButton(painter, buttons, cell, title, action, value, false, editing && enabled, false, bounds);
+            x += w;
+        };
+        control(buttonWidth, u"−", Action::TabString, -1, tab->string > 0);
+        control(100., uiText(u"String %1").arg(tab->string + 1), Action::TabFret, -1, true);
+        control(buttonWidth, u"+", Action::TabString, 1, tab->string + 1 < tab->strings);
+        const String fret = tab->currentFret >= 0 ? String::number(tab->currentFret) : String(u"…");
+        control(buttonWidth * 2., fret + u"  ▾", Action::TabFret, -1, true);
+        const RectF next(x, bounds.top() + 3., buttonWidth, bounds.height() - 7.);
+        // Same forward arrow as desktop TAB cursor movement.
+        textButton(painter, buttons, next, u"→", Action::TabAdvance, 0, false, editing, false, bounds);
+        x += buttonWidth;
+        painter.fillRect(RectF(x + (separatorWidth - 1.) / 2., bounds.top() + 8., 1., bounds.height() - 16.), Color("#CED1D4"));
+        x += separatorWidth;
+    }
     forVisibleToolbarItem(visible, [&](const ToolbarItem& item) {
         if (item.icon == Icon::NONE) {
             painter.fillRect(RectF(x + (separatorWidth - 1.) / 2., bounds.top() + 8., 1., bounds.height() - 16.), Color("#CED1D4"));
@@ -375,6 +397,6 @@ void drawNoteInputToolbar(Painter& painter, std::vector<EditorButton>& buttons, 
         x += buttonWidth;
     });
     painter.restore();
-    paintHorizontalOverflowDissolve(painter,bounds.adjusted(0.,0.,0.,-1.),noteInputToolbarWidth(visible),scroll,windowTheme::background);
+    paintHorizontalOverflowDissolve(painter,bounds.adjusted(0.,0.,0.,-1.),noteInputToolbarWidth(visible, tab.has_value()),scroll,windowTheme::background);
 }
 }

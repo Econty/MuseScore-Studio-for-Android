@@ -60,7 +60,7 @@ enum class Action {
     AudioQuality, AudioRoute, UseBank, InstallBank, ExportParts, MidiAllTracks, MidiTracksPage,
     MidiGrid, MidiTracks, MidiLyrics, MidiImport, MidiCancel, TransportJump, PrefOption, SystemFolder,
     HomeCloud, CloudAccountWebsite, PreferencesBrowseWallpaper, PluginCourtesyAccidentals, PublishPreview, PublishPdf, PublishAudio, InspectorArrange, InspectorFlagStyle, InspectorGridSnap, InspectorFeathering, InspectorGridConfig, InspectorGridAdjust, InspectorGridApply, InspectorGridCancel, InspectorBarlineDefaults, InspectorAmbitusMatch, InspectorTremoloPoint, InspectorFretFinger, InspectorBarlinePreset, InstrumentStaffSettings, InstrumentAddStaff, InstrumentStaffOption, InstrumentResetFormatting, InstrumentStaffVisibility, ReaderMode, ReaderDirection, ReaderFit, ReaderTempo, PackageLibraryLanguage, PackageLibraryTab, PackageLibrarySelectAll, PackageLibraryPause, PackageLibraryActivate, PackageLibraryRemove, PackageLibraryConfirmRemove, PackageLibraryCancelRemove, ToggleAnimations, ToggleOutlineDrag, ToggleCompactToolbars,
-    ExportPicker, ExportSelectScore, ExportSelectAll, ExportMusicXmlLayout, ExportMeiLayout, ExportMeiIds, ExportGrayscale, ExportPdfCombined, ExportAudioSetting, MixerReverbOpen, MixerReverbClose, MixerReverbAdjust, MixerReverbReset, MixerVst3Select, MixerVst3Package, MixerFxMode, MixerFxKnob, MixerFxInput, ExportRevealFolder, ExportMnxBeams, ExportMnxRestPositions, ExportMnxIndent, ExportVideoResolution, ExportVideoViewMode, VideoExportCancel, ToggleRoundScorePages
+    ExportPicker, ExportSelectScore, ExportSelectAll, ExportMusicXmlLayout, ExportMeiLayout, ExportMeiIds, ExportGrayscale, ExportPdfCombined, ExportAudioSetting, MixerReverbOpen, MixerReverbClose, MixerReverbAdjust, MixerReverbReset, MixerVst3Select, MixerVst3Package, MixerFxMode, MixerFxKnob, MixerFxInput, ExportRevealFolder, ExportMnxBeams, ExportMnxRestPositions, ExportMnxIndent, ExportVideoResolution, ExportVideoViewMode, VideoExportCancel, ToggleRoundScorePages, TabString, TabFret, TabAdvance, PreferencesCutout
 };
 
 struct EditorButton {
@@ -97,7 +97,7 @@ String actionTitle(Action action, int argument = 0);
 void drawGridSnapButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const ScoreSession& score,
                         const RectF& bounds, const RectF& clip = {});
 inline constexpr uint64_t defaultNoteToolbar = ~uint64_t{0};
-double noteInputToolbarWidth(uint64_t visible = defaultNoteToolbar);
+double noteInputToolbarWidth(uint64_t visible = defaultNoteToolbar, bool tabInput = false);
 uint64_t toggleNoteToolbarItem(uint64_t visible, int index);
 int adjacentNoteToolbarItem(int index, int direction);
 RectF drawNoteToolbarOptions(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel,

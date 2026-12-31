@@ -8,6 +8,7 @@
 #include "editor_controls.h"
 #include "score_session.h"
 #include "score_timeline.h"
+#include "ui_cutout_controls.h"
 
 namespace muse::android {
 class TimelinePane
@@ -66,6 +67,10 @@ public:
 
     std::optional<TimelineCell> cellAt(const PointF& point) const
     {
+        if (m_fittedHitGrid) {
+            for(const auto& cell:m_hitCells)if(cell.bounds.contains(point))return cell.value;
+            return {};
+        }
         if (!m_hitGrid.isValid() || !m_hitGrid.contains(point)) {
             return {};
         }
@@ -101,6 +106,8 @@ public:
     {
         using namespace draw;
         m_hitGrid = {};
+        m_hitCells.clear();
+        m_fittedHitGrid=false;
         if (!panel.isValid()) {
             return;
         }
@@ -109,13 +116,24 @@ public:
         const double gridLeft = panel.left() + trackWidth;
         m_gridWidth = panel.width() - trackWidth;
         m_rowsHeight = panel.height() - headerHeight;
+        const auto safeSpans=uiRowIntervals(painter,panel);
+        const bool cutout=!(safeSpans.size()==1&&safeSpans.front()==panel);
+        double safeWidth=0.;
+        for(const auto& span:safeSpans)safeWidth+=span.width();
+        // Extra scroll room lets the last measure/part hidden by an edge
+        // camera reach the same unobstructed viewport as earlier cells.
+        m_extraX=cutout?std::max(columnWidth,panel.width()-safeWidth):0.;
+        m_extraY=cutout?std::min(m_rowsHeight,3.*rowHeight):0.;
         if (m_requestedMeasure) {
             const double left = *m_requestedMeasure * columnWidth;
             const double right = left + columnWidth;
-            if (left < m_scroll.x()) {
-                m_scroll.setX(left);
-            } else if (right > m_scroll.x() + m_gridWidth) {
-                m_scroll.setX(right - m_gridWidth);
+            const auto visibleHeader=uiFitRow(painter,RectF(gridLeft,panel.top(),m_gridWidth,headerHeight),columnWidth);
+            const double safeLeft=visibleHeader.isValid()?visibleHeader.left()-gridLeft:0.;
+            const double safeRight=visibleHeader.isValid()?visibleHeader.right()-gridLeft:m_gridWidth;
+            if (left < m_scroll.x()+safeLeft) {
+                m_scroll.setX(left-safeLeft);
+            } else if (right > m_scroll.x()+safeRight) {
+                m_scroll.setX(right-safeRight);
             }
             m_requestedMeasure.reset();
         }
@@ -131,10 +149,22 @@ public:
         painter.fillRect(heading, Color("#E6E9ED"));
         painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), separator);
         const double half = trackWidth / 2.;
-        textButton(painter, buttons, RectF(panel.left() + 1., panel.top(), half - 2., headerHeight),
-                   m_marksVisible ? u"Parts" : u"Marks", Action::TimelineMetadata, 0, m_marksVisible);
-        textButton(painter, buttons, RectF(panel.left() + half + 1., panel.top(), half - 2., headerHeight),
-                   u"Range", Action::TimelineSelect, 0, m_selecting);
+        const RectF tools(panel.left(),panel.top(),trackWidth,headerHeight);
+        auto toolSlots=uiFitControls(painter,{RectF(panel.left()+1.,panel.top(),half-2.,headerHeight),
+                                              RectF(panel.left()+half+1.,panel.top(),half-2.,headerHeight)},tools,24.);
+        // Header controls are fixed (not part of scrollable measures). If the
+        // camera covers their lane entirely, allocate them within the visible
+        // track-name column below the cutout, not on top of measure cells.
+        if(cutout&&(!toolSlots[0].isValid()||!toolSlots[1].isValid())) {
+            const auto safe=uiFitControl(painter,RectF(panel.left(),panel.top(),trackWidth,panel.height()),48.,headerHeight);
+            if(safe.isValid()) {
+                const RectF lane(safe.left(),safe.top(),safe.width(),headerHeight);
+                const double w=lane.width()/2.;
+                toolSlots={RectF(lane.left()+1.,lane.top(),w-2.,headerHeight),RectF(lane.left()+w+1.,lane.top(),w-2.,headerHeight)};
+            }
+        }
+        if(toolSlots[0].isValid())textButton(painter,buttons,toolSlots[0],m_marksVisible?u"Parts":u"Marks",Action::TimelineMetadata,0,m_marksVisible);
+        if(toolSlots[1].isValid())textButton(painter,buttons,toolSlots[1],u"Range",Action::TimelineSelect,0,m_selecting);
 
         const auto firstRow = static_cast<size_t>(m_scroll.y() / rowHeight);
         const auto lastRow = std::min(rowCount(), static_cast<size_t>(std::ceil((m_scroll.y() + m_rowsHeight) / rowHeight)));
@@ -148,11 +178,13 @@ public:
             for (size_t row = firstRow; row < lastRow; ++row) {
                 const RectF line(trackNames.left(), rowTop(row), trackWidth, rowHeight);
                 painter.fillRect(RectF(line.left(), line.bottom() - 1., line.width(), 1.), separator);
-                if (m_marksVisible) {
-                    label(painter, line.adjusted(8., 0., -3., 0.), markNames[row], 12, ink);
-                } else {
-                    const auto& track = m_data.tracks[row];
-                    label(painter, line.adjusted(8., 0., -3., 0.), track.name, 12, track.visible ? ink : muted);
+                const auto fitted=uiFitRow(painter,line.adjusted(8.,0.,-3.,0.),18.);
+                if(fitted.isValid()&&!std::any_of(toolSlots.begin(),toolSlots.end(),[&](const RectF& tool){return tool.isValid()&&tool.intersected(fitted).isValid();})) {
+                    if(m_marksVisible)label(painter,fitted,markNames[row],12,ink);
+                    else {
+                        const auto& track=m_data.tracks[row];
+                        label(painter,fitted,track.name,12,track.visible?ink:muted);
+                    }
                 }
             }
             painter.restore();
@@ -165,6 +197,61 @@ public:
         const auto lastSelected = m_scoreSelection ? m_data.measureAtTick(m_scoreSelection->lastTick) : std::nullopt;
         painter.save();
         painter.setClipRect(grid);
+        if(cutout) {
+            m_fittedHitGrid=true;
+            // Allocate each visible semantic grid row independently. A camera
+            // can shrink/reposition a measure cell without changing its logical
+            // column, selection or playback position. Unfittable cells remain
+            // accessible by scrolling the original grid (including its tail).
+            auto paintRow=[&](const RectF& row, std::optional<size_t> trackRow) {
+                if(!row.isValid())return;
+                std::vector<RectF> preferred;
+                for(size_t column=firstColumn;column<lastColumn;++column)
+                    preferred.emplace_back(gridLeft+column*columnWidth-m_scroll.x(),row.top(),columnWidth,row.height());
+                const auto cells=uiFitControls(painter,preferred,row,16.);
+                for(size_t j=0;j<cells.size();++j) {
+                    const auto rect=cells[j].intersected(row).intersected(grid);
+                    if(!rect.isValid())continue;
+                    const size_t column=firstColumn+j;
+                    const auto& measure=m_data.measures[column];
+                    const bool selected=firstSelected&&lastSelected&&column>=*firstSelected&&column<=*lastSelected;
+                    bool selectedPart=false;
+                    if(selected&&trackRow&&!m_marksVisible) {
+                        const auto& part=m_data.tracks[*trackRow];
+                        selectedPart=part.firstStaff<m_scoreSelection->endStaff&&part.endStaff>m_scoreSelection->firstStaff;
+                    }
+                    if(m_selected==column||(selected&&(!trackRow||m_marksVisible||selectedPart)))painter.fillRect(rect,Color("#BCD9F3"));
+                    painter.fillRect(RectF(rect.left(),rect.top(),1.,rect.height()),separator);
+                    if(m_playing==column) {
+                        if(!trackRow)painter.fillRect(rect,Color("#0065BF"));
+                        else painter.fillRect(RectF(rect.left()+1.,rect.top(),std::min(2.,rect.width()),rect.height()),Color("#0065BF"));
+                    }
+                    if(!trackRow) {
+                        label(painter,rect,measure.irregular?String(u"–"):String::number(measure.number),12,m_playing==column?Color::WHITE:ink,AlignCenter);
+                    } else if(m_marksVisible) {
+                        if(!measure.marks[*trackRow].empty()) {
+                            painter.save();painter.setClipRect(rect);
+                            label(painter,rect.adjusted(2.,0.,-2.,0.),measure.marks[*trackRow],11,ink,AlignCenter);
+                            painter.restore();
+                        }
+                    } else if(std::binary_search(measure.soundingTracks.begin(),measure.soundingTracks.end(),*trackRow)) {
+                        const auto sound=rect.adjusted(3.,3.,-3.,-3.);
+                        if(sound.isValid())painter.fillRect(sound,m_data.tracks[*trackRow].visible?Color("#799EC3"):Color("#B7C1CD"));
+                    }
+                    painter.fillRect(RectF(rect.left(),rect.bottom()-1.,rect.width(),1.),separator);
+                    const auto part=m_marksVisible?std::optional<size_t>{}:trackRow;
+                    m_hitCells.push_back({rect,TimelineCell{column,part}});
+                    buttons.push_back({rect,Action::TimelineMeasure,static_cast<int>(column)});
+                }
+            };
+            paintRow(RectF(gridLeft,panel.top(),m_gridWidth,headerHeight),std::nullopt);
+            for(size_t r=firstRow;r<lastRow;++r) {
+                const auto row=RectF(gridLeft,rowTop(r),m_gridWidth,rowHeight).intersected(RectF(gridLeft,heading.bottom(),m_gridWidth,m_rowsHeight));
+                paintRow(row,r);
+            }
+            painter.restore();painter.restore();
+            return;
+        }
         for (size_t column = firstColumn; column < lastColumn; ++column) {
             const auto& measure = m_data.measures[column];
             const double left = gridLeft + column * columnWidth - m_scroll.x();
@@ -234,8 +321,8 @@ private:
 
     void clampScroll()
     {
-        m_scroll.setX(std::clamp(m_scroll.x(), 0., std::max(0., m_data.measures.size() * columnWidth - m_gridWidth)));
-        m_scroll.setY(std::clamp(m_scroll.y(), 0., std::max(0., rowCount() * rowHeight - m_rowsHeight)));
+        m_scroll.setX(std::clamp(m_scroll.x(), 0., std::max(0., m_data.measures.size() * columnWidth - m_gridWidth + m_extraX)));
+        m_scroll.setY(std::clamp(m_scroll.y(), 0., std::max(0., rowCount() * rowHeight - m_rowsHeight + m_extraY)));
     }
 
     static constexpr double headingHeight = 29.;
@@ -248,6 +335,10 @@ private:
     double m_gridWidth = 0.;
     double m_rowsHeight = 0.;
     RectF m_hitGrid;
+    struct FittedHit { RectF bounds; TimelineCell value; };
+    std::vector<FittedHit> m_hitCells;
+    bool m_fittedHitGrid=false;
+    double m_extraX=0.,m_extraY=0.;
     double m_rowsTop = 0.;
     bool m_marksVisible = false;
     bool m_selecting = false;

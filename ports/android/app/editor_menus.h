@@ -11,6 +11,7 @@
 #include "editor_controls.h"
 #include "window_theme.h"
 #include "list_scrollbar.h"
+#include "ui_cutout_controls.h"
 #include "menu_accessory_layout.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
@@ -65,7 +66,7 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 42., 'H' }
 });
 
-enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, InstrumentStaffSettings, InstrumentResetConfirm, PartSetup, ScoreText };
+enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, InstrumentStaffSettings, InstrumentResetConfirm, PartSetup, ScoreText, TabFrets };
 
 struct EditorMenuState {
     bool canCreateScore = false;
@@ -558,7 +559,8 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
     const auto gutter = editorMenuGutter(choices);
     for (size_t i = 0; i < choices.size(); ++i) {
         const double y = bounds.top() + editorMenuPadding + i * editorMenuRowHeight - scroll;
-        const RectF row(bounds.left() + editorMenuPadding, y, bounds.width() - 2. * editorMenuPadding - reserve, editorMenuRowHeight);
+        const auto row=uiFitRow(painter,RectF(bounds.left()+editorMenuPadding,y,bounds.width()-2.*editorMenuPadding-reserve,editorMenuRowHeight),44.);
+        if(!row.isValid())continue;
         const RectF hit = row.intersected(viewport);
         if (!hit.isValid()) {
             continue;

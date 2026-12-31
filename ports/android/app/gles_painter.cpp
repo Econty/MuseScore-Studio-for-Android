@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "gles_painter.h"
+#include "cutout_flow.h"
 #include "gles_image_provider.h"
 #include "ui_shape.h"
 
@@ -122,6 +123,7 @@ GlesPainter::GlesPainter(bool withFonts)
 
 void GlesPainter::loadFonts()
 {
+    clearUiTextCache();
     m_fonts = modularity::globalIoc()->resolve<IFontsEngine>("android");
 }
 
@@ -160,6 +162,13 @@ void GlesPainter::startFrame(int width, int height, const Color& background, boo
     m_height = height;
     m_state = {};
     m_saved.clear();
+    m_uiCutouts.clear();m_uiCutoutFeather=0.;
+    // Reclaim labels which have not been seen recently. This also keeps
+    // changing transport positions/measure numbers from monopolizing space.
+    ++m_textFrame;
+    if ((m_textFrame & 31u) == 0u) {
+        std::erase_if(m_uiTextLayouts, [&](const auto& item) { return m_textFrame - item.second.used > 32u; });
+    }
     // Free cached textures at frame boundaries so zooming and large scores have a bounded cache.
     if (m_textures.size() > 512) {
         for (const auto& [key, entry] : m_textures) {
@@ -211,6 +220,141 @@ RectF GlesPainter::screenRect(const RectF& rect) const
     const auto [left, right] = std::minmax_element(corners.begin(), corners.end(), [](const auto& a, const auto& b) { return a.x() < b.x(); });
     const auto [top, bottom] = std::minmax_element(corners.begin(), corners.end(), [](const auto& a, const auto& b) { return a.y() < b.y(); });
     return RectF(left->x(), top->y(), right->x() - left->x(), bottom->y() - top->y());
+}
+
+void GlesPainter::setUiCutouts(const std::vector<RectF>& bounds,double paddingPixels,double featherPixels)
+{
+    m_uiCutouts.clear();
+    const RectF screen(0.,0.,m_width,m_height);
+    for(const auto& cut:bounds) {
+        const auto forbidden=cut.padded(std::max(0.,paddingPixels)).intersected(screen);
+        if(forbidden.isValid())m_uiCutouts.push_back(forbidden);
+    }
+    m_uiCutoutFeather=std::max(0.,featherPixels);
+}
+
+bool GlesPainter::uiCutoutTransformValid() const
+{
+    const auto& transform=m_state.transform;
+    return !m_uiCutouts.empty()&&transform.m11()>0.&&transform.m22()>0.
+        &&std::abs(transform.m12())<1.e-8&&std::abs(transform.m21())<1.e-8;
+}
+
+PointF GlesPainter::uiLocalPoint(const PointF& physical) const
+{
+    PointF p=physical;
+    const auto& window=m_state.window;const auto& viewport=m_state.viewport;
+    if(window.isValid()&&viewport.isValid()) {
+        p=PointF(window.x()+(p.x()-viewport.x())*window.width()/viewport.width(),
+                 window.y()+(p.y()-viewport.y())*window.height()/viewport.height());
+    }
+    return m_state.transform.inverted().map(p);
+}
+
+RectF GlesPainter::uiLocalRect(const RectF& physical) const
+{
+    if(!physical.isValid())return {};
+    const auto a=uiLocalPoint(physical.topLeft()),b=uiLocalPoint(physical.bottomRight());
+    return RectF(a.x(),a.y(),b.x()-a.x(),b.y()-a.y());
+}
+
+std::vector<RectF> GlesPainter::uiCutoutObstacles(const RectF& row,bool feather) const
+{
+    std::vector<RectF> result;
+    for(const auto& cut:m_uiCutouts) {
+        auto actual=m_state.clipping&&m_state.clipDefined?cut.intersected(m_state.clip):cut;
+        if(!actual.isValid())continue;
+        if(cutoutOverlap(row,actual)){result.push_back(actual);continue;}
+        // Anticipatory local reflow for edge notches: taper the side
+        // intrusion as rows approach the notch. No feather can reduce the
+        // hard forbidden region; direct overlap always takes precedence.
+        if(!feather||m_uiCutoutFeather<=0.)continue;
+        const double distance=std::max({0.,actual.top()-row.bottom(),row.top()-actual.bottom()});
+        if(distance>=m_uiCutoutFeather)continue;
+        const double t=1.-distance/m_uiCutoutFeather;
+        const double width=actual.width()*t*t*(3.-2.*t);
+        RectF approaching;
+        if(cut.left()<=.5)approaching=RectF(actual.left(),row.top(),width,row.height());
+        else if(cut.right()>=m_width-.5)approaching=RectF(actual.right()-width,row.top(),width,row.height());
+        else if(cut.top()<=.5||cut.bottom()>=m_height-.5)approaching=RectF(actual.center().x()-width*.5,row.top(),width,row.height());
+        else continue;
+        if(approaching.isValid())result.push_back(approaching);
+    }
+    return result;
+}
+
+std::vector<RectF> GlesPainter::uiRowIntervals(const RectF& row) const
+{
+    if(!uiCutoutTransformValid())return {row};
+    const auto physical=screenRect(row);
+    const auto obstacles=uiCutoutObstacles(physical,true);
+    if(obstacles.empty())return {row};
+    auto spans=cutoutRowIntervals(physical,obstacles);
+    for(auto& span:spans)span=uiLocalRect(span);
+    return spans;
+}
+
+RectF GlesPainter::fitUiRow(const RectF& bounds,double minWidth) const
+{
+    if(!uiCutoutTransformValid()||!bounds.isValid())return bounds;
+    const auto spans=uiRowIntervals(bounds);
+    if(spans.size()==1&&spans.front()==bounds)return bounds;
+    RectF best;
+    for(const auto& span:spans)if(span.width()>=minWidth&&span.width()>best.width())best=span;
+    if(best.isValid())return best;
+    // Feather is optional; when it alone prevents fit, prefer hard geometry.
+    const auto physical=screenRect(bounds);
+    const double scale=physical.width()/bounds.width();
+    return uiLocalRect(fitCutoutRow(physical,uiCutoutObstacles(physical,false),minWidth*scale));
+}
+
+RectF GlesPainter::fitUiControl(const RectF& bounds,double minWidth,double minHeight) const
+{
+    if(!uiCutoutTransformValid()||!bounds.isValid())return bounds;
+    const auto physical=screenRect(bounds);
+    const auto obstacles=uiCutoutObstacles(physical,false);
+    if(obstacles.empty())return bounds;
+    const double sx=physical.width()/bounds.width(),sy=physical.height()/bounds.height();
+    if(bounds.height()>=minHeight) {
+        const auto fitted=fitCutoutRow(physical,obstacles,minWidth*sx);
+        if(fitted.isValid())return uiLocalRect(fitted);
+    }
+    // Vertical allocation is only a fallback inside the same cell,
+    // never into neighboring controls.
+    if(bounds.width()>=minWidth) {
+        const RectF transposed(physical.top(),physical.left(),physical.height(),physical.width());
+        std::vector<RectF> exchanged;
+        for(const auto& cut:obstacles)exchanged.emplace_back(cut.top(),cut.left(),cut.height(),cut.width());
+        const auto fit=fitCutoutRow(transposed,exchanged,minHeight*sy);
+        if(fit.isValid())return uiLocalRect(RectF(fit.top(),fit.left(),fit.height(),fit.width()));
+    }
+    return {};
+}
+
+std::vector<RectF> GlesPainter::hardUiObstacles(const RectF& row) const
+{
+    if(!uiCutoutTransformValid()||!row.isValid())return {};
+    auto obstacles=uiCutoutObstacles(screenRect(row),false);
+    for(auto& obstacle:obstacles)obstacle=uiLocalRect(obstacle);
+    return obstacles;
+}
+
+std::vector<RectF> GlesPainter::fitUiControls(const std::vector<RectF>& preferred,const RectF& row,double minWidth) const
+{
+    if(!uiCutoutTransformValid()||!row.isValid())return preferred;
+    const auto physical=screenRect(row);
+    const auto obstacles=uiCutoutObstacles(physical,false);
+    if(obstacles.empty())return preferred;
+    const double sx=physical.width()/row.width();
+    std::vector<CutoutRowControl> controls;
+    for(const auto& item:preferred)controls.push_back({screenRect(item),std::min(minWidth,item.width())*sx});
+    auto plan=flowCutoutRow(physical,controls,obstacles,sx*2.);
+    if(std::any_of(plan.overflow.begin(),plan.overflow.end(),[&](size_t i){return controls[i].preferred.isValid();})){
+        auto packed=packCutoutRow(physical,controls,obstacles,sx);
+        if(!packed.empty())plan.slots=std::move(packed);
+    }
+    for(auto& slot:plan.slots)slot=uiLocalRect(slot);
+    return plan.slots;
 }
 
 GlesPainter::Vertex GlesPainter::screenVertex(const PointF& point, float u, float v) const
@@ -558,16 +702,26 @@ void GlesPainter::drawPolygon(const PointF* points, size_t count, PolygonMode mo
     }
     if (mode == PolygonMode::Convex) {
         if (brush().style() != BrushStyle::NoBrush) {
-            std::vector<Vertex> vertices;
-            vertices.reserve(count);
-            for (size_t i = 0; i < count; ++i) {
-                vertices.push_back(vertex(points[i]));
+            // Shared rounded controls (up to 36 points) and ordinary convex
+            // fills stay on the stack; retain the general path for larger shapes.
+            std::array<Vertex, 64> local;
+            if (count <= local.size()) {
+                for (size_t i = 0; i < count; ++i) local[i] = vertex(points[i]);
+                draw(GL_TRIANGLE_FAN, std::span<const Vertex>(local.data(), count), brush().color());
+            } else {
+                std::vector<Vertex> vertices;
+                vertices.reserve(count);
+                for (size_t i = 0; i < count; ++i) vertices.push_back(vertex(points[i]));
+                draw(GL_TRIANGLE_FAN, vertices, brush().color());
             }
-            draw(GL_TRIANGLE_FAN, vertices, brush().color());
         }
-        Polygon outline(points, points + count);
-        outline.push_back(points[0]);
-        stroke(outline);
+        // NoPen fills dominate UI chrome. Don't allocate and copy an outline
+        // only for stroke() to discard it immediately.
+        if (pen().style() != PenStyle::NoPen) {
+            Polygon outline(points, points + count);
+            outline.push_back(points[0]);
+            stroke(outline);
+        }
         return;
     }
     PainterPath path;
@@ -705,8 +859,33 @@ void GlesPainter::drawText(const RectF& rect, int flags, const String& value)
         return;
     }
     const auto unicode = value.toStdU32String();
-    const double advance = m_fonts->horizontalAdvance(font(), unicode);
-    const double ascent = m_fonts->ascent(font());
+    UiTextLayout temporary;
+    UiTextLayout* layout = &temporary;
+    const auto prepare = [&](UiTextLayout& item) {
+        item.advance = m_fonts->horizontalAdvance(font(), unicode);
+        item.ascent = m_fonts->ascent(font());
+        item.descent = m_fonts->descent(font());
+        item.glyphs = m_fonts->renderBitmaps(font(), unicode);
+    };
+    if (font().family() == Font::FontFamily(u"Studio UI") && unicode.size() <= 128 && !unicode.empty()) {
+        const Font& f = font();
+        UiLayoutKey key { f.pointSizeF(), f.pixelSize(), int(f.type()), int(f.weight()), int(f.hinting()),
+                          f.bold(), f.italic(), f.underline(), f.strike(), f.noFontMerging(),
+                          Font::g_disableFontMerging, unicode };
+        const auto found = m_uiTextLayouts.find(key);
+        if (found != m_uiTextLayouts.end()) {
+            layout = &found->second;
+        } else if (m_uiTextLayouts.size() < 1024) {
+            layout = &m_uiTextLayouts.try_emplace(std::move(key)).first->second;
+            prepare(*layout);
+        } else {
+            prepare(temporary);
+        }
+    } else {
+        prepare(temporary);
+    }
+    layout->used = m_textFrame;
+    const double advance = layout->advance, ascent = layout->ascent;
     PointF baseline(rect.left(), rect.top() + ascent);
     if (flags & AlignHCenter) {
         baseline.setX(rect.center().x() - advance / 2.);
@@ -714,11 +893,11 @@ void GlesPainter::drawText(const RectF& rect, int flags, const String& value)
         baseline.setX(rect.right() - advance);
     }
     if (flags & AlignVCenter) {
-        baseline.setY(rect.center().y() + (ascent - m_fonts->descent(font())) / 2.);
+        baseline.setY(rect.center().y() + (ascent - layout->descent) / 2.);
     } else if (flags & AlignBottom) {
-        baseline.setY(rect.bottom() - m_fonts->descent(font()));
+        baseline.setY(rect.bottom() - layout->descent);
     }
-    const auto glyphs = m_fonts->renderBitmaps(font(), unicode);
+    const auto& glyphs = layout->glyphs;
     const bool clip = !(flags & TextDontClip) && std::any_of(glyphs.begin(), glyphs.end(), [&](const GlyphBitmap& glyph) {
         return !rect.contains(glyph.rect.translated(baseline));
     });
@@ -815,10 +994,11 @@ void GlesPainter::setClipRect(const RectF& rect)
         m_state.clipDefined = true;
         // Nested text/row clips only shrink the scissor. The rounded stencil
         // remains valid and need not be regenerated for every label.
-        if (!m_state.roundedClip.empty() && m_state.mask.empty()) {
+        if (m_state.mask.empty()) {
+            // Neither plain clips nor rounded masks changed: a scissor update
+            // alone is sufficient. No stencil reset or state churn.
             flush();
             applyScissor();
-            enableStencilClip();
         } else {
             synchronizeClip();
         }
@@ -879,9 +1059,9 @@ void GlesPainter::restore()
         return;
     }
     const auto& previous = m_saved.back();
-    const bool onlyScissorChanged = m_state.clipping && previous.clipping && m_state.clipDefined && previous.clipDefined
-                                   && m_state.mask.empty() && previous.mask.empty() && !m_state.roundedClip.empty()
-                                   && m_state.roundedClip == previous.roundedClip;
+    const bool onlyScissorChanged = m_state.mask.empty() && previous.mask.empty()
+                                   && m_state.roundedClip == previous.roundedClip
+                                   && (m_state.roundedClip.empty() || m_state.clipping == previous.clipping);
     const bool clippingChanged = m_state.clipping != previous.clipping || m_state.clipDefined != previous.clipDefined
                                  || m_state.clip != previous.clip || m_state.mask != previous.mask
                                  || m_state.roundedClip != previous.roundedClip;
@@ -891,7 +1071,6 @@ void GlesPainter::restore()
         if (onlyScissorChanged) {
             flush();
             applyScissor();
-            enableStencilClip();
         } else {
             synchronizeClip();
         }

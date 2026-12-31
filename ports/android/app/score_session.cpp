@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "score_session.h"
 #include "score_image_hash.h"
+#ifdef MUSE_ANDROID_PACK_FONTS
+#include "font_asset_codec.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -9,6 +12,7 @@
 #include <sstream>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "draw/drawmodule.h"
 #include "draw/internal/ifontsdatabase.h"
@@ -135,12 +139,55 @@ Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPat
     for (std::string path; std::getline(paths,path);) if(!path.empty())assetPaths.push_back(std::move(path));
     if(assetPaths.empty())return make_ret(Ret::Code::UnknownError,"Empty engraving assets index");
     stage(StartupModule::Assets,0,uint32_t(assetPaths.size()));
+    uint32_t completedAssets=0;
+#ifdef MUSE_ANDROID_PACK_FONTS
+    std::unordered_set<std::string> bundledAssets;
+    const ByteArray bundleCount=readAsset("fonts/bundle-count.txt");
+    if (!bundleCount.empty()) {
+        const auto invalidBundle=[] { return make_ret(Ret::Code::UnknownError,"Invalid packed font bundle"); };
+        if (bundleCount.size()>2) return invalidBundle();
+        unsigned count=0;
+        for (uint8_t c:std::span<const uint8_t>(bundleCount.constData(),bundleCount.size())) {
+            if (c<'0' || c>'9') return invalidBundle();
+            count=count*10+(c-'0');
+        }
+        if (!count || count>64) return invalidBundle();
+        const std::unordered_set<std::string> expected(assetPaths.begin(),assetPaths.end());
+        if (expected.size()!=assetPaths.size()) return invalidBundle();
+        for (unsigned number=0;number<count;++number) {
+            const ByteArray bundle=readAsset("fonts/bundles/group-"+std::to_string(number)+".brfont");
+            if (!unpackFontBundle(std::span<const uint8_t>(bundle.constData(),bundle.size()),
+                    [&](const std::string& path) {
+                        return expected.contains(path) && !bundledAssets.contains(path) &&
+                                readAsset(path).empty() && readAsset(path+".brfont").empty();
+                    },
+                    [&](const std::string& path,std::span<const uint8_t> bytes) {
+                        if (!bundledAssets.insert(path).second) return false;
+                        files->writeFile(":/"+path,ByteArray(bytes.data(),bytes.size()));
+                        stage(StartupModule::Assets,++completedAssets,uint32_t(assetPaths.size()));
+                        return true;
+                    })) return invalidBundle();
+        }
+    }
+#endif
     for (size_t i=0;i<assetPaths.size();++i) {
         const auto& path=assetPaths[i];
-        const ByteArray contents = readAsset(path);
+#ifdef MUSE_ANDROID_PACK_FONTS
+        if (bundledAssets.contains(path)) continue;
+#endif
+        ByteArray contents = readAsset(path);
+#ifdef MUSE_ANDROID_PACK_FONTS
+        if (contents.empty() && (path.ends_with(".ttf") || path.ends_with(".otf"))) {
+            const ByteArray packed = readAsset(path + ".brfont");
+            if (!packed.empty()) {
+                const auto decoded = unpackFont(std::span<const uint8_t>(packed.constData(), packed.size()));
+                if (decoded) contents = ByteArray(decoded->data(), decoded->size());
+            }
+        }
+#endif
         if (contents.empty()) return make_ret(Ret::Code::UnknownError, "Missing engraving asset " + path);
         files->writeFile(":/"+path, contents);
-        stage(StartupModule::Assets,uint32_t(i+1),uint32_t(assetPaths.size()));
+        stage(StartupModule::Assets,++completedAssets,uint32_t(assetPaths.size()));
     }
     stage(StartupModule::Templates);
     const ByteArray catalog = files->readFile(":/templates/catalog.tsv").val;
@@ -601,6 +648,15 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEvents() const
     return m_playbackEvents;
 }
 
+std::shared_ptr<const ScorePlayback> ScoreSession::mixerOverview() const
+{
+    if (!m_score) return {};
+    if (m_playbackEvents) return m_playbackEvents;
+    // Mixer controls only need part IDs, names and channel defaults.
+    // Never produce and sort every note/controller event just to paint it.
+    return buildPlayback(m_playbackRepeats, m_playbackTempo, m_playbackChordSymbols, false);
+}
+
 std::shared_ptr<const ScorePlayback> ScoreSession::playbackEventsForAudioExport() const
 {
     if (!m_score || (m_playbackRepeats && m_playbackTempo == 100 && m_playbackChordSymbols)) {
@@ -610,15 +666,17 @@ std::shared_ptr<const ScorePlayback> ScoreSession::playbackEventsForAudioExport(
     return buildPlayback(true, 100, true);
 }
 
-std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepeats, int percent, bool chordSymbols) const
+std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepeats, int percent, bool chordSymbols, bool renderEvents) const
 {
     m_masterScore->rebuildMidiMapping();
     EventsHolder musicalEvents;
-    CompatMidiRendererInternal::Context context;
-    if (!chordSymbols) {
-        context.harmonyChannelSetting = CompatMidiRendererInternal::DISABLED;
+    if (renderEvents) {
+        CompatMidiRendererInternal::Context context;
+        if (!chordSymbols) {
+            context.harmonyChannelSetting = CompatMidiRendererInternal::DISABLED;
+        }
+        CompatMidiRender::renderScore(m_score, musicalEvents, context, expandRepeats);
     }
-    CompatMidiRender::renderScore(m_score, musicalEvents, context, expandRepeats);
     const double secondsScale = 100. / percent;
 
     auto playback = std::make_shared<ScorePlayback>();
@@ -651,6 +709,8 @@ std::shared_ptr<const ScorePlayback> ScoreSession::buildPlayback(bool expandRepe
         channelMap[channel] = playback->channels.size();
         playback->channels.push_back(settings);
     }
+
+    if (!renderEvents) return playback;
 
     using Type = PlaybackEvent::Type;
     for (size_t source = 0; source < musicalEvents.size(); ++source) {

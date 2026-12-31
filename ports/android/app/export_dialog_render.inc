@@ -137,8 +137,16 @@
         if(m_exportPicker==ExportPicker::None)return;
         const auto choices=exportPickerOptions();
         if(choices.empty()||!anchor.isValid()){resetExportPicker();return;}
-        const RectF popup=exportPopupGeometry(screen,anchor,choices.size());
+        auto popup=exportPopupGeometry(screen,anchor,choices.size());
         if(!popup.isValid()){resetExportPicker();return;}
+        // Move the popup within its original allocation only when a whole
+        // row would be inaccessible, leaving the ordinary contour-fit rows intact.
+        if(uiCutoutsActive(painter)){
+            bool blocked=false;
+            for(double y=popup.top();y<popup.bottom();y+=exportPopupRowHeight)
+                if(!uiFitRow(painter,RectF(popup.left(),y,popup.width(),std::min(exportPopupRowHeight,popup.bottom()-y)),48.).isValid()){blocked=true;break;}
+            if(blocked){const auto fitted=uiFitControl(painter,popup,48.,exportPopupRowHeight+2.*exportPopupPadding);if(fitted.isValid())popup=fitted;}
+        }
         m_exportPickerViewport=popup;
         if(!m_exportPickerFocus) {
             const auto checked=std::find_if(choices.begin(),choices.end(),[](const auto& c){return c.selected;});
@@ -157,9 +165,9 @@
         painter.save();painter.setClipRect(popup.adjusted(2.,2.,-2.,-2.));
         for(size_t i=0;i<choices.size();++i) {
             const auto& c=choices[i];
-            const RectF bounds(list.left(),popup.top()+exportPopupPadding+i*exportPopupRowHeight-m_exportPickerScroll,
-                               list.width(),exportPopupRowHeight);
-            if(!bounds.intersects(popup))continue;
+            const auto bounds=uiFitRow(painter,RectF(list.left(),popup.top()+exportPopupPadding+i*exportPopupRowHeight-m_exportPickerScroll,
+                               list.width(),exportPopupRowHeight),40.);
+            if(!bounds.isValid()||!bounds.intersects(popup))continue;
             if(c.selected||m_exportPickerFocus==i)windowTheme::fill(painter,bounds.adjusted(0.,1.,0.,-1.),windowTheme::selected);
             const double inset=c.icon==Icon::NONE?8.:34.;
             if(c.icon!=Icon::NONE)drawEditorIcon(painter,RectF(bounds.left()+5.,bounds.top(),24.,bounds.height()),c.icon,true);
@@ -209,8 +217,10 @@
             m_exportPartScroll = std::clamp(m_exportPartScroll, 0., std::max(0., total - body.height()));
             painter.save(); painter.setClipRect(body);
             for (size_t i = static_cast<size_t>(m_exportPartScroll / h); i <= parts.size(); ++i) {
-                const RectF row(body.left(), body.top() + h * i - m_exportPartScroll, partContent.width(), h);
-                if (row.top() >= body.bottom()) break;
+                const double y=body.top()+h*i-m_exportPartScroll;
+                if(y>=body.bottom())break;
+                const auto row=uiFitRow(painter,RectF(body.left(),y,partContent.width(),h),48.);
+                if(!row.isValid())continue;
                 const bool checked = m_exportSelectedScores.contains(i);
                 const String title = i == 0 ? exportText(u"Main score") : parts[i - 1];
                 const RectF mark(row.left() + 5., row.center().y() - 10., 20., 20.);
@@ -237,7 +247,7 @@
             const auto row = [&](double h = 30.) {
                 RectF rect(g.settings.left(), y, width, h);
                 y += h + 6.;
-                return rect;
+                return h>0.?uiFitRow(painter,rect,45.):rect;
             };
             const auto groupBreak=[&] {
                 const auto separator=row(0.);
@@ -245,7 +255,7 @@
             };
             const auto check = [&](const String& title, Action action, bool checked, int arg = 0, bool radio = false, bool enable = true) {
                 const auto bounds = row();
-                if (!bounds.intersects(g.settings)) return;
+                if (!bounds.isValid()||!bounds.intersects(g.settings)) return;
                 const RectF mark(bounds.left() + 2., bounds.center().y() - 10., 20., 20.);
                 if (radio) drawFormRadio(painter, mark, checked, enable);
                 else drawCheckbox(painter, mark, checked, false, enable);
@@ -265,7 +275,7 @@
                 formHit(m_buttons, bounds, action, arg, title, enable, g.settings, checked);
             };
             const auto fieldAt = [&](const RectF& bounds,const String& title,const String& value,ExportPicker picker,Icon glyph=Icon::NONE) {
-                if(!bounds.intersects(g.settings))return;
+                if(!bounds.isValid()||!bounds.intersects(g.settings))return;
                 const RectF caption(bounds.left(),bounds.top(),bounds.width(),18.);
                 drawFormText(painter,caption,title,true,{},AlignLeft|AlignVCenter);
                 const RectF select(bounds.left(),bounds.top()+20.,bounds.width(),30.);

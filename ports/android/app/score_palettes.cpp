@@ -13,6 +13,7 @@
 #include "engraving/dom/actionicon.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/factory.h"
+#include "engraving/dom/guitarbend.h"
 #include "engraving/dom/layoutbreak.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
@@ -494,6 +495,52 @@ bool ScoreSession::applyPaletteElement(EngravingItem& prototype, std::optional<M
             return edit("Add note line", [&] { m_score->addNoteLine(); });
         default: break;
         }
+    }
+    // Desktop NotationInteraction::applyLineNoteToNote uses both explicitly
+    // selected notes. Dropping a separate bend/slide on each endpoint loses
+    // the intended interval and can create an unwanted third note.
+    const bool bendBetweenNotes = prototype.isActionIcon()
+        && (toActionIcon(&prototype)->actionType() == ActionIconType::STANDARD_BEND
+            || toActionIcon(&prototype)->actionType() == ActionIconType::DIVE);
+    const auto& elements = selection.elements();
+    if ((bendBetweenNotes || prototype.isGlissando()) && selection.isList()
+        && elements.size() == 2 && elements[0]->isNote() && elements[1]->isNote()
+        && elements[0]->tick() != elements[1]->tick()) {
+        auto* start = toNote(elements[0]);
+        auto* end = toNote(elements[1]);
+        if (end->tick() < start->tick()) std::swap(start, end);
+        EngravingItem* created = nullptr;
+        const bool changed = edit(bendBetweenNotes ? "Enter guitar bend" : "Apply palette element", [&] {
+            if (bendBetweenNotes) {
+                created = m_score->addGuitarBend(GuitarBend::bendTypeFromActionIcon(toActionIcon(&prototype)->actionType()), start, end);
+                return;
+            }
+            EditData drop;
+            drop.track = start->track();
+            drop.pos = start->canvasPos();
+            drop.dropElement = &prototype;
+            if (start->acceptDrop(drop)) {
+                auto* line = toSpanner(prototype.clone());
+                line->setScore(m_score);
+                line->setEndElement(end);
+                line->styleChanged();
+                drop.dropElement = line;
+                created = start->drop(drop);
+            }
+        });
+        if (changed && created) {
+            if (!m_score->noteEntryMode()) m_score->select(created, SelectType::SINGLE);
+            if (placement) {
+                for (size_t page = 0; page < pageCount(); ++page) {
+                    const auto* visible = selectedItemOnPage(page);
+                    if (visible) {
+                        *placement = MeasureLocation { page, visible->pageBoundingRect().center() };
+                        break;
+                    }
+                }
+            }
+        }
+        return changed;
     }
     if (prototype.isSLine() && !prototype.isGlissando() && !prototype.isGuitarBend()) {
         if (!first || !last || first->isGrace() || last->isGrace()) {

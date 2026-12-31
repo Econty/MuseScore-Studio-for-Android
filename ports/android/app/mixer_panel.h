@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <initializer_list>
+
 #include "editor_menus.h"
 #include "window_theme.h"
 #include "form_controls.h"
@@ -8,6 +12,7 @@
 #include "project_mixer.h"
 #include "mixer_meter.h"
 #include "gles_painter.h"
+#include "ui_cutout_controls.h"
 
 namespace muse::android {
 struct MixerFader {
@@ -180,17 +185,35 @@ public:
         const double travel = visible[Fader] || visible[Meters] ? std::max(122., panel.height() - header - foot - 26.) : 0.;
         const double total = header + travel + 26. + foot;
         const double span = (n + 2 + visible[Aux1] + visible[Aux2]) * width;
-        scrollX = std::clamp(scrollX, 0., std::max(0., span - view.width()));
-        scrollY = std::clamp(scrollY, 0., std::max(0., total - view.height()));
+        const auto safeSpans = uiRowIntervals(painter, panel);
+        const bool cutout = !(safeSpans.size()==1 && safeSpans.front()==panel);
+        double safeWidth=0.;
+        for (const auto& safe : safeSpans) safeWidth+=safe.width();
+        // A blocked channel can always be scrolled out from behind the camera,
+        // including the final strip at the right boundary.
+        const double scrollTail = cutout ? std::max(width, panel.width()-safeWidth) : 0.;
+        scrollX = std::clamp(scrollX, 0., std::max(0., span - view.width() + scrollTail));
+        scrollY = std::clamp(scrollY, 0., std::max(0., total - view.height() + (cutout ? std::min(view.height(), 64.) : 0.)));
         const double top = view.top() - scrollY;
         const double bottom = top + total;
         const double yGain = top + header + 12.;
         painter.save();
         painter.setClipRect(panel);
+        RectF options = uiFitControl(painter,RectF(panel.left()+2.,panel.top(),30.,26.),20.,20.);
+        if(!options.isValid()) {
+            const auto lane=uiFitControl(painter,RectF(panel.left()+2.,panel.top(),gutter-4.,panel.height()),20.,26.);
+            if(lane.isValid())options=RectF(lane.left(),lane.top(),std::min(30.,lane.width()),26.);
+        }
         if (gutter > 40.) {
             auto row = [&](Section section, double y) {
                 if (visible[section]) {
-                    label(painter, RectF(panel.left(), y, gutter - 10., 26.), sections[section], 12, text, AlignRight | AlignVCenter);
+                    const auto bounds=uiFitRow(painter,RectF(panel.left(), y, gutter - 10., 26.),24.);
+                    if(bounds.isValid()) {
+                        auto labelBounds=bounds;
+                        if(cutout&&options.isValid()&&labelBounds.intersected(options).isValid())
+                            labelBounds=labelBounds.adjusted(std::max(0.,options.right()-labelBounds.left()+2.),0.,0.,0.);
+                        if(labelBounds.isValid()) label(painter,labelBounds,sections[section],12,text,AlignRight|AlignVCenter);
+                    }
                 }
             };
             row(Sound, top + 8.);
@@ -199,7 +222,7 @@ public:
             row(Pan, top + 8. + sound + fx + sends);
             row(Name, bottom - 26.);
         }
-        textButton(painter, buttons, RectF(panel.left() + 2., panel.top(), 30., 26.), u"…", Action::MixerOptions,
+        if(options.isValid())textButton(painter, buttons, options, u"…", Action::MixerOptions,
                    0, false, true, false, panel);
         painter.setClipRect(view);
         double x = view.left() - scrollX;
@@ -216,26 +239,38 @@ public:
             }
             const auto& strip = tracks[i];
             painter.fillRect(RectF(left, view.top(), 1., view.height()), line);
+            auto fit = [&](const RectF& rect,double minW=20.,double minH=20.) {
+                return cutout?uiFitControl(painter,rect,std::min(minW,rect.width()),std::min(minH,rect.height())):rect;
+            };
+            auto row = [&](std::initializer_list<RectF> preferred,double y,double h,double minW=20.) {
+                std::array<RectF,2> result{};
+                if(cutout) {
+                    const auto fitted=uiFitControls(painter,std::vector<RectF>(preferred),RectF(left+2.,y,width-4.,h),minW);
+                    std::copy(fitted.begin(),fitted.end(),result.begin());
+                } else std::copy(preferred.begin(),preferred.end(),result.begin());
+                return result;
+            };
             auto key = [&](RectF rect, const String& title, Action action, int arg, bool active) {
-                if (!rect.intersected(view).isValid()) {
+                if (!rect.isValid() || !rect.intersected(view).isValid()) {
                     return;
                 }
                 windowTheme::fill(painter, rect, active ? blue : off);
                 textButton(painter, buttons, rect, title, action, arg, false, true, false, view);
             };
-            auto knob = [&](double y, int kind, float value) {
-                const double cx = left + (kind == 1 ? 34. : 20.);
-                const double cy = y + 12.;
+            auto knob = [&](const RectF& bounds, int kind, float value) {
+                if(!bounds.isValid()||!bounds.intersected(view).isValid())return;
+                const auto center=bounds.center();
+                const double cx=center.x(),cy=center.y();
+                const double radius=std::min({12.,bounds.width()*.5,bounds.height()*.5});
                 const double angle = (kind == 1 ? value : 2 * value - 1) * 2.36;
                 painter.setBrush(bg);
                 painter.setPen(Pen(line, 4.));
-                painter.drawEllipse(RectF(cx - 12., cy - 12., 24., 24.));
+                painter.drawEllipse(RectF(cx-radius,cy-radius,2*radius,2*radius));
                 painter.setPen(Pen(Color("#848699"), 1.5));
-                painter.drawEllipse(RectF(cx - 10., cy - 10., 20., 20.));
+                painter.drawEllipse(RectF(cx-radius+2.,cy-radius+2.,2*radius-4.,2*radius-4.));
                 painter.setPen(Pen(text, 2.));
-                painter.drawLine(PointF(cx, cy), PointF(cx + 8 * std::sin(angle), cy - 8 * std::cos(angle)));
-                const RectF bounds(cx - 17., cy - 16., 34., 32.);
-                controls.push_back({ bounds.intersected(view), i, kind, value, {} });
+                painter.drawLine(PointF(cx,cy),PointF(cx+(radius-4.)*std::sin(angle),cy-(radius-4.)*std::cos(angle)));
+                controls.push_back({bounds.intersected(view),i,kind,value,{}});
             };
             double y = top + 8.;
             if (visible[Sound] && part) {
@@ -246,7 +281,7 @@ public:
                             title = presetName(*preset);
                     }
                 }
-                const RectF soundField(left+6.,y,96.,26.);
+                const RectF soundField=fit(RectF(left+6.,y,96.,26.),32.);
                 drawFormField(painter,soundField,title,true,FormAffordance::Choice);
                 formHit(buttons,soundField,Action::MixerSound,-2-int(i),title,true,view);
             }
@@ -256,17 +291,19 @@ public:
                 const bool used = effect != MixerFx::Empty;
                 const int index = int(i * mixerSlots + j);
                 if (used) {
-                    const RectF toggle(left + 6., y, 23., 24.);
-                    windowTheme::fill(painter, toggle, off, windowTheme::Shape::Compact);
-                    iconButton(painter, buttons, toggle, ui::IconCode::Code::BYPASS, Action::MixerSlot, -1 - index,
-                               activeEffect(effect)&&(!isVst3(effect)||bool(strip.vst3[j].resolved)), true, view, uiText(u"Bypass"));
-                    const RectF title(left + 30., y, 72., 24.);
+                    const auto cells=row({RectF(left+6.,y,23.,24.),RectF(left+30.,y,72.,24.)},y,24.);
+                    const auto toggle=cells[0],title=cells[1];
+                    if(toggle.isValid()) {
+                        windowTheme::fill(painter, toggle, off, windowTheme::Shape::Compact);
+                        iconButton(painter, buttons, toggle, ui::IconCode::Code::BYPASS, Action::MixerSlot, -1 - index,
+                                   activeEffect(effect)&&(!isVst3(effect)||bool(strip.vst3[j].resolved)), true, view, uiText(u"Bypass"));
+                    }
                     const auto effectTitle=isVst3(effect)?(strip.vst3[j].name.empty()?String(u"VST3"):String::fromUtf8(strip.vst3[j].name))
                         :isNativeFx(effect)?uiText(nativeMixerEffectName(effect)):uiText(u"Muse Reverb");
                     drawFormField(painter,title,effectTitle,true,FormAffordance::Choice,activeEffect(effect)&&(!isVst3(effect)||bool(strip.vst3[j].resolved)));
                     formHit(buttons,title,Action::MixerSlot,index,effectTitle,true,view);
                 } else {
-                    const RectF slot(left+6.,y,96.,24.);
+                    const RectF slot=fit(RectF(left+6.,y,96.,24.),32.);
                     drawFormField(painter,slot,String(),true,FormAffordance::Choice);
                     formHit(buttons,slot,Action::MixerSlot,index,uiText(u"Mixer"),true,view);
                 }
@@ -274,84 +311,99 @@ public:
             }
             if (part && visible[Sends]) {
                 for (int bus = 0; bus <= int(visible[Send2]); ++bus) {
-                    knob(y + 33. * bus, 2 + bus, strip.sends[bus]);
+                    const auto sy=y+33.*bus;
+                    const auto cells=row({RectF(left+3.,sy-4.,34.,32.),RectF(left+41.,sy,61.,24.)},sy-4.,32.);
+                    knob(cells[0],2+bus,strip.sends[bus]);
                     const auto value = drag && drag->track == i && drag->kind == 2 + bus
                         ? String::number(int(std::lround(strip.sends[bus] * 100))) + u"%" : uiText(bus ? u"Aux 2" : u"Reverb");
-                    key({left + 41., y + 33. * bus, 61., 24.}, value,
+                    key(cells[1], value,
                         Action::MixerSend, int(i * 2 + bus), strip.sendActive[bus]);
                 }
             }
             y += sends;
             if (visible[Pan]) {
-                knob(y, 1, strip.balance);
-                const RectF field(left + 58., y, 36., 24.);
+                const auto cells=row({RectF(left+17.,y-4.,34.,32.),RectF(left+58.,y,36.,24.)},y-4.,32.);
+                knob(cells[0],1,strip.balance);
+                const auto field=cells[1];
                 drawFormField(painter,field,String::number(int(std::lround(strip.balance*100))));
-                controls.push_back({ field.intersected(view), i, 1, strip.balance, {} });
+                if(field.isValid()&&field.intersected(view).isValid())controls.push_back({ field.intersected(view), i, 1, strip.balance, {} });
             }
             if (travel > 0.) {
-                const double base = yGain + travel;
-                for (int db = 12; db >= -60; db -= 2) {
-                    const double yTick = base - position(std::pow(10., db / 20.)) * travel;
-                    const bool tick = db % (db < -12 && travel < 173. ? 12 : 6) == 0;
-                    painter.fillRect(RectF(left + (tick ? 34. : 38.), yTick, tick ? 10. : 6., 1.), Color("#9496AA"));
-                    if (tick) {
-                        const auto number = String::number(db);
-                        label(painter, RectF(left + 9., yTick - 6., 22., 12.), number, 9, text, AlignRight | AlignVCenter);
+                const RectF original(left,yGain-15.,width,travel+30.);
+                const auto area=fit(original,visible[Fader]&&visible[Meters]?76.:46.,65.);
+                if(area.isValid()) {
+                    const double xscale=area.width()/width;
+                    const double left=area.left(), yGain=area.top()+15.;
+                    const double travel=area.height()-30.;
+                    const double base = yGain + travel;
+                    const auto X=[&](double x){return left+x*xscale;};
+                    const auto W=[&](double w){return w*xscale;};
+                    for (int db = 12; db >= -60; db -= 2) {
+                        const double yTick = base - position(std::pow(10., db / 20.)) * travel;
+                        const bool tick = db % (db < -12 && travel < 173. ? 12 : 6) == 0;
+                        painter.fillRect(RectF(X(tick ? 34. : 38.), yTick, W(tick ? 10. : 6.), 1.), Color("#9496AA"));
+                        if (tick) {
+                            const auto number = String::number(db);
+                            label(painter, RectF(X(9.), yTick - 6., W(22.), 12.), number, 9, text, AlignRight | AlignVCenter);
+                        }
                     }
-                }
-                if (visible[Fader]) {
-                    const RectF rail(left + 27., yGain, 34., travel);
-                    painter.fillRect(RectF(left + 46., yGain, 1., travel), text);
-                    const RectF thumb(left + 39., base - position(strip.volume) * travel - 15., 15., 30.);
-                    windowTheme::field(painter, thumb, Color("#505050"), Color("#FFFFFF"), windowTheme::Shape::Compact);
-                    painter.fillRect(RectF(thumb.left() + 2., thumb.center().y(), 11., 1.), text);
-                    controls.push_back({ rail.adjusted(0., -10., 0., 10.).intersected(view), i, 0, strip.volume, rail });
-                }
-                if (visible[Meters]) {
-                    // The meter's dBFS ruler is linear, separate from the fader.
-                    constexpr double overload = 4.;
-                    const double meterHeight = std::max(1.,travel-overload*2.);
-                    const double meterBase = base-overload;
-                    for (int db = 0; db >= -60; db -= 3) {
-                        const double yTick = meterBase - (db+60.)/60.*meterHeight;
-                        const bool tick = db % (travel < 173. ? 12 : 6) == 0;
-                        painter.fillRect(RectF(left+78.,yTick,tick ? 5. : 2.,1.),Color("#9496AA"));
-                        if (tick) label(painter,RectF(left+84.,yTick-6.,23.,12.),String::number(db),9,text);
+                    if (visible[Fader]) {
+                        const RectF rail(X(27.), yGain, W(34.), travel);
+                        painter.fillRect(RectF(X(46.), yGain, 1., travel), text);
+                        const RectF thumb(X(39.), base - position(strip.volume) * travel - 15., W(15.), 30.);
+                        windowTheme::field(painter, thumb, Color("#505050"), Color("#FFFFFF"), windowTheme::Shape::Compact);
+                        painter.fillRect(RectF(thumb.left()+W(2.), thumb.center().y(), W(11.), 1.), text);
+                        const auto hit=rail.adjusted(0.,-10.,0.,10.).intersected(view);
+                        if(hit.isValid())controls.push_back({hit,i,0,strip.volume,rail});
                     }
-                    const auto fill = [&](const RectF& rect, MeterRgb rgb) {
-                        provider.fillSemanticRect(rect,Color(rgb.r,rgb.g,rgb.b));
-                    };
-                    for (int side = 0; side < 2; ++side) {
-                        const double xMeter = left+62.+side*8.;
-                        const auto level = meterDisplay(audio.peak(i,side));
-                        fill(RectF(xMeter,meterBase-meterHeight,6.,meterHeight),meterTrack);
-                        fill(RectF(xMeter,meterBase-meterHeight-overload,6.,overload),
-                             level.clipped ? meterClipActive : meterClipIdle);
-                        // Fixed gradient stops; clip each small strip to the actual measured signal.
-                        constexpr int bands=60;
-                        for (int j=0;j<bands;++j) {
-                            const double start=double(j)/bands;
-                            if (start>=level.progress) break;
-                            const double end=std::min(level.progress,double(j+1)/bands);
-                            fill(RectF(xMeter,meterBase-end*meterHeight,6.,(end-start)*meterHeight),
-                                 meterGradient((start+end)*.5));
+                    if (visible[Meters]) {
+                        // The meter's dBFS ruler is linear, separate from the fader.
+                        constexpr double overload = 4.;
+                        const double meterHeight = std::max(1.,travel-overload*2.);
+                        const double meterBase = base-overload;
+                        for (int db = 0; db >= -60; db -= 3) {
+                            const double yTick = meterBase - (db+60.)/60.*meterHeight;
+                            const bool tick = db % (travel < 173. ? 12 : 6) == 0;
+                            painter.fillRect(RectF(X(78.),yTick,W(tick ? 5. : 2.),1.),Color("#9496AA"));
+                            if (tick) label(painter,RectF(X(84.),yTick-6.,W(23.),12.),String::number(db),9,text);
+                        }
+                        const auto fill = [&](const RectF& rect, MeterRgb rgb) {
+                            provider.fillSemanticRect(rect,Color(rgb.r,rgb.g,rgb.b));
+                        };
+                        for (int side = 0; side < 2; ++side) {
+                            const double xMeter = X(62.+side*8.);
+                            const auto level = meterDisplay(audio.peak(i,side));
+                            fill(RectF(xMeter,meterBase-meterHeight,W(6.),meterHeight),meterTrack);
+                            fill(RectF(xMeter,meterBase-meterHeight-overload,W(6.),overload),
+                                 level.clipped ? meterClipActive : meterClipIdle);
+                            // Fixed gradient stops; clip each small strip to the actual measured signal.
+                            constexpr int bands=60;
+                            for (int j=0;j<bands;++j) {
+                                const double start=double(j)/bands;
+                                if (start>=level.progress) break;
+                                const double end=std::min(level.progress,double(j+1)/bands);
+                                fill(RectF(xMeter,meterBase-end*meterHeight,W(6.),(end-start)*meterHeight),
+                                     meterGradient((start+end)*.5));
+                            }
                         }
                     }
                 }
             }
             const bool solo = i != n && !master;
-            key({left + (solo ? 31. : 44.), bottom - foot + 3., 21., 21.}, u"M", Action::MixerMute, int(i), strip.muted);
-            if (solo) {
-                key({left + 57., bottom - foot + 3., 21., 21.}, u"S", Action::MixerSolo, int(i), strip.solo);
-            }
+            const double muteY=bottom-foot+3.;
+            if(solo) {
+                const auto cells=row({RectF(left+31.,muteY,21.,21.),RectF(left+57.,muteY,21.,21.)},muteY,21.);
+                key(cells[0],u"M",Action::MixerMute,int(i),strip.muted);
+                key(cells[1],u"S",Action::MixerSolo,int(i),strip.solo);
+            } else key(fit(RectF(left+44.,muteY,21.,21.)),u"M",Action::MixerMute,int(i),strip.muted);
             if (drag && drag->track == i && drag->kind == 0) {
-                const RectF readout(left + 25., yGain - 17., 62., 18.);
+                const RectF readout=fit(RectF(left+25.,yGain-17.,62.,18.),30.,14.);
                 windowTheme::fill(painter, readout, blue);
                 label(painter, readout, strip.volume > 0.f ? String::number(20. * std::log10(strip.volume), 1) + uiText(u" dB") : String(u"−∞"),
                       12, text, AlignCenter);
             }
             if (visible[Name]) {
-                const RectF name(left + 1., bottom - 23., width - 2., 22.);
+                const RectF name=fit(RectF(left+1.,bottom-23.,width-2.,22.),24.);
                 windowTheme::fill(painter, name, Color(master ? "#F4B9E8" : "#B5D7F7"));
                 const auto title = part ? String::fromStdString(score.trackNames[i])
                     : uiText(master ? u"Master channel" : i == n ? u"Metronome" : i == n + 1 ? u"Reverb" : u"Aux 2");

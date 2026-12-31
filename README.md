@@ -9,10 +9,10 @@ An independent, open-source community port of **MuseScore Studio 4.7.8** for And
 
 ## Download MuseScore Studio for Android
 
-**Release v2026.12.67.1 — Workspace & Navigator Hotfix**
+**Release v2026.12.68 — New Year's Workspace & Performance Update**
 
-- **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67.1/MuseScore-Android-v2026.12.67.1-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67.1/MuseScore-Linux-v2026.12.67.1-x86_64.tar.gz)**
-- [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.67.1) · [English release notes](ports/android/releases/v2026.12.67.1.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.67.1.ru.md)
+- **[Download Android APK (ARM64, Android 11+)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.68/MuseScore-Android-v2026.12.68-arm64-v8a.apk)** · **[Download Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.68/MuseScore-Linux-v2026.12.68-x86_64.tar.gz)**
+- [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.68) · [English release notes](ports/android/releases/v2026.12.68.md) · [Описание выпуска на русском](ports/android/releases/v2026.12.68.ru.md)
 - [v67 English interface screenshots](ports/android/docs/release67/README.md) · [Light and dark splash screenshots](ports/android/docs/release65/README.md) · [Previous release interface gallery](ports/android/docs/release64/README.md)
 - [Android features and build instructions](ports/android/README.md) · [Porting checklist](ports/android/PORTING_CHECKLIST.md) · [Документация на русском](ports/android/README.ru.md)
 
@@ -20,7 +20,11 @@ This is an unofficial community port, not the MuseScore.com mobile app. Back up 
 
 ![MuseScore Studio for Android and Linux — interactive ribbon splash](ports/android/docs/release64/splash-animation.gif)
 
-## v2026.12.67.1 — Workspace & Navigator Hotfix
+## v2026.12.68 — New Year's Workspace & Performance Update
+
+The final release of 2026 improves large-score performance, touch guitar/TAB input, Android file associations and immersive workspace behavior. Adaptive display-cutout layout is now the default; existing saved choices are retained. 43 downloadable language packs plus bundled English, and corrected download progress. [Full release notes](ports/android/releases/v2026.12.68.md). Happy New Year 2027!
+
+## Previous release v2026.12.67.1 — Workspace & Navigator Hotfix
 
 Free-floating windows on all four edges, responsive Navigator grid, unified playback grip and live interface-scale preview. [Hotfix notes](ports/android/releases/v2026.12.67.1.md). Existing v67 packages are unchanged.
 

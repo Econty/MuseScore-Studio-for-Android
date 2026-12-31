@@ -14,12 +14,14 @@
 #include "score_page_cache.h"
 #include "score_session.h"
 #include "navigator_grid_layout.h"
+#include "navigator_refresh_queue.h"
+#include "ui_cutout_controls.h"
 
 namespace muse::android {
 class PageNavigator
 {
 public:
-    void prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score, const RectF& panel, double density, const ScorePaper& paper, bool horizontal = false, size_t currentPage = 0)
+    bool prepare(const std::shared_ptr<GlesPainter>& provider, const ScoreSession& score, const RectF& panel, double density, const ScorePaper& paper, bool horizontal = false, size_t currentPage = 0, bool noteInput = false)
     {
         bool changed = m_horizontal != horizontal;
         m_horizontal = horizontal;
@@ -45,15 +47,42 @@ public:
                 entry = m_pages.erase(entry);
             }
         }
+        // Only defer existing same-geometry previews during note entry.
+        // A new document, part, layout mode, theme, density, page-count or
+        // grid change must never display thumbnails from the old context.
+        const bool documentChanged=m_invalidated||m_lastPart!=score.activePart();
+        const bool contextChanged=documentChanged||changed||m_lastPaper!=std::optional<ScorePaper>(paper)
+            ||m_lastDensity!=density||m_lastCount!=score.pageCount()
+            ||m_lastLayout!=score.layoutMode();
+        const bool bounded=m_refresh.begin(noteInput,contextChanged);
+        m_invalidated=false;
+        m_lastPaper=paper;m_lastDensity=density;m_lastCount=score.pageCount();
+        m_lastPart=score.activePart();m_lastLayout=score.layoutMode();
+        const auto revision=score.paintRevision();
+        const auto refresh=[&](size_t page,Thumbnail& entry) {
+            entry.ready=entry.scale>0.&&entry.cache.prepare(provider,score,page,RectF(PointF(),entry.size),
+                         entry.scale*density,false,2048*2048,paper);
+            // Even an unavailable raster is a completed attempt for this
+            // revision. Do not spin additional frames on a failed GL target.
+            entry.revision=revision;
+        };
+        std::vector<size_t> deferred;
         for (size_t page = m_first; page < m_end; ++page) {
             auto& entry = m_pages[page];
+            if(documentChanged) {entry.cache.release();entry.ready=false;entry.revision.reset();}
             const auto size = score.pageSize(page);
-            entry.size = size;
             const auto geometry=navigatorTile(m_grid.width,m_grid.height,size.width(),size.height());
-            entry.scale=geometry.scale;
-            entry.ready = entry.scale>0. && entry.cache.prepare(provider, score, page, RectF(PointF(), size), entry.scale * density, false, 2048 * 2048, paper);
+            const bool geometryChanged=entry.size!=size||std::abs(entry.scale-geometry.scale)>.000001;
+            entry.size=size;entry.scale=geometry.scale;
+            if(bounded&&!geometryChanged&&entry.revision==revision)continue;
+            if(bounded&&!geometryChanged&&entry.ready&&page!=currentPage)deferred.push_back(page);
+            else refresh(page,entry);
         }
+        if(const auto next=m_refresh.choose(deferred))refresh(*next,m_pages.at(*next));
+        return deferred.size()>1; // caller schedules the remaining previews
     }
+
+    void invalidate() {m_invalidated=true;m_refresh.reset();}
 
     void paint(draw::Painter& painter, GlesPainter& provider, std::vector<EditorButton>& buttons,
                const RectF& panel, size_t currentPage, bool roundedPages=true) const
@@ -69,10 +98,14 @@ public:
         for (size_t page = m_first; page < m_end; ++page) {
             const double offset=m_grid.offset(page)-m_scroll;
             const double cross=m_grid.cross(page);
-            const RectF row(m_list.left()+(m_horizontal?offset:cross),
-                            m_list.top()+(m_horizontal?cross:offset),m_grid.width,m_grid.height);
+            const RectF preferred(m_list.left()+(m_horizontal?offset:cross),
+                                  m_list.top()+(m_horizontal?cross:offset),m_grid.width,m_grid.height);
+            // Fit within the original lane and stride. The cache remains
+            // keyed by page; only the intersected thumbnail is rescaled.
+            // An occluded page remains in the virtual scroll model.
+            const RectF row=uiFitControl(painter,preferred,std::min(52.,preferred.width()),std::min(48.,preferred.height()));
             const RectF target = row.intersected(m_list);
-            if (!target.isValid()) {
+            if (!row.isValid() || !target.isValid()) {
                 continue;
             }
             const bool active=page==currentPage;
@@ -97,7 +130,7 @@ public:
                     provider.setRoundedClipRect(sheet,radius);
                 }
                 painter.translate(origin);
-                painter.scale(entry.scale, entry.scale);
+                painter.scale(geometry.scale, geometry.scale);
                 entry.cache.paint(provider);
                 painter.restore();
             }
@@ -145,6 +178,7 @@ public:
         }
         m_pages.clear();
         m_list = {};
+        invalidate();
     }
 
 private:
@@ -153,6 +187,7 @@ private:
         SizeF size;
         double scale = 0.;
         bool ready = false;
+        std::optional<uint64_t> revision;
     };
 
     double span() const { return m_horizontal ? m_list.width() : m_list.height(); }
@@ -163,6 +198,13 @@ private:
     size_t m_first = 0;
     size_t m_end = 0;
     std::unordered_map<size_t, Thumbnail> m_pages;
+    NavigatorRefreshQueue m_refresh;
+    bool m_invalidated=true;
+    std::optional<ScorePaper> m_lastPaper;
+    double m_lastDensity=0.;
+    size_t m_lastCount=0;
+    std::optional<size_t> m_lastPart;
+    std::optional<mu::engraving::LayoutMode> m_lastLayout;
 };
 
 inline void renderMeasureDialog(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,

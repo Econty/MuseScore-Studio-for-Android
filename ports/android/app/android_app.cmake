@@ -19,4 +19,10 @@ string(REGEX MATCH "v[0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+)?" android_port_version 
 set_property(SOURCE native_activity.cpp APPEND PROPERTY COMPILE_DEFINITIONS ANDROID_PORT_VERSION="${android_port_version}")
 target_link_libraries(musescore_android PRIVATE android_score android_soundfont OpenAL::OpenAL aaudio android log EGL GLESv2 jnigraphics)
 target_link_options(musescore_android PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL)
+# API 30+ bionic supports standardized ELF RELR and Android packed
+# relocations. This reduces the installed library and relocation workload
+# without removing exports, RTTI, exceptions or any feature.
+if(CMAKE_SYSTEM_VERSION VERSION_GREATER_EQUAL 30 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_link_options(musescore_android PRIVATE -Wl,--pack-dyn-relocs=android+relr)
+endif()
 set_target_properties(musescore_android PROPERTIES CXX_VISIBILITY_PRESET hidden)

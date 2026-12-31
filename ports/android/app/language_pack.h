@@ -22,16 +22,32 @@ inline constexpr MessageId packPluralIds[] {
 inline constexpr std::array<std::span<const MessageId>,4> packOrders {{
     packInterfaceIds, packInstrumentIds, packUpstreamIds, packPluralIds
 }};
-constexpr uint64_t packFingerprint()
+// A migration is tied to an exact previous stable-ID ordering, not an arbitrary
+// older pack. The generated overlay contains reviewed translations for every
+// newly added key, sourced from the same localization supplements.
+#include "localization_generated/v67_pack_migration.inc"
+constexpr bool v67NewInterfaceId(MessageId id)
+{
+    return std::binary_search(v67AddedInterfaceIds.begin(),v67AddedInterfaceIds.end(),id);
+}
+constexpr uint64_t packFingerprint(bool legacyV67=false)
 {
     uint64_t hash=14695981039346656037ULL;
     const auto add=[&](uint64_t value) {
         for (int shift=0;shift<64;shift+=8)
             hash=(hash ^ ((value>>shift)&255))*1099511628211ULL;
     };
-    for(auto order:packOrders) { add(order.size());for(auto id:order)add(id); }
+    for(size_t group=0;group<packOrders.size();++group) {
+        auto order=packOrders[group];
+        const bool exclude=legacyV67&&group==0;
+        add(order.size()-(exclude?v67AddedInterfaceIds.size():0));
+        for(auto id:order)if(!exclude||!v67NewInterfaceId(id))add(id);
+    }
     return hash;
 }
+inline constexpr uint64_t v67PackFingerprint=0xf337dc0294c5b010ULL;
+static_assert(packFingerprint(true)==v67PackFingerprint,
+    "The previous language schema changed; regenerate its reviewed migration and packages.");
 constexpr bool validPackOrders()
 {
     for(auto order:packOrders)
@@ -71,13 +87,24 @@ public:
             uint64_t v=0;for(size_t i=0;i<n;++i)v|=uint64_t(bytes[offset++])<<(8*i);
             return v;
         };
-        if (read(8)!=packFingerprint()) return {};
+        const auto fingerprint=read(8);
+        const bool legacyV67=fingerprint==v67PackFingerprint;
+        if(fingerprint!=packFingerprint()&&!legacyV67)return {};
         auto codeLength=read(1);
         if(!codeLength || *codeLength>31 || *codeLength>bytes.size()-offset)return {};
         std::string code(reinterpret_cast<const char*>(bytes.data()+offset),size_t(*codeLength));
         offset+=size_t(*codeLength);
         if(code!=expectedLocale)return {};
-        for(auto order:packOrders) if(read(4)!=order.size())return {};
+        const V67MigrationRow* migration=nullptr;
+        if(legacyV67) {
+            for(const auto& row:v67MigrationRows)if(row.locale==code){migration=&row;break;}
+            if(!migration)return {};
+        }
+        for(size_t group=0;group<packOrders.size();++group) {
+            const auto expected=packOrders[group].size()-
+                (legacyV67&&group==0?v67AddedInterfaceIds.size():0);
+            if(read(4)!=expected)return {};
+        }
         const auto size=read(4),crc=read(4);
         if(!size||!crc||*size!=bytes.size()-offset||*crc!=packCrc32(bytes.subspan(offset)))return {};
         auto text=[&]()->std::optional<std::u16string>{
@@ -94,6 +121,16 @@ public:
             auto& values=pack.m_values[group];
             values.reserve(packOrders[group].size());
             for(size_t i=0;i<packOrders[group].size();++i) {
+                if(migration&&group==0) {
+                    const auto id=packOrders[group][i];
+                    const auto it=std::lower_bound(v67AddedInterfaceIds.begin(),v67AddedInterfaceIds.end(),id);
+                    if(it!=v67AddedInterfaceIds.end()&&*it==id) {
+                        const auto value=migration->values[size_t(it-v67AddedInterfaceIds.begin())];
+                        if(value.empty())return {};
+                        values.emplace_back(value);
+                        continue;
+                    }
+                }
                 auto value=text();if(!value)return {};
                 values.push_back(std::move(*value));
             }

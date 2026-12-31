@@ -1,3 +1,4 @@
+#include "ui_cutout_controls.h"
 // SPDX-License-Identifier: GPL-3.0-only
 #include "window_theme.h"
 #include "form_controls.h"
@@ -83,17 +84,21 @@ RectF drawScoreMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
     const double row = std::min(48., (panel.height() - 81.) / (details ? 6. : 4.));
     const bool compact = row < 38.;
     const auto drawField = [&](size_t i, const char16_t* captionText, const String& value) {
-        const double x = left + (i % 2) * (column + gap);
         const double y = panel.top() + 39. + (i / 2) * row;
-        const double caption = compact ? std::min(112., column * .54) : 0.;
-        const RectF fieldRect(x + caption, y + (compact ? 1. : 14.), column - caption, row - (compact ? 2. : 15.));
-        const RectF captionRect(x + 3., y, (compact ? caption : column) - 6., compact ? row : 15.);
+        const std::vector<RectF> preferred={RectF(left,y,column,row-1.),RectF(left+column+gap,y,column,row-1.)};
+        const auto plan=uiFitDenseRow(painter,preferred,RectF(left,y,right-left,row-1.),std::min(72.,column),28.);
+        const auto cell=plan[i%2];
+        if(!cell.isValid())return;
+        const double x=cell.left(), cellWidth=cell.width();
+        const double caption = compact ? std::min(112., cellWidth * .54) : 0.;
+        const RectF fieldRect(x + caption, y + (compact ? 1. : 14.), cellWidth - caption, row - (compact ? 2. : 15.));
+        const RectF captionRect(x + 3., y, (compact ? caption : cellWidth) - 6., compact ? row : 15.);
         painter.save();
         painter.setClipRect(captionRect);
         label(painter, captionRect, captionText, 11, Color("#435168"));
         painter.restore();
         drawFormField(painter,fieldRect,value.empty()?uiText(u"Edit…"):value,true,FormAffordance::Edit);
-        buttons.push_back({ RectF(x, y, column, row - 1.), Action::MetadataField, static_cast<int>(i) });
+        buttons.push_back({ cell, Action::MetadataField, static_cast<int>(i) });
         buttons.back().title = uiText(captionText) + (value.empty() ? String() : u" · " + value);
     };
     for (size_t i = 0; i < std::size(scoreMetadataFields); ++i) {
@@ -133,7 +138,8 @@ void drawCustomMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
     const double footer = panel.bottom() - 35.;
     const double top = panel.top() + 46.;
     constexpr double row = 32.;
-    const int rows = std::max(1, static_cast<int>((footer - top - 4.) / row));
+    const auto slots=uiFixedRows(painter,RectF(left,top,right-left,footer-top-4.),row,size_t(std::max(1,static_cast<int>((footer-top-4.)/row))),140.);
+    const int rows=std::max(1,int(slots.size()));
     const int lastPage = fields.empty() ? 0 : static_cast<int>((fields.size() - 1) / rows);
     page = std::clamp(page, 0, lastPage);
     if (fields.empty()) {
@@ -141,18 +147,21 @@ void drawCustomMetadata(Painter& painter, std::vector<EditorButton>& buttons, co
     }
     const double keyWidth = (right - left - 82.) * .40;
     auto field = std::next(fields.begin(), page * rows);
-    for (int i = 0; field != fields.end() && i < rows; ++i, ++field) {
-        const double y = top + i * row;
+    for (int i = 0; field != fields.end() && i < int(slots.size()); ++i, ++field) {
+        const double y = slots[size_t(i)].top();
         const int index = page * rows + i;
-        const RectF key(left, y, keyWidth, row - 2.);
-        const RectF value(key.right() + 4., y, right - 78. - key.right() - 4., row - 2.);
+        const auto adjusted=slots[size_t(i)].adjusted(0.,0.,0.,-2.);
+        if(!adjusted.isValid())continue;
+        const double kw=std::min(keyWidth,(adjusted.width()-78.)*.40);
+        const RectF key(adjusted.left(),y,kw,row-2.);
+        const RectF value(key.right()+4.,y,adjusted.right()-78.-key.right()-4.,row-2.);
         const auto keyName=field->first.empty()?uiText(u"Field name…"):field->first;
         const auto valueName=field->second.empty()?uiText(u"Edit…"):field->second;
         drawFormField(painter,key,keyName,true,FormAffordance::Edit);
         formHit(buttons,key,Action::ProjectMetadataRename,index,keyName);
         drawFormField(painter,value,valueName,true,FormAffordance::Edit);
         formHit(buttons,value,Action::ProjectMetadataValue,index,field->first+u" · "+valueName);
-        textButton(painter, buttons, RectF(right - 74., y, 74., row - 2.), u"Remove", Action::ProjectMetadataRemove, index);
+        textButton(painter, buttons, RectF(adjusted.right() - 74., y, 74., row - 2.), u"Remove", Action::ProjectMetadataRemove, index);
     }
     textButton(painter, buttons, RectF(left, footer, 82., 29.), u"Back", Action::ProjectMetadataTab);
     if (lastPage > 0) {
@@ -591,13 +600,13 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
     separator(middle - pad);
     heading(middle, column, u"Instruments");
     m_lists = { RectF(left, listY, family, height), RectF(middle, listY, column, height), RectF() };
-    const RectF genre(left, fieldY, family, 30.);
+    const auto genre=uiFitRow(painter,RectF(left,fieldY,family,30.),40.);
     const auto genreName=m_genre?translatedInstrument(m_genres[m_genre]):uiText(u"All instruments");
-    drawFormField(painter,genre,genreName,true,FormAffordance::Choice,m_genreMenu);
-    formHit(buttons,genre,Action::CatalogGenre,-1,genreName);
-    const RectF search(middle,fieldY,column,30.);
-    drawFormSearch(painter,search,m_query.empty()?uiText(u"Search"):m_query,m_query.empty());
-    formHit(buttons,search,Action::CatalogSearch,0,uiText(u"Search instruments"));
+    if(genre.isValid()){drawFormField(painter,genre,genreName,true,FormAffordance::Choice,m_genreMenu);
+    formHit(buttons,genre,Action::CatalogGenre,-1,genreName);}
+    const auto search=uiFitRow(painter,RectF(middle,fieldY,column,30.),40.);
+    if(search.isValid()){drawFormSearch(painter,search,m_query.empty()?uiText(u"Search"):m_query,m_query.empty());
+    formHit(buttons,search,Action::CatalogSearch,0,uiText(u"Search instruments"));}
     const auto& catalog = instrumentCatalog();
     auto accepts = [&](const auto& item) {
         return !m_genre || std::find(item.filters.begin(), item.filters.end(), m_genres[m_genre]) != item.filters.end();
@@ -646,18 +655,20 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
     }
     auto list = [&](size_t n, size_t count, const auto& paint) {
         const auto& area = m_lists[n];
-        m_scrollMax[n] = std::max(0., rowHeight * count - area.height());
+        const double content=count*rowHeight+(uiFitRow(painter,area,24.)!=area?area.height()*.5:0.);
+        m_scrollMax[n] = std::max(0., content - area.height());
         m_scroll[n] = std::clamp(m_scroll[n], 0., m_scrollMax[n]);
         painter.save();
-        const auto rows = listScrollContent(area, count * rowHeight);
+        const auto rows = listScrollContent(area,content);
         painter.setClipRect(rows);
         for (size_t i = size_t(m_scroll[n] / rowHeight); i < count; ++i) {
             const double y = area.top() + i * rowHeight - m_scroll[n];
             if (y >= area.bottom()) { break; }
-            paint(i, RectF(rows.left(), y, rows.width(), rowHeight), rows);
+            const auto fitted=uiFitRow(painter,RectF(rows.left(),y,rows.width(),rowHeight),std::min(48.,rows.width()));
+            if(fitted.isValid())paint(i,fitted,rows);
         }
         painter.restore();
-        drawListScrollBar(painter, area, count * rowHeight, m_scroll[n], &buttons);
+        drawListScrollBar(painter,area,content,m_scroll[n],&buttons);
     };
     if (!m_genreMenu) {
         list(0, families.size(), [&](size_t i, const RectF& row, const RectF& area) {
@@ -697,23 +708,25 @@ void CatalogPicker::paintInstruments(Painter& painter, std::vector<EditorButton>
         separator(chosen - pad);
         separator(chosen + column + pad);
         heading(chosen, column, u"Your score");
-        const RectF order(chosen, fieldY, column - 32., 30.);
+        const RectF orderOriginal(chosen,fieldY,column-32.,30.);
+        const auto order=uiFitRow(painter,orderOriginal,40.);
         const auto orderTitle = [](size_t index) {
             return index ? uiOriginal(instrumentOrders[index - 1].name) : uiText(u"Custom");
         };
         const auto orderName=m_order?uiText(u"Order: %1").arg(orderTitle(m_order)):uiText(u"Order: Custom");
-        drawFormField(painter,order,orderName,true,FormAffordance::Choice,m_orderMenu);
-        formHit(buttons,order,Action::CatalogOrder,-1,orderName);
+        if(order.isValid()){drawFormField(painter,order,orderName,true,FormAffordance::Choice,m_orderMenu);
+        formHit(buttons,order,Action::CatalogOrder,-1,orderName); }
         const double size = std::min(30., gap);
         const double center = (top + listY + height) / 2.;
         auto tool = [&](double x, double y, Icon icon, Action action, int arg, bool enabled, const char16_t* title) {
-            const RectF rect(x, y, size, 30.);
+            const auto rect=uiFitControl(painter,RectF(x,y,size,30.),std::min(20.,size),20.);
+            if(!rect.isValid())return;
             windowTheme::fill(painter, rect, enabled ? Color("#DCE0E6") : Color("#EDEEF0"));
             iconButton(painter, buttons, rect, icon, action, arg, false, enabled, {}, uiText(title));
         };
         tool(middle + column + pad + (gap - size) / 2., center - 15., Icon::ARROW_RIGHT, Action::CatalogAdd, 0,
              bool(m_highlight), u"Add to score");
-        tool(order.right() + 2., fieldY, Icon::DELETE_TANK, Action::CatalogRemove, 0, bool(m_selected), u"Remove instrument");
+        tool(orderOriginal.right() + 2., fieldY, Icon::DELETE_TANK, Action::CatalogRemove, 0, bool(m_selected), u"Remove instrument");
         tool(right - size, center - 37., Icon::ARROW_UP, Action::CatalogMove, -1, m_selected && *m_selected > 0, u"Move up");
         tool(right - size, center + 7., Icon::ARROW_DOWN, Action::CatalogMove, 1,
              m_selected && *m_selected + 1 < m_plan.size(), u"Move down");
@@ -789,11 +802,14 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
                        Action::CatalogTemplateSetup, 0, !m_useTemplateSettings, true, true);
         }
         auto step = [&](size_t index, const char16_t* name, const String& value, Action action, bool down, bool up) {
-            const double x = left + (index % 2) * width;
-            const double y = controlsTop + (index / 2) * height;
+            const double y=controlsTop+(index/2)*height;
+            const auto plan=uiFitDenseRow(painter,{RectF(left,y,width-5.,height),RectF(left+width,y,width-5.,height)},RectF(left,y,right-left,height),std::min(72.,width-5.),36.);
+            const auto cell=plan[index%2];
+            if(!cell.isValid())return;
+            const double x=cell.left(), available=cell.width();
             const double row = height / 2.;
-            label(painter, RectF(x + 4., y, width - 10., row), name, 13, Color("#111132"));
-            drawFormStepper(painter,buttons,RectF(x,y+row,width-5.,row),value,action,-1,1,true,down,up);
+            label(painter, RectF(x + 4., y, available - 5., row), name, 13, Color("#111132"));
+            drawFormStepper(painter,buttons,RectF(x,y+row,available,row),value,action,-1,1,true,down,up);
         };
         const auto& s = m_settings;
         constexpr const char16_t* keys[] { u"C♭ major", u"G♭ major", u"D♭ major", u"A♭ major", u"E♭ major", u"B♭ major",
@@ -811,8 +827,9 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
                  Action::CatalogTempo, s.bpm > 0, s.bpm < 300);
             step(6, u"Tempo beat unit", String(u"1/") + String::number(s.tempoBeatUnit), Action::CatalogTempoUnit,
                  s.tempoBeatUnit > 2, s.tempoBeatUnit < 16);
-            textButton(painter, buttons, RectF(left + width, controlsTop + 3. * height + height / 2., width - 6., height / 2.),
-                       u"Dotted tempo beat", Action::CatalogTempoDot, 0, s.dottedTempo, true, true);
+            const double y=controlsTop+3.*height;
+            const auto plan=uiFitDenseRow(painter,{RectF(left,y,width-5.,height),RectF(left+width,y,width-5.,height)},RectF(left,y,right-left,height),std::min(72.,width-5.),36.);
+            if(plan[1].isValid())textButton(painter,buttons,RectF(plan[1].left(),y+height/2.,plan[1].width(),height/2.),u"Dotted tempo beat",Action::CatalogTempoDot,0,s.dottedTempo,true,true);
         }
         textButton(painter, buttons, RectF(right - 214., footer, 67., 31.), u"Cancel", Action::CatalogCancel);
         textButton(painter, buttons, RectF(right - 142., footer, 67., 31.), u"Back", Action::CatalogSettings);
@@ -835,9 +852,9 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
         listTop += 30.;
     }
     const double searchY = listTop - 27.;
-    const RectF search(left,searchY,(right-left)*.67,24.);
-    drawFormSearch(painter,search,m_query.empty()?uiText(u"Search…"):m_query,m_query.empty());
-    formHit(buttons,search,Action::CatalogSearch,0,uiText(u"Search…"));
+    const auto search=uiFitRow(painter,RectF(left,searchY,(right-left)*.67,24.),48.);
+    if(search.isValid()){drawFormSearch(painter,search,m_query.empty()?uiText(u"Search…"):m_query,m_query.empty());
+    formHit(buttons,search,Action::CatalogSearch,0,uiText(u"Search…"));}
     textButton(painter, buttons, RectF(left + (right - left) * .68, searchY, (right - left) * .32, 24.),
                m_filterByCategory ? u"Current category" : u"All categories", Action::CatalogFilter, 0, !m_filterByCategory);
     listTop += 23.;
@@ -864,21 +881,23 @@ RectF CatalogPicker::paint(Painter& painter, std::vector<EditorButton>& buttons,
             return;
         }
         windowTheme::fill(painter, list, Color::WHITE);
-        m_scrollMax[column] = std::max(0., count * rowHeight - list.height());
+        const double content=count*rowHeight+(uiFitRow(painter,list,24.)!=list?list.height()*.5:0.);
+        m_scrollMax[column]=std::max(0.,content-list.height());
         m_scroll[column] = std::clamp(m_scroll[column], 0., m_scrollMax[column]);
         const size_t first = static_cast<size_t>(m_scroll[column] / rowHeight);
         painter.save();
-        const auto rows = listScrollContent(list, count * rowHeight);
+        const auto rows = listScrollContent(list,content);
         painter.setClipRect(rows);
         for (size_t i = first; i < count; ++i) {
             const double y = list.top() + i * rowHeight - m_scroll[column];
             if (y >= list.bottom()) {
                 break;
             }
-            paintRow(i, RectF(rows.left(), y, rows.width(), rowHeight), rows);
+            const auto fitted=uiFitRow(painter,RectF(rows.left(),y,rows.width(),rowHeight),std::min(100.,rows.width()));
+            if(fitted.isValid())paintRow(i,fitted,rows);
         }
         painter.restore();
-        drawListScrollBar(painter, list, count * rowHeight, m_scroll[column], &buttons);
+        drawListScrollBar(painter,list,content,m_scroll[column],&buttons);
     };
 
     paintList(0, m_groups.size(), [&](size_t i, const RectF& row, const RectF& list) {

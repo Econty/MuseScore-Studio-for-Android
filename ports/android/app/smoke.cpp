@@ -1884,6 +1884,76 @@ static bool testMeasureAndStaffProperties()
     return true;
 }
 
+static ByteArray syntheticGuitarFixture()
+{
+    // Synthetic guitar score; the curve editor must draw and edit real native points.
+    const ByteArray guitarFixture(R"xml(<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.60"><Score><Part>
+<Staff><StaffType group="tablature"><name>tab6StrSimple</name><lines>6</lines><stemless>1</stemless></StaffType></Staff>
+<trackName>Guitar</trackName><Instrument id="classical-guitar"><trackName>Guitar</trackName>
+<StringData><frets>19</frets><string>40</string><string>45</string><string>50</string><string>55</string><string>59</string><string>64</string></StringData><Channel><program value="24"/></Channel>
+</Instrument></Part><Staff id="1"><Measure><voice>
+<FretDiagram><string no="0"><dot>3</dot></string><string no="1"><dot>2</dot></string></FretDiagram>
+<TremoloBar><point time="0" pitch="0" vibrato="0"/><point time="30" pitch="-100" vibrato="0"/><point time="60" pitch="0" vibrato="0"/></TremoloBar>
+<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc><fret>0</fret><string>0</string></Note></Chord>
+<Rest><durationType>half</durationType><dots>1</dots></Rest>
+</voice></Measure></Staff></Score></museScore>)xml");
+    return guitarFixture;
+}
+
+static bool testTouchTabFret()
+{
+    using namespace android;
+    using namespace mu::engraving;
+    const auto guitarFixture=syntheticGuitarFixture();
+    // A touch chooses the entire fret, unlike typing desktop digits.
+    // Verify exact replacement, alternate strings, invalid fret and undo.
+    ScoreSession tabEntry;
+    if (!tabEntry.openScore("guitar-entry.mscx", guitarFixture)
+        || !tabEntry.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)
+        || !tabEntry.tabInput() || tabEntry.tabInput()->strings != 6
+        || tabEntry.tabInput()->maxFret != 19 || tabEntry.enterTabFret(20)
+        || !tabEntry.enterTabFret(12) || tabEntry.tabInput()->currentFret != 12
+        || !tabEntry.enterTabFret(3) || tabEntry.tabInput()->currentFret != 3) {
+        std::cerr << "Exact touch fret entry failed\n"; return false;
+    }
+    auto* firstChord = toChord(tabEntry.inputState()->cr());
+    if (!firstChord || firstChord->notes().size() != 1 || firstChord->notes().front()->pitch() != 67) {
+        std::cerr << "Existing TAB note did not change to expected E-string fret 3\n"; return false;
+    }
+    tabEntry.moveTabString(1);
+    if (!tabEntry.tabInput() || tabEntry.tabInput()->string != 1 || !tabEntry.enterTabFret(2)) {
+        std::cerr << "Second string fret entry failed\n"; return false;
+    }
+    firstChord = toChord(tabEntry.inputState()->cr());
+    if (firstChord->notes().size() != 2
+        || std::none_of(firstChord->notes().begin(), firstChord->notes().end(), [](const auto* n) {
+            return n->string() == 1 && n->fret() == 2 && n->pitch() == 61;
+        })) {
+        std::cerr << "TAB chord did not preserve explicit string and pitch\n"; return false;
+    }
+    tabEntry.undoRedo(true);
+    if (tabEntry.noteEvents().empty()) {
+        std::cerr << "TAB undo lost score playback notes\n"; return false;
+    }
+    tabEntry.undoRedo(false);
+    ScoreSession tabRoundTrip;
+    if (!tabRoundTrip.openScore("guitar-entry.mscz", tabEntry.saveScore())
+        || !tabRoundTrip.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)
+        || !tabRoundTrip.tabInput() || toChord(tabRoundTrip.inputState()->cr())->notes().size() != 2) {
+        std::cerr << "TAB chord did not survive MSCZ round-trip\n"; return false;
+    }
+    const auto* oldPosition = tabRoundTrip.inputState()->segment();
+    tabRoundTrip.advanceTabInput();
+    if (tabRoundTrip.inputState()->segment() == oldPosition) {
+        std::cerr << "TAB touch cursor did not advance\n"; return false;
+    }
+    tabRoundTrip.endNoteInput();
+    if (tabRoundTrip.tabInput()) return false;
+    std::cout << "Verified touch TAB exact fret, string chord, undo/redo, save and advance\n";
+    return true;
+}
+
 static bool testSpecializedInspector()
 {
     using namespace android;
@@ -1999,18 +2069,8 @@ static bool testSpecializedInspector()
         || !equal(Field::BeamGrowLeft, 0.) || !equal(Field::BeamGrowRight, 1.)) return false;
     score.undoRedo(true);
     if (!equal(Field::BeamGrowLeft, 1.) || !equal(Field::BeamGrowRight, 1.)) return false;
-    // Synthetic guitar score; the curve editor must draw and edit real native points.
-    const ByteArray guitarFixture(R"xml(<?xml version="1.0" encoding="UTF-8"?>
-<museScore version="4.60"><Score><Part>
-<Staff><StaffType group="tablature"><name>tab6StrSimple</name><lines>6</lines><stemless>1</stemless></StaffType></Staff>
-<trackName>Guitar</trackName><Instrument id="classical-guitar"><trackName>Guitar</trackName>
-<StringData><frets>19</frets><string>40</string><string>45</string><string>50</string><string>55</string><string>59</string><string>64</string></StringData><Channel><program value="24"/></Channel>
-</Instrument></Part><Staff id="1"><Measure><voice>
-<FretDiagram><string no="0"><dot>3</dot></string><string no="1"><dot>2</dot></string></FretDiagram>
-<TremoloBar><point time="0" pitch="0" vibrato="0"/><point time="30" pitch="-100" vibrato="0"/><point time="60" pitch="0" vibrato="0"/></TremoloBar>
-<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc><fret>0</fret><string>0</string></Note></Chord>
-<Rest><durationType>half</durationType><dots>1</dots></Rest>
-</voice></Measure></Staff></Score></museScore>)xml");
+    const auto guitarFixture=syntheticGuitarFixture();
+    if (!testTouchTabFret()) return false;
     if (!score.openScore("synthetic-guitar.mscx", guitarFixture) || !score.startNoteInput(NoteEntryMethod::BY_NOTE_NAME, 0)) {
         std::cerr << "Cannot open synthetic guitar test score\n"; return false;
     }
@@ -4521,8 +4581,9 @@ int main(int argc, char** argv)
     const bool testTablature = argc == 4 && std::string_view(argv[2]) == "--tablature";
     const bool testCjk = argc == 4 && std::string_view(argv[2]) == "--cjk-font";
     const bool testForms = argc == 3 && std::string_view(argv[2]) == "--form-controls";
+    const bool testTouchTab = argc == 3 && std::string_view(argv[2]) == "--touch-tab";
     if (argc != 2 && argc != 3 && !testTablature && !testCjk) {
-        std::cerr << "Usage: android_score_smoke ASSETS [SCORE | --tablature SRC/IMPORTEXPORT | --cjk-font NOTO_SANS_CJK_TTC | --form-controls]\n";
+        std::cerr << "Usage: android_score_smoke ASSETS [SCORE | --tablature SRC/IMPORTEXPORT | --cjk-font NOTO_SANS_CJK_TTC | --form-controls | --touch-tab]\n";
         return 2;
     }
     const std::filesystem::path assets(argv[1]);
@@ -4538,6 +4599,7 @@ int main(int argc, char** argv)
     if (testCjk) {
         return testEastAsianFallback(argv[3]) ? 0 : 1;
     }
+    if (testTouchTab) return testTouchTabFret() ? 0 : 1;
     if (testForms) {
         return testUnifiedFormControls() && testLayoutDialogs() && testLayoutDialogScrolling()
                && testDesktopStaffSetupParity() && testDesktopStyleParity() ? 0 : 1;

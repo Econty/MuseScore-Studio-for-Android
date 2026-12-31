@@ -95,14 +95,25 @@ inline RoundedContour roundedContour(const RectF& bounds, double requested, unsi
     const PointF centers[] { peaks[0] + PointF(-r, r), peaks[1] + PointF(-r, -r),
                              peaks[2] + PointF(r, -r), peaks[3] + PointF(r, r) };
     constexpr unsigned flags[] { TopRight, BottomRight, BottomLeft, TopLeft };
-    constexpr double halfPi = 1.57079632679489661923;
+    // The contour never changes its 36 unit directions. Compute the exact
+    // same trigonometry once, not for every rounded surface and its shadows.
+    static const auto unit = [] {
+        std::array<PointF, 36> points;
+        constexpr double halfPi = 1.57079632679489661923;
+        for (int corner = 0; corner < 4; ++corner) {
+            for (int step = 0; step <= 8; ++step) {
+                const double angle = (corner - 1. + step / 8.) * halfPi;
+                points[corner * 9 + step] = PointF(std::cos(angle), std::sin(angle));
+            }
+        }
+        return points;
+    }();
     for (int corner = 0; corner < 4; ++corner) {
         if (r <= 0. || !(corners & flags[corner])) {
             result.points[result.size++] = peaks[corner];
         } else {
             for (int step = 0; step <= 8; ++step) {
-                const double angle = (corner - 1. + step / 8.) * halfPi;
-                result.points[result.size++] = centers[corner] + PointF(std::cos(angle) * r, std::sin(angle) * r);
+                result.points[result.size++] = centers[corner] + unit[corner * 9 + step] * r;
             }
         }
     }

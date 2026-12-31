@@ -28,7 +28,15 @@ files = {
     'branding/splash_brand_light.png': root / 'ports/android/branding/splash_brand_light.png',
     'branding/splash_github.png': root / 'ports/android/branding/splash_github.png',
 }
-for atlas in (root / 'ports/android/branding/startup').glob('*.png'):
+startup_dir = root / 'ports/android/branding/startup'
+default_atlas = startup_dir / 'en.png'
+default_atlas_bytes = default_atlas.read_bytes()
+for atlas in startup_dir.glob('*.png'):
+    # The renderer already falls back to en.png for a missing locale atlas.
+    # Skip only byte-identical aliases, not distinct translations.
+    if atlas != default_atlas and atlas.read_bytes() == default_atlas_bytes:
+        (assets / 'branding/startup' / atlas.name).unlink(missing_ok=True)
+        continue
     files[f'branding/startup/{atlas.name}'] = atlas
 for wallpaper in (root / 'share/wallpapers').glob('*.png'):
     files[f'wallpapers/{wallpaper.name}'] = wallpaper
@@ -60,7 +68,7 @@ for group in json.loads((templates_root / 'categories.json').read_text(encoding=
 for name, source in templates.items():
     target = assets / name
     target.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(source.rglob('*')):
             if path.is_file():
                 archive.write(path, path.relative_to(source).as_posix())

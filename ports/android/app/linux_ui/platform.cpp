@@ -254,6 +254,15 @@ namespace muse::android::linux_ui {
 const std::string& launchScore() { return initialScore; }
 char32_t unicodeKey(const AInputEvent* event) { return event->text; }
 #ifdef MUSE_PACKAGE_FIXTURE_TEST
+void fixtureKey(AInputQueue* queue,int key)
+{
+    if (!queue) return;
+    AInputEvent event;
+    event.type=AINPUT_EVENT_TYPE_KEY;
+    event.key=key; event.time=timeNs(); event.down=event.time;
+    event.action=AKEY_EVENT_ACTION_DOWN; dispatch(*queue,event);
+    event.action=AKEY_EVENT_ACTION_UP; dispatch(*queue,event);
+}
 void fixtureTouch(AInputQueue* queue,int action,float x,float y)
 {
     if(!queue)return;
@@ -473,6 +482,10 @@ int main(int argc, char** argv)
     ANativeWindow window {};
     int testWidth=1280,testHeight=800;
 #ifdef MUSE_PACKAGE_FIXTURE_TEST
+    if(std::getenv("MUSE_LINUX_UI_VERIFY_CUTOUT")) {
+        const auto shape=std::string_view(std::getenv("MUSE_CUTOUT_SHAPE")?std::getenv("MUSE_CUTOUT_SHAPE"):"portrait-center");
+        if(shape.starts_with("portrait")){testWidth=720;testHeight=1080;}
+    }
     if(std::getenv("MUSE_LINUX_UI_VERIFY_STYLE")) {
         if(const char* width=std::getenv("MUSE_STYLE_TEST_WIDTH"))testWidth=std::clamp(std::atoi(width),480,1600);
     }
@@ -523,6 +536,12 @@ int main(int argc, char** argv)
             running = false;
         } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_NATIVE_FX")) {
             exitCode = muse::android::linux_ui::verifyNativeFxUi(&activity,output) ? 0 : 1;
+            running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_GUITAR")) {
+            exitCode = muse::android::linux_ui::verifyGuitarUi(&activity, output) ? 0 : 1;
+            running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_CUTOUT")) {
+            exitCode = muse::android::linux_ui::verifyCutoutUi(&activity, output) ? 0 : 1;
             running = false;
         } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_MOTION")) {
             exitCode = muse::android::linux_ui::verifyMotionUi(&activity, output) ? 0 : 1;

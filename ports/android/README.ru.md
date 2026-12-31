@@ -1,14 +1,18 @@
-# MuseScore Studio для Android и Linux · v2026.12.67.1
+# MuseScore Studio для Android и Linux · v2026.12.68
 
 [Английская версия](README.md) · [Общий чек-лист](PORTING_CHECKLIST.ru.md) · [Проверки выпуска](RELEASE_CHECKLIST.ru.md)
 
 Порт на базе `v4.7.8` (`f40e076428f6d549a05bb20cba7ac155c449a057`). Интерфейс, файловая логика и редактор работают на C++20. Класс `FileActivity` на Java передаёт в C++ результат системного выбора файлов и текст с экранной клавиатуры Android. Цель `musescore_android` собирает штатное ядро нотной вёрстки без Qt. EGL и OpenGL ES 2.0 выводят интерфейс и партитуру, FreeType и HarfBuzz готовят глифы, OpenAL Soft выводит звук через Android OpenSL ES. Для выбранного вручную аудиовыхода OpenAL передаёт звук в AAudio.
 
-**Релиз v2026.12.67.1** · [APK Android 11+ (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67.1/MuseScore-Android-v2026.12.67.1-arm64-v8a.apk) · [архив Linux x86-64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67.1/MuseScore-Linux-v2026.12.67.1-x86_64.tar.gz) · [Страница релиза](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.67.1) · [Список изменений](releases/v2026.12.67.1.ru.md) · [Снимки интерфейса v67](docs/release67/README.md) · [Чек-лист выпуска](RELEASE_CHECKLIST.ru.md)
+**Релиз v2026.12.68** · [APK Android 11+ (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.68/MuseScore-Android-v2026.12.68-arm64-v8a.apk) · [архив Linux x86-64](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.68/MuseScore-Linux-v2026.12.68-x86_64.tar.gz) · [Страница релиза](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.68) · [Список изменений](releases/v2026.12.68.ru.md) · [Снимки интерфейса v67](docs/release67/README.md) · [Чек-лист выпуска](RELEASE_CHECKLIST.ru.md)
 
 Windows Preview остаётся отдельным выпуском v2026.12.63. Установка и обновление финальной версии на физическом Android ещё требуют подтверждения. Перед обновлением сохраните важные партитуры отдельно.
 
-## v2026.12.67.1 — исправления рабочего пространства и навигатора
+## v2026.12.68 — новогоднее обновление рабочего пространства и производительности
+
+Оптимизация больших партитур, сенсорный ввод TAB, ассоциации файлов и полноэкранная навигация Android, адаптивный режим вырезов по умолчанию, 43 скачиваемых языковых пакета и исправление общего прогресса загрузок. [Список изменений](releases/v2026.12.68.ru.md).
+
+## Предыдущий релиз v2026.12.67.1 — исправления рабочего пространства и навигатора
 
 Свободные окна, адаптивная сетка навигатора, унифицированная ручка плеера и живой предпросмотр масштаба интерфейса. [Список исправлений](releases/v2026.12.67.1.ru.md). Каталоги v67 сохранены.
 
@@ -222,7 +226,7 @@ build-android-host/app/android_score_smoke build-android-host/assets --tablature
 
 ## Запуск интерфейса порта на Linux
 
-Архив Linux x86-64 размещается на [странице выпуска v2026.12.67.1](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.67.1). Бинарный файл Linux собран в Debian 13 и требует glibc 2.38 или новее и libstdc++ с GLIBCXX_3.4.32. Распакуйте архив и запустите `./start.sh`. Путь к партитуре можно передать первым аргументом.
+Архив Linux x86-64 размещается на [странице выпуска v2026.12.68](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.68). Бинарный файл Linux собран в Debian 13 и требует glibc 2.38 или новее и libstdc++ с GLIBCXX_3.4.32. Распакуйте архив и запустите `./start.sh`. Путь к партитуре можно передать первым аргументом.
 
 Цель `musescore_linux` использует тот же редактор, OpenGL ES и OpenAL, что и порт Android. Для сборки на Debian и Ubuntu установите пакеты `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, `libstb-dev`, `libcurl4-openssl-dev`, `libssl-dev`, `pkg-config` и укажите установленный Android NDK в `ANDROID_NDK_HOME`. Системные диалоги файлов используют `zenity`.
 

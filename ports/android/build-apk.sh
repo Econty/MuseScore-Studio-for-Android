@@ -34,6 +34,14 @@ if ! command -v "$JAVAC" >/dev/null; then
     exit 1
 fi
 
+pack_fonts=${MUSE_ANDROID_PACK_FONTS:-OFF}
+case "$pack_fonts" in ON|OFF) ;; *) echo "MUSE_ANDROID_PACK_FONTS must be ON or OFF" >&2; exit 1;; esac
+solid_fonts=${MUSE_ANDROID_SOLID_FONTS:-OFF}
+case "$solid_fonts" in ON|OFF) ;; *) echo "MUSE_ANDROID_SOLID_FONTS must be ON or OFF" >&2; exit 1;; esac
+if [[ "$solid_fonts" == ON && "$pack_fonts" != ON ]]; then
+    echo "Solid fonts require MUSE_ANDROID_PACK_FONTS=ON" >&2; exit 1
+fi
+
 vst3_options=(-DMUSE_ANDROID_VST3_SIDELOAD=OFF -DMUSE_NATIVE_VST3_SDK="")
 if [[ "${MUSE_ANDROID_VST3_SIDELOAD:-0}" == 1 ]]; then
     : "${MUSE_NATIVE_VST3_SDK:?Set path to audited official Steinberg SDK}"
@@ -52,7 +60,7 @@ cmake -S "$port_dir" -B "$project" -G Ninja \
     -DCMAKE_BUILD_TYPE=MinSizeRel \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ANDROID_ABI" -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static \
-    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON "${vst3_options[@]}"
+    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON -DMUSE_ANDROID_PACK_FONTS="$pack_fonts" "${vst3_options[@]}"
 cmake --build "$project" --target musescore_android --parallel "${ANDROID_BUILD_JOBS:-2}"
 
 asset_dir="$apk_stage/assets"
@@ -60,6 +68,13 @@ mkdir -p "$apk_stage/lib/$ANDROID_ABI"
 asset_options=()
 if [ "${MUSE_BUNDLE_LOCALES:-0}" = 1 ]; then asset_options+=(--bundle-locales); fi
 python3 "$port_dir/stage_assets.py" "$asset_dir" "${asset_options[@]}"
+if [[ "$pack_fonts" == ON ]]; then
+    solid_options=()
+    if [[ "$solid_fonts" == ON ]]; then solid_options+=(--solid); fi
+    python3 "$port_dir/pack_fonts.py" "$asset_dir" --cache "$build_dir/font-cache" "${solid_options[@]}"
+    brotli_source=$(sed -n 's/^FETCHCONTENT_SOURCE_DIR_BROTLI_FONTS:PATH=//p' "$project/CMakeCache.txt")
+    cp "${brotli_source:-$project/_deps/brotli_fonts-src}/LICENSE" "$asset_dir/notices/Brotli.txt"
+fi
 cp -R "$port_dir/res" "$apk_stage/res"
 mkdir -p "$apk_stage/res/drawable-nodpi" "$apk_stage/res/mipmap-nodpi" "$asset_dir/branding"
 cp "$port_dir/branding/launcher_foreground.png" "$apk_stage/res/drawable-nodpi/musescore_icon_foreground.png"
@@ -123,13 +138,23 @@ mode=(--debug-mode)
 if [[ -n ${ANDROID_RELEASE_SIGNING_DIR:-} ]]; then
     mode=()
 fi
+asset_compression=()
+if [[ "$pack_fonts" == ON ]]; then asset_compression+=(-0 brfont); fi
 "$build_tools/aapt2" link -I "$android_jar" \
-    --manifest "$port_dir/AndroidManifest.xml" "${mode[@]}" "$apk_stage/compiled-resources.zip" -A "$asset_dir" -o "$apk_stage/unsigned.apk"
+    --manifest "$port_dir/AndroidManifest.xml" "${mode[@]}" "${asset_compression[@]}" "$apk_stage/compiled-resources.zip" -A "$asset_dir" -o "$apk_stage/unsigned.apk"
 (
     cd -- "$apk_stage"
-    zip -q unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"
-    zip -q unsigned.apk classes.dex
+    zip -9 -q unsigned.apk "lib/$ANDROID_ABI/libmusescore_android.so"
+    zip -9 -q unsigned.apk classes.dex
 )
+# Build-only optional compression; keep every ZIP entry byte-identical
+# after inflation. Re-align and sign only after this transformation.
+if [[ "${MUSE_APK_ZOPFLI:-OFF}" == ON ]]; then
+    python3 "$port_dir/repack_apk.py" "$apk_stage/unsigned.apk" \
+        "lib/$ANDROID_ABI/libmusescore_android.so" --cache "$build_dir/zopfli-cache"
+elif [[ "${MUSE_APK_ZOPFLI:-OFF}" != OFF ]]; then
+    echo "MUSE_APK_ZOPFLI must be ON or OFF" >&2; exit 1
+fi
 "$build_tools/zipalign" -P 16 -f 4 "$apk_stage/unsigned.apk" "$apk_stage/aligned.apk"
 
 if [[ -n ${ANDROID_RELEASE_SIGNING_DIR:-} ]]; then

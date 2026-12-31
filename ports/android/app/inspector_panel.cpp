@@ -12,6 +12,7 @@
 #include "score_session.h"
 #include "window_theme.h"
 #include "form_controls.h"
+#include "ui_cutout_controls.h"
 
 namespace muse::android {
 namespace {
@@ -232,6 +233,63 @@ void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF&
     painter.setClipRect(clip);
     drawCellContent(painter, buttons, clip, cell, scroll);
     painter.restore();
+}
+
+// Layout semantic rows after scroll, so only rows physically touching the
+// camera change. Never alter measured content height or scroll offset.
+void drawCells(Painter& painter,std::vector<EditorButton>& buttons,const RectF& panel,
+               const std::vector<Cell>& cells,double scroll)
+{
+    const auto* provider=uiCutoutPainter(painter);
+    if(!provider||!provider->uiCutoutsActive()){
+        for(const auto& cell:cells)drawCell(painter,buttons,panel,cell,scroll);
+        return;
+    }
+    auto adjusted=cells;
+    std::vector<bool> done(cells.size(),false);
+    for(size_t i=0;i<cells.size();++i){
+        if(done[i])continue;
+        const auto& first=cells[i];
+        const auto firstRect=first.bounds.translated(0.,-scroll);
+        if(!firstRect.intersects(panel)||first.kind==Cell::GridBox){done[i]=true;continue;}
+        std::vector<size_t> indices;
+        std::vector<RectF> preferred;
+        double l=firstRect.left(),r=firstRect.right();
+        for(size_t j=i;j<cells.size();++j){
+            const auto& cell=cells[j];const auto rect=cell.bounds.translated(0.,-scroll);
+            if(done[j]||cell.kind==Cell::GridBox||cell.clip!=first.clip||
+               std::abs(rect.top()-firstRect.top())>.01||std::abs(rect.height()-firstRect.height())>.01)continue;
+            done[j]=true;indices.push_back(j);preferred.push_back(rect);
+            l=std::min(l,rect.left());r=std::max(r,rect.right());
+        }
+        const RectF row(l,firstRect.top(),r-l,firstRect.height());
+        painter.save();
+        painter.setClipRect(first.clip.isValid()?panel.intersected(first.clip.translated(0.,-scroll)):panel);
+        auto placed=uiFitControls(painter,preferred,row,24.);
+        if(std::any_of(placed.begin(),placed.end(),[](const RectF& rect){return !rect.isValid();})){
+            // Dense rows (numeric steppers, reset arrows) are a compound
+            // control. Fit the entire row in one free interval, preserving
+            // relative positions instead of losing individual actions.
+            const auto span=uiFitRow(painter,row,1.);
+            if(span.isValid()&&row.width()>0.){
+                const double scale=span.width()/row.width();
+                for(size_t k=0;k<preferred.size();++k){
+                    const auto& b=preferred[k];
+                    placed[k]=RectF(span.left()+(b.left()-row.left())*scale,b.top(),b.width()*scale,b.height());
+                }
+            }
+        }
+        painter.restore();
+        for(size_t k=0;k<indices.size();++k)
+            if(placed[k].isValid())adjusted[indices[k]].bounds=placed[k].translated(0.,scroll);
+    }
+    for(const auto& cell:adjusted){
+        const auto visible=cell.bounds.translated(0.,-scroll).intersected(panel);
+        if(!visible.isValid())continue;
+        painter.save();painter.setClipRect(visible);
+        drawCell(painter,buttons,panel,cell,scroll);
+        painter.restore();
+    }
 }
 }
 
@@ -890,9 +948,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
     m_lastScroll = scroll;
     painter.fillRect(panel, windowTheme::background);
     const auto firstButton = buttons.size();
-    for (const auto& cell : cells) {
-        drawCell(painter, buttons, panel, cell, scroll);
-    }
+    drawCells(painter,buttons,panel,cells,scroll);
     if (headGrid.isValid() && popupCells.empty()) {
         const auto gridViewport = headGrid.translated(0., -scroll);
         m_headViewport = gridViewport.intersected(panel);
@@ -914,8 +970,10 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         const double h = std::min(content + 38., panel.height() - 2. * margin);
         const double top = std::clamp(popupAnchor - scroll + 8., panel.top() + margin, panel.bottom() - h - margin);
         const RectF popup(panel.left() + 4., top, panel.width() - 8., h);
-        const RectF header(popup.left() + 1., popup.top() + 1., popup.width() - 2., std::min(36., h - 2.));
-        const RectF body = popup.adjusted(1., header.height() + 2., -1., -1.);
+        const RectF headerBase(popup.left() + 1., popup.top() + 1., popup.width() - 2., std::min(36., h - 2.));
+        const auto fittedHeader=uiFitRow(painter,headerBase,48.);
+        const RectF header=fittedHeader.isValid()?fittedHeader:headerBase;
+        const RectF body = popup.adjusted(1., headerBase.height() + 2., -1., -1.);
         buttons.resize(firstButton);
         buttons.push_back({ panel, Action::InspectorPopup, m_popup, uiText(u"Close") });
         buttons.push_back({ popup, Action::BlockInput });
@@ -925,9 +983,7 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
             painter.save();
             painter.setClipRect(body);
             m_popupScroll = std::clamp(m_popupScroll, 0., std::max(0., content - body.height()));
-            for (const auto& cell : popupCells) {
-                drawCell(painter, buttons, body, cell, m_popupScroll - body.top() - 8.);
-            }
+            drawCells(painter,buttons,body,popupCells,m_popupScroll-body.top()-8.);
             drawListScrollBar(painter, body, content, m_popupScroll, &buttons);
             painter.restore();
         }

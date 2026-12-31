@@ -2,6 +2,7 @@
 #include "../app/dialog_window.h"
 #include "../app/kinetic_scroll.h"
 #include "../app/desktop_header_layout.h"
+#include "../app/workspace_dock_cue.h"
 #include <cassert>
 
 using namespace muse;
@@ -538,6 +539,102 @@ int main()
             assert(!transport.isOpen(playback));
             transport.setOpen(playback, true, 47.);
             assert(transport.isOpen(playback) && transport.bounds(playback).size() == initial.size());
+        }
+    }
+
+    // Every dock destination uses the same model-driven cue; no cue for
+    // disallowed edges, cancelled gestures or stationary contact. Test
+    // ordinary, reduced-motion and frozen-outline modes for all 16 panes.
+    for (int mode : {0, 1, 2}) {
+        for (size_t i = 0; i < panelIndex(Panel::Count); ++i) {
+            const Panel panel = Panel(i);
+            for (auto edge : {DockEdge::Left,DockEdge::Right,DockEdge::Top,DockEdge::Bottom}) {
+                PanelDeck check;
+                check.setStage({0.,90.,1280.,720.});
+                check.setViewport({0.,0.,1280.,850.});
+                check.setReducedMotion(mode != 0);
+                check.setOutlineDrag(mode == 2);
+                PanelPlacements positions{};
+                positions[i] = {true,DockEdge::None,420.,320.,260.,180.,1,true};
+                check.restore(positions);
+                const auto rect = check.bounds(panel);
+                const auto area = check.panelStage(panel);
+                const auto grip = check.grip(panel).center();
+                assert(check.begin(panel,grip,false,10.) == PanelDeck::Mode::Move);
+                assert(!workspaceDockCue(check,{},{}).valid());
+                PointF delta;
+                switch (edge) {
+                case DockEdge::Left: delta = {area.left()-rect.left()+4.,0.}; break;
+                case DockEdge::Right: delta = {area.right()-rect.right()-4.,0.}; break;
+                case DockEdge::Top: delta = {0.,area.top()-rect.top()+4.}; break;
+                case DockEdge::Bottom: delta = {0.,area.bottom()-rect.bottom()-4.}; break;
+                default: assert(false);
+                }
+                check.update(grip+delta,20.);
+                const auto expected=panelDestination(panel,edge);
+                const auto cue=workspaceDockCue(check,{},{});
+                assert(check.candidate()==expected);
+                assert(cue.valid()==(expected!=DockEdge::None));
+                if(cue.valid()) {
+                    assert(cue.edge==expected && cue.stage==area);
+                    assert(cue.bounds==check.outlineBounds().value_or(check.bounds(panel)));
+                }
+                check.finish(grip+delta,30.,false);
+                assert(!workspaceDockCue(check,{},{}).valid());
+                assert(check.layout()[i].edge==expected);
+            }
+        }
+
+        // Compact (full-row), wide (inline) and wrapped header targets:
+        // finger band, mouse, drag from a fixed grip OR floating title,
+        // cancellation and leaving the magnetic zone all use the same cue.
+        for(double width : {320.,800.,1280.}) {
+            const auto layout=desktopHeaderLayout(width,205.,164.,true);
+            const std::array<PlaybackHeaderDockTarget,3> targets {{
+                {0.,30.,width,66.},
+                detachedPlaybackHeaderTarget(layout,width,30.,66.),
+                dockedPlaybackHeaderTarget(layout,width,30.,66.,layout.playbackInline?0.:42.)
+            }};
+            for (const auto& target:targets) {
+                assert(target.valid());
+                const RectF slot(target.left,target.top,target.right-target.left,target.bottom-target.top);
+                for(auto panel:{Panel::Playback,Panel::ScoreControls}) {
+                    for(bool external:{false,true}) {
+                        PanelDeck check;
+                        check.setStage({0.,90.,width,720.});
+                        check.setViewport({0.,0.,width,850.});
+                        check.setReducedMotion(mode!=0);
+                        check.setOutlineDrag(mode==2);
+                        PanelPlacements positions{};
+                        if(!external) positions[panelIndex(panel)]={true,DockEdge::None,20.,320.,260.,180.,1,true};
+                        check.restore(positions);
+                        if(external) assert(check.beginExternalDrag(panel,{width/2.,230.},true,10.));
+                        else assert(check.begin(panel,check.grip(panel).center(),false,10.)==PanelDeck::Mode::Move);
+                        const auto freePoint=PointF(width/2.,400.);
+                        check.update(freePoint,20.);
+                        assert(!workspaceDockCue(check,target,slot).valid());
+                        const auto destination=slot.center();
+                        check.update(destination,30.);
+                        const auto cue=workspaceDockCue(check,target,slot);
+                        assert(cue.valid()&&cue.edge==DockEdge::Top&&cue.stage==slot);
+                        assert(headerDockRegion(panel,destination,target,slot)==cue.stage);
+                        if(panel==Panel::Playback) {
+                            const PointF touchBand(slot.center().x(),slot.bottom()+23.);
+                            check.update(touchBand,31.);
+                            assert(workspaceDockCue(check,target,slot).valid());
+                            check.update({touchBand.x(),slot.bottom()+25.},32.);
+                            assert(!headerDockRegion(panel,{touchBand.x(),slot.bottom()+25.},target,slot).isValid());
+                            assert(!workspaceDockCue(check,target,slot).valid());
+                        }
+                        check.update(freePoint,40.);
+                        assert(!workspaceDockCue(check,target,slot).valid());
+                        check.update(destination,50.);
+                        assert(workspaceDockCue(check,target,slot).valid());
+                        check.finish(destination,60.,true);
+                        assert(!workspaceDockCue(check,target,slot).valid());
+                    }
+                }
+            }
         }
     }
 

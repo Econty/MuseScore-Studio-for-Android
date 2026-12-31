@@ -15,6 +15,7 @@
 #include "gles_painter.h"
 #include "sound_download.h"
 #include "learning_grid.h"
+#include "ui_cutout_controls.h"
 
 namespace muse::android {
 using namespace draw;
@@ -253,8 +254,15 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const double right = left + width;
     painter.fillRect(screen, Color("#E6E9ED"));
     painter.fillRect(RectF(screen.left(), screen.top(), rail, screen.height()), Color("#F5F5F6"));
+    double railNext=top;
     const auto navigation = [&](int row, Icon icon, Action action, const char16_t* title, bool selected) {
-        const RectF area(screen.left(), top + row * 44., rail, 44.);
+        const double preferredY=std::max(top+row*44.,railNext);
+        RectF area;
+        for(double y=preferredY;y+44.<=screen.bottom();y+=8.) {
+            area=uiFitControl(painter,RectF(screen.left(),y,rail,44.),std::min(32.,rail),32.);
+            if(area.isValid()){railNext=y+44.;break;}
+        }
+        if(!area.isValid())return;
         if (selected) {
             windowTheme::fill(painter, area.adjusted(3., 2., -3., -2.), Color("#E7EFF6"));
             windowTheme::fill(painter, RectF(area.left() + 1., area.top() + 5., 3., area.height() - 10.), accent, windowTheme::Shape::Track);
@@ -265,26 +273,58 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     navigation(0, Icon::MUSIC_NOTES, Action::HomeRecent, u"Scores", !learn);
     navigation(1, Icon::LEARN, Action::HomeHelp, u"Learn", learn);
     const double searchWidth = cloud ? 0. : std::clamp(width * .42, 35., 220.);
-    const RectF search(right - searchWidth, top + 3., searchWidth, 31.);
+    RectF search(right - searchWidth, top + 3., searchWidth, 31.);
     const auto titleText=uiText(learn?u"Learn":u"Scores");
     const int titleSize=width<300.?17:learn?24:compact?22:30;
     Font titleFont(u"Studio UI",Font::Type::Text);
     titleFont.setBold(true);titleFont.setPointSizeF(titleSize*72./draw::DPI);
     const double learnTabWidth=std::min(120.,width/2.);
     const auto learnHeader=learningHeader(width,FontMetrics(titleFont).width(titleText),searchWidth,learnTabWidth);
-    const RectF headingRect(left,top,learn?learnHeader.titleWidth:width-searchWidth-4.,learn?36.:40.);
-    painter.save();painter.setClipRect(headingRect);
-    heading(painter,headingRect,titleText,titleSize);painter.restore();
-    if (!cloud) {
+    const RectF headingPreferred(left,top,learn?learnHeader.titleWidth:width-searchWidth-4.,learn?36.:40.);
+    // A fully obstructed fixed header cell may wrap downward within its
+    // own x interval. Following tabs/content reserve the wrapped height.
+    double wrappedHeaderBottom=top;
+    const auto fitHeaderCell=[&](const RectF& preferred,double minimum) {
+        if(!preferred.isValid())return RectF();
+        auto fit=uiFitControl(painter,preferred,std::min(minimum,preferred.width()),24.);
+        if(fit.isValid())return fit;
+        for(double y=preferred.top()+8.;y+preferred.height()+36.<screen.bottom();y+=8.) {
+            fit=uiFitControl(painter,RectF(preferred.left(),y,preferred.width(),preferred.height()),std::min(minimum,preferred.width()),24.);
+            if(fit.isValid()){wrappedHeaderBottom=std::max(wrappedHeaderBottom,y+preferred.height());return fit;}
+        }
+        return RectF();
+    };
+    const RectF headingRect=fitHeaderCell(headingPreferred,40.);
+    // Learn may place tabs between the title and search on this same row.
+    // Keep their reserved slots; never move search over an adjacent tab.
+    if(!cloud)search=fitHeaderCell(search,35.);
+    if(headingRect.isValid()) {
+        painter.save();painter.setClipRect(headingRect);
+        heading(painter,headingRect,titleText,titleSize);painter.restore();
+    }
+    if (!cloud && search.isValid()) {
         drawFormSearch(painter,search,m_libraryQuery.empty()?uiText(u"Search"):m_libraryQuery,m_libraryQuery.empty());
         buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
     }
 
     const bool stacked = !learn && !cloud && width < 530.;
-    const double tabs = top + (learn?learnHeader.tabsY:compact?42.:88.);
+    double tabs = top+(learn?learnHeader.tabsY:compact?42.:88.);
+    if(wrappedHeaderBottom>top)tabs=std::max(tabs,wrappedHeaderBottom+4.);
     const int tabCount = learn ? 2 : 3;
     const double tabWidth = std::min(learn ? 120. : 166., (width - (learn || cloud || stacked ? 0. : 98.)) / tabCount);
+    const double tabLeft=left+(learn&&wrappedHeaderBottom==top?learnHeader.tabsX:0.);
+    std::vector<RectF> tabSlots;
+    for (double y=tabs;y+32.<=screen.bottom();y+=8.) {
+        std::vector<RectF> preferred;
+        for(int i=0;i<tabCount;++i)preferred.emplace_back(tabLeft+i*tabWidth,y,tabWidth-3.,32.);
+        auto fitted=uiFitControls(painter,preferred,RectF(tabLeft,y,tabCount*tabWidth,32.),44.);
+        if(y==tabs)tabSlots=fitted;
+        if(std::all_of(fitted.begin(),fitted.end(),[](const RectF& r){return r.isValid();})){
+            tabSlots=std::move(fitted);tabs=y;break;
+        }
+    }
     for (int i = 0; i < tabCount; ++i) {
+        if(size_t(i)>=tabSlots.size()||!tabSlots[i].isValid())continue;
         const bool shortTab = tabWidth < 120.;
         const String title = learn ? uiText(i ? u"Classes" : u"Get started")
                              : i == 0 ? (shortTab ? uiText(u"Recent") : uiText(u"New & recent"))
@@ -292,7 +332,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
                              : uiText(u"Library");
         const bool selected = learn ? m_advanced == bool(i)
                               : i == 0 ? recentTab : i == 1 ? cloud : m_tab == Tab::Library;
-        const RectF tab(left + (learn?learnHeader.tabsX:0.) + i * tabWidth, tabs, tabWidth - 3., 32.);
+        const RectF tab=tabSlots[i];
         painter.save();
         painter.setClipRect(tab);
         windowTheme::segmentedSurface(painter, tab, selected);
@@ -329,23 +369,25 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         painter.setClipRect(m_viewport);
         painter.fillRect(RectF(left, start - m_offset, width, contentHeight), Color("#F5F5F6"));
         const auto section = [&](const char16_t* title) {
-            heading(painter, RectF(x, y, available, 26.), uiText(title), 16);
+            const auto bounds=uiFitRow(painter,RectF(x,y,available,26.),40.);
+            if(bounds.isValid()){painter.save();painter.setClipRect(bounds);heading(painter,bounds,uiText(title),16);painter.restore();}
             y += 30.;
         };
         const auto paragraph = [&](const std::vector<String>& values) {
             for (const auto& line : values) {
-                label(painter, RectF(x, y, available, 20.), line, 13, secondary);
+                const auto bounds=uiFitRow(painter,RectF(x,y,available,20.),24.);
+                if(bounds.isValid()){painter.save();painter.setClipRect(bounds);label(painter,bounds,line,13,secondary);painter.restore();}
                 y += 20.;
             }
             y += 8.;
         };
         const auto button = [&](const char16_t* title, Action action, bool enabled) {
-            const RectF bounds(x, y, std::min(available, 300.), 36.);
+            const RectF bounds=uiFitControl(painter,RectF(x,y,std::min(available,300.),36.),44.,26.);
             if (bounds.intersects(m_viewport)) {
                 windowTheme::field(painter, bounds, enabled ? Color("#A9B8CF") : track,
                                    action == Action::CloudAccountWebsite ? Color("#B9DDF9") : Color::WHITE);
             }
-            textButton(painter, buttons, bounds, title, action, 0, false, enabled, false, m_viewport);
+            if(bounds.isValid())textButton(painter, buttons, bounds, title, action, 0, false, enabled, false, m_viewport);
             y += 44.;
         };
         section(u"MuseScore.com account");
@@ -362,33 +404,47 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         drawListScrollBar(painter, m_viewport, contentHeight, m_offset, &buttons);
         return;
     }
-    const double toolbar = tabs + (stacked ? 32. : 0.);
+    double toolbar = tabs + (stacked ? 32. : 0.);
     if (!learn) {
-        iconButton(painter, buttons, RectF(right - 96., toolbar, 30., 30.), Icon::ARROW_DOWN,
+        std::vector<RectF> slots;
+        for(double y=toolbar;y+30.<=screen.bottom();y+=8.) {
+            auto fitted=uiFitControls(painter,{RectF(right-96.,y,30.,30.),RectF(right-64.,y,30.,30.),RectF(right-32.,y,30.,30.)},RectF(right-98.,y,98.,30.),24.);
+            if(y==toolbar)slots=fitted;
+            if(std::all_of(fitted.begin(),fitted.end(),[](const RectF& r){return r.isValid();})){slots=std::move(fitted);toolbar=y;break;}
+        }
+        if(slots.size()==3&&slots[0].isValid())iconButton(painter, buttons, slots[0], Icon::ARROW_DOWN,
                    Action::LibrarySort, 0, m_libraryByTitle, true, {}, uiText(m_libraryByTitle ? u"Order: A–Z" : u"Order: Recent"));
-        iconButton(painter, buttons, RectF(right - 64., toolbar, 30., 30.), Icon::GRID, Action::HomeGrid, 0,
+        if(slots.size()==3&&slots[1].isValid())iconButton(painter, buttons, slots[1], Icon::GRID, Action::HomeGrid, 0,
                    m_grid, true, {}, uiText(u"Grid view"));
-        iconButton(painter, buttons, RectF(right - 32., toolbar, 30., 30.), Icon::LIST, Action::HomeList, 0,
+        if(slots.size()==3&&slots[2].isValid())iconButton(painter, buttons, slots[2], Icon::LIST, Action::HomeList, 0,
                    !m_grid, true, {}, uiText(u"List view"));
     }
-    const double bottom = screen.bottom() - (compact ? 5. : 34.);
+    double bottom = screen.bottom() - (compact ? 5. : 34.);
     const double buttonWidth = std::min(width / (learn ? 1. : 3.) - 4., 144.);
-    auto footer = [&](double x, const char16_t* title, Action action, bool primary) {
-        const RectF rect(x, bottom - 31., buttonWidth, 31.);
+    auto footer = [&](const RectF& rect, const char16_t* title, Action action, bool primary) {
+        if(!rect.isValid())return;
         windowTheme::fill(painter, rect, primary ? Color("#91C4F1") : track);
         textButton(painter, buttons, rect, title, action, 0, false, learn || scoreOperationsAvailable);
     };
     if (!learn) {
-        footer(left, u"Amazing Grace", Action::Example, false);
-        footer(right - 2. * buttonWidth - 5., u"New score", Action::NewScore, true);
-        footer(right - buttonWidth, u"Open other…", Action::OpenScore, false);
+        std::vector<RectF> slots;
+        for(double y=bottom-31.;y>=toolbar+30.;y-=8.) {
+            auto fitted=uiFitControls(painter,{RectF(left,y,buttonWidth,31.),RectF(right-2.*buttonWidth-5.,y,buttonWidth,31.),RectF(right-buttonWidth,y,buttonWidth,31.)},RectF(left,y,width,31.),44.);
+            if(y==bottom-31.)slots=fitted;
+            if(std::all_of(fitted.begin(),fitted.end(),[](const RectF& r){return r.isValid();})){slots=std::move(fitted);bottom=y+31.;break;}
+        }
+        if(slots.size()==3){
+            footer(slots[0],u"Amazing Grace",Action::Example,false);
+            footer(slots[1],u"New score",Action::NewScore,true);
+            footer(slots[2],u"Open other…",Action::OpenScore,false);
+        }
     }
     if (learn) {
         navigation(2, Icon::QUESTION_MARK, Action::Handbook, u"Handbook", false);
     }
     const double status = notice.empty() || learn ? 0. : 24.;
-    label(painter, RectF(left, bottom - 56., width, status), uiMessage(notice), 13, secondary);
-    const double start = learn ? top+learnHeader.contentY : toolbar+(compact?38.:65.);
+    if(const auto statusRect=uiFitRow(painter,RectF(left,bottom-56.,width,status));statusRect.isValid())label(painter,statusRect,uiMessage(notice),13,secondary);
+    const double start = learn ? std::max(top+learnHeader.contentY,tabs+36.) : toolbar+(compact?38.:65.);
     m_viewport = RectF(left, start, width, (learn ? screen.bottom() - 6. : bottom - 39. - status) - start);
     if (!m_viewport.isValid()) {
         return;
@@ -443,28 +499,46 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     if (!course.empty()) {
         painter.fillRect(RectF(left, body, available, contentHeight), Color("#F5F5F6"));
         const double portrait = compact ? 60. : 110.;
-        coverImage(painter, RectF(left + 16., body + 16., portrait, portrait), instructor);
+        if(const auto r=uiFitControl(painter,RectF(left+16.,body+16.,portrait,portrait),32.,32.);r.isValid())coverImage(painter,r,instructor);
         const double x = left + portrait + 32.;
-        label(painter, RectF(x, body + 21., right - x, 19.), u"Instructor", 12, secondary);
-        heading(painter, RectF(x, body + 42., right - x, 32.), uiText(u"Marc Sabatella"), compact ? 16 : 22);
-        label(painter, RectF(x, body + 76., right - x, 22.), u"Creator, Mastering MuseScore", 14, text);
+        if(const auto r=uiFitRow(painter,RectF(x,body+21.,right-x,19.));r.isValid())label(painter,r,u"Instructor",12,secondary);
+        if(const auto r=uiFitRow(painter,RectF(x,body+42.,right-x,32.));r.isValid()){painter.save();painter.setClipRect(r);heading(painter,r,uiText(u"Marc Sabatella"),compact?16:22);painter.restore();}
+        if(const auto r=uiFitRow(painter,RectF(x,body+76.,right-x,22.));r.isValid())label(painter,r,u"Creator, Mastering MuseScore",14,text);
         double y = body + 140.;
         for (const auto& line : course) {
-            label(painter, RectF(left + 20., y, available - 40., 20.), line, 14, text);
+            if(const auto r=uiFitRow(painter,RectF(left+20.,y,available-40.,20.));r.isValid()){painter.save();painter.setClipRect(r);label(painter,r,line,14,text);painter.restore();}
             y += 20.;
         }
-        textButton(painter, buttons, RectF(left + 16., y + 20., std::min(260., available - 32.), 34.),
+        const auto courseButton=uiFitControl(painter,RectF(left+16.,y+20.,std::min(260.,available-32.),34.),44.,26.);
+        if(courseButton.isValid())textButton(painter, buttons, courseButton,
                    u"Mastering MuseScore", Action::LearnCourse, 0, true, true, false, m_viewport);
     } else if (matches.empty()) {
-        label(painter, m_viewport, learn ? u"No results found" : query.empty() && !recentTab
+        const auto emptyRow=uiFitRow(painter,RectF(m_viewport.left(),m_viewport.center().y()-16.,m_viewport.width(),32.));
+        if(emptyRow.isValid())label(painter, emptyRow, learn ? u"No results found" : query.empty() && !recentTab
               ? u"Use File → Save to Library from an open score." : u"No scores match this search.", 14, secondary, AlignCenter);
     }
+    std::vector<RectF> gridSlots;
+    bool useGridSlots=false;
     for (size_t i = 0; i < matches.size(); ++i) {
         const int index = matches[i];
-        const double x = left + inset + (i % columns) * (tile + gap);
-        const double y = body + (i / columns) * rowHeight;
-        const RectF card(x, y, grid ? tile : available, rowHeight - 5.);
-        if (!card.intersects(m_viewport)) {
+        const double nominalX=left+inset+(i%columns)*(tile+gap);
+        const double nominalY=body+(i/columns)*rowHeight;
+        const RectF preferred(nominalX,nominalY,grid?tile:available,rowHeight-5.);
+        if(grid&&i%columns==0){
+            std::vector<RectF> row;
+            for(size_t col=0;col<size_t(columns)&&i+col<matches.size();++col)
+                row.emplace_back(left+inset+col*(tile+gap),nominalY,tile,rowHeight-5.);
+            gridSlots=uiFitControls(painter,row,RectF(left+inset,nominalY,available,rowHeight-5.),72.);
+            useGridSlots=std::all_of(gridSlots.begin(),gridSlots.end(),[](const RectF& r){return r.isValid();});
+        }
+        if(!preferred.intersects(m_viewport))continue;
+        // The common row allocator reserves unaffected cards; only blocked
+        // siblings may move. When the row cannot hold all cards, fall back
+        // to bounds inside each original cell (including vertical fitting)
+        // without dropping or reordering any underlying scroll item.
+        const auto card=grid&&useGridSlots?gridSlots[i%columns]:
+            uiFitControl(painter,preferred,std::min(preferred.width(),grid?72.:55.),std::min(preferred.height(),grid?92.:32.));
+        if (!card.isValid() || !card.intersects(m_viewport)) {
             continue;
         }
         const auto action = recentTab ? Action::RecentScore : Action::LibraryScore;
@@ -472,7 +546,9 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             scoreRow(painter, buttons, entries[index], card, m_viewport, action, index, scoreOperationsAvailable);
             continue;
         }
-        const RectF page(x, y, tile, cover);
+        const double x=card.left(),y=card.top(),tileWidth=card.width();
+        const double coverHeight=std::min({cover,tileWidth*(learn?9./16.:1.30),std::max(1.,card.height()-(learn?71.:75.))});
+        const RectF page(x,y,tileWidth,coverHeight);
         if (learn) {
             const auto& video = videos[index];
             const auto coverIt = m_covers.find(index);
@@ -484,15 +560,15 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             }
             painter.save();painter.setClipRect(card.intersected(m_viewport));
             double lineY = page.bottom() + 5.;
-            for (const auto& line : wrap(uiText(video.title).toStdU16String(), size_t(std::max(6., tile / 7.8)), 2)) {
-                heading(painter, RectF(x,lineY,tile,18.),line,14);
+            for (const auto& line : wrap(uiText(video.title).toStdU16String(), size_t(std::max(6., tileWidth / 7.8)), 2)) {
+                heading(painter, RectF(x,lineY,tileWidth,18.),line,14);
                 lineY += 18.;
             }
             char duration[20];
             std::snprintf(duration,sizeof(duration),"%d:%02d",video.seconds/60,video.seconds%60);
             const auto time=String::fromUtf8(duration);
-            label(painter,RectF(x,page.bottom()+43.,std::max(0.,tile-48.),20.),String(video.author),12,secondary);
-            label(painter,RectF(x+std::max(0.,tile-48.),page.bottom()+43.,std::min(48.,tile),20.),time,12,secondary,AlignRight|AlignVCenter);
+            label(painter,RectF(x,page.bottom()+43.,std::max(0.,tileWidth-48.),20.),String(video.author),12,secondary);
+            label(painter,RectF(x+std::max(0.,tileWidth-48.),page.bottom()+43.,std::min(48.,tileWidth),20.),time,12,secondary,AlignRight|AlignVCenter);
             painter.restore();
             buttons.push_back({ card.intersected(m_viewport), Action::LearnVideo, index, uiText(video.title) });
         } else {
@@ -506,9 +582,9 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
                 painter.fillRect(page.translated(1., 2.), Color("#DDE1E6"));
                 painter.fillRect(page, Color::WHITE);
                 coverImage(painter, page.adjusted(3., 3., -3., -3.), entries[index].preview);
-                label(painter, RectF(x, page.bottom() + 38., tile, 18.), dateLabel(entries[index].modified), 12, secondary, AlignCenter);
+                label(painter, RectF(x, page.bottom() + 38., tileWidth, 18.), dateLabel(entries[index].modified), 12, secondary, AlignCenter);
             }
-            label(painter, RectF(x, page.bottom() + 12., tile, 23.), title, 14, text, AlignCenter);
+            label(painter, RectF(x, page.bottom() + 12., tileWidth, 23.), title, 14, text, AlignCenter);
             if (scoreOperationsAvailable) {
                 buttons.push_back({ card.intersected(m_viewport), index < 0 ? Action::NewScore : action, std::max(index, 0), title });
             }

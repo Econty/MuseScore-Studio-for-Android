@@ -159,6 +159,13 @@ struct NewScoreSettings {
 const std::vector<CatalogEntry>& scoreTemplates();
 const std::vector<CatalogEntry>& instrumentCatalog();
 
+struct TabInputState {
+    int string = 0; // physical string, zero is the highest
+    int strings = 0;
+    int maxFret = 0;
+    int currentFret = -1;
+};
+
 struct NoteInputCursor {
     size_t page;
     RectF rect;
@@ -268,6 +275,9 @@ public:
     uint64_t paintRevision() const { return m_paintRevision; }
     std::vector<NoteEvent> noteEvents() const;
     std::shared_ptr<const ScorePlayback> playbackEvents() const;
+    // UI-only part/channel metadata, never a substitute for rendered events.
+    std::shared_ptr<const ScorePlayback> mixerOverview() const;
+    std::shared_ptr<const ScorePlayback> cachedPlaybackEvents() const { return m_playbackEvents; }
     std::shared_ptr<const ScorePlayback> playbackEventsForAudioExport() const;
     bool playbackRepeats() const { return m_playbackRepeats; }
     void setPlaybackRepeats(bool enabled);
@@ -371,6 +381,10 @@ public:
     std::optional<NoteInputCursor> noteInputCursor() const;
     Ret putNote(size_t page, const PointF& position, bool addToChord = false);
     void enterPanelPitch(int pitch, size_t page, bool percussion);
+    std::optional<TabInputState> tabInput() const;
+    void moveTabString(int delta);
+    bool enterTabFret(int fret);
+    void advanceTabInput();
     void midiNote(int pitch, int velocity);
     void clearMidiNotes();
     bool holdsMidiNotes() const;
@@ -484,7 +498,7 @@ public:
     ByteArray exportMidi(bool expandRepeats, bool exportRpns = true) const;
 
 private:
-    std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats, int percent, bool chordSymbols) const;
+    std::shared_ptr<const ScorePlayback> buildPlayback(bool expandRepeats, int percent, bool chordSymbols, bool renderEvents = true) const;
     Ret open(const std::string& path);
     Ret openTemplate(const std::string& path);
     static bool validNewScoreSettings(const NewScoreSettings& settings);

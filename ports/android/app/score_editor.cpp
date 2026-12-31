@@ -812,6 +812,88 @@ void ScoreSession::enterNote(int note, bool addToChord, size_t page)
     edit(addToChord ? "Add note to chord" : "Enter note", [&] { m_score->cmdAddPitch(params, addToChord, false); });
 }
 
+// Touch fret input shares the desktop engraving engine's physical-string
+// cursor and undo command, instead of guessing a position from MIDI pitch.
+std::optional<TabInputState> ScoreSession::tabInput() const
+{
+    const auto* input = inputState();
+    if (!m_score || m_score->readOnly() || !input || !input->noteEntryMode()
+        || !input->isValid() || !input->staff() || !input->staff()->isTabStaff(input->tick())
+        || !input->usingNoteEntryMethod(NoteEntryMethod::BY_NOTE_NAME)) {
+        return std::nullopt;
+    }
+    const auto* data = input->staff()->part()->stringData(input->tick(), input->staffIdx());
+    if (!data || !data->strings()) {
+        return std::nullopt;
+    }
+    const int count = static_cast<int>(data->strings());
+    const int string = std::clamp(input->string(), 0, count - 1);
+    const auto& spec = data->stringList().at(count - string - 1);
+    TabInputState result { string, count, spec.open ? 0 : data->frets(), -1 };
+    if (const auto* cr = input->cr(); cr && cr->isChord()) {
+        for (const auto* note : toChord(cr)->notes()) {
+            if (note->string() == string) {
+                result.currentFret = note->fret();
+                break;
+            }
+        }
+    }
+    return result;
+}
+
+void ScoreSession::moveTabString(int delta)
+{
+    if (const auto tab = tabInput()) {
+        m_score->inputState().setString(std::clamp(tab->string + delta, 0, tab->strings - 1));
+        ++m_paintRevision;
+    }
+}
+
+bool ScoreSession::enterTabFret(int fret)
+{
+    const auto tab = tabInput();
+    if (!tab || fret < 0 || fret > tab->maxFret) {
+        return false;
+    }
+    auto& input = m_score->inputState();
+    const auto* staff = input.staff();
+    const auto* data = staff->part()->stringData(input.tick(), input.staffIdx());
+    const int pitch = data->getPitch(tab->string, fret, staff, input.tick());
+    if (pitch < 0 || pitch > 127) {
+        return false;
+    }
+    return edit("Enter note", [&] {
+        input.setRest(false);
+        input.setString(tab->string);
+        // Desktop digit entry concatenates digits on existing frets. A touch
+        // picker supplies the entire fret at once, so update an occupied
+        // string directly (including all linked notation notes).
+        if (auto* cr = input.cr(); cr && cr->isChord()) {
+            for (auto* note : toChord(cr)->notes()) {
+                if (note->string() == tab->string) {
+                    if (note->fret() != fret) {
+                        m_score->undoChangeFretting(note, pitch, tab->string, fret,
+                                                   note->tpc1default(pitch), note->tpc2default(pitch));
+                    }
+                    m_score->select(note, SelectType::SINGLE);
+                    return;
+                }
+            }
+        }
+        m_score->cmdAddFret(fret);
+    });
+}
+
+void ScoreSession::advanceTabInput()
+{
+    if (const auto tab = tabInput()) {
+        auto& input = m_score->inputState();
+        input.moveToNextInputPos();
+        input.setString(tab->string);
+        ++m_paintRevision;
+    }
+}
+
 void ScoreSession::enterPanelPitch(int pitch, size_t page, bool percussion)
 {
     if (!m_score || m_score->readOnly() || pitch < 0 || pitch > 127

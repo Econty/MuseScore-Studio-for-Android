@@ -550,7 +550,21 @@ std::shared_ptr<PackageDownload> PackageDownload::start(JavaVM* vm,std::filesyst
     try {
         auto selection=packageSelection(packs);
         if(!selection){job->m_status=Status::IntegrityError;return job;}
-        for(auto id:selection->items)job->m_items.push_back(std::make_unique<Item>(*packageSpec(id)));
+        for(auto id:selection->items) {
+            const auto spec=*packageSpec(id);
+            auto item=std::make_unique<Item>(spec);
+            // Measure saved partials before publishing the new job so the
+            // first queued snapshot after Resume is accurate for every row.
+            // No contents are trusted until install verifies SHA and schema.
+            const auto path=packagePath(root,id);
+            if(!path.empty()&&(id.kind!=PackageKind::Vst3||packageTransfer::vst3Directories(path,spec,false))) {
+                const auto partial=path.string()+'.'+std::string(spec.sha256)+".part";
+                const packageTransfer::File file(::open(partial.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
+                uint64_t bytes=0;
+                if(packageTransfer::regularSize(file,bytes)&&bytes<=spec.bytes)item->received=bytes;
+            }
+            job->m_items.push_back(std::move(item));
+        }
         std::stable_sort(job->m_items.begin(),job->m_items.end(),[](const auto& a,const auto& b){return a->bytes>b->bytes;});
         std::thread([job,vm,root=std::move(root)] {
             Status outcome=Status::StorageError;

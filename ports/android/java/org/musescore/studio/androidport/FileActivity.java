@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -22,6 +23,11 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
+import android.graphics.Rect;
+import android.graphics.Path;
+import android.graphics.Region;
+import android.graphics.RegionIterator;
+import android.view.DisplayCutout;
 import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewGroup;
@@ -93,6 +99,134 @@ public final class FileActivity extends NativeActivity {
     private View imeContent;
     private int imeOcclusion = 0;
     private int imeAnimations;
+    private int barAnimations;
+    private int[] lastBarInsets;
+    // Android owns the edge arrow; we cannot change its position or shape.
+    // On API 34+ the predictive-back progress lets our content temporarily
+    // clear the safe edge (including a display cutout), without reserving
+    // permanent navigation margins or blocking Android's back gesture.
+    private Object predictiveBackCallback;
+    private boolean backGestureActive;
+    private int backGestureEdge=-1;
+    private int backGestureSafe;
+    private int backGestureIndicator;
+
+    private void installPredictiveBack() {
+        if(Build.VERSION.SDK_INT>=34)predictiveBackCallback=BackApi34.install(this);
+        else if(Build.VERSION.SDK_INT>=33)predictiveBackCallback=BackApi33.install(this);
+    }
+
+    private void removePredictiveBack() {
+        endBackGesture();
+        if(Build.VERSION.SDK_INT>=33&&predictiveBackCallback!=null)BackApi33.remove(this,predictiveBackCallback);
+        predictiveBackCallback=null;
+    }
+
+    private void beginBackGesture(int edge,float touchX,float touchY,float progress) {
+        endBackGesture();
+        View decor=getWindow().getDecorView();
+        WindowInsets insets=decor.getRootWindowInsets();
+        // Three-button/hardware back, IME dismissal and a non-edge event do
+        // not create the visual side reservation.
+        if((edge!=0&&edge!=1)||!Float.isFinite(touchX)||!Float.isFinite(touchY)
+            ||decor.getWidth()<=0||decor.getHeight()<=0
+            ||(insets!=null&&insets.isVisible(WindowInsets.Type.ime())))return;
+        DisplayCutout cut=insets==null?null:insets.getDisplayCutout();
+        backGestureSafe=cut==null?0:(edge==0?cut.getSafeInsetLeft():cut.getSafeInsetRight());
+        // A conservative clearance estimate, not an attempt to draw or
+        // relocate the OEM back indicator. Coordinates are decor pixels.
+        backGestureIndicator=Math.round(44f*decor.getResources().getDisplayMetrics().density);
+        backGestureEdge=edge;backGestureActive=true;
+        publishBackGesture(progress);
+    }
+
+    private void publishBackGesture(float progress) {
+        if(!backGestureActive||nativeHandle==0)return;
+        View decor=getWindow().getDecorView();
+        onBackGestureInsets(nativeHandle,decor.getWidth(),decor.getHeight(),backGestureEdge,
+            backGestureSafe,backGestureIndicator,progress,true);
+    }
+
+    private void endBackGesture() {
+        if(!backGestureActive)return;
+        backGestureActive=false;backGestureEdge=-1;
+        if(nativeHandle!=0)onBackGestureInsets(nativeHandle,0,0,-1,0,0,0f,false);
+    }
+
+    private void commitPredictiveBack() {
+        endBackGesture();
+        // Native key handling remains the one source of back navigation:
+        // dismiss keyboard/popups, switch from the score, protect dirty work.
+        if(nativeHandle==0||!onPredictiveBackInvoked(nativeHandle)) {
+            if(!moveTaskToBack(true))finish();
+        }
+    }
+
+    // Gate references to platform classes in nested API implementations so
+    // the supported Android 11/12 build can keep its legacy key handling.
+    private static final class BackApi33 {
+        static Object install(FileActivity activity) {
+            android.window.OnBackInvokedCallback callback=activity::commitPredictiveBack;
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);
+            return callback;
+        }
+        static void remove(FileActivity activity,Object callback) {
+            activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(
+                (android.window.OnBackInvokedCallback)callback);
+        }
+    }
+
+    private static final class BackApi34 {
+        static Object install(FileActivity activity) {
+            android.window.OnBackAnimationCallback callback=new android.window.OnBackAnimationCallback() {
+                @Override public void onBackStarted(android.window.BackEvent event) {
+                    activity.beginBackGesture(event.getSwipeEdge(),event.getTouchX(),event.getTouchY(),event.getProgress());
+                }
+                @Override public void onBackProgressed(android.window.BackEvent event) {
+                    activity.publishBackGesture(event.getProgress());
+                }
+                @Override public void onBackCancelled() {activity.endBackGesture();}
+                @Override public void onBackInvoked() {activity.commitPredictiveBack();}
+            };
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);
+            return callback;
+        }
+    }
+
+    private int lastBarPhase=-1;
+    private int barsPreviouslyVisible;
+    private final Runnable hideRevealedBars = () -> {
+        WindowInsets insets=getWindow().getDecorView().getRootWindowInsets();
+        if(!hasWindowFocus()||insets==null||insets.isVisible(WindowInsets.Type.ime()))return;
+        WindowInsetsController controller=getWindow().getInsetsController();
+        if(controller!=null)controller.hide(WindowInsets.Type.navigationBars()|WindowInsets.Type.statusBars());
+    };
+
+    private void publishSystemBarInsets(WindowInsets insets,int phase) {
+        if(insets==null)return;
+        View decor=getWindow().getDecorView();
+        android.graphics.Insets visible=insets.getInsets(WindowInsets.Type.systemBars());
+        int[] next={decor.getWidth(),decor.getHeight(),visible.left,visible.top,visible.right,visible.bottom};
+        if(nativeHandle!=0&&(!java.util.Arrays.equals(next,lastBarInsets)||phase!=lastBarPhase)) {
+            lastBarInsets=next;lastBarPhase=phase;
+            onSystemBarInsets(nativeHandle,next[0],next[1],next[2],next[3],next[4],next[5],phase);
+        }
+        if(phase!=0)return;
+        int shown=insets.isVisible(WindowInsets.Type.ime())?0:((insets.isVisible(WindowInsets.Type.navigationBars())?1:0)|(insets.isVisible(WindowInsets.Type.statusBars())?2:0));
+        if(shown!=barsPreviouslyVisible) {
+            barsPreviouslyVisible=shown;
+            decor.removeCallbacks(hideRevealedBars);
+            if(shown!=0&&hasWindowFocus()) {
+                int timeout=5000;
+                if(accessibilityManager!=null)timeout=accessibilityManager.getRecommendedTimeoutMillis(timeout,
+                        AccessibilityManager.FLAG_CONTENT_CONTROLS);
+                decor.postDelayed(hideRevealedBars,timeout);
+            }
+        }
+    }
+    private boolean imeWasVisible;
     private boolean imeMonitorScheduled;
     private final Runnable imeMonitor = new Runnable() {
         @Override public void run() {
@@ -108,8 +242,15 @@ public final class FileActivity extends NativeActivity {
         }
     }
     private int unoccludedDecorBottom, unoccludedDecorWidth;
+    private int[] lastCutoutGeometry;
     private final ViewTreeObserver.OnGlobalLayoutListener imeLayoutListener = () -> {
         if (imeAnimations == 0) publishImeInsets(getWindow().getDecorView().getRootWindowInsets());
+        if(barAnimations==0)publishSystemBarInsets(getWindow().getDecorView().getRootWindowInsets(),0);
+        int[] geometry=displayCutoutGeometry();
+        if(!java.util.Arrays.equals(geometry,lastCutoutGeometry)) {
+            lastCutoutGeometry=geometry;
+            if(nativeHandle!=0)onDisplayCutoutChanged(nativeHandle);
+        }
     };
 
     private int overlappingImeHeight(WindowInsets insets) {
@@ -147,6 +288,15 @@ public final class FileActivity extends NativeActivity {
             imeOcclusion = value;
             if (nativeHandle != 0) onImeOcclusion(nativeHandle, value);
         }
+        // A keyboard owns its navigation affordances while shown. Restore
+        // immersive mode only when it closes, never on every inset dispatch
+        // (which would cancel the user's transient system-bar swipe).
+        if (insets != null && imeAnimations == 0) {
+            boolean visible = insets.isVisible(WindowInsets.Type.ime());
+            boolean justClosed = imeWasVisible && !visible;
+            imeWasVisible = visible;
+            if (justClosed && hasWindowFocus()) applyImmersiveSystemBars();
+        }
     }
 
     private void installImeViewportListener() {
@@ -155,13 +305,19 @@ public final class FileActivity extends NativeActivity {
         imeContent = findViewById(android.R.id.content);
         if (imeContent == null) return;
         imeContent.getViewTreeObserver().addOnGlobalLayoutListener(imeLayoutListener);
+        imeContent.setOnApplyWindowInsetsListener((view,insets)->{
+            publishSystemBarInsets(insets,barAnimations>0?2:0);
+            return view.onApplyWindowInsets(insets);
+        });
         imeContent.setWindowInsetsAnimationCallback(new WindowInsetsAnimation.Callback(
                 WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
             @Override public void onPrepare(WindowInsetsAnimation animation) {
                 if ((animation.getTypeMask() & WindowInsets.Type.ime()) != 0) ++imeAnimations;
+                if ((animation.getTypeMask() & WindowInsets.Type.systemBars()) != 0) ++barAnimations;
             }
             @Override public WindowInsets onProgress(WindowInsets insets, List<WindowInsetsAnimation> runningAnimations) {
                 if (imeAnimations > 0) publishImeInsets(insets);
+                if(barAnimations>0)publishSystemBarInsets(insets,1);
                 return insets;
             }
             @Override public void onEnd(WindowInsetsAnimation animation) {
@@ -169,14 +325,16 @@ public final class FileActivity extends NativeActivity {
                     imeAnimations = Math.max(0, imeAnimations - 1);
                     if (imeAnimations == 0) publishImeInsets(getWindow().getDecorView().getRootWindowInsets());
                 }
+                if((animation.getTypeMask() & WindowInsets.Type.systemBars()) != 0){
+                    barAnimations=Math.max(0,barAnimations-1);
+                    if(barAnimations==0)publishSystemBarInsets(getWindow().getDecorView().getRootWindowInsets(),0);
+                }
             }
         });
     }
 
     private boolean readerPresentation = false;
     private boolean readerPreviouslyAwake = false;
-    private boolean readerStatusVisible = true, readerNavigationVisible = true;
-    private int readerPreviousBarsBehavior = WindowInsetsController.BEHAVIOR_DEFAULT;
     private int readerPreviousOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
 
     private void setReaderPresentation(boolean enabled) {
@@ -187,31 +345,164 @@ public final class FileActivity extends NativeActivity {
                 readerPreviousOrientation = getRequestedOrientation();
                 readerPreviouslyAwake = (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0;
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
-                WindowInsetsController controller = getWindow().getInsetsController();
-                if (insets != null) {
-                    readerStatusVisible = insets.isVisible(WindowInsets.Type.statusBars());
-                    readerNavigationVisible = insets.isVisible(WindowInsets.Type.navigationBars());
-                }
-                if (controller != null) {
-                    readerPreviousBarsBehavior = controller.getSystemBarsBehavior();
-                    controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                    controller.hide(WindowInsets.Type.systemBars());
-                }
                 setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
             } else {
                 if (!readerPreviouslyAwake) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                WindowInsetsController controller = getWindow().getInsetsController();
-                if (controller != null) {
-                    controller.setSystemBarsBehavior(readerPreviousBarsBehavior);
-                    if (readerStatusVisible) controller.show(WindowInsets.Type.statusBars());
-                    else controller.hide(WindowInsets.Type.statusBars());
-                    if (readerNavigationVisible) controller.show(WindowInsets.Type.navigationBars());
-                    else controller.hide(WindowInsets.Type.navigationBars());
-                }
                 setRequestedOrientation(readerPreviousOrientation);
             }
+            applyImmersiveSystemBars();
         });
+    }
+
+    // True transient bars intentionally overlay content and do not expose
+    // reliable layout insets. Use normal swipe reveal so Android dispatches
+    // actual WindowInsetsAnimation progress and our native workspace can
+    // track the bar; a one-shot accessible timeout restores full screen.
+    private void applyImmersiveSystemBars() {
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller == null) return;
+        controller.setSystemBarsBehavior(Build.VERSION.SDK_INT>=31?WindowInsetsController.BEHAVIOR_DEFAULT:WindowInsetsController.BEHAVIOR_SHOW_BARS_BY_SWIPE);
+        WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
+        if (insets == null || !insets.isVisible(WindowInsets.Type.ime())) {
+            controller.hide(WindowInsets.Type.systemBars());
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersiveSystemBars();
+        else {
+            endBackGesture();
+            getWindow().getDecorView().removeCallbacks(hideRevealedBars);
+            barsPreviouslyVisible=0;
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (hasWindowFocus()) applyImmersiveSystemBars();
+    }
+
+    @Override protected void onPause() {
+        endBackGesture();
+        super.onPause();
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        endBackGesture();
+        super.onConfigurationChanged(config);
+        if (hasWindowFocus()) applyImmersiveSystemBars();
+    }
+
+    // Only the classic mode lets Android reserve the physical notch strip.
+    // Full-window modes use the actual geometry below; system navigation
+    // remains immersive, independently of this setting.
+    private void setDisplayCutoutMode(int mode) {
+        WindowManager.LayoutParams attributes=getWindow().getAttributes();
+        int layout=mode==2 ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
+                           : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        getWindow().setDecorFitsSystemWindows(false);
+        if(attributes.layoutInDisplayCutoutMode!=layout) {
+            attributes.layoutInDisplayCutoutMode=layout;
+            getWindow().setAttributes(attributes);
+        }
+    }
+
+    // DisplayCutout paths are in display coordinates, while the native
+    // solver uses the window's coordinates. Rasterize the actual filled
+    // path, then conservatively cover it with a bounded union of bands.
+    // No device/model-specific notch heuristics. Old/invalid OEM APIs fall
+    // back to their reported bounding rectangles, never guessing a shape.
+    private static final int MAX_CUTOUT_RECTS=512;
+    private static List<Rect> cutoutContour(DisplayCutout cutout, View decor) {
+        List<Rect> fallback=cutout.getBoundingRects();
+        if(Build.VERSION.SDK_INT<31||fallback.isEmpty())return new java.util.ArrayList<>(fallback);
+        try {
+            Path original=cutout.getCutoutPath();
+            if(original==null||original.isEmpty())return new java.util.ArrayList<>(fallback);
+            int[] origin=new int[2];decor.getLocationOnScreen(origin);
+            Path local=new Path(original);local.offset(-origin[0],-origin[1]);
+            Region window=new Region(0,0,decor.getWidth(),decor.getHeight());
+            Region filled=new Region();
+            if(!filled.setPath(local,window)||filled.isEmpty())return new java.util.ArrayList<>(fallback);
+            List<Rect> result=new java.util.ArrayList<>();
+            for(Rect bound:fallback) {
+                Rect clip=new Rect(bound);
+                if(!clip.intersect(0,0,decor.getWidth(),decor.getHeight()))continue;
+                Region piece=new Region(filled);piece.op(clip,Region.Op.INTERSECT);
+                Rect actual=piece.getBounds();
+                // Some vendors return a path in an inconsistent orientation or
+                // stale coordinate space. Require agreement with each bound.
+                int tol=Math.max(3,Math.min(12,Math.min(clip.width(),clip.height())/6));
+                if(piece.isEmpty()||Math.abs(actual.left-clip.left)>tol||Math.abs(actual.top-clip.top)>tol
+                   ||Math.abs(actual.right-clip.right)>tol||Math.abs(actual.bottom-clip.bottom)>tol) {
+                    result.add(clip);continue;
+                }
+                // Preserve separate holes even when the platform groups them
+                // in one bound. Project each filled pixel rectangle into bands
+                // and union horizontal intervals; expand 1px for raster rounding.
+                int step=Math.max(2,(clip.height()+95)/96);
+                List<List<Rect>> bands=new java.util.ArrayList<>();
+                for(int y=clip.top;y<clip.bottom;y+=step)bands.add(new java.util.ArrayList<>());
+                RegionIterator it=new RegionIterator(piece);Rect r=new Rect();
+                while(it.next(r)){
+                    int first=(r.top-clip.top)/step,last=(r.bottom-1-clip.top)/step;
+                    for(int i=first;i<=last;++i)bands.get(i).add(new Rect(r));
+                }
+                for(int i=0;i<bands.size();++i){
+                    List<Rect> intervals=bands.get(i);
+                    intervals.sort((l,rgt)->Integer.compare(l.left,rgt.left));
+                    int left=0,right=0;boolean have=false;
+                    int top=clip.top+i*step,bottom=Math.min(clip.bottom,top+step);
+                    for(Rect interval:intervals){
+                        if(have&&interval.left>right+2){
+                            result.add(new Rect(Math.max(clip.left,left-1),Math.max(clip.top,top-1),
+                                                Math.min(clip.right,right+1),Math.min(clip.bottom,bottom+1)));
+                            have=false;
+                        }
+                        if(!have){left=interval.left;right=interval.right;have=true;}
+                        else right=Math.max(right,interval.right);
+                    }
+                    if(have)result.add(new Rect(Math.max(clip.left,left-1),Math.max(clip.top,top-1),
+                                                Math.min(clip.right,right+1),Math.min(clip.bottom,bottom+1)));
+                }
+                // Bounded complexity for very detailed paths; no clipping away
+                // pieces of a hardware obstacle if its contour exceeds budget.
+                if(result.size()>MAX_CUTOUT_RECTS-4)return new java.util.ArrayList<>(fallback);
+            }
+            return result.isEmpty()?new java.util.ArrayList<>(fallback):result;
+        } catch(RuntimeException malformedVendorPath) {
+            return new java.util.ArrayList<>(fallback);
+        }
+    }
+
+    private int[] displayCutoutGeometry() {
+        View decor=getWindow().getDecorView();
+        WindowInsets insets=decor.getRootWindowInsets();
+        if(insets==null||decor.getWidth()<=0||decor.getHeight()<=0)return null;
+        DisplayCutout cutout=insets.getDisplayCutout();
+        List<Rect> bounds=new java.util.ArrayList<>();
+        if(cutout!=null) {
+            bounds.addAll(cutoutContour(cutout,decor));
+            android.graphics.Insets waterfall=cutout.getWaterfallInsets();
+            int w=decor.getWidth(),h=decor.getHeight();
+            if(waterfall.left>0)bounds.add(new Rect(0,0,waterfall.left,h));
+            if(waterfall.top>0)bounds.add(new Rect(0,0,w,waterfall.top));
+            if(waterfall.right>0)bounds.add(new Rect(w-waterfall.right,0,w,h));
+            if(waterfall.bottom>0)bounds.add(new Rect(0,h-waterfall.bottom,w,h));
+        }
+        int[] result=new int[6+bounds.size()*4];
+        result[0]=decor.getWidth();result[1]=decor.getHeight();
+        if(cutout!=null) {
+            result[2]=cutout.getSafeInsetLeft(); result[3]=cutout.getSafeInsetTop();
+            result[4]=cutout.getSafeInsetRight();result[5]=cutout.getSafeInsetBottom();
+        }
+        for(int i=0;i<bounds.size();++i) {
+            Rect b=bounds.get(i);int offset=6+i*4;
+            result[offset]=b.left;result[offset+1]=b.top;
+            result[offset+2]=b.right;result[offset+3]=b.bottom;
+        }
+        return result;
     }
 
     private boolean systemSplashExited = Build.VERSION.SDK_INT < 31;
@@ -220,7 +511,13 @@ public final class FileActivity extends NativeActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Fit only visible system insets; hidden bars reserve no content area.
+        // Adaptive full-window layout is the default; native preferences restore a saved choice.
+        getWindow().setDecorFitsSystemWindows(false);
+        setDisplayCutoutMode(nativeHandle!=0?initialCutoutMode(nativeHandle):0);
+        applyImmersiveSystemBars();
         installImeViewportListener();
+        installPredictiveBack();
         audio = getSystemService(android.media.AudioManager.class);
         focus = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(new android.media.AudioAttributes.Builder()
@@ -282,7 +579,10 @@ public final class FileActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        removePredictiveBack();
+        getWindow().getDecorView().removeCallbacks(hideRevealedBars);
         if (imeContent != null) {
+            imeContent.setOnApplyWindowInsetsListener(null);
             if (imeContent.getViewTreeObserver().isAlive()) imeContent.getViewTreeObserver().removeOnGlobalLayoutListener(imeLayoutListener);
             imeContent.setWindowInsetsAnimationCallback(null);
             imeContent.removeCallbacks(imeMonitor);
@@ -311,6 +611,30 @@ public final class FileActivity extends NativeActivity {
             onMidiStatus(nativeHandle, status);
         }
     }
+
+    // File-manager grants are tied to the receiving Activity; keep the
+    // original Intent and URI, not a guessed filesystem path.
+    private static android.net.Uri scoreViewUri(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return null;
+        android.net.Uri uri = intent.getData();
+        if (uri == null) return null;
+        String scheme = uri.getScheme();
+        return "content".equals(scheme) || "file".equals(scheme) ? uri : null;
+    }
+
+    private android.net.Uri launchScoreUri() {
+        return scoreViewUri(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (scoreViewUri(intent) == null) return;
+        setIntent(intent);
+        if (nativeHandle != 0) onExternalScore(nativeHandle, intent);
+    }
+
+    private native void onExternalScore(long handle, Intent intent);
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -625,4 +949,9 @@ public final class FileActivity extends NativeActivity {
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);
     private native void onTextInput(long handle, long session, String text, int start, int end, boolean done);
     private native void onImeOcclusion(long handle, int pixels);
+    private native int initialCutoutMode(long handle);
+    private native void onDisplayCutoutChanged(long handle);
+    private native void onSystemBarInsets(long handle,int width,int height,int left,int top,int right,int bottom,int phase);
+    private native void onBackGestureInsets(long handle,int width,int height,int edge,int safe,int indicator,float progress,boolean active);
+    private native boolean onPredictiveBackInvoked(long handle);
 }

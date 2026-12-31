@@ -33,6 +33,10 @@ public:
     void restore(const PanelPlacements& layout);
     const PanelPlacements& layout() const { return m_layout; }
     void setStage(const RectF& stage);
+    // Temporary scale only for system-bar workspace changes. Geometry in
+    // PanelPlacements always remains in the canonical, bar-hidden space.
+    void setTransientScale(const SizeF& scale);
+    bool transientScaled() const { return m_transientScale!=SizeF(1.,1.); }
     // The full framebuffer is only a floating paint/hit viewport. Magnetic
     // destinations and initial/recalled placement still use the workspace stage.
     void setViewport(const RectF& viewport) { m_viewport = viewport; }
@@ -97,6 +101,14 @@ public:
     void cancel();
     std::optional<Mode> mode() const { return m_input ? std::optional(m_input->mode) : std::nullopt; }
     bool moved() const { return m_input && m_input->moved; }
+    // The live pointer is part of the drag model, just like the edge
+    // candidate. Header zones and frozen outline rendering must not keep
+    // independent, stale copies of it.
+    std::optional<PointF> movePointer() const
+    {
+        return m_input && m_input->mode == Mode::Move && m_input->moved
+            ? m_input->movePointer : std::nullopt;
+    }
     DockEdge candidate() const { return m_input ? m_input->candidate : DockEdge::None; }
     std::optional<Panel> active() const { return m_active; }
     std::optional<Panel> inputPanel() const { return m_input ? std::optional(m_input->panel) : std::nullopt; }
@@ -134,6 +146,7 @@ private:
         bool pendingGrip = false;
         bool titleTap = false;
         double resizeReadyAt = -1.;
+        std::optional<PointF> movePointer;
     };
     bool pendingEdgeHold() const;
     static double duration(Animation animation);
@@ -151,12 +164,18 @@ private:
     RectF resize(Panel panel, const RectF& rect, double left, double right, double top, double bottom) const;
     double edgeGap(Panel panel, const RectF& rect, DockEdge edge) const;
     RectF initialBounds(Panel panel) const;
+    RectF canonicalFloating(const RectF& rect) const {return rect.scaled(SizeF(1./m_transientScale.width(),1./m_transientScale.height()));}
+    RectF presentFloating(const RectF& rect) const {return rect.scaled(m_transientScale);}
+    SizeF floatingSize(const SizeF& size) const {return SizeF(size.width()*m_transientScale.width(),size.height()*m_transientScale.height());}
     void animate(Panel panel, Animation animation, double now);
 
     PanelPlacements m_layout {};
     std::array<Window, panelIndex(Panel::Count)> m_windows {};
     RectF m_stage;
     RectF m_viewport;
+    SizeF m_transientScale{1.,1.};
+    bool m_preserveFloatingStage=false;
+    std::array<RectF,panelIndex(Panel::Count)> m_transientCanonical{},m_transientPresented{};
     SizeF m_minimum;
     size_t m_layer = 0;
     std::optional<Panel> m_active;

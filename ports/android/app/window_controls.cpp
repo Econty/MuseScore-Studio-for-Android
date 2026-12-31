@@ -4,6 +4,7 @@
 #include "package_catalog.h"
 #include "window_theme.h"
 #include "form_controls.h"
+#include "ui_cutout_controls.h"
 
 #include <algorithm>
 #include <cmath>
@@ -85,7 +86,11 @@ void prefText(Painter& painter, const RectF& rect, const String& title, Color co
     font.setBold(bold);
     painter.setFont(font);
     painter.setPen(Pen(color));
-    painter.drawText(rect, align, title);
+    const auto* provider=uiCutoutPainter(painter);
+    if(provider&&provider->uiCutoutsActive()){
+        if(!rect.isValid())return;
+        painter.save();painter.setClipRect(rect);painter.drawText(rect,align,title);painter.restore();
+    }else painter.drawText(rect,align,title);
 }
 
 void prefIcon(Painter& painter, const RectF& rect, Icon icon, Color color, double size = 16.)
@@ -154,10 +159,29 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     view.sidebar = RectF(panel.left() + 1., top, sidebar - 1., height);
     view.body = RectF(panel.left() + sidebar + 1., top, panel.width() - sidebar - 2., height);
 
+    auto fitRow=[&](const RectF& rect,double minimum=36.) {
+        const auto fitted=uiFitRow(painter,rect,std::min(minimum,rect.width()));
+        return fitted.isValid()?fitted:rect;
+    };
+    auto fitGroup=[&](const std::vector<RectF>& preferred,const RectF& row,double minimum=24.) {
+        auto fitted=uiFitControls(painter,preferred,row,minimum);
+        if(std::any_of(fitted.begin(),fitted.end(),[](const RectF& rect){return !rect.isValid();})){
+            const auto span=uiFitRow(painter,row,1.);
+            if(span.isValid()&&row.width()>0.) {
+                const double scale=span.width()/row.width();
+                for(size_t i=0;i<preferred.size();++i) {
+                    const auto& r=preferred[i];
+                    fitted[i]=RectF(span.left()+(r.left()-row.left())*scale,r.top(),r.width()*scale,r.height());
+                }
+            }
+        }
+        for(size_t i=0;i<fitted.size();++i)if(!fitted[i].isValid())fitted[i]=preferred[i];
+        return fitted;
+    };
     const auto& category = categories[static_cast<size_t>(view.tab)];
     openDialog(painter, buttons, screen, panel, {}, Action::PreferencesCancel);
     windowTheme::field(painter, panel, edge, base, windowTheme::Shape::Window);
-    prefText(painter, RectF(panel.left() + 15., panel.top(), panel.width() - 30., 31.),
+    prefText(painter, fitRow(RectF(panel.left() + 15., panel.top(), panel.width() - 30., 31.)),
              narrow ? uiText(category.title) : uiText(u"Preferences"), text, true);
     painter.fillRect(RectF(panel.left(), top - 1., panel.width(), 1.), edge);
     painter.fillRect(view.body, surface);
@@ -183,7 +207,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     for (size_t i = 0; i < std::size(categories); ++i) {
         const auto& entry = categories[i];
         const bool selected = i == size_t(view.tab);
-        const RectF rect(view.sidebar.left(), top + inset + i * row - view.sidebarScroll, listScrollContent(view.sidebar, listHeight).width(), row);
+        const auto rect=fitRow(RectF(view.sidebar.left(), top + inset + i * row - view.sidebarScroll, listScrollContent(view.sidebar, listHeight).width(), row),24.);
         const auto visible = rect.intersected(view.sidebar);
         if (!visible.isValid()) {
             continue;
@@ -192,7 +216,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             windowTheme::fill(painter, rect.adjusted(2., 1., -2., -1.), tint(11));
             windowTheme::fill(painter, RectF(rect.left() + 1., rect.top() + 5., 3., row - 10.), accent, windowTheme::Shape::Track);
         }
-        const double gutter = narrow ? rect.width() : sidebar >= 218. ? 55. : 34.;
+        const double gutter = narrow ? rect.width() : std::min(rect.width(),sidebar >= 218. ? 55. : 34.);
         prefIcon(painter, RectF(rect.left(), rect.top(), gutter, row), entry.icon, text);
         if (!narrow) {
             prefText(painter, rect.adjusted(gutter, 0., -3., 0.), uiText(entry.title), text, selected);
@@ -203,8 +227,9 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     painter.restore();
 
     // All preference buttons take localization keys, not pre-rendered captions.
-    const auto button = [&](const RectF& rect, const char16_t* titleKey, Action action, int argument,
+    const auto button = [&](const RectF& original, const char16_t* titleKey, Action action, int argument,
                             bool primary, bool enabled, const RectF& clip) {
+        const auto rect=fitRow(original,36.);
         const auto visible = rect.intersected(clip);
         if (!visible.isValid()) {
             return;
@@ -232,11 +257,13 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     const double resetWidth = buttonWidth + (desired[0] - buttonWidth) * multiplier;
     const double cancelWidth = buttonWidth + (desired[1] - buttonWidth) * multiplier;
     const double doneWidth = buttonWidth + (desired[2] - buttonWidth) * multiplier;
-    button(RectF(panel.left() + pad, footerY, resetWidth, 30.), resetKey,
-           Action::PreferencesReset, 0, false, true, panel);
-    button(RectF(panel.right() - pad - doneWidth - cancelWidth - gap, footerY, cancelWidth, 30.), u"Cancel",
-           Action::PreferencesCancel, 0, false, true, panel);
-    button(RectF(panel.right() - pad - doneWidth, footerY, doneWidth, 30.), u"OK", Action::PreferencesDone, 0, true, true, panel);
+    const auto footerCells=fitGroup({RectF(panel.left()+pad,footerY,resetWidth,30.),
+         RectF(panel.right()-pad-doneWidth-cancelWidth-gap,footerY,cancelWidth,30.),
+         RectF(panel.right()-pad-doneWidth,footerY,doneWidth,30.)},
+         RectF(panel.left()+pad,footerY,panel.width()-2.*pad,30.),36.);
+    button(footerCells[0],resetKey,Action::PreferencesReset,0,false,true,panel);
+    button(footerCells[1],u"Cancel",Action::PreferencesCancel,0,false,true,panel);
+    button(footerCells[2],u"OK",Action::PreferencesDone,0,true,true,panel);
 
     view.colorTracks = {};
     RectF slider, language;
@@ -247,7 +274,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         double y = top + (shortPanel ? 10. : 26.) - (draw ? view.scroll : 0.);
         auto section = [&](const char16_t* title) {
             if (draw) {
-                prefText(painter, RectF(left, y, width, 24.), uiText(title), text, true);
+                prefText(painter, fitRow(RectF(left,y,width,24.)), uiText(title), text, true);
             }
             y += 39.;
         };
@@ -261,12 +288,12 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             if (!draw) {
                 return;
             }
-            const RectF rect(x, y, w, 34.);
+            const auto rect=fitRow(RectF(x,y,w,34.),28.);
             const auto cy = rect.center().y();
             if (radio) {
-                drawFormRadio(painter,RectF(x,cy-10.,20.,20.),active,enabled,controls);
+                drawFormRadio(painter,RectF(rect.left(),cy-10.,20.,20.),active,enabled,controls);
             } else {
-                const RectF box(x, cy - 10., 20., 20.);
+                const RectF box(rect.left(), cy - 10., 20., 20.);
                 drawCheckbox(painter,box,active,false,enabled,checkboxPalette(prefs.theme));
             }
             prefText(painter, rect.adjusted(26., 0., 0., 0.), uiText(title), text);
@@ -289,24 +316,29 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             y += 40.;
         };
         auto number = [&](const char16_t* title, Action action, int value, const String& suffix, int step, int min, int max) {
-            if (draw) {
-                prefText(painter, RectF(left, y, stacked ? width : 218., 30.), uiText(title), text);
+            const RectF labelBase(left,y,stacked?width:218.,30.);
+            const double x=left+(stacked?0.:220.);
+            const RectF stepBase(x,y+(stacked?30.:0.),std::min(154.,right-x),30.);
+            if(draw){
+                if(stacked){
+                    prefText(painter,fitRow(labelBase),uiText(title),text);
+                    drawFormStepper(painter,buttons,fitRow(stepBase,96.),String::number(value)+suffix,
+                                    action,-step,step,true,value>min,value<max,{},false,view.body,controls);
+                }else{
+                    const auto cells=fitGroup({labelBase,stepBase},RectF(left,y,width,30.),48.);
+                    prefText(painter,cells[0],uiText(title),text);
+                    drawFormStepper(painter,buttons,cells[1],String::number(value)+suffix,
+                                    action,-step,step,true,value>min,value<max,{},false,view.body,controls);
+                }
             }
-            if (stacked) {
-                y += 30.;
-            }
-            if (draw) {
-                const double x = left + (stacked ? 0. : 220.);
-                drawFormStepper(painter,buttons,RectF(x,y,std::min(154.,right-x),30.),String::number(value)+suffix,
-                                action,-step,step,true,value>min,value<max,{},false,view.body,controls);
-            }
-            y += 42.;
+            if(stacked)y+=30.;
+            y+=42.;
         };
         switch (view.tab) {
         case PreferencesTab::General:
             section(u"Language");
             if (draw) {
-                language = RectF(left, y, std::min(208., width), 30.);
+                language = fitRow(RectF(left,y,std::min(208.,width),30.),64.);
                 const auto selected = interfaceLanguageDisplayName(prefs.language);
                 drawFormField(painter,language,selected,true,FormAffordance::Choice,view.languageCursor>=0,controls);
                 hit(language.intersected(view.body), Action::PreferencesLanguage, -1, selected);
@@ -333,9 +365,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             section(u"Theme");
             const double column = std::min(220., width / 2.);
             for (int i = 0; i < 2 && draw; ++i) {
-                const double x = left + column * i;
-                const double w = std::min(112., column - 6.);
-                const RectF preview(x, y, w, 84.);
+                const auto preview=fitRow(RectF(left+column*i,y,std::min(112.,column-6.),84.),60.);
+                const double x=preview.left(),w=preview.width();
                 const Color sampleInk(i ? "#E8E8E8" : "#111132");
                 windowTheme::fill(painter, preview, edge, windowTheme::Shape::Compact);
                 windowTheme::fill(painter, preview.adjusted(1., 1., -1., -1.), Color(i ? "#2C2C2F" : "#F5F5F6"), windowTheme::Shape::Compact);
@@ -350,8 +381,11 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 hit(preview.intersected(view.body), Action::PreferencesTheme, i, uiText(i ? u"Dark" : u"Light"), dark == bool(i));
             }
             y += 93.;
-            choice(left, column, u"Light", Action::PreferencesTheme, 0, !dark, true);
-            choice(left + column, column, u"Dark", Action::PreferencesTheme, 1, dark, true);
+            if(draw){
+                const auto choices=fitGroup({RectF(left,y,column,34.),RectF(left+column,y,column,34.)},RectF(left,y,width,34.),40.);
+                choice(choices[0].left(),choices[0].width(),u"Light",Action::PreferencesTheme,0,!dark,true);
+                choice(choices[1].left(),choices[1].width(),u"Dark",Action::PreferencesTheme,1,dark,true);
+            }
             y += 44.;
             choice(left, width, u"Enable high-contrast", Action::PreferencesTheme, 2, contrast, false);
             y += 40.;
@@ -362,8 +396,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 y += 32.;
             }
             if (draw) {
-                const double x = left + (width < 455. ? 0. : std::min(220., width - 230.));
-                const double cell = std::min(46., (right - x) / accentColors.size());
+                const double start=left+(width<455.?0.:std::min(220.,width-230.));
+                const auto accentRow=fitRow(RectF(start,y-3.,right-start,36.),80.);
+                const double x=accentRow.left();
+                const double cell=std::min(46.,accentRow.width()/accentColors.size());
                 const double d = std::min(28., cell - 6.);
                 for (size_t i = 0; i < accentColors.size(); ++i) {
                     const double cx = x + cell * i + cell / 2.;
@@ -381,6 +417,21 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             divider();
             section(u"Toolbars");
             check(u"Compact toolbars", Action::ToggleCompactToolbars, prefs.compactToolbars);
+#if !defined(MUSE_LINUX_UI) || defined(MUSE_PACKAGE_FIXTURE_TEST)
+#ifdef MUSE_LINUX_UI
+            if(std::getenv("MUSE_LINUX_UI_VERIFY_CUTOUT")) {
+#endif
+            divider();
+            section(u"Display cutout");
+            for (int mode=0; mode<3; ++mode) {
+                constexpr const char16_t* labels[]{u"Adaptive screen layout",u"Decorative cutout margins",u"Classic safe edges"};
+                choice(left,width,labels[mode],Action::PreferencesCutout,mode,prefs.cutoutMode==mode,true);
+                y+=36.;
+            }
+#ifdef MUSE_LINUX_UI
+            }
+#endif
+#endif
             divider();
             section(u"Page");
             check(u"Corner rounding", Action::ToggleRoundScorePages, prefs.roundScorePages);
@@ -390,10 +441,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             const double darkOnlyWidth = localizedWidth(u"Only invert colors in dark theme", 12) + 40.;
             const bool wrapToggle = width < invertWidth + darkOnlyWidth + 12.;
             if (draw) {
-                const RectF toggle(left, y, wrapToggle ? width : invertWidth, 34.);
+                const auto toggle=fitRow(RectF(left,y,wrapToggle?width:invertWidth,34.),48.);
                 const double cy = toggle.center().y();
-                windowTheme::fill(painter, RectF(left, cy - 10., 36., 20.), prefs.invertScore ? accent : field, windowTheme::Shape::Track);
-                windowTheme::fill(painter, RectF(left + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), Color::WHITE, windowTheme::Shape::Track);
+                windowTheme::fill(painter, RectF(toggle.left(), cy - 10., 36., 20.), prefs.invertScore ? accent : field, windowTheme::Shape::Track);
+                windowTheme::fill(painter, RectF(toggle.left() + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), Color::WHITE, windowTheme::Shape::Track);
                 prefText(painter, toggle.adjusted(42., 0., 0., 0.), uiText(u"Invert score colors"), text);
                 hit(toggle.intersected(view.body), Action::PreferencesInvert, 0, uiText(u"Invert score colors"), prefs.invertScore);
             }
@@ -415,7 +466,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 const bool enabled = target || !prefs.shouldInvertScore();
                 const double x = left + std::clamp(width - 250., 112., 220.);
                 const double w = std::min(250., right - x);
-                const RectF chip(x, y + 2., std::min(112., w), 30.);
+                const auto chip=fitRow(RectF(x,y+2.,std::min(112.,w),30.),32.);
                 choice(left, x - left - 6., u"Color", Action::PreferencesColor, target, !fill.useImage, true, enabled);
                 if (draw) {
                     windowTheme::field(painter, chip, edge, enabled && !fill.useImage ? fill.color() : field);
@@ -430,14 +481,15 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     for (int i = 0; i < 3; ++i) {
                         if (draw) {
                             const int value = (fill.rgb >> (16 - 8 * i)) & 255;
-                            const RectF track(left + 68., y, width - 182., 30.);
+                            const auto cells=fitGroup({RectF(left,y,65.,30.),RectF(left+68.,y,width-182.,30.),RectF(right-100.,y,100.,30.)},RectF(left,y,width,30.),30.);
+                            const auto track=cells[1];
                             const double dx = track.width() * value / 255.;
-                            prefText(painter, RectF(left, y, 65., 30.), uiText(channels[i]), text);
+                            prefText(painter, cells[0], uiText(channels[i]), text);
                             windowTheme::fill(painter, RectF(track.left(), y + 13., track.width(), 4.), field, windowTheme::Shape::Track);
                             windowTheme::fill(painter, RectF(track.left(), y + 13., dx, 4.), accent, windowTheme::Shape::Track);
                             windowTheme::fill(painter, RectF(track.left() + dx - 7., y + 8., 14., 14.), accent, windowTheme::Shape::Track);
                             view.colorTracks[i] = track.intersected(view.body);
-                            drawFormStepper(painter,buttons,RectF(right-100.,y,100.,30.),String::number(value),
+                            drawFormStepper(painter,buttons,cells[2],String::number(value),
                                             Action::PreferencesChannel,-i-1,i+1,true,value>0,value<255,{},false,view.body,controls);
                         }
                         y += 38.;
@@ -452,7 +504,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 }
                 choice(left, x - left - 6., u"Image", Action::PreferencesWallpaper, target, fill.useImage, true, enabled);
                 if (draw) {
-                    const RectF path(x, y + 2., w, 30.);
+                    const auto path=fitRow(RectF(x,y+2.,w,30.),72.);
                     const bool active = enabled && fill.useImage;
                     const RectF browse(path.right() - 30., path.top(), 30., 30.);
                     const auto filename = path.adjusted(0., 0., -40., 0.);
@@ -472,7 +524,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     const double cell = width / columns;
                     if (draw) {
                         for (int i = 0; i < int(wallpaperFiles.size()); ++i) {
-                            const RectF tile(left + cell * (i % columns), y + (i / columns) * 74., cell - 6., 66.);
+                            const auto tile=fitRow(RectF(left+cell*(i%columns),y+(i/columns)*74.,cell-6.,66.),36.);
                             const auto name = String::fromAscii(wallpaperFiles[i]);
                             windowTheme::fill(painter, tile, fill.customWallpaper.empty() && fill.wallpaper == i ? accent : field, windowTheme::Shape::Control);
                             if (const auto* image = view.previews[i]) {
@@ -493,7 +545,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             section(u"Interface scale");
             if (!draw) scaleRow=y-top;
             if (draw) {
-                const RectF track(left+8.,y,std::max(1.,width-72.),30.);
+                const auto rowRect=fitRow(RectF(left,y,width,30.),100.);
+                const RectF track(rowRect.left()+8.,y,std::max(1.,rowRect.width()-72.),30.);
                 drawInterfaceScaleControl(painter,track,prefs);
                 slider=track.intersected(view.body);
             }
@@ -592,14 +645,19 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             for (size_t i = 0; i < view.shortcuts.size(); ++i) {
                 if (draw) {
                     const auto& entry = view.shortcuts[i];
-                    const RectF item(left, y, width, stacked ? 56. : 36.);
+                    const RectF itemBase(left,y,width,stacked?56.:36.);
+                    const auto item=fitRow(itemBase,80.);
+                    const bool adjusted=item!=itemBase;
+                    const double keyWidth=adjusted?std::min(150.,item.width()*.45):150.;
+                    const double keyInset=adjusted?std::min(155.,item.width()*.45):155.;
+                    const double labelReserve=adjusted?std::min(160.,item.width()*.45):160.;
                     const bool selected = view.capture == i;
                     if (selected) {
                         windowTheme::fill(painter, item.adjusted(1., 1., -1., -1.), tint(24));
                     }
                     const auto key = selected ? uiText(view.shortcutError ? u"Shortcut in use" : u"Press Ctrl + letter") : keyChordLabel(entry.chord);
-                    prefText(painter, RectF(left + 4., y, width - (stacked ? 6. : 160.), stacked ? 28. : 36.), uiText(entry.name), text);
-                    prefText(painter, RectF(right - 155., y + (stacked ? 25. : 0.), 150., stacked ? 28. : 36.), key, text, false, AlignRight | AlignVCenter);
+                    prefText(painter, RectF(item.left()+4.,y,std::max(1.,item.width()-(stacked?6.:labelReserve)),stacked?28.:36.), uiText(entry.name), text);
+                    prefText(painter, RectF(item.right()-keyInset,y+(stacked?25.:0.),keyWidth,stacked?28.:36.), key, text, false, AlignRight | AlignVCenter);
                     painter.fillRect(RectF(left, item.bottom() - 1., width, 1.), edge);
                     hit(item.intersected(view.body), Action::PreferencesShortcut, int(i), uiText(entry.name) + u" " + key, selected);
                 }
@@ -653,8 +711,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
         painter.setClipRect(menu);
         for (size_t index = 0; index < codes.size(); ++index) {
             const int i=int(codes[index]);
-            const RectF option(menu.left(), menuY + index * row - view.languageScroll,
-                               menu.width() - (maxLanguageScroll > 0. ? scrollRailInset : 0.), row);
+            const auto option=fitRow(RectF(menu.left(),menuY+index*row-view.languageScroll,
+                               menu.width()-(maxLanguageScroll>0.?scrollRailInset:0.),row),36.);
             if (!option.intersects(menu)) continue;
             if (view.languageCursor == i) {
                 windowTheme::fill(painter, option.adjusted(4., 2., -4., -2.), tint(35));
@@ -710,7 +768,9 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                 break;
             }
             const auto& part = parts[index];
-            const RectF row(left, rowTop, listScrollContent(controls.scrollArea, parts.size() * rowHeight).width(), rowHeight - 2.);
+            const RectF base(left,rowTop,listScrollContent(controls.scrollArea,parts.size()*rowHeight).width(),rowHeight-2.);
+            const auto fitted=uiFitRow(painter,base,80.);
+            const auto row=fitted.isValid()?fitted:base;
             textButton(painter, buttons, row.adjusted(0., 0., -64., 0.), part.name, Action::WindowPartOpen,
                        static_cast<int>(index), part.active, true, true, controls.scrollArea);
             textButton(painter, buttons, RectF(row.right() - 62., row.top(), 62., row.height()), part.open ? u"Close" : u"Open",
@@ -734,7 +794,9 @@ WindowOverviewControls drawWindowOverview(Painter& painter, std::vector<EditorBu
                 break;
             }
             const auto& entry = panels[index];
-            const RectF row(panelLeft, top, listScrollContent(viewport, contentHeight).width(), panelRowHeight);
+            const RectF base(panelLeft,top,listScrollContent(viewport,contentHeight).width(),panelRowHeight);
+            const auto fitted=uiFitRow(painter,base,36.);
+            const auto row=fitted.isValid()?fitted:base;
             textButton(painter, buttons, row, entry.title, entry.toggle, entry.argument, entry.visible, true, true, viewport);
             if (entry.visible) {
                 const PointF center(row.right() - 13., row.center().y());

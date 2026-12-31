@@ -195,7 +195,9 @@ public:
         const double fieldTop=tinyIme?0.:compactIme?headerHeight+3.:30.;
         const double reservedHeight=tinyIme?0.:compactIme?fieldTop+2.:androidKeyboard?61.:std::clamp(height*.65,153.,230.);
         const double fieldHeight=std::min(preferredFieldHeight(width-20.),std::max(tinyIme?1.:compactIme?2.:26.,height-reservedHeight));
-        const RectF field(panel.left()+10.,panel.top()+fieldTop,width-20.,fieldHeight);
+        const auto field=uiFitOrOriginal(painter,RectF(panel.left()+10.,panel.top()+fieldTop,width-20.,fieldHeight),
+                                        std::min(48.,width-20.),std::min(24.,fieldHeight));
+        if(m_field!=field)m_revealCaret=true;
         m_field = field;
         drawFormFieldSurface(painter,field);
         painter.save();
@@ -264,6 +266,9 @@ public:
         const auto y = [&](size_t row) { return keyboardTop + row * keyHeight; };
         for (size_t row = 0; row < rows.size(); ++row) {
             const double left = panel.center().x() - rows[row].size() * keyWidth / 2.;
+            std::vector<RectF> preferred;
+            for(size_t i=0;i<rows[row].size();++i)preferred.emplace_back(left+i*keyWidth,y(row),keyWidth-2.,keyHeight-2.);
+            const auto fitted=uiFitDenseRow(painter,preferred,RectF(panel.left()+8.,y(row),width-16.,keyHeight-2.),16.);
             for (size_t i = 0; i < rows[row].size(); ++i) {
                 char16_t value = rows[row][i];
                 if (m_uppercase) {
@@ -273,14 +278,17 @@ public:
                         value = u'Ё';
                     }
                 }
-                const RectF key(left + i * keyWidth, y(row), keyWidth - 2., keyHeight - 2.);
+                const auto key=fitted[i];
+                if(!key.isValid())continue;
                 windowTheme::fill(painter, key, Color::WHITE);
                 textButton(painter, buttons, key, String::fromUcs4(value), Action::TextCharacter, value);
             }
         }
         const double unit = (width - 16.) / 8.;
         auto control = [&](double start, double span, const String& name, Action action, int argument = 0, bool active = false) {
-            const RectF key(panel.left() + 8. + start * unit, y(4), span * unit - 2., keyHeight - 2.);
+            const auto key=uiFitControl(painter,RectF(panel.left() + 8. + start * unit, y(4), span * unit - 2., keyHeight - 2.),
+                                        std::min(20.,span*unit-2.),std::min(16.,keyHeight-2.));
+            if(!key.isValid())return;
             windowTheme::fill(painter, key, Color::WHITE);
             textButton(painter, buttons, key, uiMessage(name), action, argument, active);
         };

@@ -3484,3 +3484,7 @@
     { u"Amateur", u"Любитель" },
     { u"Professional", u"Профессионал" },
     { u"Fit page width and follow cursor", u"По ширине страницы с отслеживанием курсора" },
+    { u"Display cutout", u"Вырез экрана" },
+    { u"Adaptive screen layout", u"Адаптивная компоновка экрана" },
+    { u"Decorative cutout margins", u"Декоративные поля вокруг выреза" },
+    { u"Classic safe edges", u"Классические безопасные края" },

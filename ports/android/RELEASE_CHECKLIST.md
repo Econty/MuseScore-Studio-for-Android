@@ -1,3 +1,16 @@
+# Release checklist · v2026.12.68
+
+- [x] Adaptive mode defaults to 0 for fresh / pre-v14 preferences; explicitly saved modes 0/1/2 preserved, invalid data falls back safely.
+- [x] Actual production APK 16,452,472 bytes, SHA-256 `cbd381bf45b8dc87c4ad28c4552f19ebc8f566b70a6d98d2fb633b314a4fd2ec`; versionCode 202612680, release cert and lineage identical to v67.1, 16 KB alignment, DEX/ELF/ZIP CRC and exact 32-font roundtrip.
+- [x] Linux archive 17,219,925 bytes, SHA-256 `827527ed1e5187d2076ad2d35be0ec6ff9aa8f46488dfc44fec5d7e9847ba476`; extracted launch, GL recreation, production build without test fixtures, legacy profile preserved.
+- [x] 43 current language packages, 17 sound packages and one authorized Gain test plug-in in catalogs; C++ decoder, hash, stable IDs and corrupt/wrong-schema rejection passed for 43 packs. RU/FR/EL runtime lookup passed.
+- [x] 25 actual Linux GUI regression cases (Test4) plus Test5 targeted aggregate download progress and synthetic moving cutout/system bar cases.
+- [x] Authentic test-interface GIF and bilingual New Year release notes.
+- [ ] Physical Android installation/update and device-specific cutout/navigation/file association confirmation.
+- [ ] Public release assets and current package URLs verified after publication.
+
+---
+
 # Release checklist · v2026.12.67.1
 
 ## Hotfix validation

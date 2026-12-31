@@ -30,8 +30,11 @@ bool verifyLearnUi(ANativeActivity* activity,const std::filesystem::path& output
 bool verifyStyleUi(ANativeActivity* activity,const std::filesystem::path& output);
 bool verifyExportUi(ANativeActivity* activity,const std::filesystem::path& output);
 bool verifyNativeFxUi(ANativeActivity* activity,const std::filesystem::path& output);
+bool verifyGuitarUi(ANativeActivity* activity,const std::filesystem::path& output);
 bool verifyMotionUi(ANativeActivity* activity,const std::filesystem::path& output);
+bool verifyCutoutUi(ANativeActivity* activity,const std::filesystem::path& output);
 void fixtureTouch(AInputQueue* queue,int action,float x,float y);
+void fixtureKey(AInputQueue* queue,int key);
 #endif
 void setPointer(int shape);
 bool fullScreen();

@@ -1,14 +1,18 @@
-# MuseScore Studio for Android and Linux · v2026.12.67.1
+# MuseScore Studio for Android and Linux · v2026.12.68
 
 [Russian translation](README.ru.md) · [Porting checklist](PORTING_CHECKLIST.md) · [Release checklist](RELEASE_CHECKLIST.md)
 
 This port is based on MuseScore Studio `v4.7.8` (`f40e076428f6d549a05bb20cba7ac155c449a057`). The interface, file handling, and editor use C++20. The Java `FileActivity` class passes results from the system file picker and text from Android's on-screen keyboard to C++. The `musescore_android` target builds the MuseScore engraving engine without Qt. EGL and OpenGL ES 2.0 render the interface and score. FreeType and HarfBuzz prepare glyphs, and OpenAL Soft plays audio through Android OpenSL ES. Manual device selection routes OpenAL output through AAudio.
 
-**Release v2026.12.67.1** · [Android 11+ APK (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67.1/MuseScore-Android-v2026.12.67.1-arm64-v8a.apk) · [Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.67.1/MuseScore-Linux-v2026.12.67.1-x86_64.tar.gz) · [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.67.1) · [Release notes](releases/v2026.12.67.1.md) · [v67 interface screenshots](docs/release67/README.md) · [Release checklist](RELEASE_CHECKLIST.md)
+**Release v2026.12.68** · [Android 11+ APK (arm64-v8a)](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.68/MuseScore-Android-v2026.12.68-arm64-v8a.apk) · [Linux x86-64 archive](https://github.com/Econty/MuseScore-Studio-for-Android/releases/download/v2026.12.68/MuseScore-Linux-v2026.12.68-x86_64.tar.gz) · [GitHub release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.68) · [Release notes](releases/v2026.12.68.md) · [v67 interface screenshots](docs/release67/README.md) · [Release checklist](RELEASE_CHECKLIST.md)
 
 The separate Windows preview remains v2026.12.63. Physical-device installation and upgrading of the final Android release still need confirmation. Back up important scores before updating.
 
-## v2026.12.67.1 — Workspace & Navigator Hotfix
+## v2026.12.68 — New Year's Workspace & Performance Update
+
+Large-score performance, touch TAB input, Android file associations and immersive navigation, adaptive cutout layout by default, 43 downloadable language packs and corrected aggregate download progress. [Release notes](releases/v2026.12.68.md).
+
+## Previous release v2026.12.67.1 — Workspace & Navigator Hotfix
 
 Free-floating windows on all four edges, responsive Navigator grid, unified playback grip and live interface-scale preview. [Hotfix notes](releases/v2026.12.67.1.md). Existing v67 packages are unchanged.
 
@@ -222,7 +226,7 @@ The smoke test loads scores, lays out pages, and checks note entry, undo and red
 
 ## Running the port's interface on Linux
 
-The [v2026.12.67.1 release page](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.67.1) is the distribution location for the Linux x86-64 archive. The packaged Linux binary was built on Debian 13 and requires glibc 2.38 or newer and libstdc++ with GLIBCXX_3.4.32. Extract the archive and run `./start.sh`. You can pass a score path as its first argument.
+The [v2026.12.68 release page](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.68) is the distribution location for the Linux x86-64 archive. The packaged Linux binary was built on Debian 13 and requires glibc 2.38 or newer and libstdc++ with GLIBCXX_3.4.32. Extract the archive and run `./start.sh`. You can pass a score path as its first argument.
 
 The `musescore_linux` target uses the same editor, OpenGL ES, and OpenAL as the Android port. To build on Debian or Ubuntu, install `libsdl2-dev`, `libegl-dev`, `libgles-dev`, `libopenal-dev`, `libstb-dev`, `libcurl4-openssl-dev`, `libssl-dev`, `libfontconfig-dev` (optional system font fallback), and `pkg-config`, and set `ANDROID_NDK_HOME` to the installed Android NDK. The system file pickers use `zenity`.
 

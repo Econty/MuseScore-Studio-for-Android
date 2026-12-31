@@ -4,6 +4,8 @@
 #include <GLES2/gl2.h>
 
 #include <array>
+#include <map>
+#include <tuple>
 #include <span>
 #include <unordered_map>
 
@@ -17,6 +19,7 @@ class GlesPainter : public draw::IPaintProvider
 public:
     explicit GlesPainter(bool loadFonts = true);
     void loadFonts();
+    void clearUiTextCache() { m_uiTextLayouts.clear(); }
     bool fontsLoaded() const { return bool(m_fonts); }
     ~GlesPainter() override;
     void setInterfaceTheme(InterfaceTheme theme, int accent = defaultAccent)
@@ -29,6 +32,15 @@ public:
     void setOpacity(double opacity) { m_state.opacity = opacity; }
     bool ready() const { return m_program != 0; }
     void startFrame(int width, int height, const draw::Color& background, bool clear = true);
+    // Physical camera geometry valid for the actual UI frame only.
+    void setUiCutouts(const std::vector<RectF>& physicalBounds,double paddingPixels=0.,double featherPixels=0.);
+    RectF fitUiRow(const RectF& bounds,double minWidth) const;
+    RectF fitUiControl(const RectF& bounds,double minWidth,double minHeight) const;
+    std::vector<RectF> hardUiObstacles(const RectF& row) const;
+    bool uiCutoutMotionEnabled() const { return uiCutoutsActive()&&m_uiCutoutFeather>0.; }
+    std::vector<RectF> fitUiControls(const std::vector<RectF>& preferred,const RectF& row,double minWidth) const;
+    std::vector<RectF> uiRowIntervals(const RectF& row) const;
+    bool uiCutoutsActive() const { return !m_uiCutouts.empty(); }
     void drawPageTexture(const RectF& bounds, GLuint texture, const RectF& uv);
     void drawTintedPixmap(const RectF& bounds,const draw::Pixmap& pixmap,const draw::Color& color,const RectF& uv);
     // Real textured rounded contour, using the existing pixel cache.
@@ -142,8 +154,24 @@ private:
     void setScissor(const RectF& rect) const;
     void enableStencilClip();
 
+    // Only packaged Studio UI font labels are cached. Score fonts and long
+    // arbitrary user text keep their existing direct rendering path.
+    using UiLayoutKey = std::tuple<double, int, int, int, int, bool, bool, bool, bool, bool, bool, std::u32string>;
+    struct UiTextLayout {
+        std::vector<draw::GlyphBitmap> glyphs;
+        double advance = 0., ascent = 0., descent = 0.;
+        uint64_t used = 0;
+    };
+    std::map<UiLayoutKey, UiTextLayout> m_uiTextLayouts;
+    uint64_t m_textFrame = 0;
     std::shared_ptr<draw::IFontsEngine> m_fonts;
     State m_state;
+    std::vector<RectF> m_uiCutouts;
+    double m_uiCutoutFeather=0.;
+    bool uiCutoutTransformValid() const;
+    PointF uiLocalPoint(const PointF& physical) const;
+    RectF uiLocalRect(const RectF& physical) const;
+    std::vector<RectF> uiCutoutObstacles(const RectF& row,bool feather) const;
     std::vector<State> m_saved;
     std::unordered_map<const uint8_t*, Texture> m_textures;
     std::array<std::unordered_map<const uint8_t*, GlyphTexture>, 6> m_glyphTextures;

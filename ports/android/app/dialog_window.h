@@ -15,7 +15,7 @@ public:
     {
         m_deck.setReducedMotion(reducedMotion);
         m_deck.setStage(area);
-        if (!m_deck.isOpen(slot) || (!m_positioned && (preferred != m_preferred || anchor != m_anchor) && !m_deck.mode())) {
+        if (!m_deck.isOpen(slot) || (!m_deck.transientScaled() && !m_positioned && (preferred != m_preferred || anchor != m_anchor) && !m_deck.mode())) {
             auto positions = m_deck.layout();
             auto& window = positions[panelIndex(slot)];
             window.open = true;
@@ -42,6 +42,7 @@ public:
     }
 
     RectF bounds() const { return m_deck.bounds(slot); }
+    void setTransientScale(const SizeF& scale) { m_deck.setTransientScale(scale); }
     void setOutlineDrag(bool enabled) { m_deck.setOutlineDrag(enabled); }
     std::optional<RectF> outlineBounds() const { return m_deck.outlineBounds(); }
     WindowEdges resizeEdges(const PointF& point, bool touch = false) const { return m_deck.resizeEdges(slot, point, touch); }

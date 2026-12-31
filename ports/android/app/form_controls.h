@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "editor_controls.h"
+#include "ui_cutout_controls.h"
 #include "form_control_geometry.h"
 #include "interface_preferences.h"
 #include "window_theme.h"
@@ -116,10 +117,11 @@ inline void drawFormStepGlyph(draw::Painter& painter,const RectF& bounds,int dir
 }
 
 struct FormEditBinding { Action action; int argument; String title; };
-inline void drawFormStepper(draw::Painter& painter,std::vector<EditorButton>& buttons,const RectF& bounds,const String& value,
+inline void drawFormStepper(draw::Painter& painter,std::vector<EditorButton>& buttons,const RectF& original,const String& value,
                             Action adjust,int decrement,int increment,bool enabled=true,bool canDecrease=true,bool canIncrease=true,
                             std::optional<FormEditBinding> edit={},bool navigation=false,const RectF& clip={},const FormPalette& palette={})
 {
+    const auto bounds=uiFitOrOriginal(painter,original,std::min(96.,original.width()),std::min(24.,original.height()));
     const auto r=formStepperRects(bounds);
     drawFormStepGlyph(painter,r.decrease,-1,enabled&&canDecrease,navigation,palette);
     drawFormField(painter,r.value,value,enabled,FormAffordance::None,false,palette);

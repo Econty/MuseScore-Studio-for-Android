@@ -94,7 +94,7 @@ int setting(std::istream& input, int minimum, int maximum, int fallback)
 InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
 {
     std::ifstream file(path);
-    const int version = setting(file, 1, 13, 0);
+    const int version = setting(file, 1, 14, 0);
     if (!version) {
         return {};
     }
@@ -169,6 +169,7 @@ InterfacePreferences loadInterfacePreferences(const std::filesystem::path& path)
     if (version >= 11) result.compactToolbars = setting(file, 0, 1, 1);
     if (version >= 12) result.effectMode = setting(file, 0, 2, 0);
     if (version >= 13) result.roundScorePages = setting(file, 0, 1, 1);
+    if (version >= 14) result.cutoutMode = setting(file, 0, 2, result.cutoutMode);
     return result;
 }
 
@@ -182,7 +183,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
     FILE* file = fdopen(fd, "w");
     bool written = false;
     if (file) {
-        written = std::fprintf(file, "13 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
+        written = std::fprintf(file, "14 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", preferences.scale, preferences.windowGestures,
                                preferences.splashSeconds, static_cast<int>(preferences.language), static_cast<int>(preferences.theme),
                                preferences.auditionNotes, preferences.followPlayback,
                                preferences.startWithNewScore, preferences.accent, preferences.defaultZoom,
@@ -205,7 +206,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
         for (const auto& background : preferences.backgrounds) written = written && writeCustom(background);
         written = written && std::fprintf(file, " %d %d %d", preferences.snapToGrid, preferences.horizontalGrid, preferences.verticalGrid) > 0;
         written = written && std::fprintf(file, " %d %d %d %d", preferences.disableAnimations, preferences.outlineWindowDrag, preferences.compactToolbars,preferences.effectMode) > 0;
-        written = written && std::fprintf(file, " %d", preferences.roundScorePages) > 0;
+        written = written && std::fprintf(file, " %d %d", preferences.roundScorePages, preferences.cutoutMode) > 0;
         written = written && std::fputc('\n', file) != EOF;
         written = std::fclose(file) == 0 && written;
     } else {
