@@ -1,17 +1,17 @@
 # MuseScore Studio porting checklist
 
-**v66 supplemental work (does not change the desktop parity denominator):** free floating windows and magnetic recovery, unified control geometry, adaptive learning grid, centered scores and follow toggle; optional reduced motion and outline-only dragging. See the [v66 release checklist](RELEASE_CHECKLIST.md) for separate host, Linux, Android and e-paper verification.
+**Released improvements through v68 (not additional counted entries):** [v65](releases/v2026.12.65.md) unified sound/language downloads; [v66](releases/v2026.12.66.md) free windows, consistent controls, learning previews and E-Ink; [v67](releases/v2026.12.67.md) engine 4.7.8, six native FX, optional VST3 and new export formats; [v67.1](releases/v2026.12.67.1.md) four-edge docking and adaptive Navigator; [v68](releases/v2026.12.68.md) performance, TAB entry, Android file associations, immersive system bars and cutout layout. 43 downloadable language packs plus bundled English. APK 16.45 MB. Linux fixture/build results are distinguished from physical Android verification. The 250-entry denominator is preserved; one entry stays open when any functional requirement remains.
 
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
 
-**79.6% of checklist tasks complete** · 199 of 250 counted entries (not a desktop parity score)
+**80.4% of checklist tasks complete** · 201 of 250 counted entries (not a desktop parity score)
 
 ✅ Complete · ❌ Open
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-Release **v2026.12.64** for Android arm64-v8a and Linux x86-64. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.64) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checklist](RELEASE_CHECKLIST.md) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
+Release **v2026.12.68** for Android arm64-v8a and Linux x86-64. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.68) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checklist](RELEASE_CHECKLIST.md) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, MEI, MIDI and KAR, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -200,7 +200,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Allow mouse resizing from any edge for Windows & Tabs, Display Mode, Zoom, Workspaces, and Customize Note Input Toolbar.
 - ✅ Move editor panels to a common native window system. The independent Score Controls Toolbar brings the workspace inventory to 16 panels, with independent visibility, position, resizing, docking and v5/v6→v7 profile migration. Test broad and narrow docking, floating and reopening on Linux.
 - ✅ Group Palettes, Layout, and Properties in a tabbed sidebar with adjustable width. Dock the note input toolbar at the top.
-- ✅ Constrain floating windows to the usable editing workspace during movement, resize, restore, rotation and animation; enlarge dock handles. Test compact landscape and simulated SDL touch swipe versus adjacent tap on Linux. [Window report](STAFF_WINDOWS_PARITY.ru.md).
+- ✅ Allow floating windows beyond all four screen edges without resizing, while retaining magnetic docking, recovery and enlarged resize handles. Linux regression checks cover compact layouts, touch gestures and four-edge movement in v66–v67.1. [Window report](STAFF_WINDOWS_PARITY.ru.md) · [v67.1](releases/v2026.12.67.1.md).
 - ❌ Port the remaining desktop panel groups and layout import.
 - ❌ On devices, test saved layout migration, rotation, and overlapping floating panels.
 - ✅ Implement choosing individual note input toolbar buttons, resetting the selection, and saving it per workspace.
@@ -213,7 +213,7 @@ This section lists implemented features and remaining Android tests.
 - ✅ Port gestures and animations from the HTML prototype to OpenGL ES. Drag the title bar to move a window or double-tap it to close. Resize and move with two fingers. Docking shows an edge preview. Closing a panel collapses it toward the title bar as the content fades and blurs. Share the closing effect across dialogs and panels. Animate layer changes when switching docked tabs. Check window registration with window_inventory.py and share kinetic scrolling and scrollbar drawing across lists.
 - ✅ Apply common theme geometry and color: radii 4/7/11/14 for compact controls, fields/buttons, menus and floating windows; square docked outer edges and notation geometry. Unify tabs, status controls, focus markers and auxiliary surfaces; audit intentionally rectangular primitives.
 - ✅ Replace the static startup image with a native interactive C++/OpenGL ES scene: 220 sequential ribbon departures, 2× idle width, fixed arc-length chain travel, opaque rear bands, fine front/late ribbons, 3.5× camera push-in, 1.2× speed, real editor reveal, local randomized string synthesis in just-intonation D major pentatonic, default-on audio, replay, links, skip, reduced-motion fade and a configurable idle duration.
-- ✅ Palettes, Layout, Instruments, Properties, Selection Filter and History share left or right tabs. Mixer, Timeline, Piano and Percussion share top or bottom tabs. Drumset stays at the bottom. Drag the dotted grip to detach a movable panel. Note input docks at the top. Playback and Extensions snap to the top or bottom. Navigator retains corner snapping. Dialogs stay floating.
+- ✅ Palettes, Layout, Instruments, Properties, Selection Filter and History share docked tabs; Mixer and Timeline support top/bottom. Drumset Tools now float, dock and resize; Playback detaches by a shared grip; Navigator docks on all four edges with responsive preview grid. Dialogs remain floating. [v67](releases/v2026.12.67.md) · [v67.1](releases/v2026.12.67.1.md).
 - ✅ Hold an edge for 230 ms and drag with one finger. Show the selected accent-color resize outline growing over 150 ms and remove on release/cancel. Preserve square outer dock edges and rounded floating outlines, corner resizing, early swipes and normal mouse behavior. Unify six-point handling, including the playback grip.
 - ❌ Verify native splash cold/warm start on physical Android API 30 / recent Android, both orientations, interactive bending, audio/focus, repeated replay/skip and reduced motion.
 - ✅ Add a larger adaptive MuseScore icon with a solid blue background for Android icon masks.
@@ -281,7 +281,7 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Export MIDI (`.mid`) from the current score or part. Provide a toggle to expand repeats.
 - ✅ Port the RPN setting for MIDI export.
 - ✅ Import MIDI (.mid and .midi) and KAR with track selection, quantization from 1/8 to 1/64 and optional lyrics. Supports SMF types 0 and 1 with ticks per quarter note.
-- ❌ Port experimental MNX support. Complete MusicXML and MEI settings, import warnings, and batch operations.
+- ❌ Complete MNX import, MusicXML/MEI options, import warnings and remaining batch operations. MNX export via the upstream serializer and batch audio export are implemented in v67; do not count this compound entry complete yet.
 - ✅ Add Guitar Pro (`gtp`, `gp3`, `gp4`, `gp5`, `gpx`, `gp`) and Power Tab (`ptb`) import through the desktop importers.
 - ✅ Import unencrypted TablEdit (`tef`, format version 10).
 - ❌ Test Guitar Pro, Power Tab, and TablEdit accuracy with complex scores and opening files through the Android system picker.
@@ -291,11 +291,11 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ❌ Add Android system printing with page ranges and margin cropping options. Test complex graphics and file saving on a physical device.
 - ✅ Export WAV and FLAC from the current score or part using MS Basic and mixer settings, with progress and cancellation.
 - ✅ Add MP3 (192 kbps) and OGG Opus (128 kbps) to background audio export.
-- ❌ Add AAC and, when a video module is available, MP4. WAV/FLAC now offer sample rate and bit depth, MP3 and Ogg Opus offer bitrate selection.
+- ✅ Add AAC audio and MP4 H.264/AAC video export, including page, reflow and full-page-width fixed-camera modes. Also support WAV/FLAC parameters, MP3/Opus bitrate and 32-bit floating-point WAV. Real Linux exports verified in [v67](releases/v2026.12.67.md); physical Android verification remains separate.
 - ❌ On Android, test saving WAV and FLAC to Downloads, cancellation, low disk space, and exporting after downloading a sound pack.
 - ✅ Export standard LRC from the current score or part with timestamps, repeats, and Unicode.
 - ✅ Export enhanced LRC with word and syllable timestamps.
-- ❌ Add BRF export.
+- ✅ Add BRF braille export in [v67](releases/v2026.12.67.md). The full interactive music-braille implementation remains a separate open task.
 - ✅ Use the system picker for export names and locations, including separate MSCZ parts. Allow picking a folder when exporting several PNG or SVG files.
 - ✅ Select individual pages and ranges for PDF, PNG, and SVG. Write selected PDF pages to one document and multiple images to the chosen folder.
 - ✅ Export selected parts as separate MSCZ files, a ZIP archive or a combined PDF in score order.
@@ -312,15 +312,15 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Add RGB page and background colors, eight bundled textures, a background per theme and a separate appearance reset.
 - ✅ Pick custom page and background images using the system file browser and retain local copies across restarts. Verified on Linux; the Android provider still needs device verification.
 - ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings. All 15 sections now open. New pages expose a subset of desktop options.
-- ✅ Allow switching between the Android system language, English, and Russian. Translate the main menus, Preferences, and primary controls.
-- ❌ Translate remaining compound labels, messages, help content, and catalogs. Verify the layout with long translations. Added 399 translation entries.
+- ✅ Support system language and optional locale selection. English is bundled; Russian and 42 other completed locale variants are available as downloadable packs in v68, with stable IDs and migration. Main menus, Preferences, and primary controls are translated.
+- ❌ Complete the remaining 26 of the 70 locale variants, including compound labels, messages, help and catalogs. v68 ships 43 downloadable packs and bundled English; structural coverage and the new cutout keys are checked. Review translation quality, RTL and long-label layout separately.
 - ✅ Add an Android accessibility tree for named OpenGL controls, button activation, keyboard focus, and a high-contrast toggle.
 - ❌ Test TalkBack on a device. Add semantics for the score area, input fields, and scrolling lists.
 - ✅ Add a braille panel that reads selected notes and rests, navigates between notes, and accepts input from on-screen dots or six-key chords.
 - ❌ Port the full music braille symbol set and navigation through the braille version of a complete score. Test with an external braille display.
 - ✅ Import, replace, run, and remove one local extension with an approved score command. Keep the built-in Color Notes toggle.
 - ❌ Port the full extension manager and score API. Support desktop QML extensions.
-- ❌ Add a compatible VST host and test plugins built for Android.
+- ❌ Expand compatibility of the optional VST3 host introduced in v67. Linux fixtures and a private Android ARM64 Gain test passed; broader compatible Android plug-ins, platform/ABI and redistribution constraints remain open. No proprietary MuseFX or arbitrary desktop binaries bundled.
 - ❌ Port MuseScore accounts, opening and saving from the cloud, publishing scores and audio to Audio.com, upload progress, and cloud file management. The port provides browser account access, system file providers and a mock-tested desktop API protocol core; live authorization and sync await approved configuration and transport. [Details](CLOUD_ACCOUNT.md).
 - ✅ Link to the MuseScore Studio handbook, provide a local report for the version, OpenGL, sounds, and storage, and add a manual GitHub update check for the Android port.
 
@@ -335,15 +335,15 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
 - ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
-- ❌ Test clean installation and in-place upgrade from v2026.12.63 to final v2026.12.64 on physical Android. The earlier test1 package was structurally verified, and maintainer feedback led to fixes for thumbnails and browser-return rendering; retest these on hardware. Preserve scores and settings. [Release verification](RELEASE_CHECKLIST.md).
+- ❌ Test clean installation and in-place upgrade from earlier supported public releases to v68 on physical Android; preserve scores and settings. Production signing/lineage, ZIP/DEX/ELF and alignment checks passed; device coverage is still open. [Release verification](RELEASE_CHECKLIST.md).
 
-- ✅ Verified final v2026.12.64 APK and Linux archive before and after upload; final signing, SHA-256, archive extraction/start and direct GitHub public download checks passed. Windows v63 preview remains separate.
+- ✅ Verified final v2026.12.68 APK and Linux archive: release signing/lineage, SHA-256, ZIP/DEX/ELF, 16 KiB alignment, 32 lossless fonts and extracted Linux launch passed. Windows v63 preview remains separate. [v68 verification](releases/v2026.12.68.md).
 
 ## Proposed work order
 
-1. Files and saving to the original file, selection and clipboard, text entry, and measure editing.
-2. Palettes and properties, MIDI and PDF, and playback controls.
-3. Workspaces, the mixer, specialized notation, plugins, and services.
+1. Finish desktop mouse/keyboard workflows and specialized dialogs; prioritize large-score responsiveness and physical Android input checks.
+2. Complete graphical guitar bends, custom palettes, advanced MIDI and remaining file imports/batch workflows.
+3. Complete localization, workspace/preferences parity, accessibility and music braille; expand compatible plug-ins and authorized services.
 
 ## Reference source files
 
