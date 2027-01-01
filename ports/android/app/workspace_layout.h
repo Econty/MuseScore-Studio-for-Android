@@ -8,6 +8,7 @@
 #include <string>
 
 #include "panel_placement.h"
+#include "note_toolbar_visibility.h"
 #include <vector>
 
 namespace muse::android {
@@ -34,7 +35,7 @@ struct WorkspaceLayout {
     bool noteToolbar = true;
     double sidebarFraction = .245;
     double propertiesFraction = .25;
-    uint64_t toolbarItems = ~uint64_t{0};
+    uint64_t toolbarItems = defaultNoteToolbar;
     FloatingDock sidebarFloat;
     FloatingDock propertiesFloat;
     bool playback = false;

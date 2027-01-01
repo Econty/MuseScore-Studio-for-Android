@@ -19,6 +19,7 @@ constexpr char formatV2[] = "musescore-android-layouts-v2";
 constexpr char formatV3[] = "musescore-android-layouts-v3";
 constexpr char formatV5[] = "musescore-android-layouts-v5";
 constexpr char formatV8[] = "musescore-android-layouts-v8";
+constexpr char formatV10[] = "musescore-android-layouts-v10";
 constexpr char formatV9[] = "musescore-android-layouts-v9";
 constexpr char formatV7[] = "musescore-android-layouts-v7";
 constexpr char formatV6[] = "musescore-android-layouts-v6";
@@ -49,6 +50,10 @@ bool readLayout(std::istream& input, WorkspaceLayout& layout, int version)
           >> layout.sidebarFraction >> layout.propertiesFraction;
     if (version >= 2) {
         input >> layout.toolbarItems;
+        // Older workspaces used all-on defaults. Hide the rarely used
+        // buttons once, while keeping all other saved choices and allowing
+        // their explicit re-enablement in the new format.
+        if(version<10)layout.toolbarItems=migrateNoteToolbarVisibility(layout.toolbarItems);
     }
     if (version >= 3) {
         input >> layout.sidebarFloat.visible >> layout.sidebarFloat.x >> layout.sidebarFloat.y
@@ -171,7 +176,7 @@ WorkspaceLayouts::WorkspaceLayouts(std::filesystem::path file)
     if (!(input >> format >> selected)) {
         return;
     }
-    const int version = format == formatV9 ? 9 : format == formatV8 ? 8 : format == formatV7 ? 7 : format == formatV6 ? 6 : format == formatV5 ? 5 : format == formatV4 ? 4
+    const int version = format == formatV10 ? 10 : format == formatV9 ? 9 : format == formatV8 ? 8 : format == formatV7 ? 7 : format == formatV6 ? 6 : format == formatV5 ? 5 : format == formatV4 ? 4
                         : format == formatV3 ? 3 : format == formatV2 ? 2 : format == formatV1 ? 1 : 0;
     size_t count = builtInCount;
     if (!version || (version >= 3 && !(input >> count)) || count < builtInCount || count > maxCount || selected >= count) {
@@ -246,7 +251,7 @@ bool WorkspaceLayouts::save() const
 {
     std::ostringstream output;
     output.imbue(std::locale::classic());
-    output << formatV9 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
+    output << formatV10 << ' ' << m_active << ' ' << m_entries.size() << '\n' << std::setprecision(17);
     for (const auto& entry : m_entries) {
         const auto& layout = entry.layout;
         output << std::quoted(entry.name) << ' ' << static_cast<int>(layout.dock) << ' ' << layout.properties << ' ' << layout.mixer << ' '

@@ -31,6 +31,7 @@ struct LanguagePackage {
     const char* sha256;
 };
 #include "localization_generated/release_language_packages.inc"
+#include "localization_generated/legacy_v68_language_packages.inc"
 
 // Only maintainer-reviewed, redistributable standalone native VST3 ELF files.
 struct Vst3Package {
@@ -199,6 +200,23 @@ inline std::filesystem::path packagePath(const std::filesystem::path& appRoot, P
     if (id.kind==PackageKind::Vst3)
         return appRoot/"vst3"/std::string(pack->platform)/std::string(pack->abi)/std::string(pack->filename);
     return appRoot/"localization"/languagePackageFingerprint/std::string(pack->filename);
+}
+
+// Keep the previous published locale catalog immutable. Its exact digest
+// authenticates existing app-owned v68 downloads during the update; the
+// Components manager still uses the latest packageSpec/packagePath.
+inline constexpr std::optional<PackageSpec> legacyV68LanguagePackageSpec(PackageId id)
+{
+    if(id.kind!=PackageKind::Language)return {};
+    for(const auto& p:legacyV68LanguagePackages)if(size_t(p.language)==id.index)
+        return PackageSpec{id,p.filename,legacyV68LanguagePackageVersion,legacyV68LanguagePackageRemoteTag,p.sha256,p.bytes,p.locale};
+    return {};
+}
+inline std::filesystem::path legacyV68LanguagePackagePath(const std::filesystem::path& appRoot,PackageId id)
+{
+    auto spec=legacyV68LanguagePackageSpec(id);
+    if(!spec||!validPackage(*spec))return {};
+    return appRoot/"localization"/legacyV68LanguagePackageFingerprint/std::string(spec->filename);
 }
 
 inline std::optional<std::string> packageUrl(const PackageSpec& spec)

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "draw/types/pixmap.h"
+#include "home_gallery_selection.h"
 #include "types/bytearray.h"
 #include "types/string.h"
 
@@ -33,6 +34,10 @@ public:
     bool touch(const Entry& entry, const ByteArray& openedScore);
     bool clearRecentScores();
     bool removeLibraryScore(std::string_view id);
+    bool manualOrder() const { return m_manualOrder; }
+    bool setManualOrder(const GalleryIds& order);
+    // Erase only records in this app-private collection, not external files.
+    bool removeSelected(const std::vector<Entry>& expected);
 
     static std::string importedId(std::string_view uri);
 
@@ -42,5 +47,6 @@ private:
     const Storage m_storage;
     std::filesystem::path m_directory;
     std::vector<Entry> m_entries;
+    bool m_manualOrder=false;
 };
 }

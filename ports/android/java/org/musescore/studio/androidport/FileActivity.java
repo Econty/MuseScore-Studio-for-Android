@@ -810,15 +810,13 @@ public final class FileActivity extends NativeActivity {
 
     private boolean writeClipboard(String mime, byte[] bytes) {
         ClipboardManager clipboard = getSystemService(ClipboardManager.class);
-        if (clipboard == null || bytes.length == 0 || bytes.length > MAX_CLIPBOARD_BYTES) {
+        if (clipboard == null || !ClipDescription.MIMETYPE_TEXT_PLAIN.equals(mime)
+                || bytes.length == 0 || bytes.length > MAX_CLIPBOARD_BYTES) {
             return false;
         }
         String text = new String(bytes, StandardCharsets.UTF_8);
-        if (mime.equals(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("MuseScore text", text));
-        } else {
-            clipboard.setPrimaryClip(new ClipData("MuseScore selection", new String[] { mime }, new ClipData.Item(text)));
-        }
+        // Only real text may leave the application's notation clipboard.
+        clipboard.setPrimaryClip(ClipData.newPlainText("MuseScore text", text));
         return true;
     }
 
@@ -856,9 +854,12 @@ public final class FileActivity extends NativeActivity {
         case 2: type = PointerIcon.TYPE_VERTICAL_DOUBLE_ARROW; break;
         case 3: type = PointerIcon.TYPE_TOP_LEFT_DIAGONAL_DOUBLE_ARROW; break;
         case 4: type = PointerIcon.TYPE_TOP_RIGHT_DIAGONAL_DOUBLE_ARROW; break;
+        case 5: type = PointerIcon.TYPE_COPY; break;
+        case 6: type = PointerIcon.TYPE_NO_DROP; break;
+        case 7: type = PointerIcon.TYPE_ALL_SCROLL; break;
         default: type = PointerIcon.TYPE_ARROW; break;
         }
-        getWindow().getDecorView().setPointerIcon(PointerIcon.getSystemIcon(this, type));
+        runOnUiThread(() -> getWindow().getDecorView().setPointerIcon(PointerIcon.getSystemIcon(this, type)));
     }
 
     private boolean reduceWindowMotion() {
@@ -946,6 +947,59 @@ public final class FileActivity extends NativeActivity {
     private native boolean onAccessibleAction(long handle, int id, boolean activate);
     private native void onMidiBytes(long handle, byte[] bytes);
     private native void onMidiStatus(long handle, String status);
+    // Exact immutable PDF page snapshot produced by the native engraver.
+    // The OS print UI is the only path to a real printer; onWrite asks native
+    // code for only the requested pages, retaining vector artwork.
+    private native boolean writePreparedPrint(long token, int[] selectedPages, int fd);
+    private native void closePreparedPrint(long token);
+    public boolean printServiceAvailable() { return getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PRINTING) && getSystemService(PRINT_SERVICE) != null; }
+    public boolean showPrintDialog(long token, int pageCount, String title) {
+        final android.print.PrintManager manager = (android.print.PrintManager)getSystemService(PRINT_SERVICE);
+        if (manager == null || pageCount <= 0) return false;
+        final String name = title == null || title.isEmpty() ? "MuseScore Studio" : title;
+        runOnUiThread(() -> {
+            try {
+                manager.print(name, new android.print.PrintDocumentAdapter() {
+                    @Override public void onLayout(android.print.PrintAttributes oldAttributes,
+                            android.print.PrintAttributes newAttributes, android.os.CancellationSignal cancel,
+                            LayoutResultCallback callback, Bundle extras) {
+                        if (cancel.isCanceled()) { callback.onLayoutCancelled(); return; }
+                        android.print.PrintDocumentInfo info = new android.print.PrintDocumentInfo.Builder(name + ".pdf")
+                                .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                                .setPageCount(pageCount).build();
+                        callback.onLayoutFinished(info, !newAttributes.equals(oldAttributes));
+                    }
+                    @Override public void onWrite(android.print.PageRange[] ranges, android.os.ParcelFileDescriptor output,
+                            android.os.CancellationSignal cancel, WriteResultCallback callback) {
+                        new Thread(() -> {
+                            boolean written=false;
+                            try (android.os.ParcelFileDescriptor fd=output) {
+                                java.util.TreeSet<Integer> selected=new java.util.TreeSet<>();
+                                for(android.print.PageRange range:ranges) {
+                                    int last=Math.min(pageCount-1,range.getEnd());
+                                    for(int index=Math.max(0,range.getStart());index<=last&&!cancel.isCanceled();index++)selected.add(index);
+                                }
+                                if (!cancel.isCanceled()&&!selected.isEmpty()) {
+                                    int[] pages=new int[selected.size()];int n=0;
+                                    for(int page:selected)pages[n++]=page;
+                                    written=writePreparedPrint(token,pages,fd.getFd());
+                                }
+                            } catch (Exception ignored) {}
+                            final boolean success=written;
+                            runOnUiThread(() -> {
+                                if(cancel.isCanceled())callback.onWriteCancelled();
+                                else if(success)callback.onWriteFinished(ranges);
+                                else callback.onWriteFailed(null);
+                            });
+                        },"MuseScorePrint").start();
+                    }
+                    @Override public void onFinish() { closePreparedPrint(token); }
+                },new android.print.PrintAttributes.Builder().build());
+            } catch (RuntimeException error) { closePreparedPrint(token); }
+        });
+        return true;
+    }
+
     private native void onFileResult(long handle, int requestCode, int resultCode, Intent data);
     private native void onTextInput(long handle, long session, String text, int start, int end, boolean done);
     private native void onImeOcclusion(long handle, int pixels);

@@ -5,11 +5,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 
 #include "draw/painter.h"
 #include "notation/utilities/scorerangeutilities.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/anchors.h"
+#include "engraving/dom/bracket.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/navigate.h"
@@ -19,6 +22,19 @@
 #include "engraving/dom/score.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/system.h"
+#include "engraving/dom/spanner.h"
+#include "engraving/dom/elementgroup.h"
+#include "engraving/dom/notedot.h"
+#include "engraving/dom/stafflines.h"
+#include "engraving/dom/soundflag.h"
+#include "engraving/dom/tie.h"
+#include "engraving/dom/tiejumppointlist.h"
+#include "engraving/dom/partialtie.h"
+#include "engraving/dom/staffvisibilityindicator.h"
+#include "engraving/dom/staff.h"
+#include "engraving/dom/part.h"
+#include "engraving/dom/instrument.h"
+#include "engraving/rendering/score/systemlayout.h"
 #include "engraving/editing/mscoreview.h"
 #include "engraving/editing/undo.h"
 
@@ -55,33 +71,30 @@ class DragView final : public MuseScoreView
 {
 public:
     explicit DragView(Score* score) { setScore(score); }
+    void attachEdit(EngravingItem* item,EditData& edit)
+    {
+        m_edit=&edit;edit.element=item;edit.grips=item->gripsCount();
+        const auto* page=item->findAncestor(ElementType::PAGE);
+        const auto offset=page?page->pos():item->pos();
+        edit.grip.assign(edit.grips,RectF(offset,SizeF()));
+        item->startEdit(edit);if(edit.grips)item->updateGrips(edit);
+    }
     void beginGrip(EngravingItem* item, EditData& edit)
     {
-        m_edit = &edit;
-        edit.element = item;
-        edit.grips = item->gripsCount();
-        const auto* page = item->findAncestor(ElementType::PAGE);
-        const auto offset = page ? page->pos() : item->pos();
-        edit.grip.assign(edit.grips, RectF(offset, SizeF()));
-        item->startEdit(edit);
-        item->updateGrips(edit);
-        item->startDragGrip(edit);
+        attachEdit(item,edit);startGripDrag();
     }
-
+    void startGripDrag(){m_draggingGrip=true;m_edit->element->startDragGrip(*m_edit);}
     void finishGrip()
     {
-        auto* item = m_edit->element;
-        item->endDragGrip(*m_edit);
-        item->endEdit(*m_edit);
-        m_edit = nullptr;
+        if(!m_edit)return;
+        if(m_draggingGrip){m_edit->element->endDragGrip(*m_edit);m_draggingGrip=false;}
+        m_edit->element->endEdit(*m_edit);m_edit=nullptr;
     }
-
     void changeEditElement(EngravingItem* item) override
     {
-        if (m_edit && item && item != m_edit->element) {
-            auto& edit = *m_edit;
-            finishGrip();
-            beginGrip(item, edit);
+        if(m_edit&&item&&item!=m_edit->element){
+            auto& edit=*m_edit;const bool dragging=m_draggingGrip;
+            finishGrip();attachEdit(item,edit);if(dragging)startGripDrag();
         }
     }
 
@@ -92,6 +105,7 @@ public:
 
 private:
     EditData* m_edit = nullptr;
+    bool m_draggingGrip=false;
 };
 }
 
@@ -121,6 +135,33 @@ EngravingItem* ScoreSession::itemNear(size_t page, const PointF& position, doubl
     return nearest;
 }
 
+bool ScoreSession::selectPreciseRangeEndpoint(size_t page,const PointF& position,double radius,bool first)
+{
+    if(page>=pageCount()||m_score->selection().isLocked())return false;
+    auto* sheet=m_score->pages().at(page);
+    const RectF area(position.x()-radius,position.y()-radius,2.*radius,2.*radius);
+    EngravingItem* best=nullptr;
+    double bestDistance=std::numeric_limits<double>::infinity(),bestCenter=bestDistance;
+    for(auto* item:sheet->items(area)){
+        if(!item->visible()||!item->selectable()||(!item->isNote()&&!item->isRest())
+            ||(item->isNote()&&toNote(item)->hidden())||item->staffIdx()>=m_score->nstaves())continue;
+        const auto bounds=item->pageBoundingRect();
+        const double distance=bounds.distanceTo(position);
+        const auto offset=bounds.center()-position;
+        const double center=std::hypot(offset.x(),offset.y());
+        if(distance<=radius&&(distance<bestDistance||(distance==bestDistance&&center<bestCenter))){
+            best=item;bestDistance=distance;bestCenter=center;
+        }
+    }
+    if(!best)return false;
+    // The engraver sets the first chord/rest's exact duration and extends
+    // to the second endpoint, including reverse order and across staves.
+    if(first)m_score->deselectAll();
+    m_score->select(best,SelectType::RANGE,best->staffIdx());
+    ++m_paintRevision;
+    return m_score->selection().isRange();
+}
+
 bool ScoreSession::selectItem(size_t page, const PointF& position, double radius, bool notesOnly, SelectionMode mode)
 {
     if (page >= pageCount() || m_score->selection().isLocked()) {
@@ -128,7 +169,10 @@ bool ScoreSession::selectItem(size_t page, const PointF& position, double radius
     }
     auto* sheet = m_score->pages().at(page);
     auto* nearest = mode == SelectionMode::Range ? nullptr : itemNear(page, position, radius, notesOnly, false);
-    if (mode == SelectionMode::Range) {
+    // Physical Shift+touch keeps desktop range semantics: first try the
+    // actual note/rest endpoint, and only on blank staff extend a measure.
+    if (mode==SelectionMode::NoteRange&&selectPreciseRangeEndpoint(page,position,radius,false))return true;
+    if (mode == SelectionMode::Range || mode == SelectionMode::NoteRange) {
         staff_idx_t staff = muse::nidx;
         if (auto* measure = m_score->pos2measure(position + sheet->canvasPos(), &staff, nullptr, nullptr, nullptr);
             measure && staff < m_score->nstaves()) {
@@ -154,7 +198,290 @@ bool ScoreSession::selectItem(size_t page, const PointF& position, double radius
         m_score->select(nearest, SelectType::SINGLE);
     }
     ++m_paintRevision;
-    return nearest || mode == SelectionMode::Range;
+    return nearest || mode == SelectionMode::Range || mode == SelectionMode::NoteRange;
+}
+
+bool ScoreSession::mouseSelectChord(size_t page,const PointF& position,double radius,bool add)
+{
+    if(page>=pageCount()||m_score->selection().isLocked())return false;
+    auto* item=itemNear(page,position,radius,true,false);
+    if(!item||!item->isNote())return false;
+    const auto& notes=toNote(item)->chord()->notes();
+    if(add&&std::all_of(notes.begin(),notes.end(),[](auto* note){return note->selected();})){
+        for(auto* note:notes)m_score->deselect(note);
+    }else{
+        if(!add)m_score->deselectAll();
+        for(auto* note:notes)if(!note->selected())m_score->select(note,SelectType::ADD);
+    }
+    ++m_paintRevision;return true;
+}
+
+namespace {
+// MuseScore 4.7.8 NotationInteraction::elementIsLess: the visual stacking
+// order includes explicit note/stem/hook and frame/content precedence.
+bool mouseItemLess(const EngravingItem* a,const EngravingItem* b)
+{
+    if(a->selectable()!=b->selectable())return !a->selectable();
+    if(a->isNote()&&(b->isStem()||b->isHook()))return false;
+    if(b->isNote()&&(a->isStem()||a->isHook()))return true;
+    if(a->isStem()&&b->isHook())return false;
+    if(b->isStem()&&a->isHook())return true;
+    if(a->isText()&&b->isBox())return false;
+    if(a->isBox()&&b->isText())return true;
+    if(a->isImage()&&b->isBox())return false;
+    if(a->isBox()&&b->isImage())return true;
+    if((a->isHarmony()||a->isFretDiagram())&&b->isFBox())return false;
+    if(a->isFBox()&&(b->isHarmony()||b->isFretDiagram()))return true;
+    if(a->z()==b->z()){
+        if(a->type()==b->type()){
+            if(a->isNoteDot()){
+                const auto* n1=toNoteDot(a)->note();const auto* n2=toNoteDot(b)->note();
+                if(n1&&n1->hidden())return false;
+                if(n2&&n2->hidden())return true;
+            }else if(a->isNote()){
+                if(toNote(a)->hidden())return false;
+                if(toNote(b)->hidden())return true;
+            }
+        }
+        return a->track()<b->track();
+    }
+    return a->z()<b->z();
+}
+std::vector<EngravingItem*> mouseHitElements(Score* score,size_t page,const PointF& local,double radius,staff_idx_t* staff)
+{
+    auto* sheet=score->pages().at(page);const auto canvas=local+sheet->pos();
+    auto* measure=score->pos2measure(canvas,staff,nullptr,nullptr,nullptr);
+    if(!measure||*staff>=score->nstaves()||!measure->staffLines(*staff)||!measure->staffLines(*staff)->canvasHitShape().contains(canvas)){
+        measure=nullptr;*staff=muse::nidx;
+    }
+    const RectF hitRect(local.x()-radius,local.y()-radius,3.*radius,3.*radius);
+    auto items=sheet->items(hitRect);std::vector<EngravingItem*> hit;
+    const auto allowed=[score](const EngravingItem* e){
+        if(!e->selectable()||e->isPage())return false;
+        if(!score->showUnprintable()&&(e->isLayoutBreak()||e->isIndicatorIcon()||e->isSpacer()||e->isStaffState()||e->isStaffTypeChange()))return false;
+        return e->isSoundFlag()?!toSoundFlag(e)->shouldHide():e->isInteractionAvailable();
+    };
+    for(auto* e:items)if(allowed(e)&&e->hitShapeContains(local))hit.push_back(e);
+    if(hit.empty()||(hit.size()==1&&hit.front()->isMeasure()))
+        for(auto* e:items)if(allowed(e)&&e->hitShapeIntersects(hitRect)&&std::find(hit.begin(),hit.end(),e)==hit.end())hit.push_back(e);
+    if(hit.empty()&&measure)hit.push_back(measure);
+    else std::sort(hit.begin(),hit.end(),mouseItemLess);
+    return hit;
+}
+}
+bool ScoreSession::mouseCycleOverlap(size_t page,const PointF& position,double radius)
+{
+    if(page>=pageCount()||m_score->selection().isLocked())return false;
+    staff_idx_t staff=muse::nidx;auto hit=mouseHitElements(m_score,page,position,radius,&staff);
+    if(hit.size()<2)return false;
+    // Original cycle skips a measure and preserves all selections outside
+    // the pointer location. Start with the topmost then wrap exactly.
+    const auto n=hit.size();auto current=n-1;auto* target=hit[current];
+    std::vector<EngravingItem*> selected;bool found=false;
+    for(size_t i=0;i<=n;++i){
+        if(found){target=hit[current];if(!target->isMeasure())break;}
+        else if(hit[current]->selected()){found=true;selected.push_back(hit[current]);target=nullptr;}
+        current=(current+1)%n;
+    }
+    if(target&&!target->selected()){
+        for(auto* e:selected)m_score->deselect(e);
+        m_score->select(target,SelectType::ADD,staff==muse::nidx?target->staffIdx():staff);
+    }
+    ++m_paintRevision;return true;
+}
+ScoreSession::MouseRepeatEditor ScoreSession::mouseRepeatEditorAt(size_t page,const PointF& local,double radius) const
+{
+    if(page>=pageCount()||!canChangeLayout())return MouseRepeatEditor::None;
+    staff_idx_t staff=muse::nidx;
+    const auto hit=mouseHitElements(m_score,page,local,radius,&staff);
+    const auto* selected=m_score->selection().element();
+    if(hit.empty()||!selected||selected!=hit.back())return MouseRepeatEditor::None;
+    switch(selected->type()){
+    case ElementType::HARP_DIAGRAM:return harpPedals()?MouseRepeatEditor::Harp:MouseRepeatEditor::None;
+    case ElementType::CAPO:return capoSettings()?MouseRepeatEditor::Capo:MouseRepeatEditor::None;
+    case ElementType::DYNAMIC:return MouseRepeatEditor::Dynamic;
+    case ElementType::STAFF_VISIBILITY_INDICATOR:return mouseStaffVisibility()?MouseRepeatEditor::StaffVisibility:MouseRepeatEditor::None;
+    case ElementType::TIE_SEGMENT:case ElementType::PARTIAL_TIE_SEGMENT:
+        return mouseTieChoices().empty()?MouseRepeatEditor::None:MouseRepeatEditor::PartialTie;
+    case ElementType::STRING_TUNINGS:return stringTuningSettings()?MouseRepeatEditor::Strings:MouseRepeatEditor::None;
+    // Native text editor has the real engraving text cursor; don't invoke
+    // the fret diagram's special chord-label editor on ordinary repeat click.
+    case ElementType::FRET_DIAGRAM: return MouseRepeatEditor::None;
+    default:return canEditScoreText()?MouseRepeatEditor::Text:MouseRepeatEditor::None;
+    }
+}
+std::vector<ScoreSession::MouseTieChoice> ScoreSession::mouseTieChoices() const
+{
+    const auto* item=m_score?m_score->selection().element():nullptr;
+    auto* tie=item&&item->isTieSegment()?toTieSegment(item)->tie():nullptr;
+    if(!tie||!canChangeLayout()||(tie->isPartialTie()&&!toPartialTie(tie)->isOutgoing()))return {};
+    tie->updatePossibleJumpPoints();
+    const auto* list=tie->tieJumpPoints();
+    if(!list||list->size()<2)return {};
+    std::vector<MouseTieChoice> result;
+    std::set<Note*> found;
+    for(const auto* jump:*list)if(jump&&jump->note()&&found.insert(jump->note()).second)
+        result.push_back({jump->id(),uiOriginal(jump->menuTitle()),jump->active()});
+    return result;
+}
+bool ScoreSession::mouseToggleTieChoice(const String& id)
+{
+    auto* item=m_score?m_score->selection().element():nullptr;
+    auto* tie=item&&item->isTieSegment()?toTieSegment(item)->tie():nullptr;
+    if(!tie||!canChangeLayout()||(tie->isPartialTie()&&!toPartialTie(tie)->isOutgoing()))return false;
+    tie->updatePossibleJumpPoints();
+    auto* list=tie->tieJumpPoints();
+    if(!list||list->size()<2||!list->findJumpPoint(id))return false;
+    const auto old=historyIndex();
+    // This original method owns its undo transaction and may replace the
+    // outgoing tie with a full or partial tie. Do not nest another command.
+    list->toggleJumpPoint(id);
+    if(auto* replacement=list->startTie();replacement&&replacement!=tie&&!replacement->segmentsEmpty())
+        m_score->select(replacement->frontSegment(),SelectType::SINGLE);
+    ++m_paintRevision;
+    const bool changed=historyIndex()!=old;
+    if(changed)m_playbackEvents.reset();
+    return changed;
+}
+void ScoreSession::mouseCloseTieChoices(size_t lastToggleHistory)
+{
+    auto* item=m_score?m_score->selection().element():nullptr;
+    auto* tie=item&&item->isTieSegment()?toTieSegment(item)->tie():nullptr;
+    if(!tie||!canChangeLayout()||!tie->allJumpPointsInactive()||!tie->startNote()||tie->startNote()->tieFor()!=tie)return;
+    const auto old=historyIndex();
+    if(edit("Remove partial tie",[&]{m_score->undoRemoveElement(tie);})&&old==lastToggleHistory&&historyIndex()>=2)
+        m_score->undoStack()->mergeCommands(historyIndex()-2);
+}
+std::optional<ScoreSession::MouseStaffVisibility> ScoreSession::mouseStaffVisibility() const
+{
+    const auto* item=m_score?m_score->selection().element():nullptr;
+    const auto* system=item&&item->isStaffVisibilityIndicator()?toStaffVisibilityIndicator(item)->system():nullptr;
+    if(!system||!canChangeLayout()||system->staves().size()!=m_score->nstaves())return {};
+    const auto it=std::find(m_score->systems().begin(),m_score->systems().end(),system);
+    if(it==m_score->systems().end())return {};
+    MouseStaffVisibility result;result.system=size_t(it-m_score->systems().begin());
+    staff_idx_t idx=0;
+    using mu::engraving::rendering::score::SystemLayout;
+    for(const auto* part:m_score->parts()){
+        MouseStaffChoice parent{part->instrument(system->tick())->nameAsPlainText().simplified(),idx,part->staves().size()};
+        std::vector<MouseStaffChoice> children;
+        for(const auto* staff:part->staves()){
+            if(idx>=m_score->nstaves())return {};
+            MouseStaffChoice child{staff->staffName(),idx,1,system->staff(idx)->show(),SystemLayout::canChangeSysStaffVisibility(system,idx),false,true};
+            for(const auto* mb:system->measures())if(mb->isMeasure()&&toMeasure(mb)->hideStaffIfEmpty(idx)!=AutoOnOff::AUTO){child.canReset=true;break;}
+            parent.visible|=child.visible;parent.canChange|=child.canChange;parent.canReset|=child.canReset;
+            children.push_back(std::move(child));++idx;
+        }
+        if(parent.staffCount==0)continue;
+        result.rows.push_back(std::move(parent));
+        if(children.size()>1)result.rows.insert(result.rows.end(),children.begin(),children.end());
+    }
+    return result;
+}
+bool ScoreSession::mouseSetStaffVisibility(size_t first,size_t count,int value)
+{
+    const auto data=mouseStaffVisibility();
+    if(!data||value<0||value>2||first>=m_score->nstaves()||!count||count>m_score->nstaves()-first)return false;
+    auto* item=m_score->selection().element();
+    auto* system=toStaffVisibilityIndicator(item)->system();
+    const auto desired=value==0?AutoOnOff::AUTO:value==1?AutoOnOff::ON:AutoOnOff::OFF;
+    // Original part and reset-all apply to every staff in the chosen range.
+    // For a single staff visibility toggle, reject disabled controls.
+    if(count==1&&value!=0&&!mu::engraving::rendering::score::SystemLayout::canChangeSysStaffVisibility(system,first))return false;
+    return edit("Change staff visibility",[&]{
+        for(size_t idx=first;idx<first+count;++idx)m_score->cmdSetHideStaffIfEmptyOverride(idx,system,desired);
+    });
+}
+
+bool ScoreSession::mouseHasHit(size_t page,const PointF& local,double radius) const
+{
+    if(page>=pageCount())return false;
+    staff_idx_t staff=muse::nidx;
+    return !mouseHitElements(m_score,page,local,radius,&staff).empty();
+}
+
+bool ScoreSession::mouseDeferSelection(size_t page,const PointF& local,double radius) const
+{
+    if(page>=pageCount())return false;
+    staff_idx_t staff=muse::nidx;
+    const auto hits=mouseHitElements(m_score,page,local,radius,&staff);
+    if(hits.empty())return false;
+    const auto* item=hits.back();
+    const auto& selection=m_score->selection();
+    // Match desktop: don't collapse an existing multi/range selection
+    // on press, since the user may intend to drag the entire selection.
+    if(selection.isRange()){
+        const auto rects=selectionRangeRects(page);
+        return item->selected()||std::any_of(rects.begin(),rects.end(),[&](const auto& r){return r.contains(local);});
+    }
+    return item->selected()&&selection.elements().size()>1;
+}
+
+bool ScoreSession::mouseSelectAt(size_t page,const PointF& local,double radius,SelectionMode mode)
+{
+    if(page>=pageCount()||m_score->selection().isLocked())return false;
+    staff_idx_t staff=muse::nidx;
+    const auto hits=mouseHitElements(m_score,page,local,radius,&staff);auto* e=hits.empty()?nullptr:hits.back();
+    if(!e){
+        if(mode==SelectionMode::Single)m_score->deselectAll();
+        ++m_paintRevision;return false;
+    }
+    if(staff==muse::nidx)staff=e->staffIdx();
+    if(mode==SelectionMode::Context&&e->selected())return true;
+    if(mode==SelectionMode::Add&&mouseCycleOverlap(page,local,radius))return true;
+    if(mode==SelectionMode::Add){if(e->selected())m_score->deselect(e);else m_score->select(e,SelectType::ADD,staff);}
+    else m_score->select(e,(mode==SelectionMode::NoteRange||mode==SelectionMode::Range)?SelectType::RANGE:SelectType::SINGLE,staff);
+    ++m_paintRevision;return true;
+}
+
+bool ScoreSession::mouseSelectRectangle(size_t page,const RectF& area)
+{
+    return mouseSelectRectangles({{page,area}});
+}
+
+bool ScoreSession::mouseSelectRectangles(const std::vector<std::pair<size_t,RectF>>& areas)
+{
+    if(m_score->selection().isLocked())return false;
+    // Original Score::lassoSelect selects items fully inside its canvas
+    // rectangle, and lassoSelectEnd computes the exact staff/time range.
+    // The port can display pages in a different screen arrangement, so map
+    // each intersecting screen page separately before the same finalization.
+    std::vector<EngravingItem*> selected;
+    for(const auto& [page,area]:areas)if(page<pageCount()&&area.isValid()){
+        for(auto* e:m_score->pages().at(page)->items(area))
+            if(!e->isMeasure()&&e->selectable()&&area.contains(e->pageBoundingRect()))selected.push_back(e);
+    }
+    m_score->deselectAll();
+    m_score->select(selected,SelectType::ADD,0);
+    m_score->lassoSelectEnd();
+    ++m_paintRevision;return !selected.empty();
+}
+
+// Original NotationInteraction::isOutgoingDragElementAllowed excludes
+// notes, frames, guitar bend and note-line families. Use the real
+// engraving clone as the prototype, and the existing native drop engine.
+bool ScoreSession::mouseArmOutgoingElement(size_t page,const PointF& position,double radius)
+{
+    if(page>=pageCount()||m_score->selection().isLocked())return false;
+    auto* e=itemNear(page,position,radius,false,false);
+    if(!e)return false;
+    switch(e->type()){
+    case ElementType::MEASURE:case ElementType::NOTE:case ElementType::VBOX:case ElementType::HBOX:case ElementType::TBOX:case ElementType::FBOX:
+    case ElementType::GUITAR_BEND:case ElementType::GUITAR_BEND_SEGMENT:case ElementType::GUITAR_BEND_HOLD:case ElementType::GUITAR_BEND_HOLD_SEGMENT:
+    case ElementType::GUITAR_BEND_TEXT:case ElementType::NOTELINE:case ElementType::NOTELINE_SEGMENT:return false;
+    default:break;
+    }
+    m_score->select(e,SelectType::SINGLE);++m_paintRevision;return true;
+}
+bool ScoreSession::mouseDropOutgoingElement(size_t page,const PointF& position,double radius)
+{
+    if(page>=pageCount()||m_score->selection().isLocked())return false;
+    auto* source=m_score->selection().element();if(!source)return false;
+    auto* target=itemNear(page,position,radius,false,false);if(!target||target==source)return false;
+    std::unique_ptr<EngravingItem> prototype(source->isSpannerSegment()?toSpannerSegment(source)->spanner()->clone():source->clone());
+    if(!prototype)return false;
+    m_score->select(target,SelectType::SINGLE);
+    return applyPaletteElement(*prototype);
 }
 
 std::optional<RectF> ScoreSession::itemBoundsAt(size_t page, const PointF& position, double radius) const
@@ -196,7 +523,7 @@ std::vector<RectF> ScoreSession::selectionRangeRects(size_t page) const
     return rects;
 }
 
-void ScoreSession::drawSelectionRange(draw::Painter& painter, size_t page, double scale) const
+void ScoreSession::drawSelectionRange(draw::Painter& painter, size_t page, double scale, draw::Color color) const
 {
     const auto areas = selectionRangeRects(page);
     if (areas.empty()) {
@@ -204,7 +531,6 @@ void ScoreSession::drawSelectionRange(draw::Painter& painter, size_t page, doubl
     }
     // Match NotationInteraction::drawSelectionRange, with a constant screen-space minimum.
     using namespace draw;
-    Color color("#0065BF");
     painter.save();
     painter.setBrush(BrushStyle::NoBrush);
     painter.setPen(Pen(color, std::max(3. / scale, .20 * m_score->style().spatium())));
@@ -360,7 +686,8 @@ std::optional<MeasureLocation> ScoreSession::moveSelection(int direction, bool e
     if (!current) {
         current = selection.cr();
     }
-    const ChordRestNavigateOptions options { .disableOverRepeats = true };
+    ChordRestNavigateOptions options { .disableOverRepeats = true };
+    if (extend) options.skipGrace = true;
     auto* first = m_score->firstMeasureMM();
     auto* next = current ? (direction < 0 ? prevChordRest(current, options) : nextChordRest(current, options))
                          : (first ? first->firstChordRest(0) : nullptr);
@@ -372,7 +699,7 @@ std::optional<MeasureLocation> ScoreSession::moveSelection(int direction, bool e
     if (page == pages.end()) {
         return {};
     }
-    EngravingItem* target = next->isChord() ? static_cast<EngravingItem*>(toChord(next)->upNote()) : next;
+    EngravingItem* target = !extend && next->isChord() ? static_cast<EngravingItem*>(toChord(next)->upNote()) : next;
     m_score->select(target, extend ? SelectType::RANGE : SelectType::SINGLE, next->staffIdx());
     ++m_paintRevision;
     return MeasureLocation { static_cast<size_t>(page - pages.begin()), next->pageBoundingRect().center() };
@@ -433,6 +760,141 @@ bool ScoreSession::selectDraggableItem(size_t page, const PointF& position, doub
     return true;
 }
 
+bool ScoreSession::mouseHitsSelectedDraggable(size_t page,const PointF& origin,double radius) const
+{
+    if(page>=pageCount()||m_score->readOnly()||m_score->selection().isLocked())return false;
+    auto* e=itemNear(page,origin,radius,false,true);
+    return e&&e->selected();
+}
+
+std::optional<DesktopElementEditInfo> ScoreSession::desktopElementEditInfo() const
+{
+    if(!m_score||m_score->readOnly()||m_score->selection().isLocked())return {};
+    const auto* item=m_score->selection().element();
+    if(!item||!item->isEditable()||item->isTextBase())return {};
+    const int count=item->hasGrips()&&!item->isImage()?item->gripsCount():0;
+    if(!count&&!item->isMovable())return {};
+    return DesktopElementEditInfo{count?std::clamp(int(item->defaultGrip()),0,count-1):-1,count};
+}
+
+std::optional<DesktopElementEditInfo> ScoreSession::desktopAutoEditInfo() const
+{
+    const auto info=desktopElementEditInfo();
+    const auto* item=m_score?m_score->selection().element():nullptr;
+    return info&&item&&item->needStartEditingAfterSelecting()?info:std::nullopt;
+}
+
+bool ScoreSession::keyboardEditSelectedElement(DesktopElementKey key,DesktopElementModifiers mods,int& grip)
+{
+    const auto info=desktopElementEditInfo();if(!info||m_selectionDrag||m_score->undoStack()->hasActiveCommand())return false;
+    auto* item=m_score->selection().element();
+    // Original notation interaction restores generated brackets by system
+    // and bracket indices after layout has recreated their graphics. The
+    // persistent BracketItem is preferred if column ordering changes.
+    size_t systemIndex=muse::nidx,bracketIndex=muse::nidx;
+    const BracketItem* persistentBracket=nullptr;
+    if(item->isBracket()){
+        const auto* bracket=toBracket(item);
+        if(const auto* system=bracket->system()){
+            const auto& systems=m_score->systems();
+            const auto systemIt=std::find(systems.begin(),systems.end(),system);
+            const auto& brackets=system->brackets();
+            const auto bracketIt=std::find(brackets.begin(),brackets.end(),bracket);
+            if(systemIt!=systems.end()&&bracketIt!=brackets.end()){
+                systemIndex=size_t(systemIt-systems.begin());bracketIndex=size_t(bracketIt-brackets.begin());
+                persistentBracket=bracket->bi();
+            }
+        }
+    }
+    const auto restoreBracket=[&](){
+        if(systemIndex==muse::nidx||bracketIndex==muse::nidx)return;
+        const auto& systems=m_score->systems();
+        if(systemIndex>=systems.size())return;
+        const auto& brackets=systems[systemIndex]->brackets();
+        auto found=std::find_if(brackets.begin(),brackets.end(),[&](const Bracket* b){return b->bi()==persistentBracket;});
+        auto* restored=found!=brackets.end()?*found:bracketIndex<brackets.size()?brackets[bracketIndex]:nullptr;
+        if(restored)m_score->select(restored,SelectType::SINGLE);
+    };
+    if(info->count&&(grip<0||grip>=info->count))grip=info->grip;
+    if(!info->count)grip=-1;
+    DragView view(m_score);EditData data(&view);data.isEditMode=true;data.curGrip=Grip(grip);
+    const int keys[]{Key_Left,Key_Right,Key_Up,Key_Down,Key_Tab,Key_Backtab,Key_Home,Key_End,Key_Delete,Key_Backspace,Key_Return,' '};
+    data.key=keys[size_t(key)];
+    if(mods.shift)data.modifiers|=ShiftModifier;if(mods.ctrl)data.modifiers|=ControlModifier;
+    if(mods.alt)data.modifiers|=AltModifier;if(mods.meta)data.modifiers|=MetaModifier;
+    view.attachEdit(item,data);
+    const auto before=historyIndex();
+    m_score->startCmd(TranslatableString::untranslatable("Keystroke edit"));
+    // Specialized engraver handlers (e.g. spanner endpoint changes with
+    // Shift+arrows) get the same opportunity as original MuseScore first.
+    if(data.element->edit(data)){
+        grip=int(data.curGrip);view.finishGrip();m_score->endCmd();restoreBracket();++m_paintRevision;
+        if(historyIndex()!=before)m_playbackEvents.reset();return true;
+    }
+    view.finishGrip();m_score->endCmd(true);restoreBracket();
+    // Reacquire selection after command rollback. Never retain an item pointer
+    // across layout, score switching, Undo or another physical key event.
+    item=m_score->selection().element();if(!item||!desktopElementEditInfo())return false;
+    if(mods.alt)return false;
+    if((key==DesktopElementKey::Tab||key==DesktopElementKey::Backtab)&&info->count){
+        EditData nav;nav.grips=info->count;nav.curGrip=Grip(grip);
+        if(key==DesktopElementKey::Tab)item->nextGrip(nav);else item->prevGrip(nav);
+        grip=int(nav.curGrip);++m_paintRevision;return true;
+    }
+    if(key!=DesktopElementKey::Left&&key!=DesktopElementKey::Right&&key!=DesktopElementKey::Up&&key!=DesktopElementKey::Down)return false;
+    // Original nudge increments and grid minimum, with beam-specific steps.
+    const double spatium=item->spatium();
+    const double distance=item->isBeam()?spatium*(mods.ctrl?1.:.25):spatium*(mods.ctrl?MScore::nudgeStep10:MScore::nudgeStep);
+    const double hRaster=item->isBeam()?4.:MScore::hRaster(),vRaster=item->isBeam()?4.:MScore::vRaster();
+    const auto step=[&](double raster){return raster>0?std::max(distance,spatium/raster):distance;};
+    EditData move(&view);move.curGrip=Grip(grip);move.isEditMode=true;move.modifiers=data.modifiers;
+    move.hRaster=hRaster>0;move.vRaster=vRaster>0;
+    if(key==DesktopElementKey::Left)move.delta=PointF(-step(hRaster),0.);
+    if(key==DesktopElementKey::Right)move.delta=PointF(step(hRaster),0.);
+    if(key==DesktopElementKey::Up)move.delta=PointF(0.,-step(vRaster));
+    if(key==DesktopElementKey::Down)move.delta=PointF(0.,step(vRaster));
+    move.evtDelta=move.moveDelta=move.delta;
+    view.attachEdit(item,move);m_score->startCmd(TranslatableString::untranslatable("Keystroke edit"));
+    if(grip>=0&&grip<move.grips){move.pos=move.grip[grip].center()+move.delta;view.startGripDrag();move.element->dragGrip(move);}
+    else{move.element->startDrag(move);m_score->addRefresh(move.element->drag(move));move.element->endDrag(move);}
+    grip=int(move.curGrip);view.finishGrip();m_score->endCmd();restoreBracket();++m_paintRevision;
+    if(historyIndex()!=before)m_playbackEvents.reset();return true;
+}
+
+bool ScoreSession::keyboardTimeAnchors(bool show)
+{
+    if(!m_score)return false;
+    const auto before=m_score->showAnchors();
+    const auto* item=m_score->selection().element();
+    if(show&&!m_inlineText&&item&&item->allowTimeAnchor()&&item->staffIdx()!=muse::nidx)
+        EditTimeTickAnchors::updateAnchors(item);
+    else m_score->hideAnchors();
+    if(before==m_score->showAnchors())return false;
+    ++m_paintRevision;return true;
+}
+
+bool ScoreSession::keyboardMoveTimeAnchor(bool forward,DesktopElementModifiers mods)
+{
+    if(!canChangeLayout()||m_inlineText||m_score->selection().isLocked())return false;
+    auto* item=m_score->selection().element();
+    if(!item||!item->allowTimeAnchor())return false;
+    // Original ShortcutOverride consumes anchor editing on the selected
+    // object; a spanner with no segment parent is handled by its own grip
+    // editor rather than falling through into a note-range operation.
+    if(!item->parentItem()||!item->parentItem()->isSegment()||item->staffIdx()==muse::nidx
+       ||m_score->undoStack()->hasActiveCommand())return true;
+    keyboardTimeAnchors(true);
+    const auto before=historyIndex();
+    auto flags=KeyboardModifier((mods.shift?ShiftModifier:0)|(mods.ctrl?ControlModifier:0)
+        |(mods.alt?AltModifier:0)|(mods.meta?MetaModifier:0));
+    m_score->startCmd(TranslatableString("undoableAction","Move element anchors"));
+    MoveElementAnchors::moveElementAnchors(item,forward?Key_Right:Key_Left,flags);
+    m_score->endCmd();
+    ++m_paintRevision;
+    if(historyIndex()!=before)m_playbackEvents.reset();
+    return true;
+}
+
 struct ScoreSession::SelectionDrag {
     SelectionDrag(Score* score, const PointF& start, bool handle)
         : view(score), edit(&view), origin(start), grip(handle)
@@ -445,16 +907,34 @@ struct ScoreSession::SelectionDrag {
     PointF origin;
     bool grip;
     std::optional<ScoreDragGrid> grid;
+    std::vector<std::unique_ptr<ElementGroup>> groups;
 };
 
-bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip)
+bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip,bool desktop)
 {
     auto* item = selectedItemOnPage(page);
+    if(desktop&&!grip&&page<pageCount()&&m_score->selection().elements().size()>1){
+        auto* hit=itemNear(page,origin,m_score->style().spatium()*.5,false,true);
+        if(hit&&hit->selected())item=hit;
+    }
     if (!item || m_selectionDrag || m_score->undoStack()->hasActiveCommand()
         || (grip ? *grip >= selectionGrips(page).size() : !(item->isMovable() || item->isNote()))) {
         return false;
     }
     auto drag = std::make_shared<SelectionDrag>(m_score, origin + m_score->pages().at(page)->canvasPos(), grip.has_value());
+    // Original desktop NotationInteraction::startDrag builds engraving
+    // ElementGroups, which preserve paired dynamics/hairpins and avoid
+    // double moving linked selected items.
+    if(desktop&&!grip&&m_score->selection().elements().size()>1){
+        const auto range=m_score->selection().isRange();const auto type=item->type();
+        const auto draggable=[range,type](const EngravingItem* e){return e&&e->selected()&&(!range||e->type()==type);};
+        for(auto* e:m_score->selection().elements()){
+            bool allowed=draggable(e);
+            if(!allowed&&e->isSpanner()){auto* sp=toSpanner(e);allowed=!sp->segmentsEmpty()&&draggable(sp->frontSegment());}
+            if(allowed){auto group=e->getDragGroup(draggable);if(group&&group->enabled())drag->groups.push_back(std::move(group));}
+        }
+        if(drag->groups.empty())return false;
+    }
     m_score->startCmd(TranslatableString::untranslatable(grip ? "Drag handle" : "Drag element"));
     drag->edit.element = item;
     if (m_snapToGrid) {
@@ -465,7 +945,7 @@ bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::op
         // Note pitch and specialised edit grips keep their engraving-specific
         // movement. Offset-based body drags (notably Rest::drag, which doesn't
         // inspect the raster flags itself) receive grid-adjusted increments.
-        if (!grip && !item->isNote()) {
+        if (!grip && !item->isNote() && drag->groups.empty()) {
             drag->grid.emplace(item->offset(), item->spatium() / MScore::hRaster(),
                                item->spatium() / MScore::vRaster());
         }
@@ -474,6 +954,8 @@ bool ScoreSession::beginSelectionDrag(size_t page, const PointF& origin, std::op
         drag->edit.isEditMode = true;
         drag->edit.curGrip = static_cast<Grip>(*grip);
         drag->view.beginGrip(item, drag->edit);
+    } else if(!drag->groups.empty()){
+        for(auto& group:drag->groups)group->startDrag(drag->edit);
     } else {
         item->startDrag(drag->edit);
     }
@@ -500,6 +982,8 @@ void ScoreSession::updateSelectionDrag(const PointF& delta)
     move.delta = drag.grip ? move.evtDelta : delta;
     if (drag.grip) {
         move.element->dragGrip(move);
+    } else if(!drag.groups.empty()){
+        for(auto& group:drag.groups)m_score->addRefresh(group->drag(move));
     } else {
         m_score->addRefresh(move.element->drag(move));
     }
@@ -516,6 +1000,8 @@ bool ScoreSession::finishSelectionDrag(bool commit)
     const size_t before = historyIndex();
     if (drag->grip) {
         drag->view.finishGrip();
+    } else if(!drag->groups.empty()){
+        for(auto& group:drag->groups)group->endDrag(drag->edit);
     } else {
         drag->edit.element->endDrag(drag->edit);
     }

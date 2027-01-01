@@ -24,6 +24,8 @@
 #include "engraving/editing/transpose.h"
 #include "engraving/rw/xmlreader.h"
 #include "engraving/style/defaultstyle.h"
+#include "engraving/iengravingfontsprovider.h"
+#include "global/modularity/ioc.h"
 #include "global/io/buffer.h"
 
 namespace muse::android {
@@ -69,6 +71,17 @@ StyleSettings readStyleSettings(const MStyle& style)
         }
     }
     return result;
+}
+
+// Do not accept a silent fallback font: only the actual selected bundled
+// font's own SMuFL engraving defaults are a valid optimization.
+std::optional<std::unordered_map<Sid,PropertyValue>> fontEngravingDefaults(const String& name)
+{
+    const auto provider=modularity::globalIoc()->resolve<IEngravingFontsProvider>("engraving");
+    if(!provider)return std::nullopt;
+    const auto font=provider->fontByName(name.toStdString());
+    if(!font||font->name()!=name.toStdString())return std::nullopt;
+    return font->engravingDefaults();
 }
 
 PageSettings readPageSettings(const MStyle& style, int firstPage)
@@ -285,7 +298,22 @@ StyleSettings ScoreSession::layoutStyle(bool defaults) const
     return readStyleSettings(defaults ? DefaultStyle::resolveStyleDefaults(m_score->style().defaultStyleVersion()) : m_score->style());
 }
 
-bool ScoreSession::applyLayoutStyle(const StyleSettings& settings)
+bool ScoreSession::stageLayoutFontDefaults(StyleSettings& settings,const String& name) const
+{
+    if(!canChangeLayout())return false;
+    const auto defaults=fontEngravingDefaults(name);
+    if(!defaults)return false;
+    auto draft=m_score->style();
+    for(const auto& [id,value]:*defaults)draft.set(id,value);
+    const auto converted=readStyleSettings(draft);
+    // Change only fields actually specified by that font. All other user
+    // edits in the current draft survive, just like desktop EditStyle.
+    for(size_t i=0;i<std::size(styleBindings);++i)
+        if(defaults->contains(styleBindings[i].sid))settings[i]=converted[i];
+    return true;
+}
+
+bool ScoreSession::applyLayoutStyle(const StyleSettings& settings,std::span<const String> optimizedFonts,bool legacyTextFont)
 {
     if (!canChangeLayout()) {
         return false;
@@ -298,6 +326,18 @@ bool ScoreSession::applyLayoutStyle(const StyleSettings& settings)
         return false;
     }
     std::unordered_map<Sid, PropertyValue> changes;
+    // Visible settings already hold the optimized values plus any later
+    // manual edits. Preserve every additional font-default Sid too, in the
+    // order selected, without letting hidden defaults overwrite a visible edit.
+    for(const auto& name:optimizedFonts) {
+        const auto defaults=fontEngravingDefaults(name);
+        if(!defaults)return false;
+        for(const auto& [id,value]:*defaults) {
+            const bool visible=std::any_of(std::begin(styleBindings),std::end(styleBindings),[id](const auto& binding){return binding.sid==id;});
+            if(!visible)changes.insert_or_assign(id,value);
+        }
+    }
+    std::erase_if(changes,[&](const auto& item){return m_score->style().value(item.first)==item.second;});
     const double lyricsPointSize = settings[static_cast<size_t>(StyleField::LyricSize)].number;
     for (size_t index = 0; index < std::size(styleBindings); ++index) {
         if (settings[index] == current[index]) {
@@ -335,8 +375,13 @@ bool ScoreSession::applyLayoutStyle(const StyleSettings& settings)
     }
     if (const auto font = changes.find(Sid::musicalSymbolFont); font != changes.end()) {
         const auto name = font->second.value<String>();
-        const String textFont = name == u"Emmentaler" ? u"MScore Text" : name == u"Gonville" ? u"Gootville Text" : name + u" Text";
-        changes.emplace(Sid::musicalTextFont, textFont);
+        // Non-dialog callers retain the previous port convenience. The
+        // desktop-style editor instead matches text font only when actual
+        // engravingDefaults supplied it (or the user explicitly edited it).
+        if(legacyTextFont) {
+            const String textFont = name == u"Emmentaler" ? u"MScore Text" : name == u"Gonville" ? u"Gootville Text" : name + u" Text";
+            changes.emplace(Sid::musicalTextFont,textFont);
+        }
         if (settings[size_t(StyleField::Parity_dynamicsOverrideFont)].number == 0.) {
             changes.insert_or_assign(Sid::dynamicsFont, name);
         }

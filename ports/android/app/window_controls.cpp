@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "ui_text_fit.h"
 #include "list_scrollbar.h"
 #include "window_controls.h"
 #include "package_catalog.h"
 #include "window_theme.h"
+#include <array>
 #include "form_controls.h"
 #include "ui_cutout_controls.h"
 
@@ -20,14 +22,14 @@ namespace {
 using namespace draw;
 
 const auto& ink = windowTheme::title;
-const Color quiet("#536073");
+const Color quiet(windowTheme::muted);
 const auto& rule = windowTheme::stroke;
 const auto& blue = windowTheme::link;
 
 void openDialog(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                const RectF& panel, const String& title, Action dismiss)
 {
-    painter.fillRect(screen, Color(17, 17, 50, 96));
+    painter.fillRect(screen, windowTheme::scrim(96));
     buttons.clear();
     const RectF outside[] {
         screen.adjusted(0., 0., 0., panel.top() - screen.bottom()),
@@ -89,8 +91,8 @@ void prefText(Painter& painter, const RectF& rect, const String& title, Color co
     const auto* provider=uiCutoutPainter(painter);
     if(provider&&provider->uiCutoutsActive()){
         if(!rect.isValid())return;
-        painter.save();painter.setClipRect(rect);painter.drawText(rect,align,title);painter.restore();
-    }else painter.drawText(rect,align,title);
+        painter.save();painter.setClipRect(rect);drawFittedUiText(painter,rect,align,title,font);painter.restore();
+    }else drawFittedUiText(painter,rect,align,title,font);
 }
 
 void prefIcon(Painter& painter, const RectF& rect, Icon icon, Color color, double size = 16.)
@@ -106,16 +108,14 @@ void prefIcon(Painter& painter, const RectF& rect, Icon icon, Color color, doubl
 // Draw the same slider in Preferences and in the isolated live preview.
 void drawInterfaceScaleControl(Painter& painter,const RectF& track,const InterfacePreferences& prefs,bool isolated)
 {
-    const bool dark=prefs.theme==InterfaceTheme::Dark;
-    const bool contrast=prefs.theme==InterfaceTheme::HighContrast;
-    const Color field=dark?Color("#414550"):Color("#D7DCE4");
-    const Color text=dark?Color("#F1F1F4"):contrast?Color::BLACK:ink;
-    const Color accent(accentColors[prefs.accent]);
+    const auto& field=windowTheme::track;
+    const auto& text=windowTheme::title;
+    const auto& accent=windowTheme::accent;
     const double f=std::clamp(double((prefs.scale?prefs.scale:minInterfaceScale)-minInterfaceScale)
                         /(maxInterfaceScale-minInterfaceScale),0.,1.);
     const double x=track.left()+track.width()*f, y=track.center().y();
     if(isolated) {
-        const Color base=dark?Color("#292C31"):contrast?Color::WHITE:Color("#F5F5F6");
+        const auto& base=windowTheme::background;
         windowTheme::fillRadius(painter,track.adjusted(-12.,-5.,68.,5.),base,12.);
     }
     windowTheme::fill(painter,RectF(track.left(),y-2.,track.width(),4.),field,windowTheme::Shape::Track);
@@ -127,21 +127,15 @@ void drawInterfaceScaleControl(Painter& painter,const RectF& track,const Interfa
 RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                       const RectF& panel, PreferencesView& view, const InterfacePreferences& prefs, bool allSoundsInstalled)
 {
-    // Paint swatches and both theme previews in their actual colors, including in dark mode.
-    const bool dark = prefs.theme == InterfaceTheme::Dark;
-    const bool contrast = prefs.theme == InterfaceTheme::HighContrast;
-    const Color text = dark ? Color("#F1F1F4") : contrast ? Color::BLACK : ink;
-    const Color edge = dark ? Color("#51545B") : contrast ? Color::BLACK : rule;
-    const Color base = dark ? Color("#292C31") : contrast ? Color::WHITE : windowTheme::background;
-    const Color surface = dark ? Color("#202227") : contrast ? Color::WHITE : windowTheme::secondary;
-    const Color field = dark ? Color("#414550") : Color("#D7DCE4");
-    const Color accent(accentColors[prefs.accent]);
-    auto controls = formPalette(prefs.theme);
-    controls.radio=accent;
-    const auto tint = [&](int weight) {
-        const auto mix = [&](int a, int b) { return (weight * a + (100 - weight) * b) / 100; };
-        return Color(mix(accent.red(), base.red()), mix(accent.green(), base.green()), mix(accent.blue(), base.blue()));
-    };
+    const bool dark=prefs.theme==InterfaceTheme::Dark;
+    const bool contrast=prefs.theme==InterfaceTheme::HighContrast;
+    const auto& text=windowTheme::title;
+    const auto& edge=windowTheme::stroke;
+    const auto& base=windowTheme::background;
+    const auto& surface=windowTheme::secondary;
+    const auto& field=windowTheme::track;
+    const auto& accent=windowTheme::accent;
+    const FormPalette controls;
     const bool narrow = panel.width() < 540.;
     const bool shortPanel = panel.height() < 430.;
     double sidebarWidth = 168.;
@@ -204,22 +198,23 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
     view.sidebarScroll = std::clamp(view.sidebarScroll, 0., std::max(0., listHeight - height));
     painter.save();
     painter.setClipRect(view.sidebar);
+    std::vector<RectF> categoryCells;categoryCells.reserve(std::size(categories));
+    for(size_t i=0;i<std::size(categories);++i)
+        categoryCells.push_back(fitRow(RectF(view.sidebar.left(),top+inset+i*row-view.sidebarScroll,listScrollContent(view.sidebar,listHeight).width(),row),24.));
+    drawSelectionGroup(painter,categoryCells,int(view.tab),controlMotionKey(Action::PreferencesPage,0,101),false,true,SelectionGroupStyle::SettingsRail);
     for (size_t i = 0; i < std::size(categories); ++i) {
         const auto& entry = categories[i];
         const bool selected = i == size_t(view.tab);
-        const auto rect=fitRow(RectF(view.sidebar.left(), top + inset + i * row - view.sidebarScroll, listScrollContent(view.sidebar, listHeight).width(), row),24.);
-        const auto visible = rect.intersected(view.sidebar);
-        if (!visible.isValid()) {
-            continue;
-        }
-        if (selected) {
-            windowTheme::fill(painter, rect.adjusted(2., 1., -2., -1.), tint(11));
-            windowTheme::fill(painter, RectF(rect.left() + 1., rect.top() + 5., 3., row - 10.), accent, windowTheme::Shape::Track);
-        }
+        const auto rect=categoryCells[i];
+        const auto visible=rect.intersected(view.sidebar);
+        if(!visible.isValid())continue;
         const double gutter = narrow ? rect.width() : std::min(rect.width(),sidebar >= 218. ? 55. : 34.);
-        prefIcon(painter, RectF(rect.left(), rect.top(), gutter, row), entry.icon, text);
-        if (!narrow) {
-            prefText(painter, rect.adjusted(gutter, 0., -3., 0.), uiText(entry.title), text, selected);
+        if(narrow)prefIcon(painter,RectF(rect.left(),rect.top(),gutter,row),entry.icon,text);
+        else{
+            Font font(u"Studio UI",Font::Type::Text);font.setPointSizeF(12.*72./draw::DPI);font.setBold(selected);
+            Font iconFont(u"MusescoreIcon",Font::Type::Icon);iconFont.setPointSizeF(16.*72./draw::DPI);
+            const std::array<UiInlineRun,2> runs{{{iconFont,String::fromUcs4(static_cast<char32_t>(entry.icon)),text,UiInlineAnchor::OpticalCenter,std::max(0.,gutter-3.)},{font,uiText(entry.title),text}}};
+            drawInlineUiLabel(painter,rect.adjusted(0.,0.,-3.,0.),runs,AlignVCenter,3.);
         }
         hit(visible, Action::PreferencesPage, int(i), uiText(entry.title), selected);
     }
@@ -235,8 +230,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             return;
         }
         const String title = uiText(titleKey);
-        windowTheme::fill(painter, rect, primary ? tint(dark ? 39 : 76) : field, windowTheme::Shape::Control);
-        prefText(painter, rect, title, enabled ? text : Color("#868796"), false, AlignCenter);
+        windowTheme::fill(painter, rect, primary ? windowTheme::active : field, windowTheme::Shape::Control);
+        prefText(painter, rect, title, enabled ? text : windowTheme::disabled, false, AlignCenter);
         if (enabled) {
             hit(visible, action, argument, title);
         }
@@ -291,10 +286,10 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             const auto rect=fitRow(RectF(x,y,w,34.),28.);
             const auto cy = rect.center().y();
             if (radio) {
-                drawFormRadio(painter,RectF(rect.left(),cy-10.,20.,20.),active,enabled,controls);
+                drawFormRadio(painter,RectF(rect.left(),cy-10.,20.,20.),active,enabled,controls,radioMotionKey(action,arg));
             } else {
                 const RectF box(rect.left(), cy - 10., 20., 20.);
-                drawCheckbox(painter,box,active,false,enabled,checkboxPalette(prefs.theme));
+                drawCheckbox(painter,box,active,false,enabled,{windowTheme::check,windowTheme::onCheck},controlMotionKey(action,arg,3));
             }
             prefText(painter, rect.adjusted(26., 0., 0., 0.), uiText(title), text);
             if (enabled) {
@@ -309,9 +304,9 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             choice(left, width, title, action, arg, active, false);
             y += 36.;
         };
-        auto command = [&](const char16_t* title, Action action, bool enabled = true) {
+        auto command = [&](const char16_t* title, Action action, bool enabled = true,int arg=0) {
             if (draw) {
-                button(RectF(left, y, std::min(282., width), 30.), title, action, 0, false, enabled, view.body);
+                button(RectF(left, y, std::min(282., width), 30.), title, action, arg, false, enabled, view.body);
             }
             y += 40.;
         };
@@ -344,7 +339,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 hit(language.intersected(view.body), Action::PreferencesLanguage, -1, selected);
             }
             y += 38.;
-            command(u"Downloads", Action::PackageLibraryLanguage);
+            command(u"Components", Action::PackageLibraryLanguage);
             divider();
             section(u"Program start");
             choice(left, width, u"Start empty", Action::PreferencesStart, 0, !prefs.startWithNewScore, true);
@@ -367,17 +362,19 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             for (int i = 0; i < 2 && draw; ++i) {
                 const auto preview=fitRow(RectF(left+column*i,y,std::min(112.,column-6.),84.),60.);
                 const double x=preview.left(),w=preview.width();
-                const Color sampleInk(i ? "#E8E8E8" : "#111132");
-                windowTheme::fill(painter, preview, edge, windowTheme::Shape::Compact);
-                windowTheme::fill(painter, preview.adjusted(1., 1., -1., -1.), Color(i ? "#2C2C2F" : "#F5F5F6"), windowTheme::Shape::Compact);
-                painter.fillRect(preview.adjusted(16., 12., -1., -1.), Color(i ? "#1D1D1F" : "#E6E9ED"));
-                windowTheme::fill(painter, preview.adjusted(26., 18., -10., -28.), Color(i ? "#29292C" : "#F5F5F6"), windowTheme::Shape::Compact);
-                for (int j = 0; j < 3; ++j) {
-                    windowTheme::fill(painter, RectF(x + 33., y + 25. + j * 10., (w - 50.) * (j == 2 ? .5 : 1.), 4.), sampleInk, windowTheme::Shape::Compact);
+                windowTheme::fill(painter,preview,edge,windowTheme::Shape::Compact);
+                {   // Draw both theme samples with their own actual palette.
+                    ScopedLiteralColors raw(uiCutoutPainter(painter));
+                    const auto sampleTheme=i?InterfaceTheme::Dark:InterfaceTheme::Light;
+                    const auto sample=[&](UiColorRole role){return resolvedUiColor(role,sampleTheme,prefs.accent);};
+                    windowTheme::fill(painter,preview.adjusted(1.,1.,-1.,-1.),sample(UiColorRole::Background),windowTheme::Shape::Compact);
+                    painter.fillRect(preview.adjusted(16.,12.,-1.,-1.),sample(UiColorRole::Secondary));
+                    windowTheme::fill(painter,preview.adjusted(26.,18.,-10.,-28.),sample(UiColorRole::Background),windowTheme::Shape::Compact);
+                    for(int j=0;j<3;++j)windowTheme::fill(painter,RectF(x+33.,y+25.+j*10.,(w-50.)*(j==2?.5:1.),4.),sample(UiColorRole::Title),windowTheme::Shape::Compact);
+                    const double half=(w-44.)/2.;
+                    windowTheme::fill(painter,RectF(x+26.,y+64.,half,12.),sample(UiColorRole::Accent),windowTheme::Shape::Compact);
+                    windowTheme::fill(painter,RectF(x+32.+half,y+64.,half,12.),sample(UiColorRole::Track),windowTheme::Shape::Compact);
                 }
-                const double half = (w - 44.) / 2.;
-                windowTheme::fill(painter, RectF(x + 26., y + 64., half, 12.), accent, windowTheme::Shape::Compact);
-                windowTheme::fill(painter, RectF(x + 32. + half, y + 64., half, 12.), Color(i ? "#525256" : "#D7DCE4"), windowTheme::Shape::Compact);
                 hit(preview.intersected(view.body), Action::PreferencesTheme, i, uiText(i ? u"Dark" : u"Light"), dark == bool(i));
             }
             y += 93.;
@@ -404,11 +401,18 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 for (size_t i = 0; i < accentColors.size(); ++i) {
                     const double cx = x + cell * i + cell / 2.;
                     const RectF circle(cx - d / 2., y + 15. - d / 2., d, d);
-                    if (int(i) == prefs.accent) {
-                        windowTheme::fill(painter, circle.padded(4.), text, windowTheme::Shape::Track);
-                        windowTheme::fill(painter, circle.padded(2.5), surface, windowTheme::Shape::Track);
+                    // A colour swatch is not a radio dot: preserve its real
+                    // hue and size, but smoothly fade its separate circular
+                    // selection ring via the same reversible scalar timeline.
+                    const auto artwork=radioIndicatorArtwork(buttonMotionValue(radioMotionKey(Action::PreferencesAccent,int(i)),int(i)==prefs.accent));
+                    if(artwork.ringOpacity>0.) {
+                        auto outer=text,inner=surface;
+                        outer.setAlpha(int(std::round(outer.alpha()*artwork.ringOpacity)));
+                        inner.setAlpha(int(std::round(inner.alpha()*artwork.ringOpacity)));
+                        windowTheme::fill(painter,circle.padded(4.),outer,windowTheme::Shape::Track);
+                        windowTheme::fill(painter,circle.padded(2.5),inner,windowTheme::Shape::Track);
                     }
-                    windowTheme::fill(painter, circle, Color(accentColors[i]), windowTheme::Shape::Track);
+                    { ScopedLiteralColors raw(uiCutoutPainter(painter)); windowTheme::fill(painter, circle, Color(accentColors[i]), windowTheme::Shape::Track); }
                     hit(RectF(x + cell * i, y - 3., cell, 36.).intersected(view.body), Action::PreferencesAccent, int(i),
                         uiText(u"Accent color") + u" " + String::number(int(i + 1)), int(i) == prefs.accent);
                 }
@@ -444,7 +448,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 const auto toggle=fitRow(RectF(left,y,wrapToggle?width:invertWidth,34.),48.);
                 const double cy = toggle.center().y();
                 windowTheme::fill(painter, RectF(toggle.left(), cy - 10., 36., 20.), prefs.invertScore ? accent : field, windowTheme::Shape::Track);
-                windowTheme::fill(painter, RectF(toggle.left() + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), Color::WHITE, windowTheme::Shape::Track);
+                windowTheme::fill(painter, RectF(toggle.left() + (prefs.invertScore ? 18. : 2.), cy - 8., 16., 16.), windowTheme::fieldColor, windowTheme::Shape::Track);
                 prefText(painter, toggle.adjusted(42., 0., 0., 0.), uiText(u"Invert score colors"), text);
                 hit(toggle.intersected(view.body), Action::PreferencesInvert, 0, uiText(u"Invert score colors"), prefs.invertScore);
             }
@@ -469,7 +473,8 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                 const auto chip=fitRow(RectF(x,y+2.,std::min(112.,w),30.),32.);
                 choice(left, x - left - 6., u"Color", Action::PreferencesColor, target, !fill.useImage, true, enabled);
                 if (draw) {
-                    windowTheme::field(painter, chip, edge, enabled && !fill.useImage ? fill.color() : field);
+                    windowTheme::field(painter,chip,edge,field);
+                    if(enabled&&!fill.useImage){ScopedLiteralColors raw(uiCutoutPainter(painter));windowTheme::fill(painter,chip.adjusted(1.,1.,-1.,-1.),fill.color());}
                     if (enabled && !fill.useImage) {
                         hit(chip.intersected(view.body), Action::PreferencesColorEditor, target,
                             uiText(target ? u"Background color" : u"Page color"), view.colorEditor == target);
@@ -526,12 +531,12 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                         for (int i = 0; i < int(wallpaperFiles.size()); ++i) {
                             const auto tile=fitRow(RectF(left+cell*(i%columns),y+(i/columns)*74.,cell-6.,66.),36.);
                             const auto name = String::fromAscii(wallpaperFiles[i]);
-                            windowTheme::fill(painter, tile, fill.customWallpaper.empty() && fill.wallpaper == i ? accent : field, windowTheme::Shape::Control);
+                            windowTheme::fill(painter, tile, fill.customWallpaper.empty() && fill.wallpaper == i ? windowTheme::selected : field, windowTheme::Shape::Control);
                             if (const auto* image = view.previews[i]) {
                                 painter.drawTiledPixmap(tile.adjusted(2., 2., -2., -24.), *image);
                             }
                             prefText(painter, RectF(tile.left(), tile.bottom() - 24., tile.width(), 24.), name,
-                                     fill.customWallpaper.empty() && fill.wallpaper == i ? Color::BLACK : text, false, AlignCenter);
+                                     text, false, AlignCenter);
                             hit(tile.intersected(view.body), Action::PreferencesImage, i, name, fill.customWallpaper.empty() && fill.wallpaper == i);
                         }
                     }
@@ -597,7 +602,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             divider();
             section(u"Sounds");
             command(allSoundsInstalled ? u"All sounds installed" : u"Download all sounds", Action::SoundLibraryAll, !allSoundsInstalled);
-            command(u"Choose instruments…", Action::SoundLibrary);
+            command(u"Components", Action::SoundLibrary);
             divider();
             section(u"MIDI devices");
             command(u"MIDI input…", Action::PreferencesMidi);
@@ -630,7 +635,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             divider();
             section(u"Sounds");
             command(u"Install SoundFont…", Action::InstallBank);
-            command(u"Choose instruments…", Action::SoundLibrary);
+            command(u"Components", Action::SoundLibrary);
             break;
         case PreferencesTab::Braille:
             section(u"Braille input");
@@ -642,7 +647,60 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
             break;
         case PreferencesTab::Shortcuts:
             section(u"Keyboard Shortcuts");
+            command(u"Search",Action::PreferencesShortcut,true,-1);
+            for(auto action:{-2,-3})command(action==-2?u"Clear":u"Reset to default",Action::PreferencesShortcut,bool(view.shortcutSelected),action);
+            command(u"Add",Action::PreferencesShortcut,bool(view.shortcutSelected),-6);
+            command(u"Import",Action::PreferencesShortcut,true,-4);
+            command(u"Export",Action::PreferencesShortcut,true,-5);
+            if(view.shortcutError&&!view.capture){
+                if(draw)prefText(painter,fitRow(RectF(left,y,width,24.)),uiOriginal(u"musescore",u"global",u"Error"),text,true);
+                y+=39.;
+            }
             for (size_t i = 0; i < view.shortcuts.size(); ++i) {
+                const auto& entry=view.shortcuts[i];
+                auto title=entry.originalContext&&*entry.originalContext?uiOriginal(u"musescore",entry.originalContext,entry.name)
+                                 :entry.managed?String(entry.name):uiText(entry.name);
+                if(entry.originalContext&&*entry.originalContext){
+                    // Qt action labels carry '&' mnemonic markers, which are
+                    // not literal visible text in the shortcut preferences.
+                    const auto source=title.toStdU16String();
+                    std::u16string clean;
+                    for(size_t c=0;c<source.size();++c){
+                        if(source[c]==u'&'){
+                            if(c+1<source.size()&&source[c+1]==u'&'){clean+=u'&';++c;}
+                            continue;
+                        }
+                        clean+=source[c];
+                    }
+                    title=String(clean.c_str());
+                }
+                // Several original actions use parameterized TranslatableString
+                // titles rather than a literal in UiAction. Restore those exact
+                // action-context identities, not the technical action ID.
+                const auto code=shortcutCode(entry,i);
+                const auto actionTitle=[&](std::u16string_view source){return originalDesktopActionTitle(source);};
+                if((code.starts_with("note-")||code.starts_with("chord-")||code.starts_with("insert-"))
+                    &&code.size()==code.find('-')+2&&code.back()>='a'&&code.back()<='g'){
+                    const char16_t pitch[]{char16_t(u'A'+code.back()-'a'),0};
+                    const auto note=uiOriginal(u"musescore",u"action",pitch);
+                    title=uiOriginal(u"musescore",u"action",code.starts_with("note-")?u"Enter note %1":
+                        code.starts_with("chord-")?u"Add %1 to chord":u"Insert %1").arg(note);
+                }else if(code.starts_with("fret-")){
+                    const auto number=code.substr(5);int fret=-1;
+                    const auto parsed=std::from_chars(number.data(),number.data()+number.size(),fret);
+                    if(parsed.ec==std::errc()&&parsed.ptr==number.data()+number.size()&&fret>=0&&fret<=14)
+                        title=uiOriginal(u"musescore",u"action",u"Fret %1 (TAB)").arg(fret);
+                }else if(code=="toggle-braille-panel")title=actionTitle(u"&Braille");
+                else if(code=="play-from-selection")title=actionTitle(u"Play from selection");
+                else if(code=="fullscreen")title=actionTitle(u"Full screen");
+                else if(code=="toggle-percussion-panel")title=actionTitle(u"Percussion");
+                else if(code=="masterpalette")title=actionTitle(u"&Master palette…");
+                else if(code=="action://cancel")title=uiOriginal(u"musescore",u"global",u"Cancel");
+                else if(code=="notation-context-menu")title=uiOriginal(u"musescore",u"notation/timeline",u"Context menu");
+                const auto query=view.shortcutQuery.toLower();
+                if(!query.empty()&&!title.toLower().contains(query)
+                    &&!shortcutSequenceLabel(entry).toLower().contains(query)
+                    &&!String::fromUtf8(std::string(shortcutCode(entry,i))).toLower().contains(query))continue;
                 if (draw) {
                     const auto& entry = view.shortcuts[i];
                     const RectF itemBase(left,y,width,stacked?56.:36.);
@@ -651,15 +709,16 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                     const double keyWidth=adjusted?std::min(150.,item.width()*.45):150.;
                     const double keyInset=adjusted?std::min(155.,item.width()*.45):155.;
                     const double labelReserve=adjusted?std::min(160.,item.width()*.45):160.;
-                    const bool selected = view.capture == i;
+                    const bool selected = view.shortcutSelected == i;
                     if (selected) {
-                        windowTheme::fill(painter, item.adjusted(1., 1., -1., -1.), tint(24));
+                        windowTheme::fill(painter, item.adjusted(1., 1., -1., -1.), windowTheme::selected);
                     }
-                    const auto key = selected ? uiText(view.shortcutError ? u"Shortcut in use" : u"Press Ctrl + letter") : keyChordLabel(entry.chord);
-                    prefText(painter, RectF(item.left()+4.,y,std::max(1.,item.width()-(stacked?6.:labelReserve)),stacked?28.:36.), uiText(entry.name), text);
+                    auto key=view.capture==i?(view.shortcutError?uiText(u"Shortcut in use"):uiOriginal(u"musescore",u"shortcuts",u"Type to set shortcut")):shortcutSequenceLabel(entry);
+                    if(!entry.supported)key+=u" · "+uiOriginal(u"musescore",u"extensions",u"Disabled");
+                    prefText(painter, RectF(item.left()+4.,y,std::max(1.,item.width()-(stacked?6.:labelReserve)),stacked?28.:36.), title, entry.supported?text:windowTheme::disabled);
                     prefText(painter, RectF(item.right()-keyInset,y+(stacked?25.:0.),keyWidth,stacked?28.:36.), key, text, false, AlignRight | AlignVCenter);
                     painter.fillRect(RectF(left, item.bottom() - 1., width, 1.), edge);
-                    hit(item.intersected(view.body), Action::PreferencesShortcut, int(i), uiText(entry.name) + u" " + key, selected);
+                    if(entry.supported)hit(item.intersected(view.body),Action::PreferencesShortcut,int(i),title+u" "+key,selected);
                 }
                 y += stacked ? 56. : 36.;
             }
@@ -715,7 +774,7 @@ RectF drawPreferences(Painter& painter, std::vector<EditorButton>& buttons, cons
                                menu.width()-(maxLanguageScroll>0.?scrollRailInset:0.),row),36.);
             if (!option.intersects(menu)) continue;
             if (view.languageCursor == i) {
-                windowTheme::fill(painter, option.adjusted(4., 2., -4., -2.), tint(35));
+                windowTheme::fill(painter, option.adjusted(4., 2., -4., -2.), windowTheme::active);
             }
             if (int(prefs.language) == i) {
                 prefIcon(painter, RectF(option.left(), option.top(), 25., row), Icon::TICK, text);

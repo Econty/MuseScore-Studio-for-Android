@@ -210,6 +210,7 @@ void RecentScores::cachePreview(const Entry& entry, const ByteArray& png)
 void RecentScores::refresh()
 {
     m_entries.clear();
+    m_manualOrder=false;
     if (m_directory.empty()) {
         return;
     }
@@ -241,6 +242,50 @@ void RecentScores::refresh()
             }
         }
     }
+    if(m_storage!=Storage::Backups) {
+        const auto saved=readGalleryOrder(m_directory/".gallery-order");
+        m_manualOrder=!saved.empty();
+        if(m_manualOrder){
+            GalleryIds natural;for(const auto& entry:m_entries)natural.push_back(entry.id);
+            const auto order=mergeGalleryOrder(natural,saved);
+            std::stable_sort(m_entries.begin(),m_entries.end(),[&](const auto& a,const auto& b){
+                return std::find(order.begin(),order.end(),a.id)<std::find(order.begin(),order.end(),b.id);
+            });
+        }
+    }
+}
+
+bool RecentScores::setManualOrder(const GalleryIds& order)
+{
+    if(m_storage==Storage::Backups||m_directory.empty())return false;
+    const CacheLock lock(m_directory);
+    if(!lock)return false;
+    refresh();
+    if(order.size()!=m_entries.size()||std::any_of(m_entries.begin(),m_entries.end(),[&](const auto& e){return !galleryHas(order,e.id);}))return false;
+    if(!saveGalleryOrder(m_directory/".gallery-order",order))return false;
+    refresh();return true;
+}
+
+bool RecentScores::removeSelected(const std::vector<Entry>& expected)
+{
+    if(m_storage==Storage::Backups||m_directory.empty()||expected.empty())return false;
+    const CacheLock lock(m_directory);
+    if(!lock)return false;
+    // Verify every selected record is still the same revision before removing any.
+    for(const auto& e:expected){
+        std::error_code error;
+        if(!validId(e.id)||fs::last_write_time(m_directory/(e.id+extension),error)!=e.modified||error)return false;
+    }
+    bool removed=true;
+    for(const auto& e:expected){
+        std::error_code error;
+        removed=fs::remove(m_directory/(e.id+extension),error)&&!error&&removed;
+        std::error_code ignored;fs::remove(m_directory/(e.id+".png"),ignored);
+    }
+    refresh();
+    // Stale IDs are harmless; persist the remaining order to keep the file tidy.
+    if(m_manualOrder){GalleryIds ids;for(const auto& e:m_entries)ids.push_back(e.id);saveGalleryOrder(m_directory/".gallery-order",ids);}
+    return removed;
 }
 
 ByteArray RecentScores::read(const Entry& entry) const
@@ -440,6 +485,7 @@ bool RecentScores::clearRecentScores()
             cleared &= !removal;
         }
     }
+    if(cleared&&!scanError){std::error_code ignored;fs::remove(m_directory/".gallery-order",ignored);}
     refresh();
     return cleared && !scanError;
 }

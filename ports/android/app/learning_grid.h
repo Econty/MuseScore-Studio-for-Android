@@ -2,6 +2,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include "gallery_spacing.h"
 
 namespace muse::android {
 struct LearningHeader {
@@ -27,7 +28,7 @@ struct LearningGrid {
 inline LearningGrid learningGrid(double available, bool compact)
 {
     const double width = std::max(1., available);
-    const double gap = compact ? 14. : 24.;
+    const double gap=gallerySpacing(compact).columnGap;
     const double preferred = compact ? 184. : 244.;
     const int columns = std::max(1, int(std::lround((width + gap) / (preferred + gap))));
     return { columns, (width - (columns - 1) * gap) / columns, gap };

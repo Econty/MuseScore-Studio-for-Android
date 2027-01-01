@@ -19,6 +19,12 @@ struct PanelFrame {
     bool active;
     bool raised;
     double blur = 0.;
+    // Presentation-only morph. Logical bounds and destinations are unchanged
+    // so persisted placement, keyboard nudges, and pointer ownership stay exact.
+    double dockBlend = 0.;
+    bool morphing = false;
+    bool headerReturn = false;
+    bool opening = false;
 };
 
 class PanelDeck
@@ -51,11 +57,20 @@ public:
     bool dockedToolbar() const;
     bool dockedScoreControls() const;
     void dockScoreControls(double now);
+    void returnToFixedHeader(Panel panel,const RectF& destination,double now);
+    bool headerReturning(Panel panel) const;
+    void retargetHeaderReturn(Panel panel,const RectF& actualDestination);
+    static constexpr double dockMorphMs=360.;
+    RectF presentationViewport() const { return m_viewport.isValid()?m_viewport:m_stage; }
+    double reservedDockExtent(DockEdge edge,double now) const;
     static constexpr double tabHeight = 27.;
     bool dockedSidebar(Panel panel) const;
     std::optional<Panel> sidebar(DockEdge edge) const;
     void selectSidebar(Panel panel, double now = -1.);
+    static constexpr double openingMs=340.;
     static void closeFrame(PanelFrame& frame, double elapsed);
+    static void openFrame(PanelFrame& frame, double elapsed);
+    bool opening(Panel panel,double now) const;
     void setOpen(Panel panel, bool open, double now);
     // Only explicit reopen recalls an unreachable floating title.
     void recoverTitle(Panel panel);
@@ -92,7 +107,7 @@ public:
     Mode begin(Panel panel, const PointF& point, bool touch, double now, bool allowTitleDrag = true, bool allowTouchResize = true);
     // The playback toolbar is docked in fixed header chrome, outside deck.stage().
     // Adopt a deliberate drag from that grip into the same floating window model.
-    bool beginExternalDrag(Panel panel, const PointF& point, bool touch, double now);
+    bool beginExternalDrag(Panel panel, const PointF& point, bool touch, double now, const RectF& source = {});
     void beginPinch(const PointF& a, const PointF& b);
     void update(const PointF& point, double now);
     void pinch(const PointF& a, const PointF& b);
@@ -125,6 +140,15 @@ private:
         PointF yield;
         double lastTap = -1000.;
         PointF tapPoint;
+        struct Morph {
+            RectF origin;
+            RectF anchor;
+            double begin=0.;
+            double from=0.,to=0.;
+            bool followsPointer=false,headerReturn=false;
+        };
+        std::optional<Morph> morph;
+        SizeF lastFloatingSize;
         bool tapTouch = false;
     };
     struct Input {
@@ -153,6 +177,7 @@ private:
     void raise(Panel panel, double now);
     void reflowHeaderDependentWindows(std::optional<Panel> except = {});
     void remember(Panel panel);
+    void resizeDockExtent(Panel panel,double requested);
     RectF visibleBounds(Panel panel) const;
     bool above(Panel a, Panel b) const
     {
@@ -168,6 +193,13 @@ private:
     RectF presentFloating(const RectF& rect) const {return rect.scaled(m_transientScale);}
     SizeF floatingSize(const SizeF& size) const {return SizeF(size.width()*m_transientScale.width(),size.height()*m_transientScale.height());}
     void animate(Panel panel, Animation animation, double now);
+    RectF visualBounds(Panel panel,double now) const;
+    double visualDockBlend(Panel panel,double now) const;
+    void beginDockMorph(Panel panel,const RectF& origin,double from,double to,double now,bool followPointer=false,bool headerReturn=false);
+    void beginReservationMorph(double now);
+    std::array<double,4> logicalReservations() const;
+    std::array<double,4> m_reservationOrigin{};
+    double m_reservationStart=-10000.;
 
     PanelPlacements m_layout {};
     std::array<Window, panelIndex(Panel::Count)> m_windows {};

@@ -98,4 +98,24 @@ int main()
     assert(readerRetimedSeconds(60.,50,150) == 20.);
     std::cout << "Reader overlay and tempo: inactivity, held input, tap/drag scale and musical position passed\n";
     std::cout << "Reader page geometry: portrait fit, horizontal/vertical order, gap hits and axis wheel passed\n";
+    // Dock shrink is symmetric in width and height. Bottom-only docking
+    // used to leave the zoom unchanged and just clip the paper.
+    const RectF full(0,100,1200,650),doc(0,0,1800,1800);
+    const RectF bottom(0,100,1200,425),top(0,325,1200,425),left(225,100,975,650),right(0,100,975,650);
+    const auto ratio=[&](const RectF& r){return scoreDockFitRatio(r,full,20,20,20);};
+    assert(std::abs(ratio(bottom)-ratio(top))<1e-10&&ratio(bottom)<1.);
+    assert(std::abs(ratio(left)-ratio(right))<1e-10&&ratio(left)<1.);
+    assert(ratio(full)==1.);
+    ScoreViewportReflow reflow;const PointF initialPan(-620,-620);const double natural=1.5;
+    const auto origin=scoreViewportOrigin(full,doc,natural,20,20,true,true);
+    auto current=reflow.update(full,doc,origin,natural,2.,initialPan,scoreMinimumPan(full,doc,natural,20,20));
+    const auto anchor=scoreDocumentPoint(full.center(),origin,current,natural);
+    for(const auto& rect:{bottom,top,left,right,full}){
+        const auto scale=natural*ratio(rect);
+        const auto offset=scoreViewportOrigin(rect,doc,scale,20,20,true,true);
+        current=reflow.update(rect,doc,offset,scale,2.,current,scoreMinimumPan(rect,doc,scale,20,20));
+        const auto actual=scoreDocumentPoint(rect.center(),offset,current,scale);
+        assert(std::hypot(anchor.x()-actual.x(),anchor.y()-actual.y())<1e-7);
+    }
+    assert(std::hypot(current.x()-initialPan.x(),current.y()-initialPan.y())<1e-7);
 }

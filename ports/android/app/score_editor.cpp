@@ -9,12 +9,18 @@
 #include <utility>
 
 #include "engraving/dom/accidental.h"
+#include "engraving/dom/anchors.h"
+#include "notation/utilities/scorerangeutilities.h"
+#include <set>
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/barline.h"
 #include "engraving/dom/clef.h"
 #include "engraving/dom/drumset.h"
 #include "engraving/dom/dynamic.h"
+#include "engraving/dom/hairpin.h"
+#include "engraving/iengravingfont.h"
+#include "engraving/types/typesconv.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/jump.h"
 #include "engraving/dom/key.h"
@@ -47,6 +53,12 @@
 #include "engraving/editing/splitjoinmeasure.h"
 #include "engraving/editing/undo.h"
 #include "engraving/infrastructure/imimedata.h"
+#include "engraving/rw/xmlreader.h"
+#include "engraving/dom/shadownote.h"
+#include "engraving/dom/rest.h"
+#include "engraving/dom/stafftype.h"
+#include "engraving/rendering/iscorerenderer.h"
+#include "draw/painter.h"
 
 namespace muse::android {
 using namespace mu::engraving;
@@ -781,6 +793,215 @@ Ret ScoreSession::putNote(size_t page, const PointF& position, bool addToChord)
     return result;
 }
 
+// Desktop NotationNoteInput::putNote/removeNote uses the engraving engine
+// directly with Shift=replace, Ctrl=insert and right-button rest inversion.
+Ret ScoreSession::mousePutNote(size_t page,const PointF& position,bool replace,bool insert,bool remove)
+{
+    if(page>=pageCount()||m_score->readOnly()||!m_score->noteEntryMode())return make_ret(Ret::Code::NotSupported);
+    const auto previous=m_score->inputState();
+    const auto canvas=position+m_score->pages().at(page)->pos();
+    m_score->startCmd(TranslatableString::untranslatable(remove?"Delete note":"Enter note"));
+    if(remove)m_score->inputState().setRest(!previous.rest());
+    const Ret result=m_score->putNote(canvas,remove?false:replace,remove?false:insert);
+    if(remove)m_score->inputState().setRest(previous.rest());
+    m_score->endCmd(!result);
+    if(!result)m_score->setInputState(previous);
+    else m_playbackEvents.reset();
+    ++m_paintRevision;
+    return result;
+}
+
+namespace {
+struct MouseRangeTarget { Segment* segment; Segment* end; staff_idx_t staff; };
+std::optional<MouseRangeTarget> mouseRangeTarget(Score* score,size_t page,const PointF& position,bool aligned)
+{
+    if(!score||page>=score->pages().size()||!score->selection().isRange())return {};
+    const auto& range=score->selection();
+    if(!range.canCopy())return {};
+    const auto sourceTick=range.tickStart(),length=range.tickEnd()-sourceTick;
+    const auto canvas=position+score->pages()[page]->pos();
+    staff_idx_t staff=muse::nidx;Segment* segment=nullptr;Measure* measure=nullptr;
+    if(!dragPositionToMeasure(canvas,score,&measure,&staff)||!measure||staff>=score->nstaves())return {};
+    const auto staves=range.staffEnd()-range.staffStart();
+    if(staves==0||staff+staves>score->nstaves())return {};
+    const auto stretch=score->staff(range.staffStart())->timeStretch(sourceTick);
+    auto endMeasure=[&](const Fraction& end)->Measure*{
+        auto* m=score->tick2measure(end);
+        if(m&&m->tick()==end)return m->prevMeasure();
+        return m;
+    };
+    Fraction startTick=measure->tick(),endTick;
+    if(aligned){
+        auto* sourceMeasure=score->tick2measure(sourceTick);
+        if(!sourceMeasure)return {};
+        startTick=measure->tick()+sourceTick-sourceMeasure->tick();
+        if(startTick>=measure->endTick())aligned=false;
+    }
+    if(aligned)endTick=startTick+length;
+    else {startTick=measure->tick();endTick=measure->endTick()-Fraction::fromTicks(1)+length;}
+    auto* last=endMeasure(endTick);if(!last)return {};
+    // Same rhythmic anchor generation as original dropRangePosition.
+    for(auto* m=measure;m&&m->tick()<=last->tick();m=m->nextMeasure()){
+        std::set<Fraction> additional;
+        if(aligned){
+            if(m==measure)additional.insert(startTick-m->tick());
+            if(m==last)additional.insert(endTick-m->tick());
+        }
+        for(staff_idx_t i=staff;i<staff+staves;++i)EditTimeTickAnchors::updateAnchors(m,i,additional);
+    }
+    if(aligned)segment=segmentOrChordRestSegmentAtSameTick(measure->findSegment(Segment::CHORD_REST_OR_TIME_TICK_TYPE,startTick));
+    else {
+        if(!dragPositionToSegment(canvas,measure,staff,&segment,.5,true)||!segment)return {};
+        startTick=segment->tick();endTick=startTick+length;last=endMeasure(endTick);if(!last)return {};
+    }
+    if(!segment||segment->isTupletSubdivisionOnStaff(staff)||segment->isInsideTupletOnStaff(staff))return {};
+    for(auto* m=measure;m&&m->tick()<=last->tick();m=m->nextMeasure())
+        for(staff_idx_t i=staff;i<staff+staves;++i)if(score->staff(i)->timeStretch(m->tick())!=stretch)return {};
+    auto* end=score->tick2rightSegment(endTick,true,Segment::CHORD_REST_OR_TIME_TICK_TYPE);
+    if(end&&!end->enabled())end=end->next1MMenabled();
+    if(!end)end=score->lastSegmentMM();
+    if(!end)return {};
+    return MouseRangeTarget{segment,end,staff};
+}
+}
+
+std::vector<std::pair<size_t,RectF>> ScoreSession::mouseRangePreview(size_t page,const PointF& position,bool aligned)
+{
+    const auto target=mouseRangeTarget(m_score,page,position,aligned);
+    if(!target)return {};
+    const auto& range=m_score->selection();
+    auto rects=mu::notation::ScoreRangeUtilities::boundingArea(m_score,target->segment,target->end,target->staff,target->staff+range.staffEnd()-range.staffStart());
+    std::vector<std::pair<size_t,RectF>> result;
+    for(size_t p=0;p<pageCount();++p)for(auto rect:rects){
+        rect=rect.translated(-m_score->pages()[p]->pos()).intersected(RectF(PointF(),pageSize(p)));
+        if(rect.isValid())result.emplace_back(p,rect);
+    }
+    return result;
+}
+
+bool ScoreSession::paintMouseOutgoing(draw::Painter& painter,const PointF& point,double scale) const
+{
+    const auto* item=m_score?m_score->selection().element():nullptr;if(!item)return false;
+    const auto box=item->ldata()->bbox();
+    painter.save();painter.translate(point);painter.scale(scale,scale);painter.translate(-box.center());
+    m_score->renderer()->drawItem(item,&painter,{});painter.restore();return true;
+}
+
+// Native counterpart of the original Alt+click range drop. Work directly
+// from selection mime data, preserving both app and OS clipboards.
+bool ScoreSession::mouseCopyRangeAt(size_t page,const PointF& position,bool aligned,bool move)
+{
+    if(page>=pageCount()||m_score->readOnly()||!hasRangeSelection())return false;
+    const auto& range=m_score->selection();if(!range.canCopy())return false;
+    auto bytes=range.mimeData();if(bytes.empty())return false;
+    const auto sourceTick=range.tickStart();
+    const auto target=mouseRangeTarget(m_score,page,position,aligned);
+    if(!target)return false;
+    auto* segment=target->segment;const auto staff=target->staff;
+    // Preserve one atomic undo action for a drag move. Target/source
+    // overlaps are handled by the same engraving deleteRange + pasteStaff
+    // operation as desktop, with a rollback if paste rejects the target.
+    auto* sourceStart=m_score->tick2leftSegmentMM(sourceTick);
+    if(sourceStart&&!sourceStart->enabled())sourceStart=sourceStart->next1MMenabled();
+    auto* sourceEnd=m_score->tick2rightSegment(range.tickEnd(),true,Segment::CHORD_REST_OR_TIME_TICK_TYPE);
+    if(sourceEnd&&!sourceEnd->enabled())sourceEnd=sourceEnd->next1MMenabled();
+    if(!sourceEnd)sourceEnd=m_score->lastSegmentMM();
+    if(move&&(!sourceStart||!sourceEnd))return false;
+    const auto startStaff=range.staffStart(),endStaff=range.staffEnd();
+    const auto multi=range.rangeContainsMultiNoteChords();
+    XmlReader reader(bytes);
+    m_score->startCmd(TranslatableString::untranslatable(move?"Move range":"Copy range"));
+    if(move)m_score->deleteRange(sourceStart,sourceEnd,staff2track(startStaff),staff2track(endStaff),m_score->selectionFilter(),multi);
+    const bool pasted=m_score->pasteStaff(reader,segment,staff);
+    m_score->endCmd(!pasted);if(pasted)m_playbackEvents.reset();++m_paintRevision;return pasted;
+}
+
+// Desktop NotationInteraction::doShowShadowNote, with the original
+// engraving ShadowNote layout/drawing. Paint the transient overlay directly
+// after the cached score page; never add it to a score or undo history.
+std::optional<ScoreSession::MouseDrumPopup> ScoreSession::mouseDrumPopupAt(size_t page,const PointF& local) const
+{
+    if(page>=pageCount()||!m_score->noteEntryMode())return {};
+    const auto& input=m_score->inputState();Position pos;
+    if(!m_score->getPosition(&pos,local+m_score->pages()[page]->pos(),input.voice())||!pos.segment||pos.staffIdx>=m_score->nstaves())return {};
+    const auto* staff=m_score->staff(pos.staffIdx);
+    const auto tick=pos.segment->tick();
+    if(!staff->isDrumStaff(tick))return {};
+    const auto* kit=staff->part()->instrument(tick)->drumset();
+    if(!kit)return {};
+    int pitch=input.drumNote();
+    if(!kit->isValid(pitch)||kit->line(pitch)!=pos.line)pitch=kit->defaultPitchForLine(pos.line);
+    if(!kit->isValid(pitch))return {};
+    bool multiple=false;
+    for(int i=0;i<DRUM_INSTRUMENTS;++i)if(i!=pitch&&kit->isValid(i)&&kit->line(i)==pos.line){multiple=true;break;}
+    return MouseDrumPopup{kit->name(pitch),kit->shortcut(pitch),pitch,multiple};
+}
+
+bool ScoreSession::cycleMouseDrum(size_t page,const PointF& local,int direction)
+{
+    const auto current=mouseDrumPopupAt(page,local);
+    if(!current||!current->multiple||!direction)return false;
+    auto& input=m_score->inputState();Position pos;
+    if(!m_score->getPosition(&pos,local+m_score->pages()[page]->pos(),input.voice())||!pos.segment)return false;
+    const auto* kit=m_score->staff(pos.staffIdx)->part()->instrument(pos.segment->tick())->drumset();
+    if(!kit)return false;
+    for(int i=1;i<DRUM_INSTRUMENTS;++i){
+        const int pitch=(current->pitch+DRUM_INSTRUMENTS+(direction>0?i:-i))%DRUM_INSTRUMENTS;
+        if(kit->isValid(pitch)&&kit->line(pitch)==pos.line){
+            // Only change the selected input drum, never enter a note.
+            input.setDrumNote(pitch);++m_paintRevision;return true;
+        }
+    }
+    return false;
+}
+
+bool ScoreSession::paintMouseShadow(draw::Painter& painter,size_t page,const PointF& local)
+{
+    if(page>=pageCount()||!m_score->noteEntryMode())return false;
+    const auto& input=m_score->inputState();Position pos;
+    const auto pageOrigin=m_score->pages()[page]->pos();
+    if(!m_score->getPosition(&pos,local+pageOrigin,input.voice())||!pos.segment||pos.staffIdx>=m_score->nstaves())return false;
+    auto& shadow=*m_score->shadowNote();
+    const auto* staff=m_score->staff(pos.staffIdx);
+    auto* segment=pos.segment;
+    double skylineTop=0.,skylineBottom=0.;
+    if(auto* previous=segment->prev1enabled()){
+        segment=previous;
+        skylineTop=segment->elementsTopOffsetFromSkyline(pos.staffIdx);
+        skylineBottom=segment->elementsBottomOffsetFromSkyline(pos.staffIdx);
+    }
+    const auto tick=segment->tick();const double mag=staff->staffMag(tick);
+    const auto* instrument=staff->part()->instrument(tick);
+    const auto relX=pos.pos.x()-pos.segment->measure()->canvasPos().x();
+    pos.pos.setX(pos.pos.x()-std::min(relX-m_score->style().styleMM(Sid::barNoteDistance)*mag,0.));
+    auto group=NoteHeadGroup::HEAD_NORMAL;auto voice=input.voice();int drumPitch=-1;
+    const auto head=input.duration().headType();
+    if(instrument->useDrumset()){
+        const auto* drums=instrument->drumset();
+        drumPitch=input.drumNote();
+        if(!drums->isValid(drumPitch)||drums->line(drumPitch)!=pos.line)drumPitch=drums->defaultPitchForLine(pos.line);
+        if(!drums->isValid(drumPitch))return false;
+        group=drums->noteHead(drumPitch);voice=drums->voice(drumPitch);
+    }
+    shadow.setVisible(true);shadow.mutldata()->setMag(mag);shadow.setTick(tick);
+    shadow.setStaffIdx(pos.staffIdx);shadow.setVoice(voice);shadow.setLineIndex(pos.line);
+    const draw::Color colors[]={draw::Color(0,101,191,150),draw::Color(0,127,0,150),draw::Color(197,63,0,150),draw::Color(195,25,137,150)};
+    shadow.setColor(colors[std::min<size_t>(voice,3)]);
+    if(input.rest()){
+        auto* rest=Factory::createRest(m_score->dummy()->segment(),input.duration().type());
+        rest->setTicks(input.duration().fraction());
+        const auto sym=rest->getSymbol(input.duration().type(),0,staff->lines(pos.segment->tick()));
+        shadow.setState(sym,input.duration(),true,skylineTop,skylineBottom);delete rest;
+    }else{
+        const auto symbol=group==NoteHeadGroup::HEAD_CUSTOM?instrument->drumset()->noteHeads(drumPitch,head):Note::noteHead(0,group,head);
+        shadow.setState(symbol,input.duration(),false,skylineTop,skylineBottom,input.accidentalType(),input.articulationIds());
+    }
+    m_score->renderer()->layoutItem(&shadow);
+    shadow.setPos(pos.pos-pageOrigin);
+    painter.save();m_score->renderer()->drawItem(&shadow,&painter,{});painter.restore();
+    shadow.setVisible(false);return true;
+}
+
 void ScoreSession::enterNote(int note, bool addToChord, size_t page)
 {
     if (!m_score || m_score->readOnly() || (!m_score->noteEntryMode() && !startNoteInput(NoteEntryMethod::BY_NOTE_NAME, page))) {
@@ -1050,6 +1271,44 @@ std::shared_ptr<const ScorePlayback> ScoreSession::auditionNotes(std::optional<i
     }
     playback->durationSeconds = duration + .03;
     return playback;
+}
+
+std::vector<int> ScoreSession::mouseSelectionPitches() const
+{
+    std::vector<int> pitches;
+    if(m_score)for(const auto* e:m_score->selection().elements())if(e->isNote())pitches.push_back(toNote(e)->ppitch());
+    return pitches;
+}
+
+// Preview each actual selected/dragged note with its instrument channel,
+// unlike the old single-note-only audition path. Duplicate sounding pitches
+// on the same channel share one note-on/off to avoid stuck preview notes.
+std::shared_ptr<const ScorePlayback> ScoreSession::auditionMouseSelection(int durationMs) const
+{
+    if(!m_score)return {};
+    auto playback=std::make_shared<ScorePlayback>();
+    std::map<uint64_t,size_t> tracks;
+    std::map<std::tuple<uint64_t,int,int>,size_t> channels;
+    std::set<std::pair<size_t,int>> played;
+    for(const auto* item:m_score->selection().elements()){
+        if(!item->isNote())continue;
+        const auto* note=toNote(item);const auto* staff=note->staff();if(!staff)continue;
+        const auto* instrument=staff->part()->instrument(note->tick());const auto* channel=instrument?instrument->channel(0):nullptr;
+        const int pitch=note->ppitch();if(!channel||pitch<0||pitch>127)continue;
+        const auto id=staff->part()->id().toUint64();
+        auto [trackIt,newTrack]=tracks.emplace(id,playback->trackIds.size());
+        if(newTrack){playback->trackNames.push_back("Preview");playback->trackIds.push_back(id);}
+        const auto key=std::make_tuple(id,channel->bank(),channel->program());
+        auto [channelIt,newChannel]=channels.emplace(key,playback->channels.size());
+        const auto index=channelIt->second;
+        if(newChannel)playback->channels.push_back({channel->bank(),channel->program(),100,64,0,0,trackIt->second});
+        if(played.emplace(index,pitch).second)playback->events.push_back({0.,index,PlaybackEvent::Type::Note,pitch,90});
+    }
+    if(playback->events.empty())return {};
+    const double duration=std::clamp(durationMs,50,2000)/1000.;
+    const size_t count=playback->events.size();
+    for(size_t i=0;i<count;++i)playback->events.push_back({duration,playback->events[i].channel,PlaybackEvent::Type::Note,playback->events[i].dataA,0});
+    playback->durationSeconds=duration+.03;return playback;
 }
 
 void ScoreSession::enterRest(size_t page)
@@ -1732,6 +1991,64 @@ void ScoreSession::applyTimeSignature(int numerator, int denominator)
         time->setSig(Fraction(numerator, denominator));
         m_score->cmdAddTimeSig(target->measure(), target->staffIdx(), time, false);
     });
+}
+
+bool ScoreSession::paintMouseDynamicSymbol(draw::Painter& painter,const RectF& bounds,int type) const
+{
+    if(!m_score||type<=int(DynamicType::OTHER)||type>int(DynamicType::FZ)||!bounds.isValid())return false;
+    const auto font=m_score->engravingFont();if(!font)return false;
+    const auto sym=TConv::symId(static_cast<DynamicType>(type));
+    const auto box=font->bbox(sym,1.);if(!box.isValid()||box.width()<=0.||box.height()<=0.)return false;
+    const double mag=std::min((bounds.width()-6.)/box.width(),(bounds.height()-8.)/box.height());
+    if(mag<=0.)return false;
+    font->draw(sym,&painter,mag,bounds.center()-box.center()*mag);
+    return true;
+}
+
+std::optional<int> ScoreSession::mouseDynamicType() const
+{
+    const auto* item=m_score?m_score->selection().element():nullptr;
+    if(!item||!item->isDynamic())return {};
+    return int(toDynamic(item)->dynamicType());
+}
+bool ScoreSession::mouseChangeDynamic(int type)
+{
+    if(!canChangeLayout()||!mouseDynamicType()||type<=int(DynamicType::OTHER)||type>int(DynamicType::FZ))return false;
+    auto* dynamic=toDynamic(m_score->selection().element());const auto dynType=static_cast<DynamicType>(type);
+    edit("Change dynamic",[&]{
+        dynamic->undoChangeProperty(Pid::TEXT,Dynamic::dynamicText(dynType));
+        dynamic->undoChangeProperty(Pid::DYNAMIC_TYPE,dynType);
+        if(dynType>=DynamicType::FP)return;
+        dynamic->findAdjacentHairpins();
+        if(auto* hp=dynamic->leftHairpin()){
+            const auto* other=hp->dynamicSnappedBefore();
+            if(other&&other->dynamicType()!=DynamicType::OTHER&&other->dynamicType()<DynamicType::FP&&!hp->isLineType())
+                hp->undoChangeProperty(Pid::HAIRPIN_TYPE,int(other->dynamicType()>dynType?HairpinType::DIM_HAIRPIN:HairpinType::CRESC_HAIRPIN));
+        }
+        if(auto* hp=dynamic->rightHairpin()){
+            const auto* other=hp->dynamicSnappedAfter();
+            if(other&&other->dynamicType()!=DynamicType::OTHER&&other->dynamicType()<DynamicType::FP&&!hp->isLineType())
+                hp->undoChangeProperty(Pid::HAIRPIN_TYPE,int(other->dynamicType()>dynType?HairpinType::CRESC_HAIRPIN:HairpinType::DIM_HAIRPIN));
+        }
+    });
+    return true;
+}
+bool ScoreSession::mouseToggleDynamicHairpin(bool crescendo)
+{
+    if(!canChangeLayout()||!mouseDynamicType())return false;
+    auto* dynamic=toDynamic(m_score->selection().element());
+    dynamic->findAdjacentHairpins();
+    const auto type=crescendo?HairpinType::CRESC_HAIRPIN:HairpinType::DIM_HAIRPIN;
+    edit("Change hairpin",[&]{
+        if(auto* hp=dynamic->rightHairpin()){
+            if(hp->hairpinType()==type)m_score->undoRemoveElement(hp);
+            else hp->undoChangeProperty(Pid::HAIRPIN_TYPE,int(type));
+        }else{
+            auto* added=Factory::createHairpin(m_score->dummy()->segment());
+            added->setHairpinType(type);m_score->addHairpinToDynamic(added,dynamic);
+        }
+    });
+    return true;
 }
 
 void ScoreSession::applyDynamic(DynamicType type)

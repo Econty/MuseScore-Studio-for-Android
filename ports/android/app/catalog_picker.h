@@ -36,6 +36,7 @@ public:
     bool usingTemplate() const { return m_templates; }
     bool canFinish() const;
     bool editingDetails() const { return m_showDetails; }
+    bool instrumentDropdownOpen() const { return m_traitMenu.has_value() || m_genreMenu || m_orderMenu; }
     Action nextAction() const;
     size_t selectedTemplate() const { return *m_template; }
     const std::vector<size_t>& instruments() const { return m_instruments; }
@@ -48,18 +49,34 @@ public:
 private:
     void selectTab(bool templates);
     void paintInstruments(draw::Painter&, std::vector<EditorButton>&, const RectF&);
+    void paintScoreInfo(draw::Painter&, std::vector<EditorButton>&, const RectF&, const RectF&);
+    void syncNewInstrumentPlan();
+    void selectTemplate(size_t);
+    std::unique_ptr<ScoreSession> m_templatePreview;
+    std::optional<size_t> m_previewTemplate;
+    RectF m_previewViewport;
+    double m_previewZoom=1.,m_previewOffset=0.,m_previewOverflow=0.;
+    bool newInstrumentSelection() const { return m_mode == Mode::NewScore && !m_templates && !m_showDetails; }
+    int m_infoPopup=0; // key, time, tempo, measures
+    bool m_minorKey=false;
+    int m_denominatorMenu=0,m_savedPickup=1;
+    int m_savedTempo=120, m_savedNumerator=4, m_savedDenominator=4;
+    size_t m_savedGenre=0,m_savedGroup=0;
+    bool m_searchGenreSaved=false;
     String partName(const InstrumentRow& row) const;
     std::vector<InstrumentRow> m_plan;
     std::vector<ScoreInstrument> m_existing;
     std::optional<size_t> m_highlight, m_selected;
     std::optional<String> m_traitMenu;
     std::map<String, size_t> m_variant;
-    double m_savedInstrumentScroll = 0.;
+    void dismissInstrumentDropdown();
+    RectF m_dropdownViewport;
+    double m_dropdownOffset=0.,m_dropdownOverflow=0.;
+    bool m_dropdownInitial=false;
     std::vector<String> m_genres;
     size_t m_genre = 0;
     bool m_genreMenu = false;
     bool m_orderMenu = false;
-    double m_savedPlanScroll = 0.;
     size_t m_order = 0;
     std::optional<size_t> m_chosenOrder;
     void sortInstruments();

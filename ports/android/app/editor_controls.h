@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "ui_color_palette.h"
 #include <cstdint>
 #include <vector>
+#include <span>
+#include <optional>
+#include "button_motion.h"
+#include "ui_inline_layout.h"
+#include "note_toolbar_visibility.h"
 
 #include "draw/painter.h"
 #include "ui/view/iconcodes.h"
@@ -60,7 +66,7 @@ enum class Action {
     AudioQuality, AudioRoute, UseBank, InstallBank, ExportParts, MidiAllTracks, MidiTracksPage,
     MidiGrid, MidiTracks, MidiLyrics, MidiImport, MidiCancel, TransportJump, PrefOption, SystemFolder,
     HomeCloud, CloudAccountWebsite, PreferencesBrowseWallpaper, PluginCourtesyAccidentals, PublishPreview, PublishPdf, PublishAudio, InspectorArrange, InspectorFlagStyle, InspectorGridSnap, InspectorFeathering, InspectorGridConfig, InspectorGridAdjust, InspectorGridApply, InspectorGridCancel, InspectorBarlineDefaults, InspectorAmbitusMatch, InspectorTremoloPoint, InspectorFretFinger, InspectorBarlinePreset, InstrumentStaffSettings, InstrumentAddStaff, InstrumentStaffOption, InstrumentResetFormatting, InstrumentStaffVisibility, ReaderMode, ReaderDirection, ReaderFit, ReaderTempo, PackageLibraryLanguage, PackageLibraryTab, PackageLibrarySelectAll, PackageLibraryPause, PackageLibraryActivate, PackageLibraryRemove, PackageLibraryConfirmRemove, PackageLibraryCancelRemove, ToggleAnimations, ToggleOutlineDrag, ToggleCompactToolbars,
-    ExportPicker, ExportSelectScore, ExportSelectAll, ExportMusicXmlLayout, ExportMeiLayout, ExportMeiIds, ExportGrayscale, ExportPdfCombined, ExportAudioSetting, MixerReverbOpen, MixerReverbClose, MixerReverbAdjust, MixerReverbReset, MixerVst3Select, MixerVst3Package, MixerFxMode, MixerFxKnob, MixerFxInput, ExportRevealFolder, ExportMnxBeams, ExportMnxRestPositions, ExportMnxIndent, ExportVideoResolution, ExportVideoViewMode, VideoExportCancel, ToggleRoundScorePages, TabString, TabFret, TabAdvance, PreferencesCutout
+    ExportPicker, ExportSelectScore, ExportSelectAll, ExportMusicXmlLayout, ExportMeiLayout, ExportMeiIds, ExportGrayscale, ExportPdfCombined, ExportAudioSetting, MixerReverbOpen, MixerReverbClose, MixerReverbAdjust, MixerReverbReset, MixerVst3Select, MixerVst3Package, MixerFxMode, MixerFxKnob, MixerFxInput, ExportRevealFolder, ExportMnxBeams, ExportMnxRestPositions, ExportMnxIndent, ExportVideoResolution, ExportVideoViewMode, VideoExportCancel, ToggleRoundScorePages, TabString, TabFret, TabAdvance, PreferencesCutout, HomeSelectionAll, HomeSelectionDone, HomeRemoveSelected, HomeRemoveConfirm, HomeRemoveCancel, DesktopScoreEdit, DesktopScoreNavigation, DesktopPlayback, SpecialCharactersToggle, SpecialCharactersTab, SpecialCharactersCategory, SpecialCharactersInsert, PrintScore, Quit, ScoreFind, DesktopEditElement
 };
 
 struct EditorButton {
@@ -83,11 +89,36 @@ enum class InterfaceTheme;
 struct CheckboxPalette { draw::Color field, mark; };
 CheckboxPalette checkboxPalette(InterfaceTheme theme);
 void drawCheckbox(draw::Painter& painter, const RectF& box, bool checked, bool mixed = false, bool enabled = true,
-                  CheckboxPalette palette = {draw::Color("#D6DCE4"),draw::Color("#111133")});
+                  CheckboxPalette palette = {windowTheme::check,windowTheme::onCheck}, uint64_t motionKey = 0);
 void drawEditorIcon(draw::Painter& painter, const RectF& bounds, ui::IconCode::Code icon, bool enabled);
+struct UiInlineRun { draw::Font font; String text; draw::Color color; UiInlineAnchor anchor=UiInlineAnchor::Baseline; double reservedWidth=0.; bool literalColor=false; };
+bool drawInlineUiLabel(draw::Painter& painter,const RectF& bounds,std::span<const UiInlineRun> runs,int alignment=draw::AlignCenter,double gap=3.);
+void drawInlineEditorLabel(draw::Painter& painter,const RectF& bounds,ui::IconCode::Code icon,const String& text,
+                           int textSize,draw::Color color,int alignment=draw::AlignVCenter,
+                           double reservedIconWidth=0.,UiInlineAnchor anchor=UiInlineAnchor::OpticalCenter,
+                           double gap=3.,double progress=0.);
+
+// Animated selection artwork only. Action state and hit rectangles remain the caller's model.
+inline uint64_t controlMotionKey(Action action,int argument=0,uint32_t kind=0)
+{return buttonMotionKey(static_cast<uint32_t>(action),argument,kind);}
+double drawToggleSurface(draw::Painter& painter,const RectF& bounds,Action action,int argument,bool active,bool enabled=true,
+                         draw::Color on=windowTheme::selected,std::optional<draw::Color> off=std::nullopt,uint32_t kind=0);
+void drawToggleIcon(draw::Painter& painter,const RectF& bounds,ui::IconCode::Code icon,bool enabled,double progress);
+// Settings rails share the ordinary selected surface; Sidebar is the existing Home accent rail.
+enum class SelectionGroupStyle { Rounded, Sidebar, SettingsRail };
+void drawSelectionGroup(draw::Painter& painter,std::span<const RectF> cells,int selected,uint64_t groupKey,
+                        bool raised=true,bool enabled=true,SelectionGroupStyle style=SelectionGroupStyle::Rounded,
+                        int selectedIdentity=-1,std::span<const uint8_t> enabledCells={});
+void drawSegmentedGroup(draw::Painter& painter,std::span<const RectF> cells,int selected,uint64_t groupKey,
+                        bool raised=true,bool enabled=true);
+// Caption/hit only: the common group has already painted its one indicator.
+void groupedTextButton(draw::Painter& painter,std::vector<EditorButton>& buttons,const RectF& bounds,
+                       const String& title,Action action,int argument=0,bool active=false,bool enabled=true,
+                       bool leftAligned=false,const RectF& clip={});
+
 void iconButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
                 ui::IconCode::Code icon, Action action, int argument = 0, bool active = false, bool enabled = true,
-                const RectF& clip = {}, const String& title = {});
+                const RectF& clip = {}, const String& title = {}, bool groupPainted = false);
 void label(draw::Painter& painter, const RectF& bounds, const char16_t* value, int fontSize,
            draw::Color color, int alignment = draw::AlignVCenter);
 void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& bounds,
@@ -96,7 +127,6 @@ void textButton(draw::Painter& painter, std::vector<EditorButton>& buttons, cons
 String actionTitle(Action action, int argument = 0);
 void drawGridSnapButton(draw::Painter& painter, std::vector<EditorButton>& buttons, const ScoreSession& score,
                         const RectF& bounds, const RectF& clip = {});
-inline constexpr uint64_t defaultNoteToolbar = ~uint64_t{0};
 double noteInputToolbarWidth(uint64_t visible = defaultNoteToolbar, bool tabInput = false);
 uint64_t toggleNoteToolbarItem(uint64_t visible, int index);
 int adjacentNoteToolbarItem(int index, int direction);

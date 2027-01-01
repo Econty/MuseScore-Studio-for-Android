@@ -151,9 +151,9 @@ int main()
     // Both fixed toolbar modes use identical slot sizes and no spacing gaps.
     // The reserved widths are invariant across playback ticks and reduce the
     // old 638/550 dp toolbar widths while preserving all icon hit targets.
-    static_assert(dockedPlaybackNaturalWidth()==508.);
+    static_assert(dockedPlaybackNaturalWidth()==520.);
     static_assert(size_t(DockedPlaybackItem::Grip)==0);
-    static_assert(dockedPlaybackNaturalWidth(true)==508.);
+    static_assert(dockedPlaybackNaturalWidth(true)==520.);
     for(const bool compactMode:{false,true}) {
         const auto packed=layoutDockedPlayback(dockedPlaybackNaturalWidth(compactMode),compactMode);
         double x=0.;

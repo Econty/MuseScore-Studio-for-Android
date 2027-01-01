@@ -34,7 +34,7 @@ inline void drawEffectKnob(draw::Painter& painter,const RectF& knob,double fract
         painter.drawLine(point(angle,ring),point(angle,ring+(i%9==0?4.:2.)));
     }
     const double angle=start+sweep*fraction;
-    painter.setPen(Pen(enabled?windowTheme::title:Color("#A1A4B0"),active?3.:2.4));
+    painter.setPen(Pen(enabled?windowTheme::title:windowTheme::disabled,active?3.:2.4));
     painter.drawLine(point(angle,cap*.4),point(angle,cap*.82));
     painter.restore();
 }

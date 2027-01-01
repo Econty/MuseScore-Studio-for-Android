@@ -12,7 +12,7 @@ inline void drawListScrollBar(draw::Painter& painter, const RectF& viewport, dou
 {
     const auto geometry = listScrollGeometry(viewport, contentHeight, scroll);
     if (!geometry.valid()) return;
-    windowTheme::fill(painter, geometry.thumb, draw::Color(112, 118, 128, 168), windowTheme::Shape::Track);
+    windowTheme::fill(painter, geometry.thumb, windowTheme::withAlpha(windowTheme::scrollbar,168), windowTheme::Shape::Track);
     if (buttons) buttons->push_back({ geometry.hit, Action::BlockInput, 0, {}, false, geometry.contentDelta(1.) });
 }
 }

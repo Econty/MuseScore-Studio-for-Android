@@ -3,6 +3,7 @@
 #include "cutout_flow.h"
 #include "gles_image_provider.h"
 #include "ui_shape.h"
+#include "score_raster_quality.h"
 
 #include <algorithm>
 #include <array>
@@ -63,7 +64,14 @@ GLuint makeProgram()
         uniform vec2 blurStep;
         void main() {
             vec4 value = tint;
-            if (sampleMode > 0.5 && sampleMode < 1.5) {
+            if (sampleMode >= 5.0) {
+                float radius = sampleMode - 5.0;
+                value.a *= clamp(radius + 0.5 - length(uv), 0.0, 1.0)
+                    * min(1.0, 2.0 * radius);
+            } else if (sampleMode > 3.5) {
+                // Signed distances to the two parallel edges, in projected pixel units.
+                value.a *= max(0.0, clamp(uv.x + 0.5, 0.0, 1.0) + clamp(uv.y + 0.5, 0.0, 1.0) - 1.0);
+            } else if (sampleMode > 0.5 && sampleMode < 1.5) {
                 value.a *= texture2D(image, uv).a;
             } else if (sampleMode >= 2.5) {
                 vec4 center = texture2D(image, uv) * 4.0;
@@ -182,7 +190,7 @@ void GlesPainter::startFrame(int width, int height, const Color& background, boo
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    const auto clear = interfaceColor(background, m_theme);
+    const auto clear = m_literalColors ? background : resolveUiColor(background,m_uiPalette);
     glClearColor(clear.red() / 255.f, clear.green() / 255.f, clear.blue() / 255.f, clear.alpha() / 255.f);
     glStencilMask(0xff);
     glClearStencil(0);
@@ -367,7 +375,7 @@ GlesPainter::Vertex GlesPainter::vertex(const PointF& point, float u, float v) c
     return screenVertex(screenPoint(point), u, v);
 }
 
-void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const Color& color, GLuint textureId, int mode, bool preserveColor)
+void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const Color& color, GLuint textureId, float mode, bool preserveColor)
 {
     if (vertices.size() < 3) {
         return;
@@ -378,14 +386,8 @@ void GlesPainter::draw(GLenum topology, std::span<const Vertex> vertices, const 
     if (textureId) {
         m_batchTexture = textureId;
     }
-    auto ink = !preserveColor && mode <= 1 ? interfaceColor(color, m_theme) : color;
-    // Recolor UI selection fills only. Score rendering resets the accent.
-    if (!preserveColor && mode == 0 && m_accent != defaultAccent && m_theme != InterfaceTheme::HighContrast
-        && (color == Color("#BCD9F3") || color == Color("#70AFEA") || color == Color("#99C6F1"))) {
-        const Color accent(accentColors[m_accent]);
-        const int base = m_theme == InterfaceTheme::Dark ? 18 : 255;
-        ink = Color((accent.red() + base) / 2, (accent.green() + base) / 2, (accent.blue() + base) / 2, color.alpha());
-    }
+    const auto ink = !m_literalColors && !preserveColor && (mode <= 1 || mode >= 4)
+        ? resolveUiColor(color,m_uiPalette) : color;
     const std::array<GLubyte, 4> tint { static_cast<GLubyte>(ink.red()), static_cast<GLubyte>(ink.green()),
                                      static_cast<GLubyte>(ink.blue()), static_cast<GLubyte>(ink.alpha() * m_state.opacity) };
     auto append = [&](Vertex value) {
@@ -561,14 +563,18 @@ void GlesPainter::fill(const std::vector<Polygon>& contours, const RectF& bounds
 
 void GlesPainter::circle(const PointF& center, double radius, const Color& color)
 {
-    constexpr size_t segments = 16;
-    std::array<Vertex, segments + 2> vertices;
-    vertices[0] = vertex(center);
-    for (size_t i = 0; i <= segments; ++i) {
-        const double angle = 2. * std::numbers::pi * i / segments;
-        vertices[i + 1] = vertex(center + PointF(std::cos(angle) * radius, std::sin(angle) * radius));
+    const auto origin=screenPoint(center);
+    const auto px=screenPoint(center+PointF(radius,0.))-origin;
+    const auto py=screenPoint(center+PointF(0.,radius))-origin;
+    const double screenRadius=std::hypot(px.x(),px.y())+std::hypot(py.x(),py.y());
+    const size_t segments=static_cast<size_t>(std::clamp(std::ceil(std::numbers::pi*std::sqrt(std::max(0.,screenRadius)/.4)),12.,128.));
+    std::array<Vertex,130> vertices;
+    vertices[0]=vertex(center);
+    for(size_t i=0;i<=segments;++i){
+        const double angle=2.*std::numbers::pi*i/segments;
+        vertices[i+1]=vertex(center+PointF(std::cos(angle)*radius,std::sin(angle)*radius));
     }
-    draw(GL_TRIANGLE_FAN, vertices, color);
+    draw(GL_TRIANGLE_FAN, std::span<const Vertex>(vertices.data(), segments+2), color);
 }
 
 void GlesPainter::strokeSegment(const PointF& from, const PointF& to, double halfWidth, bool cap)
@@ -585,34 +591,57 @@ void GlesPainter::strokeSegment(const PointF& from, const PointF& to, double hal
         start -= tangential;
         end += tangential;
     }
-    // A subpixel staff line can miss every sample center in a single-sample
-    // framebuffer. Integrate its width across pixel rows (columns for stems)
-    // instead of rounding to a solid pixel. Keep the strips in the same batch.
-    if (cap && pen().capStyle() != PenCapStyle::RoundCap && (from.y() == to.y() || from.x() == to.x())) {
-        const auto a = screenPoint(start + normal);
-        const auto b = screenPoint(start - normal);
-        const auto c = screenPoint(end + normal);
-        const bool horizontal = a.y() == c.y() && a.x() == b.x();
-        const bool vertical = a.x() == c.x() && a.y() == b.y();
-        const auto [low, high] = std::minmax({ horizontal ? a.y() : a.x(), horizontal ? b.y() : b.x() });
-        if ((horizontal || vertical) && high > low && high - low <= 3.) {
-            const auto at = [&](const PointF& p, double v) {
-                return screenVertex(horizontal ? PointF(p.x(), v) : PointF(v, p.y()));
-            };
-            const double first = std::floor(low);
-            for (int i = 0; i < 4 && first + i < high; ++i) {
-                const double row = first + i;
-                // Keep a faint hairline at overview zoom without snapping its position.
-                const double overlap = std::min(high, row + 1.) - std::max(low, row);
-                const double coverage = overlap * std::max(1., .32 / (high - low));
-                auto ink = pen().color();
-                ink.setAlpha(int(std::lround(ink.alpha() * coverage)));
-                if (ink.alpha()) {
-                    const std::array strip { at(a, row), at(a, row + 1.), at(c, row), at(c, row + 1.) };
-                    draw(GL_TRIANGLE_STRIP, strip, ink);
+    // One coverage rule for staff lines, stems, diagonals and hairpins.
+    // Keep ordinary multi-segment joins in the vector path; the page raster
+    // target antialiases the whole shape, including its interior and ends.
+    if (cap) {
+        auto a = screenPoint(start + normal), b = screenPoint(start - normal);
+        auto c = screenPoint(end + normal), d = screenPoint(end - normal);
+        const auto tangent = c - a;
+        const double lengthPixels = std::hypot(tangent.x(),tangent.y());
+        if (lengthPixels > 1e-8) {
+            auto n = PointF(-tangent.y()/lengthPixels,tangent.x()/lengthPixels);
+            auto edge = a-b;
+            double widthPixels = edge.x()*n.x()+edge.y()*n.y();
+            if (widthPixels < 0.) { n=n*(-1.); widthPixels=-widthPixels; }
+            if (widthPixels > 1e-8) {
+                const bool round=pen().capStyle()==PenCapStyle::RoundCap;
+                // For non-uniform transforms a round cap is elliptical.
+                // Keep the original vector geometry for that exceptional case.
+                const auto along=screenPoint(from+tangential)-screenPoint(from);
+                const bool uniform=!round || (std::abs(std::hypot(along.x(),along.y())-widthPixels*.5)<.01
+                        && std::abs(edge.x()*tangent.x()+edge.y()*tangent.y())<.01*lengthPixels);
+                if(uniform) {
+                    // A faint hairline at distant zoom, without snapping.
+                    const double expand=std::max(0.,.32-widthPixels)*.5;
+                    a+=n*expand; c+=n*expand; b-=n*expand; d-=n*expand;
+                    widthPixels+=2.*expand;
+                    const double footprint=scoreRaster::pixelFootprint(n.x(),n.y());
+                    const auto fringe=n*(footprint*.5);
+                    const float inside=float(widthPixels/footprint+.5);
+                    const std::array strip{
+                        screenVertex(a+fringe,-.5f,inside), screenVertex(b-fringe,inside,-.5f),
+                        screenVertex(c+fringe,-.5f,inside), screenVertex(d-fringe,inside,-.5f)};
+                    draw(GL_TRIANGLE_STRIP,strip,pen().color(),0,4);
+                    if(round) {
+                        // Antialias the two half-discs, disjoint from the
+                        // central strip, including thin dotted/frame lines.
+                        const auto t=tangent*(1./lengthPixels);
+                        const double radius=widthPixels*.5, extent=radius+.75;
+                        const auto halfDisc=[&](const PointF& center,double sign){
+                            const auto v=n*extent, u=t*(sign*extent);
+                            const std::array half{
+                                screenVertex(center+v,0.f,float(extent)),screenVertex(center-v,0.f,float(-extent)),
+                                screenVertex(center+v+u,float(extent),float(extent)),screenVertex(center-v+u,float(extent),float(-extent))};
+                            draw(GL_TRIANGLE_STRIP,half,pen().color(),0,float(5.+radius));
+                        };
+                        halfDisc((a+b)*.5,-1.);
+                        halfDisc((c+d)*.5,1.);
+                    }
+                    return;
                 }
+
             }
-            return;
         }
     }
     const std::array vertices { vertex(start + normal), vertex(start - normal), vertex(end + normal), vertex(end - normal) };
@@ -676,13 +705,9 @@ void GlesPainter::drawPath(const PainterPath& path)
             const PointF first = element;
             const PointF second = path.elementAt(++i);
             const PointF end = path.elementAt(++i);
-            const double length = std::hypot(screenPoint(end).x() - screenPoint(start).x(), screenPoint(end).y() - screenPoint(start).y());
-            const int segments = static_cast<int>(std::clamp(std::sqrt(length) * 2., 12., 64.));
-            for (int step = 1; step <= segments; ++step) {
-                const double t = static_cast<double>(step) / segments;
-                const double s = 1. - t;
-                points.push_back(start * (s * s * s) + first * (3. * s * s * t) + second * (3. * s * t * t) + end * (t * t * t));
-            }
+            scoreRaster::flattenCubic(start, first, second, end,
+                [&](const PointF& point){ return screenPoint(point); },
+                [&](const PointF& point){ points.push_back(point); });
         }
     }
     fill(contours, path.boundingRect(), path.fillRule() == PainterPath::FillRule::WindingFill);

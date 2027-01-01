@@ -21,6 +21,11 @@ int main()
     auto& controls = (*work.panels)[panelIndex(Panel::ScoreControls)];
     controls = {false, DockEdge::None, -185., 1800., 350., 111., 33, true};
     work.playbackToolbar = false;
+    assert((work.toolbarItems&advancedNoteToolbarMask)==0);
+    // User can intentionally re-enable an advanced item in v10; all
+    // other saved selections remain unchanged during later reloads.
+    work.toolbarItems |= uint64_t{1}<<44;
+    work.toolbarItems &= ~(uint64_t{1}<<4);
     layouts.remember(work);
     assert(layouts.save());
     WorkspaceLayouts restored(current);
@@ -28,15 +33,34 @@ int main()
     assert(!panel.open && panel.edge == DockEdge::None && panel.width == 350. && panel.layer == 33 && panel.absolute && panel.x == -185. && panel.y == 1800.);
     assert((*restored.current().panels)[panelIndex(Panel::NoteInput)].open);
     assert(!restored.current().playbackToolbar);
+    assert(restored.current().toolbarItems==work.toolbarItems);
+
+    // A v9 workspace had all extremes enabled by default. Apply only the
+    // one-time rarity migration; preserve all unrelated custom choices.
+    const auto v9 = std::filesystem::path(dir) / "v9.cfg";
+    {
+        std::ifstream in(current);
+        std::ofstream out(v9);
+        std::string line;
+        std::getline(in,line);
+        line.replace(line.find("-v10"),4,"-v9");
+        out<<line<<'\n';
+        while(std::getline(in,line))out<<line<<'\n';
+    }
+    WorkspaceLayouts oldV9(v9);
+    assert(oldV9.current().toolbarItems==migrateNoteToolbarVisibility(work.toolbarItems));
+    assert(oldV9.save());
+    WorkspaceLayouts migratedV10(v9);
+    assert(migratedV10.current().toolbarItems==oldV9.current().toolbarItems);
 
     // A v8 workspace predates the independent playback visibility flag.
     const auto v8 = std::filesystem::path(dir) / "v8.cfg";
     {
-        std::ifstream in(current);
+        std::ifstream in(v9);
         std::ofstream out(v8);
         std::string line;
         std::getline(in, line);
-        line.replace(line.find("-v9"), 3, "-v8");
+        line.replace(line.find("-v10"), 4, "-v8");
         out << line << '\n';
         while (std::getline(in, line)) {
             const auto last = line.find_last_of(' ');

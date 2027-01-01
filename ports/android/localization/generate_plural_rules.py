@@ -4,8 +4,8 @@
 
 Regeneration only: pip install Babel==2.17.0. No runtime Python/Babel dependency.
 The original TS form count is checked before selecting a CLDR category. The
-known older two-form Catalan/Sicilian data uses one/other; mismatched Welsh and
-Maltese data uses source fallback instead of assuming category order.
+known older two-form Catalan/Sicilian data uses one/other; Welsh mismatch uses
+source fallback. Maltese supports legacy Qt four forms and reviewed CLDR five.
 """
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -45,7 +45,29 @@ def main():
         tags=[x for x in ORDER if x in rule.tags or x=="other"]
         forms={len(m.findall("translation/numerusform")) for m in ET.parse(path).getroot().iter("message") if m.get("numerus")=="yes"}
         forms.discard(0)
-        if forms=={1}:lines=["return count == 1 ? 0 : -1;"]
+        if code=="cy":
+            # Newly reviewed Welsh supplements use CLDR zero/one/two/few/many/other.
+            # Do not guess the category order of incompatible historical Qt forms.
+            assert tags==["zero","one","two","few","many","other"]
+            lines=["if (count != 6) return -1;",
+                   "if (n == 0) return 0;","if (n == 1) return 1;",
+                   "if (n == 2) return 2;","if (n == 3) return 3;",
+                   "if (n == 6) return 4;","return 5;"]
+        elif code=="mt":
+            # Existing Qt TS has one/few/many/other. New reviewed supplements
+            # have CLDR one/two/few/many/other; preserve the original 4 forms.
+            lines=["if (count == 4) {",
+                   "    if (n == 1) return 0;",
+                   "    if (n == 0 || (n % 100 >= 2 && n % 100 <= 10)) return 1;",
+                   "    if (n % 100 >= 11 && n % 100 <= 19) return 2;",
+                   "    return 3;",
+                   "}","if (count != 5) return -1;"]
+            assert tags==["one","two","few","many","other"]
+            lines.extend(["if (n == 1) return 0;","if (n == 2) return 1;",
+                          "if (n == 0 || (n % 100 >= 3 && n % 100 <= 10)) return 2;",
+                          "if (n % 100 >= 11 && n % 100 <= 19) return 3;",
+                          "return 4;"])
+        elif forms=={1}:lines=["return count == 1 ? 0 : -1;"]
         elif forms=={2} and len(tags)==3 and code in {"ca","ca@valencia","scn"}:
             lines=["if (count != 2) return -1;",f"return {cpp(dict(rule.abstract)['one'])} ? 0 : 1;"]
         elif forms and forms!={len(tags)}:

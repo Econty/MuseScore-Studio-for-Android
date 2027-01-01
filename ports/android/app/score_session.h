@@ -18,9 +18,11 @@
 
 namespace muse::draw {
 class Painter;
+class Font;
 }
 namespace mu::engraving {
 class EngravingItem;
+class TextBase;
 class Excerpt;
 class MasterScore;
 class Score;
@@ -44,6 +46,7 @@ enum class HDuration : signed char;
 }
 
 #include "score_inline_text.h"
+#include "score_keyboard.h"
 #include "score_layout.h"
 #include "score_metadata.h"
 #include "score_text_styles.h"
@@ -56,7 +59,7 @@ using AssetReader = std::function<ByteArray(const std::string&)>;
 
 Ret initializeEngraving(const AssetReader& readAsset, const std::string& dataPath, StartupProgress* progress = nullptr);
 
-enum class SelectionMode { Single, Add, Range, Context };
+enum class SelectionMode { Single, Add, Range, Context, NoteRange };
 struct SelectionFilterOption {
     String label;
     bool included;
@@ -154,6 +157,9 @@ struct NewScoreSettings {
     int bpm = 0;
     int tempoBeatUnit = 4;
     bool dottedTempo = false;
+    int meterType = 0; // Normal, common, cut
+    bool atonal = false;
+    int pickupDenominator = 0; // 0 preserves the older same-meter denominator convention
 };
 
 const std::vector<CatalogEntry>& scoreTemplates();
@@ -192,13 +198,13 @@ public:
     ~ScoreSession();
 
     Ret openScore(const std::string& name, const ByteArray& contents);
-    Ret openSharedScore(const ByteArray& contents, const String& fallbackTitle = {});
+    Ret openSharedScore(const ByteArray& contents, const String& fallbackTitle = {}, bool importedFallback = false);
     Ret openExample();
     void closeScore();
     Ret newScore(ScoreTemplate scoreTemplate);
     Ret newScoreFromTemplate(size_t index, const ScoreMetadata& metadata = {}, const NewScoreSettings* settings = nullptr);
     Ret newScoreFromInstruments(std::span<const size_t> instruments, const NewScoreSettings& settings,
-                                const ScoreMetadata& metadata = {}, std::span<const size_t> soloists = {});
+                                const ScoreMetadata& metadata = {}, std::span<const size_t> soloists = {}, std::optional<size_t> order = {});
     ScoreMetadata metadata() const;
     bool setMetadata(const ScoreMetadata& info);
     ScoreProjectMetadata projectMetadata() const;
@@ -260,9 +266,13 @@ public:
     // Apply video layout only to an independent export snapshot.
     bool prepareVideoLayout(int width, int height, bool reflow);
     String title() const;
+    // A translation key only for app-generated title placeholders. Real score
+    // metadata and supplied filenames are never looked up in the UI dictionary.
+    const char16_t* generatedTitleKey() const;
     String composer() const;
     size_t measureCount() const;
     std::optional<size_t> measureIndexForNumber(int number) const;
+    std::optional<MeasureLocation> findScoreLocation(const String& command);
     std::optional<MeasureLocation> measureLocation(size_t index) const;
     bool showsInvisible() const;
     bool showsUnprintable() const;
@@ -296,6 +306,7 @@ public:
     int playbackBpm(int tick) const;
     bool selectItem(size_t page, const PointF& position, double radius, bool notesOnly = false,
                     SelectionMode mode = SelectionMode::Single);
+    bool selectPreciseRangeEndpoint(size_t page,const PointF& position,double radius,bool first);
     // Preview the same item a single selection would hit, without changing score/selection state.
     std::optional<RectF> itemBoundsAt(size_t page, const PointF& position, double radius) const;
     bool selectContextMeasure(size_t page, const PointF& position);
@@ -305,29 +316,48 @@ public:
     void resetSelectionFilters();
     std::vector<RehearsalLocation> rehearsalLocations() const;
     std::optional<MeasureLocation> moveSelection(int direction, bool extend);
+    DesktopScoreKeyState desktopScoreKeyState() const;
+    bool keyboardEdit(ScoreKeyboardEdit command, int value, size_t page, int* requestedGrip = nullptr);
+    std::optional<MeasureLocation> keyboardNavigate(ScoreKeyboardNav command);
+    bool keyboardSelectPlaybackTick(int tick);
+    std::optional<DesktopElementEditInfo> desktopElementEditInfo() const;
+    std::optional<DesktopElementEditInfo> desktopAutoEditInfo() const;
+    bool keyboardEditSelectedElement(DesktopElementKey key,DesktopElementModifiers modifiers,int& grip);
+    bool keyboardMoveTimeAnchor(bool forward,DesktopElementModifiers modifiers);
+    bool keyboardTimeAnchors(bool show);
     std::vector<RectF> selectionRangeRects(size_t page) const;
-    void drawSelectionRange(draw::Painter& painter, size_t page, double scale) const;
+    void drawSelectionRange(draw::Painter& painter, size_t page, double scale, draw::Color color) const;
     std::optional<PointF> chordAnchor(size_t page) const;
     std::vector<PointF> selectionGrips(size_t page) const;
     RectF draggableSelection(size_t page) const;
     bool canSelectDraggableItem(size_t page, const PointF& position, double radius) const;
     bool selectDraggableItem(size_t page, const PointF& position, double radius);
-    bool beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip);
+    bool beginSelectionDrag(size_t page, const PointF& origin, std::optional<size_t> grip,bool desktop=false);
+    bool mouseHitsSelectedDraggable(size_t page,const PointF& origin,double radius) const;
     void updateSelectionDrag(const PointF& delta);
     bool finishSelectionDrag(bool commit);
     bool dragSelection(size_t page, const PointF& origin, const PointF& delta, std::optional<size_t> grip);
     String lyricsText() const;
     bool hasSelectedNote() const;
     void transposeSelectedNote(bool up);
+    void transposeSelectedNote(bool up, bool octave);
     bool canEditScoreText() const;
     bool canAddScoreText(ScoreTextKind kind) const;
     bool beginScoreText(ScoreTextKind kind, int verse = 0);
+    bool beginHairpinGripDynamic(int grip);
     bool scoreTextActive() const { return bool(m_inlineText); }
     std::optional<InlineTextState> scoreTextState() const;
     std::optional<InlineTextPosition> scoreTextPosition() const;
     bool updateScoreText(const String& text, size_t selectionStart, size_t selectionEnd);
+    bool undoRedoScoreText(bool undo);
+    bool keyboardScoreTextSpecial(int key,DesktopElementModifiers modifiers,bool keypad);
+    bool finishScoreTextHex();
     bool moveScoreTextCursor(size_t page, const PointF& position, bool extend = false);
     void changeScoreTextFormat(ScoreTextFormat format);
+    bool moveScoreTextCursor(ScoreTextCursorMove move,bool extend);
+    bool insertScoreTextSpecialCharacter(int code,bool scoreSymbol);
+    String scoreTextSymbolGlyph(int code) const;
+    draw::Font scoreTextPreviewFont() const;
     bool advanceScoreText(ScoreTextAdvance move);
     void finishScoreText(bool commit);
     bool canAddFretDiagram() const;
@@ -380,6 +410,38 @@ public:
     void endNoteInput();
     std::optional<NoteInputCursor> noteInputCursor() const;
     Ret putNote(size_t page, const PointF& position, bool addToChord = false);
+    Ret mousePutNote(size_t page, const PointF& position, bool replace, bool insert, bool remove);
+    bool mouseSelectChord(size_t page,const PointF& position,double radius,bool add);
+    bool mouseSelectRectangle(size_t page,const RectF& area);
+    bool mouseSelectRectangles(const std::vector<std::pair<size_t,RectF>>& areas);
+    bool mouseArmOutgoingElement(size_t page,const PointF& position,double radius);
+    bool mouseDropOutgoingElement(size_t page,const PointF& position,double radius);
+    bool mouseCycleOverlap(size_t page,const PointF& position,double radius);
+    bool mouseDeferSelection(size_t page,const PointF& position,double radius) const;
+    enum class MouseRepeatEditor { None, Harp, Capo, Strings, Text, Dynamic, StaffVisibility, PartialTie };
+    MouseRepeatEditor mouseRepeatEditorAt(size_t page,const PointF& position,double radius) const;
+    bool paintMouseDynamicSymbol(draw::Painter& painter,const RectF& bounds,int type) const;
+    std::optional<int> mouseDynamicType() const;
+    bool mouseChangeDynamic(int type);
+    bool mouseToggleDynamicHairpin(bool crescendo);
+    struct MouseTieChoice { String id,title; bool checked=false; };
+    std::vector<MouseTieChoice> mouseTieChoices() const;
+    bool mouseToggleTieChoice(const String& id);
+    void mouseCloseTieChoices(size_t lastToggleHistory);
+    struct MouseStaffChoice { String title; size_t firstStaff=0,staffCount=0; bool visible=false,canChange=false,canReset=false,child=false; };
+    struct MouseStaffVisibility { size_t system=0; std::vector<MouseStaffChoice> rows; };
+    std::optional<MouseStaffVisibility> mouseStaffVisibility() const;
+    bool mouseSetStaffVisibility(size_t first,size_t count,int value);
+    bool mouseHasHit(size_t page,const PointF& position,double radius) const;
+    bool mouseSelectAt(size_t page,const PointF& position,double radius,SelectionMode mode);
+    bool mouseCopyRangeAt(size_t page,const PointF& position,bool aligned,bool move=false);
+    std::vector<std::pair<size_t,RectF>> mouseRangePreview(size_t page,const PointF& position,bool aligned);
+    bool paintMouseOutgoing(draw::Painter& painter,const PointF& point,double scale) const;
+    bool mouseSelectTextUnit(bool all);
+    struct MouseDrumPopup { String name,shortcut; int pitch=-1; bool multiple=false; };
+    std::optional<MouseDrumPopup> mouseDrumPopupAt(size_t page,const PointF& position) const;
+    bool cycleMouseDrum(size_t page,const PointF& position,int direction);
+    bool paintMouseShadow(draw::Painter& painter,size_t page,const PointF& position);
     void enterPanelPitch(int pitch, size_t page, bool percussion);
     std::optional<TabInputState> tabInput() const;
     void moveTabString(int delta);
@@ -389,6 +451,8 @@ public:
     void clearMidiNotes();
     bool holdsMidiNotes() const;
     std::shared_ptr<const ScorePlayback> auditionNotes(std::optional<int> pitch = {}, int velocity = 90, int durationMs = 230) const;
+    std::vector<int> mouseSelectionPitches() const;
+    std::shared_ptr<const ScorePlayback> auditionMouseSelection(int durationMs=230) const;
     void enterNote(int note, bool addToChord, size_t page);
     bool enterDrumShortcut(char16_t key);
     void enterRest(size_t page);
@@ -430,7 +494,8 @@ public:
     PageSettings pageSettings(bool defaults = false) const;
     bool applyPageSettings(const PageSettings& settings, bool includeParts = false);
     StyleSettings layoutStyle(bool defaults = false) const;
-    bool applyLayoutStyle(const StyleSettings& settings);
+    bool stageLayoutFontDefaults(StyleSettings& settings,const String& font) const;
+    bool applyLayoutStyle(const StyleSettings& settings,std::span<const String> optimizedFonts={},bool legacyTextFont=true);
     std::optional<TextStyleSettings> textStyleSettings(int id, bool defaults = false) const;
     bool applyTextStyle(const TextStyleSettings& settings);
     bool importStyle(const ByteArray& data);
@@ -512,6 +577,10 @@ private:
                                           bool notesOnly, bool draggableOnly) const;
     bool edit(const char* label, const std::function<void()>& operation);
     void enterPitchAtCursor(int pitch, bool writtenPitch, bool chord);
+    bool startScoreTextEdit(mu::engraving::TextBase* target,ScoreTextKind kind,bool created,size_t undoIndex);
+    bool advanceTimedScoreText(ScoreTextAdvance move);
+    std::optional<bool> advanceAdvancedLyrics(ScoreTextAdvance move);
+    bool advanceNearScoreText(bool previous);
     struct InlineTextEdit;
     std::shared_ptr<InlineTextEdit> m_inlineText;
     std::unique_ptr<mu::engraving::MasterScore> m_masterScore;
@@ -521,6 +590,8 @@ private:
     std::unordered_set<const mu::engraving::Excerpt*> m_closedPartTabs;
     mu::engraving::Score* m_score = nullptr;
     String m_openedTitle;
+    bool m_importedTitleFallback = false;
+    bool m_untitledTitleFallback = false;
     ByteArray m_savedArchive;
     bool m_legacySource = false;
     ByteArray m_clipboardContents;

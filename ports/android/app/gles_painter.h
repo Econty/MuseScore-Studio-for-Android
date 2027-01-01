@@ -24,9 +24,13 @@ public:
     ~GlesPainter() override;
     void setInterfaceTheme(InterfaceTheme theme, int accent = defaultAccent)
     {
+        if(m_theme!=theme||m_accent!=accent) m_uiPalette=makeUiPalette(theme,accent);
         m_theme = theme;
         m_accent = accent;
+        m_literalColors = false;
     }
+    void setLiteralColors(bool literal) { m_literalColors=literal; }
+    bool literalColors() const { return m_literalColors; }
     InterfaceTheme interfaceTheme() const { return m_theme; }
     int interfaceAccent() const { return m_accent; }
     void setOpacity(double opacity) { m_state.opacity = opacity; }
@@ -96,6 +100,8 @@ protected:
 
 private:
     int m_accent = defaultAccent;
+    bool m_literalColors=false;
+    UiResolvedPalette m_uiPalette=makeUiPalette(InterfaceTheme::Light,defaultAccent);
     InterfaceTheme m_theme = InterfaceTheme::Light;
     struct Vertex {
         GLfloat x, y, u, v;
@@ -137,7 +143,7 @@ private:
     RectF screenRect(const RectF& rect) const;
     Vertex screenVertex(const PointF& screen, float u = 0, float v = 0) const;
     Vertex vertex(const PointF& point, float u = 0, float v = 0) const;
-    void draw(GLenum topology, std::span<const Vertex> vertices, const draw::Color& color, GLuint texture = 0, int mode = 0, bool preserveColor = false);
+    void draw(GLenum topology, std::span<const Vertex> vertices, const draw::Color& color, GLuint texture = 0, float mode = 0, bool preserveColor = false);
     void blit(const RectF& rect, const draw::Color& color, GLuint texture, int mode, const RectF& uv = RectF(0, 0, 1, 1));
     void screenQuad(const RectF& rect, const draw::Color& color);
     void fill(const std::vector<Polygon>& contours, const RectF& bounds, bool winding);
@@ -186,4 +192,19 @@ private:
     int m_height = 1;
     bool m_active = false;
 };
+// Preserve actual score colors, brand imagery and user-chosen swatches.
+// Nested literal draws restore their caller's existing color mode.
+class ScopedLiteralColors
+{
+public:
+    explicit ScopedLiteralColors(GlesPainter* provider):m_provider(provider),m_previous(provider&&provider->literalColors())
+    {if(m_provider)m_provider->setLiteralColors(true);}
+    ~ScopedLiteralColors(){if(m_provider)m_provider->setLiteralColors(m_previous);}
+    ScopedLiteralColors(const ScopedLiteralColors&)=delete;
+    ScopedLiteralColors& operator=(const ScopedLiteralColors&)=delete;
+private:
+    GlesPainter* m_provider;
+    bool m_previous;
+};
+
 }

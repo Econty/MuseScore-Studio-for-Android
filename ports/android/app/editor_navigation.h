@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include "ui_text_fit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -140,21 +141,8 @@ public:
             const RectF footer(tile.left(),row.top()+geometry.captionY,tile.width(),geometry.captionH);
             Font captionFont(u"Studio UI",Font::Type::Text);
             captionFont.setPointSizeF(12.*72./draw::DPI);
-            auto ink=FontMetrics(captionFont).tightBoundingRect(caption);
-            if(ink.isValid()&&footer.isValid()) {
-                const double fit=std::min({1.,std::max(1.,footer.width()-4.)/ink.width(),
-                                            std::max(1.,footer.height()-4.)/ink.height()});
-                if(fit<1.) {
-                    captionFont.setPointSizeF(12.*fit*72./draw::DPI);
-                    ink=FontMetrics(captionFont).tightBoundingRect(caption);
-                }
-                painter.save();
-                painter.setClipRect(footer);
-                painter.setFont(captionFont);
-                painter.setPen(Pen(windowTheme::title));
-                painter.drawText(footer.center()-ink.center(),caption);
-                painter.restore();
-            }
+            painter.setPen(Pen(windowTheme::title));
+            drawFittedUiText(painter,footer.adjusted(2.,0.,-2.,0.),AlignCenter,caption,captionFont,false,true);
             buttons.push_back({target,Action::Page,static_cast<int>(page),caption,active});
         }
         painter.restore();
@@ -212,11 +200,11 @@ inline void renderMeasureDialog(draw::Painter& painter, std::vector<EditorButton
 {
     using namespace draw;
     const double width = panel.width(), height = panel.height();
-    painter.fillRect(screen, Color(17, 17, 50, 85));
+    painter.fillRect(screen, windowTheme::scrim(85));
     buttons.clear();
     buttons.push_back({ screen, Action::BlockInput });
     windowTheme::frame(painter, panel);
-    const Color ink("#111132");
+    const Color ink(windowTheme::title);
     label(painter, RectF(panel.left() + 12., panel.top() + 4., width - 24., 28.), u"Go to measure", 17, ink);
     const String current = number ? String::number(number) : String(u"—");
     drawFormField(painter,RectF(panel.left()+12.,panel.top()+33.,width-24.,26.),current);
@@ -243,12 +231,12 @@ inline void renderZoomDialog(draw::Painter& painter, std::vector<EditorButton>& 
 {
     using namespace draw;
     const double width = panel.width();
-    painter.fillRect(screen, Color(17, 17, 50, 85));
+    painter.fillRect(screen, windowTheme::scrim(85));
     buttons.clear();
     buttons.push_back({ screen, Action::ZoomCancel });
     buttons.push_back({ panel, Action::BlockInput });
     windowTheme::frame(painter, panel);
-    label(painter, RectF(panel.left() + 12., panel.top() + 11., width - 24., 28.), u"Zoom", 17, Color("#111132"));
+    label(painter, RectF(panel.left() + 12., panel.top() + 11., width - 24., 28.), u"Zoom", 17, windowTheme::title);
     constexpr const char16_t* labels[] { u"Page width", u"Whole page", u"Two pages", u"50%", u"75%", u"100%", u"150%", u"200%" };
     constexpr int presets[] { 0, -1, -2, 50, 75, 100, 150, 200 };
     const double cell = (width - 30.) / 2.;

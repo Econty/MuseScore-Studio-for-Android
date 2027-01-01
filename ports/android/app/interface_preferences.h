@@ -10,6 +10,7 @@
 #include "interface_language.h"
 #include "global/types/string.h"
 #include "draw/types/color.h"
+#include "ui_color_palette.h"
 
 namespace muse { class TranslatableString; }
 
@@ -26,13 +27,6 @@ inline constexpr double interfaceDensity(double density, int percent)
 {
     return percent == 0 ? 1. : density * percent / 100.;
 }
-
-enum class InterfaceTheme { Light, Dark, HighContrast };
-
-inline constexpr std::array accentColors {
-    "#F28585", "#F0AE75", "#E1CC86", "#81C6C2", "#70AFEA", "#A29EEF", "#DC9EC6"
-};
-inline constexpr int defaultAccent = 4;
 
 // Preferences/AppearancePreferencesPage.qml and NotationConfiguration defaults.
 inline constexpr int defaultPaper = 0xF9F9F9;
@@ -114,7 +108,7 @@ bool saveInterfacePreferences(const std::filesystem::path& path, InterfacePrefer
 
 using LanguageAssetReader = std::function<ByteArray(const std::string&)>;
 bool setInterfaceLanguage(InterfaceLanguage language, std::string_view systemLocale,
-                          const LanguageAssetReader& reader = {});
+                          const LanguageAssetReader& reader = {}, bool forceReload=false);
 std::string_view activeInterfaceLanguageCode();
 String uiInstrument(const String& name);
 String uiInstrument(const String& name, const std::string& instrumentId, std::u16string_view role = u"trackName");
@@ -126,6 +120,6 @@ String uiText(std::u16string_view text);
 // Language names are autonyms, except the localized system-default option.
 String interfaceLanguageDisplayName(InterfaceLanguage language);
 String uiMessage(const String& source);
-inline const draw::Color interfaceLearningViewport("#DDE2E8");
-draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme);
+inline const auto& interfaceLearningViewport=windowTheme::learning;
+draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme, int accent = defaultAccent);
 }

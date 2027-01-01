@@ -50,7 +50,7 @@ constexpr DockEdge combineDock(DockEdge horizontal, DockEdge vertical)
 // NotationPage.qml: verticalPanelDropDestinations and horizontalPanelDropDestinations.
 // Instruments is a separate view of Layout in the port.
 inline constexpr std::array dockTabs { Panel::Palettes, Panel::Layout, Panel::Properties, Panel::Instruments,
-    Panel::SelectionFilter, Panel::History, Panel::Mixer, Panel::Timeline, Panel::Piano, Panel::Percussion, Panel::Drumset, Panel::Navigator };
+    Panel::SelectionFilter, Panel::History, Panel::Mixer, Panel::Timeline, Panel::Piano, Panel::Percussion, Panel::Drumset, Panel::Navigator, Panel::Extensions };
 
 constexpr bool verticalPanel(Panel p)
 {
@@ -59,7 +59,7 @@ constexpr bool verticalPanel(Panel p)
 }
 constexpr bool horizontalPanel(Panel p)
 {
-    return p == Panel::Mixer || p == Panel::Timeline || p == Panel::Piano || p == Panel::Percussion || p == Panel::Drumset;
+    return p == Panel::Mixer || p == Panel::Timeline || p == Panel::Piano || p == Panel::Percussion || p == Panel::Drumset || p == Panel::Extensions;
 }
 inline constexpr double navigatorSideWidth=144.;
 inline constexpr double navigatorSideMinimum=116.;
@@ -83,7 +83,7 @@ constexpr DockEdge panelDestination(Panel p, DockEdge edge)
     // deliberately lets it float and dock at top or bottom like Percussion.
     // Playback redocks only to the fixed header, not to the deck edges.
     if (p == Panel::Playback) return DockEdge::None;
-    if (horizontalPanel(p) || p == Panel::Extensions) {
+    if (horizontalPanel(p)) {
         return verticalDock(edge);
     }
     if (p == Panel::NoteInput || p == Panel::ScoreControls) {
@@ -94,6 +94,14 @@ constexpr DockEdge panelDestination(Panel p, DockEdge edge)
         return side!=DockEdge::None ? side : verticalDock(edge);
     }
     return edge;
+}
+
+// Fixed-header toolbars share one actual target. Preserve saved Top state
+// for score controls, but do not create a second workspace-edge magnet.
+constexpr DockEdge panelDragDestination(Panel panel, DockEdge edge)
+{
+    return panel == Panel::ScoreControls || panel == Panel::Playback
+        ? DockEdge::None : panelDestination(panel,edge);
 }
 
 struct PanelPlacement {

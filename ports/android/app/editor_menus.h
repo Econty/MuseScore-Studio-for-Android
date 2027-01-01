@@ -13,6 +13,7 @@
 #include "list_scrollbar.h"
 #include "ui_cutout_controls.h"
 #include "menu_accessory_layout.h"
+#include "ui_text_fit.h"
 #include "interface_preferences.h"
 #include "layout_dialog.h"
 #include "workspace_layout.h"
@@ -66,11 +67,12 @@ inline constexpr auto editorMenuTabs = std::to_array<EditorMenuTab>({
     { EditorMenu::Help, u"Help", 42., 'H' }
 });
 
-enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, InstrumentStaffSettings, InstrumentResetConfirm, PartSetup, ScoreText, TabFrets };
+enum class EditPanel { Context, Rehearsal, Shortcuts, NoteInput, Rhythm, Repeats, Midi, InstrumentSetup, InstrumentStaffTypes, InstrumentStaffSettings, InstrumentResetConfirm, PartSetup, ScoreText, TabFrets, SpecialCharacters };
 
 struct EditorMenuState {
     bool canCreateScore = false;
     bool scoreOpen = false;
+    bool canPrint = false;
     bool libraryScoreOpen = false;
     bool hasRecentScores = false;
     bool hasOtherScores = false;
@@ -143,6 +145,20 @@ struct EditorMenuState {
     bool canSetFullscreen = false;
     bool fullscreen = false;
 };
+
+inline String originalDesktopActionTitle(std::u16string_view source)
+{
+    const auto text=uiOriginal(u"musescore",u"action",source).toStdU16String();
+    std::u16string clean;
+    for(size_t i=0;i<text.size();++i){
+        if(text[i]==u'&'){
+            if(i+1<text.size()&&text[i+1]==u'&'){clean+=u'&';++i;}
+            continue;
+        }
+        clean+=text[i];
+    }
+    return String(clean.c_str());
+}
 
 struct EditorMenuChoice {
     const char16_t* title;
@@ -280,10 +296,12 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Save other", Action::MenuSubmenu, state.scoreOpen, u"", false, int(EditorMenu::FileSaveOther) },
             { u"Project Properties…", Action::ProjectProperties, state.scoreOpen },
             { u"Export…", Action::Export, state.scoreOpen },
+            { u"", Action::PrintScore, state.scoreOpen&&state.canPrint, u"Ctrl+P", false, 0, false, originalDesktopActionTitle(u"&Print…") },
             { u"Export Part as MSCZ…", Action::PartExport, state.partOpen },
             { u"Parts…", Action::Parts, state.scoreVisible, u"", state.parts },
             { u"Recover unsaved scores", Action::MenuSubmenu, state.hasRecovery, u"", false, int(EditorMenu::FileRecovery) },
             { u"Open backup", Action::MenuSubmenu, state.hasBackups, u"", false, int(EditorMenu::FileBackups) },
+            { u"", Action::Quit, true, u"Ctrl+Q", false, 0, true, uiOriginal(u"musescore",u"action",u"Quit") },
         };
     case EditorMenu::Edit:
         return {
@@ -299,7 +317,7 @@ inline std::vector<EditorMenuChoice> editorMenuChoices(EditorMenu menu, const Ed
             { u"Delete", Action::Delete, selection, u"Del / Backspace" },
             { u"Select all", Action::SelectAll, state.scoreVisible, u"Ctrl+A", false, 0, true },
             { u"Select section", Action::SelectSection, state.scoreVisible && state.canSelectSection },
-            { u"Go to Measure…", Action::GoToMeasure, state.scoreVisible, u"Ctrl+F" },
+            { u"", Action::ScoreFind, state.scoreVisible, u"Ctrl+F", false, 0, false, originalDesktopActionTitle(u"Find / Go to") },
             { u"More commands", Action::MenuSubmenu, true, u"", false, int(EditorMenu::EditMore) },
             { u"Preferences…", Action::Preferences, true, u"Ctrl+,", false, 0, true },
         };
@@ -496,9 +514,14 @@ inline draw::Font editorMenuFont(int size)
     return font;
 }
 
+inline double editorMenuTextWidth(const String& text,const draw::FontMetrics& metrics)
+{
+    return text.empty()?0.:std::ceil(uiTextRequiredWidth(metrics,text)+1.5);
+}
+
 inline double editorMenuAccessoryWidth(const EditorMenuChoice& choice, const draw::FontMetrics& metrics)
 {
-    const double shortcut = choice.shortcut.empty() ? 0. : std::ceil(metrics.width(choice.shortcut));
+    const double shortcut = editorMenuTextWidth(choice.shortcut,metrics);
     return menuAccessories(shortcut, choice.action == Action::MenuSubmenu,
                            shortcut + menuSubmenuArrowWidth + menuShortcutArrowGap).width();
 }
@@ -531,7 +554,9 @@ inline double editorMenuWidth(const std::vector<EditorMenuChoice>& choices)
     double width = 0.;
     for (const auto& choice : choices) {
         const double accessory = editorMenuAccessoryWidth(choice, shortcutMetrics);
-        width = std::max(width, std::ceil(titleMetrics.width(choice.displayTitle()))
+        const auto titleWidth=std::max(editorMenuTextWidth(choice.displayTitle(),titleMetrics),
+            choice.title?editorMenuTextWidth(String(choice.title),titleMetrics):0.);
+        width = std::max(width, std::ceil(titleWidth)
                          + (accessory > 0. ? accessory + editorMenuAccessoryGap : 0.));
     }
     return std::max(130., width + 2. * (editorMenuPadding + editorMenuLabelPadding) + editorMenuGutter(choices));
@@ -556,6 +581,7 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
     const double reserve = editorMenuMaxScroll(choices.size(), bounds.height()) > 0. ? scrollRailInset : 0.;
     painter.setClipRect(viewport);
     const FontMetrics shortcutMetrics(editorMenuFont(12));
+    const FontMetrics titleMetrics(editorMenuFont(13));
     const auto gutter = editorMenuGutter(choices);
     for (size_t i = 0; i < choices.size(); ++i) {
         const double y = bounds.top() + editorMenuPadding + i * editorMenuRowHeight - scroll;
@@ -567,15 +593,15 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         }
         const auto& choice = choices[i];
         if (focus == i) {
-            windowTheme::fill(painter, row.adjusted(0., 1., 0., -1.), Color("#BCD9F3"));
+            windowTheme::fill(painter, row.adjusted(0., 1., 0., -1.), windowTheme::selected);
         }
         if (choice.separator) {
-            painter.fillRect(RectF(row.left(), row.top(), row.width(), 1.), Color("#CED1D4"));
+            painter.fillRect(RectF(row.left(), row.top(), row.width(), 1.), windowTheme::stroke);
         }
-        const Color ink(choice.enabled ? "#111132" : "#868796");
+        const Color ink(choice.enabled ? windowTheme::title : windowTheme::disabled);
         if (choice.checked) {
             const PointF start(row.left() + editorMenuLabelPadding, row.center().y());
-            painter.setPen(Pen(Color("#111132"), 1.25));
+            painter.setPen(Pen(windowTheme::title, 1.25));
             painter.drawLine(start, start + PointF(4., 4.));
             painter.drawLine(start + PointF(4., 4.), start + PointF(10., -3.));
         } else if (const auto symbol = editorMenuIcon(choice); symbol != ui::IconCode::Code::NONE) {
@@ -588,12 +614,12 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
         }
         const double left = row.left() + editorMenuLabelPadding + gutter;
         const double right = row.right() - editorMenuLabelPadding;
-        const double requested = choice.shortcut.empty() ? 0. : std::ceil(shortcutMetrics.width(choice.shortcut));
-        const auto accessory = menuAccessories(requested, choice.action == Action::MenuSubmenu,
-                                               std::max(0., right - left));
-        const double reserved = accessory.width() > 0. ? accessory.width() + editorMenuAccessoryGap : 0.;
-        const auto title = choice.displayTitle();
-        const RectF titleRect(left, y, std::max(0., right-left-reserved), row.height());
+        const auto title=choice.displayTitle();
+        const auto layout=menuRowTextLayout(editorMenuTextWidth(title,titleMetrics),
+            editorMenuTextWidth(choice.shortcut,shortcutMetrics),choice.action==Action::MenuSubmenu,
+            std::max(0.,right-left),editorMenuAccessoryGap);
+        const auto& accessory=layout.accessory;
+        const RectF titleRect(left,y,layout.titleWidth,row.height());
         if (titleRect.isValid()) {
             painter.save();
             painter.setClipRect(titleRect.intersected(viewport));
@@ -605,7 +631,11 @@ inline void drawEditorMenu(draw::Painter& painter, std::vector<EditorButton>& bu
             const RectF shortcutRect(shortcutRight-accessory.shortcutWidth,y,accessory.shortcutWidth,row.height());
             painter.save();
             painter.setClipRect(shortcutRect.intersected(viewport));
-            label(painter, shortcutRect, choice.shortcut, 12, ink, AlignRight | AlignVCenter);
+            painter.setPen(Pen(ink));
+            // A key combination is indivisible; always keep it on one row.
+            // If the physical screen runs out of room, keep glyph height
+            // and compress the X axis instead of breaking Ctrl+ and its key.
+            drawFittedUiText(painter,shortcutRect,AlignRight|AlignVCenter,choice.shortcut,editorMenuFont(12),false);
             painter.restore();
         }
         if (choice.action == Action::MenuSubmenu && accessory.arrowWidth >= menuSubmenuArrowWidth) {

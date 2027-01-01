@@ -136,6 +136,23 @@ public:
     void toggleCase() { m_uppercase = !m_uppercase; }
     void toggleLanguage() { m_cyrillic = !m_cyrillic; }
 
+    // Measured natural width. The window manager clamps this to the actual
+    // workspace before the shared text fitter needs horizontal compression.
+    double preferredDialogWidth(bool androidKeyboard,const String& title,const String& confirmation) const
+    {
+        using namespace draw;
+        const FontMetrics titleMetrics(multilineTextFont(15));
+        const FontMetrics buttons(multilineTextFont(13));
+        const auto w=[&](const String& source,const String& text,double minimum) {
+            return std::max({minimum,buttons.horizontalAdvance(source)+18.,buttons.horizontalAdvance(text)+18.});
+        };
+        const double control=androidKeyboard?w(u"Cancel",uiText(u"Cancel"),62.)+w(confirmation,uiMessage(confirmation),63.)+4.
+                                           :w(u"Android keyboard",uiText(u"Android keyboard"),128.);
+        const double header=titleMetrics.horizontalAdvance(uiMessage(title))+control+28.;
+        const double footer=w(u"App keyboard",uiText(u"App keyboard"),89.)+28.;
+        return std::max({532.,header,footer});
+    }
+
     double preferredFieldHeight(double width) const
     {
         return std::max(30., multilineTextHeight(m_value, std::max(1., width - 12.), 15) + 10.);
@@ -171,12 +188,35 @@ public:
         setCursor(offsetAt(m_lines[row], point.x() - m_textBounds.left(), metrics), extend);
     }
 
+    // Compact desktop-style Find bar uses the same native field, selection,
+    // cursor and touch hit-testing as dialogs, without a modal keyboard panel.
+    void paintCompactField(draw::Painter& painter,std::vector<EditorButton>& buttons,const RectF& field)
+    {
+        using namespace draw;
+        if(m_field!=field)m_revealCaret=true;
+        m_field=field;drawFormFieldSurface(painter,field);painter.save();painter.setClipRect(field);
+        m_textBounds=field.adjusted(6.,3.,-6.,-3.);refreshLines();
+        const auto font=multilineTextFont(15);const FontMetrics metrics(font);painter.setFont(font);painter.setPen(Pen(windowTheme::title));
+        m_textCenterOffset=std::max(0.,(m_textBounds.height()-m_lines.size()*m_lineHeight)/2.);
+        const auto rowIndex=cursorLine();
+        if(m_revealCaret){m_scroll=std::clamp(double(rowIndex)*m_lineHeight,0.,maxScroll());m_revealCaret=false;}
+        for(size_t i=0;i<m_lines.size();i++){
+            const auto& line=m_lines[i];const RectF row(m_textBounds.left(),m_textBounds.top()+m_textCenterOffset+i*m_lineHeight-m_scroll,m_textBounds.width(),m_lineHeight);
+            if(!row.intersects(m_textBounds))continue;
+            const size_t from=std::max(line.start,selectionStart()),to=std::min(line.end,selectionEnd());
+            if(from<to){const double a=metrics.horizontalAdvance(m_value.mid(line.start,from-line.start)),b=metrics.horizontalAdvance(m_value.mid(line.start,to-line.start));painter.fillRect(RectF(row.left()+a,row.top(),b-a,row.height()),windowTheme::selected);}
+            if(line.end>line.start)painter.drawText(row,AlignVCenter|AlignLeft,m_value.mid(line.start,line.end-line.start));
+            if(i==rowIndex){const double x=metrics.horizontalAdvance(m_value.mid(line.start,m_cursor-line.start));painter.fillRect(RectF(std::min(row.right()-1.,row.left()+x),row.top()+2.,1.2,row.height()-4.),windowTheme::link);}
+        }
+        painter.restore();buttons.push_back({field,Action::TextAndroidKeyboard});
+    }
+
     void paint(draw::Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen, const RectF& panel,
                const String& title, const String& confirmation, const String& error, bool androidKeyboard,
                std::u16string_view numericRow = {})
     {
         using namespace draw;
-        painter.fillRect(screen, Color(17, 17, 50, 85));
+        painter.fillRect(screen, windowTheme::scrim(85));
         buttons.clear();
         buttons.push_back({ screen, Action::BlockInput });
         const double width = panel.width(), height = panel.height();
@@ -184,10 +224,27 @@ public:
         const bool compactIme = androidKeyboard && height < 87.;
         const bool tinyIme = compactIme && height < 48.;
         const double headerHeight=compactIme?std::max(16.,std::min(27.,height*.38)):27.;
-        const double titleWidth = width - 151.;
-        if(!tinyIme)label(painter, RectF(panel.left() + 10., panel.top() + 1., titleWidth, headerHeight-1.), uiMessage(title), 15, Color("#111132"));
+        const auto buttonFont=multilineTextFont(13);
+        const auto buttonWidth=[&](const String& source,const String& text,double minimum) {
+            const FontMetrics m(buttonFont);
+            return std::min(std::max({minimum,m.horizontalAdvance(source)+18.,m.horizontalAdvance(text)+18.}),
+                            std::max(minimum,width-24.));
+        };
+        const auto appKeyboardTitle=uiText(u"App keyboard");
+        const auto androidKeyboardTitle=uiText(u"Android keyboard");
+        const auto confirmTitle=uiMessage(confirmation);
+        const auto cancelTitle=uiText(u"Cancel");
+        const double appKeyboardWidth=std::min(std::max(1.,width-20.),buttonWidth(u"App keyboard",appKeyboardTitle,89.));
+        const double androidKeyboardWidth=std::min(std::max(1.,width-20.),buttonWidth(u"Android keyboard",androidKeyboardTitle,128.));
+        double cancelWidth=buttonWidth(u"Cancel",cancelTitle,62.),confirmWidth=buttonWidth(confirmation,confirmTitle,63.);
+        const auto available=std::max(1.,width-32.);
+        const auto factor=std::min(1.,available/(cancelWidth+confirmWidth+4.));
+        cancelWidth*=factor;confirmWidth*=factor;
+        const double controlsWidth=androidKeyboard?cancelWidth+confirmWidth+4.:androidKeyboardWidth;
+        const double titleWidth=std::max(1.,width-controlsWidth-24.);
+        if(!tinyIme)label(painter, RectF(panel.left() + 10., panel.top() + 1., titleWidth, headerHeight-1.), uiMessage(title), 15, windowTheme::title);
         if (!androidKeyboard) {
-            textButton(painter, buttons, RectF(panel.right() - 137., panel.top() + 1., 128., 25.), u"Android keyboard",
+            textButton(painter, buttons, RectF(panel.right()-8.-androidKeyboardWidth,panel.top()+1.,androidKeyboardWidth,25.), androidKeyboardTitle,
                        Action::TextAndroidKeyboard);
         }
         // Keep the fallback keyboard comfortably tappable when a very long value
@@ -221,7 +278,7 @@ public:
         const auto font = multilineTextFont(15);
         const FontMetrics metrics(font);
         painter.setFont(font);
-        painter.setPen(Pen(Color("#111132")));
+        painter.setPen(Pen(windowTheme::title));
         for (size_t i = 0; i < m_lines.size(); ++i) {
             const auto& line = m_lines[i];
             const RectF row(m_textBounds.left(), m_textBounds.top() + m_textCenterOffset + i * m_lineHeight - m_scroll,
@@ -231,26 +288,26 @@ public:
             if (from < to) {
                 const double a = metrics.horizontalAdvance(m_value.mid(line.start, from - line.start));
                 const double b = metrics.horizontalAdvance(m_value.mid(line.start, to - line.start));
-                painter.fillRect(RectF(row.left() + a, row.top(), b - a, row.height()), Color("#BCD9F3"));
+                painter.fillRect(RectF(row.left() + a, row.top(), b - a, row.height()), windowTheme::selected);
             }
             if (line.end > line.start) painter.drawText(row, AlignVCenter | AlignLeft, m_value.mid(line.start, line.end - line.start));
             if (i == cursorRow) {
                 const double x = metrics.horizontalAdvance(m_value.mid(line.start, m_cursor - line.start));
-                painter.fillRect(RectF(std::min(row.right() - 1., row.left() + x), row.top() + 2., 1.2, row.height() - 4.), Color("#0065BF"));
+                painter.fillRect(RectF(std::min(row.right() - 1., row.left() + x), row.top() + 2., 1.2, row.height() - 4.), windowTheme::link);
             }
         }
         if (maxScroll() > 0.) drawListScrollBar(painter, field.adjusted(0., 4., 0., -4.), m_lines.size() * m_lineHeight, m_scroll);
         painter.restore();
-        if(!compactIme)label(painter, RectF(field.left(), field.bottom(), field.width() - (androidKeyboard ? 100. : 0.), 16.), uiMessage(error), 11,
-              Color("#B53232"));
+        if(!compactIme)label(painter, RectF(field.left(), field.bottom(), std::max(0.,field.width() - (androidKeyboard ? appKeyboardWidth+4. : 0.)), 16.), uiMessage(error), 11,
+              windowTheme::error);
         if (androidKeyboard) {
             buttons.push_back({ field, Action::TextAndroidKeyboard });
             if(!tinyIme){
-                textButton(painter, buttons, RectF(panel.right() - 137., panel.top() + 1., 62., headerHeight), u"Cancel", Action::TextCancel);
-                textButton(painter, buttons, RectF(panel.right() - 71., panel.top() + 1., 63., headerHeight), uiMessage(confirmation), Action::TextConfirm,
+                textButton(painter, buttons, RectF(panel.right()-12.-confirmWidth-cancelWidth,panel.top()+1.,cancelWidth,headerHeight), cancelTitle, Action::TextCancel);
+                textButton(painter, buttons, RectF(panel.right()-8.-confirmWidth,panel.top()+1.,confirmWidth,headerHeight), confirmTitle, Action::TextConfirm,
                            0, true);
             }
-            if(!compactIme)textButton(painter, buttons, RectF(panel.right() - 97., field.bottom(), 89., 25.), u"App keyboard", Action::TextAppKeyboard);
+            if(!compactIme)textButton(painter, buttons, RectF(panel.right()-8.-appKeyboardWidth,field.bottom(),appKeyboardWidth,25.), appKeyboardTitle, Action::TextAppKeyboard);
             return;
         }
 
@@ -280,7 +337,7 @@ public:
                 }
                 const auto key=fitted[i];
                 if(!key.isValid())continue;
-                windowTheme::fill(painter, key, Color::WHITE);
+                windowTheme::fill(painter, key, windowTheme::fieldColor);
                 textButton(painter, buttons, key, String::fromUcs4(value), Action::TextCharacter, value);
             }
         }
@@ -289,7 +346,7 @@ public:
             const auto key=uiFitControl(painter,RectF(panel.left() + 8. + start * unit, y(4), span * unit - 2., keyHeight - 2.),
                                         std::min(20.,span*unit-2.),std::min(16.,keyHeight-2.));
             if(!key.isValid())return;
-            windowTheme::fill(painter, key, Color::WHITE);
+            windowTheme::fill(painter, key, windowTheme::fieldColor);
             textButton(painter, buttons, key, uiMessage(name), action, argument, active);
         };
         control(0., 1., u"Cancel", Action::TextCancel);

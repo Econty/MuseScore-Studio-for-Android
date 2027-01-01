@@ -14,6 +14,15 @@ constexpr double maxSidebarFraction = .36;
 double length(const PointF& p) { return std::hypot(p.x(), p.y()); }
 double dot(const PointF& a, const PointF& b) { return a.x() * b.x() + a.y() * b.y(); }
 double mix(double a, double b, double t) { return a + (b - a) * t; }
+double dockEase(double t) {
+    t=std::clamp(t,0.,1.);
+    if(t>=1.)return 1.;
+    constexpr double k=8.;
+    return (1.-(1.+k*t)*std::exp(-k*t))/(1.-(1.+k)*std::exp(-k));
+}
+RectF mixRect(const RectF& a,const RectF& b,double t){
+    return {mix(a.x(),b.x(),t),mix(a.y(),b.y(),t),mix(a.width(),b.width(),t),mix(a.height(),b.height(),t)};
+}
 double ease(double t) { return 1. - std::pow(1. - std::clamp(t, 0., 1.), 3); }
 double common(double a, double b) { return a * b > 0. ? std::copysign(std::min(std::abs(a), std::abs(b)), a) : 0.; }
 
@@ -64,11 +73,18 @@ std::pair<double, double> resizeAxis(double start, double end, double near, doub
 void PanelDeck::restore(const PanelPlacements& layout)
 {
     m_layout = layout;
+    m_reservationStart=-10000.;
     m_transientCanonical.fill(RectF{});m_transientPresented.fill(RectF{});
     if (!m_dialog) {
         for (size_t i = 0; i < m_layout.size(); ++i) {
             auto& state = m_layout[i];
             state.edge = panelDestination(Panel(i), state.edge);
+            // A top-docked note input toolbar has one canonical layout. Old
+            // workspace entries can carry a positive floating width; that
+            // must not make an attached, square, titled floating hybrid.
+            if (Panel(i)==Panel::NoteInput&&state.edge==DockEdge::Top) {
+                state.absolute=false;state.x=.5;state.y=0.;state.width=0.;
+            }
             if (state.edge != DockEdge::None && verticalDockPanel(Panel(i),state.edge)) {
                 state.height = 0.;
             }
@@ -85,6 +101,54 @@ void PanelDeck::restore(const PanelPlacements& layout)
         }
         m_windows[index].bounds = m_windows[index].target = initialBounds(static_cast<Panel>(index));
     }
+}
+
+RectF PanelDeck::visualBounds(Panel panel,double now) const
+{
+    const auto& w=m_windows[panelIndex(panel)];
+    if(m_reducedMotion||m_outlineDrag||!w.morph)return w.bounds;
+    const auto& m=*w.morph;
+    const auto shift=m.followsPointer?w.bounds.topLeft()-m.anchor.topLeft():PointF();
+    return mixRect(m.origin.translated(shift),w.bounds,dockEase((now-m.begin)/dockMorphMs));
+}
+
+double PanelDeck::visualDockBlend(Panel panel,double now) const
+{
+    const auto& w=m_windows[panelIndex(panel)];
+    if(m_reducedMotion||m_outlineDrag||!w.morph)return m_layout[panelIndex(panel)].edge!=DockEdge::None?1.:0.;
+    const auto& m=*w.morph;
+    return mix(m.from,m.to,dockEase((now-m.begin)/dockMorphMs));
+}
+
+void PanelDeck::beginDockMorph(Panel panel,const RectF& origin,double from,double to,double now,bool followPointer,bool headerReturn)
+{
+    auto& w=m_windows[panelIndex(panel)];
+    w.morph.reset();
+    if(m_reducedMotion||m_outlineDrag||m_dialog||!origin.isValid()||!w.bounds.isValid())return;
+    w.morph=Window::Morph{origin,w.bounds,now,from,to,followPointer,headerReturn};
+}
+
+std::array<double,4> PanelDeck::logicalReservations() const
+{
+    std::array<double,4> extents{};
+    for(size_t i=0;i<4;++i)if(const auto pane=sidebar(edges[i])){
+        const auto rect=bounds(*pane);
+        extents[i]=i<2?rect.width():rect.height();
+    }
+    return extents;
+}
+double PanelDeck::reservedDockExtent(DockEdge edge,double now) const
+{
+    const auto index=std::find(std::begin(edges),std::end(edges),edge)-std::begin(edges);
+    if(index>=4)return 0.;
+    const auto target=logicalReservations()[index];
+    if(m_reducedMotion||m_outlineDrag)return target;
+    return mix(m_reservationOrigin[index],target,dockEase((now-m_reservationStart)/dockMorphMs));
+}
+void PanelDeck::beginReservationMorph(double now)
+{
+    for(size_t i=0;i<4;++i)m_reservationOrigin[i]=reservedDockExtent(edges[i],now);
+    m_reservationStart=now;
 }
 
 void PanelDeck::setTransientScale(const SizeF& requested)
@@ -129,6 +193,7 @@ void PanelDeck::setStage(const RectF& stage)
     for (size_t index = 0; index < m_windows.size(); ++index) {
         if (dragging && *dragging == static_cast<Panel>(index)) continue;
         auto& window = m_windows[index];
+        if(window.morph&&window.morph->headerReturn)continue;
         if(preserve&&m_layout[index].edge==DockEdge::None&&window.bounds.isValid())continue;
         window.origin = window.bounds = window.target = initialBounds(static_cast<Panel>(index));
         window.animation = Animation::None;
@@ -144,7 +209,7 @@ bool PanelDeck::navigatorDocked() const
 bool PanelDeck::dockedToolbar() const
 {
     const auto& placement = m_layout[panelIndex(Panel::NoteInput)];
-    return placement.open && placement.edge == DockEdge::Top && placement.width == 0.;
+    return !m_dialog && placement.open && placement.edge == DockEdge::Top;
 }
 
 bool PanelDeck::dockedScoreControls() const
@@ -166,6 +231,35 @@ void PanelDeck::dockScoreControls(double now)
     window = Window();
     if (m_active == Panel::ScoreControls) m_active.reset();
     (void)now;
+}
+
+void PanelDeck::returnToFixedHeader(Panel panel,const RectF& destination,double now)
+{
+    if(panel!=Panel::ScoreControls&&panel!=Panel::Playback)return;
+    const auto origin=visualBounds(panel,now);
+    const auto from=visualDockBlend(panel,now);
+    if(panel==Panel::ScoreControls)dockScoreControls(now);
+    else setOpen(panel,false,now);
+    if(!destination.isValid()||m_reducedMotion||m_outlineDrag||!origin.isValid())return;
+    auto& w=m_windows[panelIndex(panel)];
+    w.bounds=w.target=destination;
+    w.animation=Animation::None;
+    beginDockMorph(panel,origin,from,1.,now,false,true);
+}
+
+bool PanelDeck::headerReturning(Panel panel) const
+{
+    const auto& morph=m_windows[panelIndex(panel)].morph;
+    return morph&&morph->headerReturn;
+}
+
+void PanelDeck::retargetHeaderReturn(Panel panel,const RectF& actualDestination)
+{
+    if(!headerReturning(panel)||!actualDestination.isValid())return;
+    auto& w=m_windows[panelIndex(panel)];
+    // The magnetic zone can span the header; the visual destination is
+    // the actual toolbar allocation, known only after responsive layout.
+    w.bounds=w.target=actualDestination;
 }
 
 bool PanelDeck::dockedSidebar(Panel panel) const
@@ -192,31 +286,39 @@ void PanelDeck::selectSidebar(Panel panel, double now)
     if (dockedSidebar(panel) && isOpen(panel)) {
         const auto edge = m_layout[panelIndex(panel)].edge;
         const auto previous = sidebar(edge);
-        if (previous && *previous != panel && verticalDockPanel(panel,m_layout[panelIndex(panel)].edge)) {
-            // The width belongs to the dock. Keep the score still when the
-            // incoming tab was last used at a different width.
-            auto& selected = m_windows[panelIndex(panel)];
-            m_layout[panelIndex(panel)].width = bounds(*previous).width();
-            selected.target = selected.bounds = initialBounds(panel);
+        const bool changedTab=previous&&*previous!=panel;
+        auto& selected=m_windows[panelIndex(panel)];
+        if(changedTab){
+            // Tabs replace content in one existing dock. Its extent belongs
+            // to the slot, not to whichever tab was previously visible.
+            auto& layout=m_layout[panelIndex(panel)];
+            const auto extent=bounds(*previous);
+            if(horizontalDockPanel(panel,edge))layout.height=extent.height();
+            else layout.width=extent.width();
+            selected.target=selected.bounds=initialBounds(panel);
+            auto& old=m_windows[panelIndex(*previous)];
+            if(old.animation==Animation::Yield||old.animation==Animation::Surface)old.animation=Animation::None;
         }
-        const bool coveredByWindow = covered(panel) && m_active != panel;
-        if ((previous && *previous != panel) || coveredByWindow) {
-            const double start = now < 0. ? m_lastFrame : now;
-            const PointF direction = edge == DockEdge::Left ? PointF(12., 0.) : edge == DockEdge::Right ? PointF(-12., 0.)
-                                     : edge == DockEdge::Top ? PointF(0., 10.) : PointF(0., -10.);
-            // Displace visible windows crossed by this layer, including a
-            // floating window covering the already selected tab of a dock.
-            for (size_t i = 0; i < m_windows.size(); ++i) {
-                const auto other = static_cast<Panel>(i);
-                if (other != panel && m_layout[i].open && m_layout[i].layer > m_layout[panelIndex(panel)].layer
-                    && visibleBounds(other).intersects(visibleBounds(panel))
-                    && (!dockedSidebar(other) || sidebar(m_layout[i].edge) == other)) {
-                    m_windows[i].yield = -direction;
-                    animate(other, Animation::Yield, start);
+        const bool coveredByWindow=covered(panel)&&m_active!=panel;
+        if(changedTab||coveredByWindow){
+            // Keep the discrete selection immediate. A sibling dock tab
+            // must not receive a second 430ms Yield or 380ms Surface:
+            // both were painting an identical tab rail with conflicting
+            // active identities, repeatedly restarting the shared pill.
+            if(selected.animation==Animation::Surface||selected.animation==Animation::Yield)selected.animation=Animation::None;
+            const double start=now<0.?m_lastFrame:now;
+            const PointF direction=edge==DockEdge::Left?PointF(12.,0.):edge==DockEdge::Right?PointF(-12.,0.)
+                :edge==DockEdge::Top?PointF(0.,10.):PointF(0.,-10.);
+            for(size_t i=0;i<m_windows.size();++i){
+                const auto other=static_cast<Panel>(i);
+                // An unrelated overlapping floating surface may still yield
+                // on a layer raise; it is never another member of this rail.
+                if(other!=panel&&m_layout[i].open&&m_layout[i].layer>m_layout[panelIndex(panel)].layer
+                    &&!dockedSidebar(other)&&visibleBounds(other).intersects(visibleBounds(panel))){
+                    m_windows[i].yield=-direction;
+                    animate(other,Animation::Yield,start);
                 }
             }
-            m_windows[panelIndex(panel)].yield = direction;
-            animate(panel, Animation::Surface, start);
         }
         m_layout[panelIndex(panel)].layer = ++m_layer;
         m_active = panel;
@@ -254,6 +356,7 @@ void PanelDeck::reflowHeaderDependentWindows(std::optional<Panel> except)
             continue;
         }
         auto& window = m_windows[i];
+        if(window.morph&&window.morph->headerReturn)continue;
         if(transientScaled()&&m_layout[i].edge==DockEdge::None&&window.bounds.isValid())continue;
         window.bounds = window.target = window.origin = initialBounds(panel);
         window.animation = Animation::None;
@@ -352,6 +455,11 @@ void PanelDeck::remember(Panel panel)
     }
     auto& state = m_layout[panelIndex(panel)];
     const auto r = m_windows[panelIndex(panel)].target;
+    if (!m_dialog && panel==Panel::NoteInput && state.edge==DockEdge::Top) {
+        // Do not serialize a docked workspace width as a floating size.
+        state.absolute=false;state.x=.5;state.y=0.;state.width=0.;
+        return;
+    }
     if (state.edge == DockEdge::None) {
         if (!r.isValid()) return;
         const auto canonical=canonicalFloating(r);
@@ -388,6 +496,44 @@ void PanelDeck::remember(Panel panel)
     }
 }
 
+// A dock is a workspace split, not an isolated floating rectangle. Commit
+// its current extent to the shared geometry model at every changed pointer
+// position. The same code handles all four sides and two-finger resizing.
+void PanelDeck::resizeDockExtent(Panel panel,double requested)
+{
+    if(!dockedSidebar(panel)||!std::isfinite(requested))return;
+    const auto edge=m_layout[panelIndex(panel)].edge;
+    const bool horizontal=horizontalDockPanel(panel,edge);
+    const auto before=bounds(panel);
+    const double maximum=m_stage.width()*maxSidebarFraction;
+    const double minimum=panel==Panel::Navigator?navigatorSideMinimum:m_minimum.width();
+    requested=horizontal?std::clamp(requested,100.,520.)
+                        :std::clamp(requested,std::min(minimum,maximum),maximum);
+    const double previous=horizontal?m_layout[panelIndex(panel)].height:m_layout[panelIndex(panel)].width;
+    auto& state=m_layout[panelIndex(panel)];
+    (horizontal?state.height:state.width)=requested;
+    const auto next=initialBounds(panel);
+    const double actual=horizontal?next.height():next.width();
+    if(!next.isValid()||actual<=0.){(horizontal?state.height:state.width)=previous;return;}
+    if(next==before){(horizontal?state.height:state.width)=previous;return;}
+    // All tabs occupying a single dock share its extent. Reflow each dock,
+    // including perpendicular neighbors, from the same canonical state.
+    for(const auto other:dockTabs){
+        auto& placement=m_layout[panelIndex(other)];
+        if(placement.open&&dockedSidebar(other)&&placement.edge==edge)
+            (horizontal?placement.height:placement.width)=actual;
+    }
+    m_reservationStart=-10000.; // pointer-following geometry, no animation lag
+    for(const auto other:dockTabs){
+        if(!isOpen(other)||!dockedSidebar(other))continue;
+        auto& w=m_windows[panelIndex(other)];
+        const auto rect=initialBounds(other);
+        if(w.target==rect&&w.bounds==rect)continue;
+        w.target=w.bounds=rect;
+        if(w.animation==Animation::Settle)w.animation=Animation::None;
+    }
+}
+
 // Snap every in-flight transition to its final logical state immediately.
 void PanelDeck::setReducedMotion(bool reduced)
 {
@@ -397,7 +543,9 @@ void PanelDeck::setReducedMotion(bool reduced)
     for (auto& w : m_windows) {
         w.bounds = w.target;
         w.animation = Animation::None;
+        w.morph.reset();
     }
+    m_reservationStart=-10000.;
 }
 
 std::optional<RectF> PanelDeck::outlineBounds() const
@@ -450,6 +598,7 @@ void PanelDeck::setOpen(Panel panel, bool open, double now)
     layout.open = open;
     auto& window = m_windows[panelIndex(panel)];
     window.lastTap = -1000.;
+    window.morph.reset();
     if (!m_dialog && panel == Panel::ScoreControls && layout.edge == DockEdge::Top) {
         window = Window();
         if (m_active == panel) m_active.reset();
@@ -638,10 +787,16 @@ void PanelDeck::detach(Panel panel, double now)
     if (layout.edge != DockEdge::None) {
         const bool toolbar = panel == Panel::NoteInput && dockedToolbar();
         const bool sidebar = dockedSidebar(panel);
+        const auto origin=visualBounds(panel,now);
+        const auto from=visualDockBlend(panel,now);
+        beginReservationMorph(now);
         layout.edge = DockEdge::None;
         layout.absolute = false;
         if (toolbar || sidebar) {
             auto& window = m_windows[panelIndex(panel)];
+            if(window.lastFloatingSize.width()>0.&&window.lastFloatingSize.height()>0.){
+                layout.width=window.lastFloatingSize.width();layout.height=window.lastFloatingSize.height();
+            }else{layout.width=preferred[panelIndex(panel)].width;layout.height=preferred[panelIndex(panel)].height;}
             window.bounds = window.target = initialBounds(panel);
             if (toolbar) {
                 reflowHeaderDependentWindows(panel);
@@ -649,6 +804,7 @@ void PanelDeck::detach(Panel panel, double now)
         }
         remember(panel);
         animate(panel, Animation::Detach, now);
+        beginDockMorph(panel,origin,from,0.,now);
     }
 }
 
@@ -712,7 +868,7 @@ bool PanelDeck::nudge(const PointF& movement, double now)
             (horizontalDock(edge) != DockEdge::None ? x : y) = edge;
         }
     }
-    layout.edge = panelDestination(panel, combineDock(x, y));
+    layout.edge = panelDragDestination(panel, combineDock(x, y));
     if (panel == Panel::ScoreControls && layout.edge == DockEdge::Top) {
         dockScoreControls(now);
         return true;
@@ -745,6 +901,7 @@ PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, d
     raise(panel, now);
     if (mode != Mode::Raise) {
         window.animation = Animation::None;
+        window.morph.reset();
         window.target = window.bounds;
     }
     // The entire dock's title/tab strip can close on a double tap. A single
@@ -765,7 +922,7 @@ PanelDeck::Mode PanelDeck::begin(Panel panel, const PointF& point, bool touch, d
     return mode;
 }
 
-bool PanelDeck::beginExternalDrag(Panel panel, const PointF& point, bool touch, double now)
+bool PanelDeck::beginExternalDrag(Panel panel, const PointF& point, bool touch, double now, const RectF& source)
 {
     if (m_dialog || (panel != Panel::Playback && panel != Panel::ScoreControls) || m_input || !floatingStage().isValid()) {
         return false;
@@ -793,6 +950,7 @@ bool PanelDeck::beginExternalDrag(Panel panel, const PointF& point, bool touch, 
     m_input->moved = true;
     m_input->movePointer = point;
     remember(panel);
+    beginDockMorph(panel,source,1.,0.,now,true);
     return true;
 }
 
@@ -860,11 +1018,22 @@ void PanelDeck::update(const PointF& point, double now)
             return;
         }
         const auto dimensions = preferred[panelIndex(input.panel)];
+        const auto oldEdge=layout.edge;
+        const auto source=visualBounds(input.panel,now);
+        const auto normal=inward(oldEdge);
+        const auto resistance=normal*(std::max(0.,dot(delta,normal))*.24);
+        beginReservationMorph(now);
         layout.edge = DockEdge::None;
-        const auto presented=floatingSize(SizeF(dimensions.width,dimensions.height));
-        const RectF floating(point.x()-13.,point.y()-15.,presented.width(),presented.height());
+        const auto canonical=window.lastFloatingSize.width()>0.&&window.lastFloatingSize.height()>0.
+                             ?window.lastFloatingSize:SizeF(dimensions.width,dimensions.height);
+        const auto presented=floatingSize(canonical);
+        const auto anchor=input.start-input.startBounds.topLeft();
+        const RectF floating(point.x()-std::clamp(anchor.x(),0.,presented.width()-1.),
+                             point.y()-std::clamp(anchor.y(),0.,header-1.),presented.width(),presented.height());
         input.start = point;
         input.startBounds = window.bounds = window.target = floating;
+        input.detachedFrom=DockEdge::None;
+        beginDockMorph(input.panel,source.translated(resistance),1.,0.,now,true);
         if (input.panel == Panel::NoteInput) {
             reflowHeaderDependentWindows(input.panel);
         }
@@ -874,10 +1043,11 @@ void PanelDeck::update(const PointF& point, double now)
     input.moved = true;
     window.lastTap = -1000.;
     if (input.mode == Mode::Resize) {
-        if (integrated && horizontalDockPanel(input.panel,m_layout[panelIndex(input.panel)].edge)) {
-            const double change = layout.edge == DockEdge::Top ? delta.y() : -delta.y();
-            layout.height = std::clamp(input.startBounds.height() + change, 100., 520.);
-            window.bounds = window.target = initialBounds(input.panel);
+        if (dockedSidebar(input.panel)) {
+            const bool horizontal=horizontalDockPanel(input.panel,layout.edge);
+            const double change=horizontal?(layout.edge==DockEdge::Top?delta.y():-delta.y())
+                                          :(layout.edge==DockEdge::Left?delta.x():-delta.x());
+            resizeDockExtent(input.panel,(horizontal?input.startBounds.height():input.startBounds.width())+change);
             return;
         }
         const auto area = panelStage(input.panel);
@@ -957,7 +1127,7 @@ void PanelDeck::update(const PointF& point, double now)
             candidateX = nearest(DockEdge::Left, DockEdge::Right, x, detachedX, true);
         }
         const auto edge = combineDock(candidateX, candidateY);
-        auto candidate = m_dialog ? DockEdge::None : panelDestination(input.panel, edge);
+        auto candidate = m_dialog ? DockEdge::None : panelDragDestination(input.panel, edge);
         if (!m_dialog && input.panel == Panel::Navigator) {
             candidate = candidateX;
             if(candidateY!=DockEdge::None&&(candidate==DockEdge::None||
@@ -965,6 +1135,12 @@ void PanelDeck::update(const PointF& point, double now)
                 candidate=candidateY;
         }
         input.candidate = candidate == layout.edge ? DockEdge::None : candidate;
+        if(!m_reducedMotion&&!m_outlineDrag&&!m_dialog&&input.candidate!=DockEdge::None&&layout.edge==DockEdge::None){
+            const auto snapped=snap(input.panel,rect,input.candidate);
+            const double distance=length(snapped.topLeft()-rect.topLeft());
+            const double t=std::clamp(1.-distance/30.,0.,1.);
+            rect.translate((snapped.topLeft()-rect.topLeft())*(.34*t*t*(3.-2.*t)));
+        }
         const auto normal = inward(layout.edge);
         rect = snap(input.panel, rect, layout.edge);
         rect.translate(normal.x() * .24 * std::max(0., normal.x() * delta.x()),
@@ -1067,13 +1243,7 @@ void PanelDeck::pinch(const PointF& a, const PointF& b)
     rect = resize(input.panel, rect, -x * (direction.x() < 0. ? second : first), x * (direction.x() < 0. ? first : second),
                   -y * (direction.y() < 0. ? second : first), y * (direction.y() < 0. ? first : second));
     if (dockedSidebar(input.panel)) {
-        auto& placement = m_layout[panelIndex(input.panel)];
-        if (horizontalDockPanel(input.panel,m_layout[panelIndex(input.panel)].edge)) {
-            placement.height = std::clamp(rect.height(), 100., 520.);
-        } else {
-            placement.width = rect.width();
-        }
-        window.target = initialBounds(input.panel);
+        resizeDockExtent(input.panel,horizontalDockPanel(input.panel,edge)?rect.height():rect.width());
     } else {
         window.target = snap(input.panel, edge == DockEdge::None ? rect : clampRect(input.panel, rect), edge);
     }
@@ -1102,13 +1272,18 @@ void PanelDeck::finish(const PointF& point, double now, bool cancelled)
     }
     const auto input = *m_input;
     const auto mode = input.mode;
+    const auto visual=visualBounds(input.panel,now);
+    const auto blend=visualDockBlend(input.panel,now);
     m_input.reset();
     auto& window = m_windows[panelIndex(input.panel)];
     auto& layout = m_layout[panelIndex(input.panel)];
     if (m_outlineDrag && input.moved) { window.bounds=window.target; window.animation=Animation::None; }
     if (mode == Mode::Move && input.moved) {
-        if (!cancelled && input.candidate != DockEdge::None) {
-            layout.edge = input.candidate;
+        const bool newlyDocked=!cancelled&&input.candidate!=DockEdge::None;
+        if (newlyDocked) {
+            beginReservationMorph(now);
+            if(layout.edge==DockEdge::None)window.lastFloatingSize=canonicalFloating(window.bounds).size();
+            layout.edge=input.candidate;
         }
         if (layout.edge != DockEdge::None && layout.absolute) {
             layout.absolute = false;
@@ -1122,11 +1297,13 @@ void PanelDeck::finish(const PointF& point, double now, bool cancelled)
             layout.width = 0.;
             window.bounds = window.target = initialBounds(input.panel);
             reflowHeaderDependentWindows(input.panel);
+            if(newlyDocked)beginDockMorph(input.panel,visual,blend,1.,now);
             return;
         }
         if (dockedSidebar(input.panel) && horizontalDockPanel(input.panel,m_layout[panelIndex(input.panel)].edge)) {
             layout.height = input.panel==Panel::Navigator && input.candidate!=DockEdge::None ? navigatorHorizontalHeight : std::clamp(window.bounds.height(), 100., 520.);
             window.bounds = window.target = initialBounds(input.panel);
+            if(newlyDocked)beginDockMorph(input.panel,visual,blend,1.,now);
             return;
         }
         if (dockedSidebar(input.panel)) {
@@ -1136,17 +1313,25 @@ void PanelDeck::finish(const PointF& point, double now, bool cancelled)
             } else layout.width = window.bounds.width();
             layout.height = 0.;
             window.bounds = window.target = initialBounds(input.panel);
+            if(newlyDocked)beginDockMorph(input.panel,visual,blend,1.,now);
             return;
         }
         window.target = snap(input.panel, layout.edge == DockEdge::None ? window.bounds : clampRect(input.panel, window.bounds), layout.edge);
-        if (window.target != window.bounds) {
-            animate(input.panel, Animation::Settle, now);
-        }
+        if(newlyDocked&&!m_reducedMotion&&!m_outlineDrag){
+            window.bounds=window.target;window.animation=Animation::None;
+            beginDockMorph(input.panel,visual,blend,1.,now);
+        }else if (window.target != window.bounds) animate(input.panel, Animation::Settle, now);
         remember(input.panel);
     } else if (mode == Mode::Resize || mode == Mode::Pinch || mode == Mode::Held) {
         if (input.moved) {
             remember(input.panel);
         }
+    }
+    if(mode==Mode::Move&&!input.moved&&layout.edge!=DockEdge::None&&input.movePointer&&
+       !m_reducedMotion&&!m_outlineDrag){
+        const auto normal=inward(layout.edge);
+        const auto shift=normal*(.24*std::max(0.,dot(*input.movePointer-input.start,normal)));
+        if(!shift.isNull())beginDockMorph(input.panel,window.bounds.translated(shift),1.,1.,now);
     }
     if (input.titleTap && !input.moved && !cancelled && mode != Mode::Pinch && mode != Mode::Held
         && !(input.touch && mode == Mode::Resize)
@@ -1173,7 +1358,8 @@ void PanelDeck::cancel()
 double PanelDeck::duration(Animation animation)
 {
     switch (animation) {
-    case Animation::Opening: case Animation::Settle: return 340.;
+    case Animation::Opening: return openingMs;
+    case Animation::Settle: return 340.;
     case Animation::Closing: return 560.;
     case Animation::Detach: return 310.;
     case Animation::Surface: return 380.;
@@ -1199,6 +1385,11 @@ void PanelDeck::advance(double now)
     for (size_t i = 0; i < m_windows.size(); ++i) {
         auto& window = m_windows[i];
         const auto panel = static_cast<Panel>(i);
+        if(window.morph&&now>=window.morph->begin+dockMorphMs){
+            const bool headerReturn=window.morph->headerReturn;
+            window.morph.reset();
+            if(headerReturn)window.bounds=window.target={};
+        }
         if (panel == Panel::ScoreControls && m_layout[i].edge == DockEdge::Top) continue;
         const bool floating = !(panel == Panel::NoteInput && dockedToolbar()) && !dockedSidebar(panel);
         if (floating && m_layout[i].edge != DockEdge::None && (m_layout[i].open || window.animation == Animation::Closing)) {
@@ -1250,15 +1441,28 @@ void PanelDeck::closeFrame(PanelFrame& frame, double elapsed)
     frame.blur = t < .62 ? 6. * std::clamp((t - .28) / .34, 0., 1.) : mix(6., 15., (t - .62) / .38);
 }
 
+void PanelDeck::openFrame(PanelFrame& frame,double elapsed)
+{
+    // Exact reverse of the common closing curve, with a shorter entrance.
+    closeFrame(frame,560.*(1.-std::clamp(elapsed/openingMs,0.,1.)));
+}
+bool PanelDeck::opening(Panel panel,double now) const
+{
+    const auto& window=m_windows[panelIndex(panel)];
+    return !m_reducedMotion&&window.animation==Animation::Opening&&now-window.start<openingMs&&!window.morph;
+}
+
 std::vector<PanelFrame> PanelDeck::frames(double now) const
 {
     std::vector<PanelFrame> result;
     for (size_t index = 0; index < m_windows.size(); ++index) {
         const auto panel = static_cast<Panel>(index);
-        if (panel == Panel::ScoreControls && m_layout[index].edge == DockEdge::Top) continue;
         const auto& window = m_windows[index];
+        const bool morphing=window.morph&&now<window.morph->begin+dockMorphMs&&!m_reducedMotion&&!m_outlineDrag;
+        const bool headerReturn=morphing&&window.morph->headerReturn;
+        if (panel == Panel::ScoreControls && m_layout[index].edge == DockEdge::Top&&!headerReturn) continue;
         const bool backgroundTab = dockedSidebar(panel) && sidebar(m_layout[index].edge) != panel;
-        if (backgroundTab && window.animation != Animation::Closing && window.animation != Animation::Yield) {
+        if (backgroundTab && window.animation != Animation::Closing) {
             continue;
         }
         if (!window.bounds.isValid()) {
@@ -1266,18 +1470,26 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
         }
         const bool open = m_layout[index].open;
         const double elapsed = std::max(0., now - window.start);
-        if (!open && (window.animation != Animation::Closing || elapsed >= 560.)) {
+        if (!open && !headerReturn && (window.animation != Animation::Closing || elapsed >= 560.)) {
             continue;
         }
-        PanelFrame frame { panel, window.bounds, {}, 1., 1., open && !backgroundTab, m_active == panel, m_input && m_input->panel == panel && m_input->moved };
-        switch (window.animation) {
-        case Animation::Opening: {
-            const double t = ease(elapsed / 340.);
-            frame.scale = mix(.94, 1., t);
-            frame.opacity = t;
-            frame.offset = PointF(0., 12. * (1. - t));
-            break;
+        PanelFrame frame { panel, visualBounds(panel,now), {}, 1., 1., open && !backgroundTab, m_active == panel, m_input && m_input->panel == panel && m_input->moved };
+        frame.morphing=morphing;frame.headerReturn=headerReturn;
+        frame.dockBlend=visualDockBlend(panel,now);
+        if(headerReturn){
+            frame.interactive=false;frame.opacity=1.;
+            result.push_back(frame);continue;
         }
+        switch (window.animation) {
+        case Animation::Opening:
+            if(!morphing){
+                openFrame(frame,elapsed);
+                // The presentation is not the input geometry. Reuse the
+                // same frozen rounded body as closing until the full frame
+                // has arrived; the canonical layout never shrinks.
+                frame.opening=elapsed<openingMs;
+            }
+            break;
         case Animation::Closing: closeFrame(frame, elapsed); break;
         case Animation::Surface: {
             const double t = std::min(1., elapsed / 380.);
@@ -1303,15 +1515,21 @@ std::vector<PanelFrame> PanelDeck::frames(double now) const
             break;
         case Animation::None: case Animation::Settle: break;
         }
+        if(morphing){frame.scale=1.;frame.offset={};}
+        if(m_input&&m_input->panel==panel&&m_input->mode==Mode::Move&&!m_input->moved&&m_input->movePointer&&
+           m_layout[index].edge!=DockEdge::None&&!m_reducedMotion&&!m_outlineDrag){
+            const auto normal=inward(m_layout[index].edge);
+            frame.offset+=normal*(.24*std::max(0.,dot(*m_input->movePointer-m_input->start,normal)));
+        }
         if (frame.raised && m_input->mode == Mode::Move && m_layout[index].edge == DockEdge::None) {
             frame.scale = 1.;
             frame.offset = {};
-        } else if (!m_reducedMotion && frame.raised && (m_input->mode == Mode::Move || m_input->mode == Mode::Pinch)) {
+        } else if (!morphing&&!m_reducedMotion && frame.raised && (m_input->mode == Mode::Move || m_input->mode == Mode::Pinch)) {
             frame.offset += PointF(0., -5.);
         }
         // Animation scale, shadow lift and yield must not visually move
         // an otherwise valid floating frame above the fixed score tabs.
-        if (m_layout[index].edge != DockEdge::None && !(panel == Panel::NoteInput && dockedToolbar()) && !dockedSidebar(panel)) {
+        if (!morphing&&m_layout[index].edge != DockEdge::None && !(panel == Panel::NoteInput && dockedToolbar()) && !dockedSidebar(panel)) {
             const auto area = panelStage(panel);
             if (!area.isValid()) { continue; }
             frame.scale = std::min({ frame.scale, area.width() / frame.bounds.width(), area.height() / frame.bounds.height() });
@@ -1339,7 +1557,9 @@ bool PanelDeck::animating(double now) const
         return true;
     }
     if (m_reducedMotion) return false;
+    if(!m_outlineDrag&&now<m_reservationStart+dockMorphMs)return true;
     for (const auto& window : m_windows) {
+        if(window.morph&&now<window.morph->begin+dockMorphMs&&!m_outlineDrag)return true;
         if ((window.animation != Animation::None && now - window.start < duration(window.animation))
             || window.bounds != window.target) {
             return true;

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +51,10 @@ public:
     explicit PdfWriter(int fd);
     bool addPage(const SizeF& paper, const PdfPage& page, const RasterPage* raster = nullptr);
     bool finish();
+    // Reuse the exact rendered page objects in a new PDF containing ONLY
+    // requested pages, preserving vectors and excluding unselected content.
+    bool writeSelectedPages(int destination,std::span<const size_t> pages) const;
+    size_t pageCount() const {return m_pages.size();}
 
 private:
     bool append(std::string_view bytes);
@@ -59,6 +64,7 @@ private:
     int m_fd;
     size_t m_written = 0;
     bool m_valid = true;
+    bool m_finished=false;
     std::vector<size_t> m_offsets { 0, 0, 0 };
     std::vector<size_t> m_pages;
 };

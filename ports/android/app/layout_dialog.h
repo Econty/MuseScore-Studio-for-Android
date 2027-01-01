@@ -50,6 +50,8 @@ private:
     LayoutDialogKind m_kind;
     PageSettings m_page;
     StyleSettings m_style;
+    bool m_optimizeFontStyle=true;
+    std::vector<String> m_optimizedFonts;
     std::optional<TextStyleSettings> m_textStyle;
     std::map<int, TextStyleSettings> m_textDrafts;
     MeasureSettings m_measure;

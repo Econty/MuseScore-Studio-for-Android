@@ -10,6 +10,7 @@
 #include "gles_raster.h"
 #include "page_export.h"
 #include "score_session.h"
+#include "score_raster_target.h"
 
 namespace muse::android {
 namespace {
@@ -22,6 +23,53 @@ RectF paddedCoverage(const RectF& visible, const RectF& page, double maxSpan)
     const double left = std::clamp(visible.center().x() - width / 2., page.left(), std::max(page.left(), page.right() - width));
     const double top = std::clamp(visible.center().y() - height / 2., page.top(), std::max(page.top(), page.bottom() - height));
     return RectF(left, top, width, height);
+}
+
+// Both on-screen cache and raster exports use one antialiased vector
+// rendering path. The callback receives pixel tile origin and sample factor;
+// render the original engraving at that scale, never upscale old pixels.
+template<class Paint>
+bool paintAntialiased(const std::shared_ptr<GlesPainter>& provider, GLuint destination,
+                      int width,int height,const draw::Color& background,const Paint& paint)
+{
+    scoreRaster::Target target;
+    auto render=[&](int x,int y,int w,int h,int factor) {
+        provider->startFrame(w*factor,h*factor,background);
+        draw::Painter painter(provider,"antialiased score raster");
+        painter.translate(-x*factor,-y*factor);
+        painter.scale(factor,factor);
+        paint(painter,RectF(x,y,w,h));
+        painter.endDraw();
+    };
+    if(target.beginMsaa(width,height)) {
+        render(0,0,width,height,1);
+        if(target.resolveMsaa(destination))return true;
+    }
+    target.release();
+    const int limit=scoreRaster::Target::supersampleTileLimit();
+    if(limit>0) {
+        bool ok=true;
+        for(int y=0;y<height&&ok;y+=limit)for(int x=0;x<width&&ok;x+=limit) {
+            const int w=std::min(limit,width-x),h=std::min(limit,height-y);
+            if(!target.beginSupersampled(w*2,h*2)){ok=false;break;}
+            render(x,y,w,h,2);
+            glBindFramebuffer(GL_FRAMEBUFFER,destination);
+            provider->startFrame(width,height,background,false);
+            // A 2x render maps the four source samples exactly to the linear
+            // texture sample at each destination pixel center. Copy raw
+            // premultiplied RGBA (including transparent export edges).
+            glDisable(GL_BLEND);
+            provider->drawPageTexture(RectF(x,y,w,h),target.resolvedSource(),RectF(0,1,1,-1));
+            provider->flush();
+            glEnable(GL_BLEND);
+            ok=glGetError()==GL_NO_ERROR;
+        }
+        if(ok)return true;
+    }
+    // Memory/driver failure: do not retain a partially resolved page. The
+    // caller can draw live, or explicitly fall back for file export.
+    glBindFramebuffer(GL_FRAMEBUFFER,destination);
+    return false;
 }
 }
 
@@ -65,15 +113,20 @@ bool ScorePageCache::prepare(const std::shared_ptr<GlesPainter>& provider, const
         return false;
     }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
-    provider->startFrame(width, height, paper.color);
-    draw::Painter painter(provider, "score page cache");
-    painter.translate(-cover.left() * scale, -cover.top() * scale);
-    painter.scale(scale, scale);
     const RectF raster(cover.left(), cover.top(), width / scale, height / scale);
-    score.paintPage(painter, page, raster.intersected(pageBounds), paper);
-    painter.endDraw();
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if(!paintAntialiased(provider,m_framebuffer,width,height,paper.color,
+        [&](draw::Painter& painter,const RectF& tile) {
+            painter.translate(-cover.left()*scale,-cover.top()*scale);
+            painter.scale(scale,scale);
+            const RectF visibleTile(cover.left()+tile.x()/scale,cover.top()+tile.y()/scale,tile.width()/scale,tile.height()/scale);
+            score.paintPage(painter,page,visibleTile.padded(1./scale).intersected(pageBounds),paper);
+        })) {
+        // Invalidate any previously matching crop before falling back to live rendering.
+        m_scale=0.;m_bounds={};
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        return false;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER,0);
 
     m_page = page;
     m_paper = paper;
@@ -113,13 +166,7 @@ RasterPage ScorePageCache::captureDrawing(const std::shared_ptr<GlesPainter>& pr
     // independent of the UI theme selected before an offscreen capture.
     // Otherwise the dark UI turns WHITE paper and black notation into
     // a negative image, including cached previews of imported MusicXML.
-    struct RestoreTheme {
-        GlesPainter& painter;
-        InterfaceTheme theme;
-        int accent;
-        ~RestoreTheme() { painter.setInterfaceTheme(theme, accent); }
-    } restoreTheme { *provider, provider->interfaceTheme(), provider->interfaceAccent() };
-    provider->setInterfaceTheme(InterfaceTheme::Light, defaultAccent);
+    ScopedLiteralColors literal(provider.get());
 
     GLint previousFramebuffer = 0, maxTexture = 0, maxStencil = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
@@ -149,13 +196,22 @@ RasterPage ScorePageCache::captureDrawing(const std::shared_ptr<GlesPainter>& pr
             }
             glBindFramebuffer(GL_FRAMEBUFFER, target.cache.m_framebuffer);
             (void)glGetError();
-            provider->startFrame(tileWidth, tileHeight, transparent ? draw::Color(0, 0, 0, 0) : draw::Color::WHITE);
-            draw::Painter painter(provider, "PNG print tile");
-            painter.translate(-x, -y);
-            painter.scale(scale, scale);
-            const RectF visible(x / scale, y / scale, tileWidth / scale, tileHeight / scale);
-            drawContent(painter, visible);
-            painter.endDraw();
+            const auto background=transparent?draw::Color(0,0,0,0):draw::Color::WHITE;
+            const auto content=[&](draw::Painter& painter,const RectF& tile){
+                painter.translate(-x,-y);
+                painter.scale(scale,scale);
+                const RectF visible((x+tile.x())/scale,(y+tile.y())/scale,tile.width()/scale,tile.height()/scale);
+                drawContent(painter,visible.padded(1./scale));
+            };
+            if(!paintAntialiased(provider,target.cache.m_framebuffer,tileWidth,tileHeight,background,content)){
+                // Last-resort export on a device unable to allocate even
+                // one antialiased tile; retain valid output rather than fail.
+                glBindFramebuffer(GL_FRAMEBUFFER,target.cache.m_framebuffer);
+                provider->startFrame(tileWidth,tileHeight,background);
+                draw::Painter painter(provider,"single-sample print fallback");
+                content(painter,RectF(0,0,tileWidth,tileHeight));
+                painter.endDraw();
+            }
             if (!readFramebufferTile(raster, Rect(x, y, tileWidth, tileHeight), tile)) {
                 return {};
             }

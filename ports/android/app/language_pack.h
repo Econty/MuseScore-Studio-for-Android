@@ -26,11 +26,43 @@ inline constexpr std::array<std::span<const MessageId>,4> packOrders {{
 // older pack. The generated overlay contains reviewed translations for every
 // newly added key, sourced from the same localization supplements.
 #include "localization_generated/v67_pack_migration.inc"
+#include "localization_generated/v68_pack_migration.inc"
+#include "localization_generated/preprint_pack_migration.inc"
+#include "localization_generated/components_pack_migration.inc"
+#include "localization_generated/touch_wizard_pack_migration.inc"
+constexpr bool touchWizardNewInterfaceId(MessageId id)
+{ for(auto added:touchWizardAddedInterfaceIds)if(id==added)return true;return false; }
 constexpr bool v67NewInterfaceId(MessageId id)
 {
-    return std::binary_search(v67AddedInterfaceIds.begin(),v67AddedInterfaceIds.end(),id);
+    for (const auto added : v67AddedInterfaceIds) if (id == added) return true;
+    return false;
 }
-constexpr uint64_t packFingerprint(bool legacyV67=false)
+constexpr bool v68NewInterfaceId(MessageId id)
+{
+    for (const auto added : v68AddedInterfaceIds) if (id == added) return true;
+    return false;
+}
+constexpr bool prePrintNewInterfaceId(MessageId id)
+{
+    for (const auto added : prePrintAddedInterfaceIds) if (id == added) return true;
+    return false;
+}
+constexpr size_t legacyInterfaceCount(bool legacyV67,bool legacyV68,bool legacyPrePrint=false,bool legacyPreComponents=false,bool legacyPreTouchWizard=false)
+{
+    return (legacyV67?v67AddedInterfaceIds.size():0)+
+           (legacyV67||legacyV68?v68AddedInterfaceIds.size():0)+
+           (legacyV67||legacyV68||legacyPrePrint?prePrintAddedInterfaceIds.size():0)+
+           (legacyV67||legacyV68||legacyPrePrint||legacyPreComponents?1:0)+
+           (legacyV67||legacyV68||legacyPrePrint||legacyPreComponents||legacyPreTouchWizard?touchWizardAddedInterfaceIds.size():0);
+}
+constexpr bool excludedInterfaceId(MessageId id,bool legacyV67,bool legacyV68,bool legacyPrePrint=false,bool legacyPreComponents=false,bool legacyPreTouchWizard=false)
+{
+    return (legacyV67&&v67NewInterfaceId(id))||((legacyV67||legacyV68)&&v68NewInterfaceId(id))
+        ||((legacyV67||legacyV68||legacyPrePrint)&&prePrintNewInterfaceId(id))
+        ||((legacyV67||legacyV68||legacyPrePrint||legacyPreComponents)&&id==componentsInterfaceId)
+        ||((legacyV67||legacyV68||legacyPrePrint||legacyPreComponents||legacyPreTouchWizard)&&touchWizardNewInterfaceId(id));
+}
+constexpr uint64_t packFingerprint(bool legacyV67=false,bool legacyV68=false,bool legacyPrePrint=false,bool legacyPreComponents=false,bool legacyPreTouchWizard=false)
 {
     uint64_t hash=14695981039346656037ULL;
     const auto add=[&](uint64_t value) {
@@ -39,13 +71,25 @@ constexpr uint64_t packFingerprint(bool legacyV67=false)
     };
     for(size_t group=0;group<packOrders.size();++group) {
         auto order=packOrders[group];
-        const bool exclude=legacyV67&&group==0;
-        add(order.size()-(exclude?v67AddedInterfaceIds.size():0));
-        for(auto id:order)if(!exclude||!v67NewInterfaceId(id))add(id);
+        const bool exclude=group==0;
+        add(order.size()-(exclude?legacyInterfaceCount(legacyV67,legacyV68,legacyPrePrint,legacyPreComponents,legacyPreTouchWizard):0));
+        for(auto id:order)if(!exclude||!excludedInterfaceId(id,legacyV67,legacyV68,legacyPrePrint,legacyPreComponents,legacyPreTouchWizard))add(id);
     }
     return hash;
 }
+inline constexpr uint64_t preTouchWizardPackFingerprint=0xb290c9aed13f37abULL;
+static_assert(packFingerprint(false,false,false,false,true)==preTouchWizardPackFingerprint,
+    "Preserve private v19–v24 language schema.");
 inline constexpr uint64_t v67PackFingerprint=0xf337dc0294c5b010ULL;
+inline constexpr uint64_t v68PackFingerprint=0x288f0c3734e93691ULL;
+inline constexpr uint64_t prePrintPackFingerprint=0x5bdd484df08a529dULL;
+inline constexpr uint64_t preComponentsPackFingerprint=0x6e957022a4084a29ULL;
+static_assert(packFingerprint(false,false,false,true)==preComponentsPackFingerprint,
+    "Preserve the already-distributed private v17/v18 language schema.");
+static_assert(packFingerprint(false,false,true)==prePrintPackFingerprint,
+    "The pre-print private language schema changed; preserve its reviewed migration.");
+static_assert(packFingerprint(false,true)==v68PackFingerprint,
+    "The published v68 language schema changed; preserve its verified migration.");
 static_assert(packFingerprint(true)==v67PackFingerprint,
     "The previous language schema changed; regenerate its reviewed migration and packages.");
 constexpr bool validPackOrders()
@@ -89,7 +133,11 @@ public:
         };
         const auto fingerprint=read(8);
         const bool legacyV67=fingerprint==v67PackFingerprint;
-        if(fingerprint!=packFingerprint()&&!legacyV67)return {};
+        const bool legacyV68=fingerprint==v68PackFingerprint;
+        const bool legacyPrePrint=fingerprint==prePrintPackFingerprint;
+        const bool legacyPreComponents=fingerprint==preComponentsPackFingerprint;
+        const bool legacyPreTouchWizard=fingerprint==preTouchWizardPackFingerprint;
+        if(fingerprint!=packFingerprint()&&!legacyV67&&!legacyV68&&!legacyPrePrint&&!legacyPreComponents&&!legacyPreTouchWizard)return {};
         auto codeLength=read(1);
         if(!codeLength || *codeLength>31 || *codeLength>bytes.size()-offset)return {};
         std::string code(reinterpret_cast<const char*>(bytes.data()+offset),size_t(*codeLength));
@@ -100,9 +148,35 @@ public:
             for(const auto& row:v67MigrationRows)if(row.locale==code){migration=&row;break;}
             if(!migration)return {};
         }
+        const V68MigrationRow* migration68=nullptr;
+        if(legacyV67||legacyV68){
+            for(const auto& row:v68MigrationRows)if(row.locale==code){migration68=&row;break;}
+            if(!migration68)return {};
+        }
+        const PrePrintMigrationRow* migrationPrint=nullptr;
+        if(legacyV67||legacyV68||legacyPrePrint){
+            for(const auto& row:prePrintMigrationRows)if(row.locale==code){migrationPrint=&row;break;}
+            if(!migrationPrint)return {};
+        }
+        const ComponentsMigrationRow* migrationComponents=nullptr;
+        if(legacyV67||legacyV68||legacyPrePrint||legacyPreComponents){
+            for(const auto& row:componentsMigrationRows)if(row.locale==code){migrationComponents=&row;break;}
+            if(!migrationComponents||migrationComponents->value.empty())return {};
+        }
+        const TouchWizardMigrationRow* migrationTouchWizard=nullptr;
+        if(legacyV67||legacyV68||legacyPrePrint||legacyPreComponents||legacyPreTouchWizard){
+            for(const auto& row:touchWizardMigrationRows)if(row.locale==code){migrationTouchWizard=&row;break;}
+            if(!migrationTouchWizard)return {};
+        }
+        // Local reviewed additions are applied only to empty slots in older
+        // external packages (and never replace a nonempty installed value).
+        const auto fallbackBegin=std::lower_bound(std::begin(wizardFallbackRows),std::end(wizardFallbackRows),code,
+            [](const auto& row, std::string_view locale){return row.locale<locale;});
+        const auto fallbackEnd=std::upper_bound(fallbackBegin,std::end(wizardFallbackRows),code,
+            [](std::string_view locale,const auto& row){return locale<row.locale;});
         for(size_t group=0;group<packOrders.size();++group) {
             const auto expected=packOrders[group].size()-
-                (legacyV67&&group==0?v67AddedInterfaceIds.size():0);
+                (group==0?legacyInterfaceCount(legacyV67,legacyV68,legacyPrePrint,legacyPreComponents,legacyPreTouchWizard):0);
             if(read(4)!=expected)return {};
         }
         const auto size=read(4),crc=read(4);
@@ -131,7 +205,43 @@ public:
                         continue;
                     }
                 }
+                if(migration68&&group==0){
+                    const auto id=packOrders[group][i];
+                    const auto it=std::lower_bound(v68AddedInterfaceIds.begin(),v68AddedInterfaceIds.end(),id);
+                    if(it!=v68AddedInterfaceIds.end()&&*it==id){
+                        const auto value=migration68->values[size_t(it-v68AddedInterfaceIds.begin())];
+                        if(value.empty())return {};
+                        values.emplace_back(value);continue;
+                    }
+                }
+                if(migrationPrint&&group==0){
+                    const auto id=packOrders[group][i];
+                    const auto it=std::lower_bound(prePrintAddedInterfaceIds.begin(),prePrintAddedInterfaceIds.end(),id);
+                    if(it!=prePrintAddedInterfaceIds.end()&&*it==id){
+                        const auto value=migrationPrint->values[size_t(it-prePrintAddedInterfaceIds.begin())];
+                        if(value.empty())return {};
+                        values.emplace_back(value);continue;
+                    }
+                }
+                if(migrationComponents&&group==0&&packOrders[group][i]==componentsInterfaceId){
+                    values.emplace_back(migrationComponents->value);continue;
+                }
+                if(migrationTouchWizard&&group==0){
+                    const auto id=packOrders[group][i];
+                    const auto it=std::lower_bound(touchWizardAddedInterfaceIds.begin(),touchWizardAddedInterfaceIds.end(),id);
+                    if(it!=touchWizardAddedInterfaceIds.end()&&*it==id){
+                        const auto value=migrationTouchWizard->values[size_t(it-touchWizardAddedInterfaceIds.begin())];
+                        if(value.empty())return {};
+                        values.emplace_back(value);continue;
+                    }
+                }
                 auto value=text();if(!value)return {};
+                if(value->empty()) {
+                    const auto id=packOrders[group][i];
+                    const auto item=std::lower_bound(fallbackBegin,fallbackEnd,std::pair<size_t,MessageId>{group,id},
+                        [](const auto& row,const auto& key){return std::pair<size_t,MessageId>{row.group,row.id}<key;});
+                    if(item!=fallbackEnd&&item->group==group&&item->id==id)value->assign(item->value);
+                }
                 values.push_back(std::move(*value));
             }
         }
@@ -143,6 +253,15 @@ public:
             for(size_t j=0;j<*count;++j) {
                 auto value=text();if(!value)return {};
                 values.push_back(std::move(*value));
+            }
+            // New reviewed wizard numerus data overlays absent slots only.
+            // Older valid packages keep every original nonempty plural group.
+            if(values.empty()) {
+                auto row=std::lower_bound(std::begin(wizardPluralFallbackRows),
+                    std::end(wizardPluralFallbackRows),std::pair<std::string_view,MessageId>{pack.m_locale, packPluralIds[i]},
+                    [](const auto& item,const auto& key){return std::pair<std::string_view,MessageId>{item.locale,item.id}<key;});
+                if(row!=std::end(wizardPluralFallbackRows)&&row->locale==pack.m_locale&&row->id==packPluralIds[i])
+                    for(size_t j=0;j<row->count;++j)values.emplace_back(row->forms[j]);
             }
             pack.m_plurals.push_back(std::move(values));
         }

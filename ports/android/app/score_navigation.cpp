@@ -2,6 +2,9 @@
 #include "score_session.h"
 
 #include <algorithm>
+#include <limits>
+#include "engraving/dom/rehearsalmark.h"
+#include "engraving/dom/segment.h"
 
 #include "engraving/dom/measure.h"
 #include "engraving/dom/page.h"
@@ -58,6 +61,50 @@ std::optional<MeasureLocation> ScoreSession::measureLocation(size_t index) const
         return {};
     }
     return MeasureLocation { static_cast<size_t>(page - pages.begin()), measure->pageBoundingRect().center() };
+}
+
+// Original SearchCommandsParser and NotationElements::search (4.7.8):
+// absolute one-based measure, measure range, pN page, rA/A rehearsal prefix.
+// Live searches clear the old selection, including invalid/empty queries.
+std::optional<MeasureLocation> ScoreSession::findScoreLocation(const String& command)
+{
+    using namespace mu::engraving;
+    if(!m_score||m_score->selection().isLocked())return {};
+    const auto staff=m_score->inputState().isValid()?m_score->inputState().staffIdx():0;
+    clearSelection();if(command.empty())return {};
+    EngravingItem* first=nullptr;EngravingItem* last=nullptr;
+    const auto measure=[&](unsigned n)->Measure* {return n&&n<=unsigned(std::numeric_limits<int>::max())?m_score->crMeasure(int(n)-1):nullptr;};
+    const auto parts=command.split(Char(u'-'),SkipEmptyParts);
+    bool parsed=false;
+    if(parts.size()==2){
+        bool ok1=false,ok2=false;const auto start=parts[0].toUInt(&ok1),end=parts[1].toUInt(&ok2);
+        if(ok1&&ok2&&start<=end){parsed=true;first=measure(start);last=measure(end);if(!first){first=last;last=nullptr;}if(first==last)last=nullptr;}
+    }else{
+        bool ok=false;const auto index=command.toUInt(&ok);if(ok){parsed=true;first=measure(index);}
+    }
+    const auto lower=command.toLower();const auto& pages=m_score->pages();
+    if(!parsed&&lower.startsWith(u'p')&&lower.size()>1&&Char(lower[1]).isDigit()){
+        bool ok=false;const auto index=lower.mid(1).toUInt(&ok);if(ok){parsed=true;if(index&&index<=pages.size())first=pages[index-1];}
+    }
+    if(!parsed){
+        const String prefix=lower.startsWith(u'r')&&lower.size()>1?lower.mid(1):lower;
+        for(auto* segment=m_score->firstSegment(SegmentType::ChordRest);segment&&!first;segment=segment->next1(SegmentType::ChordRest))
+            for(auto* item:segment->annotations())if(item->isRehearsalMark()&&toRehearsalMark(item)->plainText().toLower().startsWith(prefix)){
+                first=item;break;
+            }
+    }
+    if(!first)return {};
+    m_score->select(first,SelectType::SINGLE,staff);if(last)m_score->select(last,SelectType::RANGE,staff);
+    ++m_paintRevision;
+    const Page* page=first->isPage()?toPage(first):nullptr;
+    if(!page)if(auto* ancestor=first->findAncestor(ElementType::PAGE))page=toPage(ancestor);
+    if(!page&&first->isMeasure())if(auto* system=toMeasure(first)->system())page=system->page();
+    const auto index=std::find(pages.begin(),pages.end(),page);if(index==pages.end())return {};
+    PointF center=first->pageBoundingRect().center();
+    // Original showItem on a Page reveals the first measure of its first
+    // system, not an arbitrary center of the paper.
+    if(first->isPage()&&!page->systems().empty())if(const auto* system=page->systems().front();system&&!system->measures().empty())center=system->measures().front()->pageBoundingRect().center();
+    return MeasureLocation{size_t(index-pages.begin()),center};
 }
 
 bool ScoreSession::showsInvisible() const

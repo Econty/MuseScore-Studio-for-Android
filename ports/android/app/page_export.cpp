@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include <unistd.h>
+#include <sys/stat.h>
 #include <zlib.h>
 
 #include "draw/types/fontstypes.h"
@@ -238,28 +239,53 @@ bool PdfWriter::addPage(const SizeF& paper, const PdfPage& page, const RasterPag
 
 bool PdfWriter::finish()
 {
-    if (m_pages.empty() || !object(1, "<< /Type /Catalog /Pages 2 0 R >>")) {
-        return false;
+    if(m_finished||m_pages.empty()||!object(1,"<< /Type /Catalog /Pages 2 0 R >>"))return false;
+    std::string pages="<< /Type /Pages /Count "+std::to_string(m_pages.size())+" /Kids [";
+    for(size_t page:m_pages)pages+=std::to_string(page)+" 0 R ";
+    if(!object(2,pages+"] >>")||m_written>9999999999ULL)return false;
+    const size_t xref=m_written;
+    if(!append("xref\n0 "+std::to_string(m_offsets.size())+"\n"))return false;
+    // Ordinary exports have contiguous object IDs; a print subset retains
+    // selected page IDs and its own proper cross-reference free chain.
+    std::vector<size_t> nextFree(m_offsets.size());size_t firstFree=0;
+    for(size_t i=m_offsets.size();i-->1;)if(!m_offsets[i]){nextFree[i]=firstFree;firstFree=i;}
+    char first[22];std::snprintf(first,sizeof(first),"%010zu 65535 f \n",firstFree);if(!append(first))return false;
+    for(size_t i=1;i<m_offsets.size();++i){
+        char line[22];std::snprintf(line,sizeof(line),m_offsets[i]?"%010zu 00000 n \n":"%010zu 00000 f \n",m_offsets[i]?m_offsets[i]:nextFree[i]);
+        if(!append(line))return false;
     }
-    std::string pages = "<< /Type /Pages /Count " + std::to_string(m_pages.size()) + " /Kids [";
-    for (const size_t page : m_pages) {
-        pages += std::to_string(page) + " 0 R ";
-    }
-    if (!object(2, pages + "] >>") || m_written > 9999999999ULL) {
-        return false;
-    }
-    const size_t xref = m_written;
-    if (!append("xref\n0 " + std::to_string(m_offsets.size()) + "\n0000000000 65535 f \n")) {
-        return false;
-    }
-    for (size_t i = 1; i < m_offsets.size(); ++i) {
-        char line[22];
-        std::snprintf(line, sizeof(line), "%010zu 00000 n \n", m_offsets[i]);
-        if (!append(line)) {
-            return false;
+    m_finished=append("trailer\n<< /Size "+std::to_string(m_offsets.size())+" /Root 1 0 R >>\nstartxref\n"+std::to_string(xref)+"\n%%EOF\n");
+    return m_finished;
+}
+
+bool PdfWriter::writeSelectedPages(int destination,std::span<const size_t> pages) const
+{
+    if(!m_finished||!m_valid||destination<0||destination==m_fd||pages.empty())return false;
+    // Each page has contiguous private resources. Copy just those objects,
+    // never unreachable pages that the user did not choose to print.
+    for(size_t i=0;i<pages.size();i++)if(pages[i]>=m_pages.size()||(i&&pages[i]<=pages[i-1]))return false;
+    struct stat sourceStat{},destStat{};
+    if(::fstat(m_fd,&sourceStat)!=0||::fstat(destination,&destStat)!=0)return false;
+    if(sourceStat.st_dev==destStat.st_dev&&sourceStat.st_ino==destStat.st_ino)return false;
+    if(S_ISREG(destStat.st_mode)&&(::ftruncate(destination,0)!=0||::lseek(destination,0,SEEK_SET)<0))return false;
+    PdfWriter output(destination);output.m_offsets.resize(m_pages[pages.back()]+1,0);
+    std::array<char,65536> buffer{};
+    for(size_t page:pages){
+        const size_t firstObject=page?m_pages[page-1]+1:3,lastObject=m_pages[page];
+        for(size_t objectId=firstObject;objectId<=lastObject;objectId++){
+            const size_t source=m_offsets[objectId];
+            const size_t end=objectId+1<m_offsets.size()?m_offsets[objectId+1]:m_offsets[1];
+            if(!source||end<=source)return false;
+            output.m_offsets[objectId]=output.m_written;
+            for(size_t offset=source;offset<end;){
+                const auto count=::pread(m_fd,buffer.data(),std::min(buffer.size(),end-offset),off_t(offset));
+                if(count<0&&errno==EINTR)continue;
+                if(count<=0||!output.append({buffer.data(),size_t(count)}))return false;
+                offset+=size_t(count);
+            }
         }
+        output.m_pages.push_back(lastObject);
     }
-    return append("trailer\n<< /Size " + std::to_string(m_offsets.size()) + " /Root 1 0 R >>\nstartxref\n"
-                  + std::to_string(xref) + "\n%%EOF\n");
+    return output.finish();
 }
 }

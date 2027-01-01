@@ -44,8 +44,14 @@ if (locale == "cs" || locale == "sk") {
     if ((((n == 1)) && ((0 == 0)))) return 0;
     return 3;
 }
-if (locale == "cy" || locale == "mt") {
-    return -1;
+if (locale == "cy") {
+    if (count != 6) return -1;
+    if (n == 0) return 0;
+    if (n == 1) return 1;
+    if (n == 2) return 2;
+    if (n == 3) return 3;
+    if (n == 6) return 4;
+    return 5;
 }
 if (locale == "da") {
     if (count != 2) return -1;
@@ -127,6 +133,20 @@ if (locale == "lv") {
     if (((((((n % 10) == 1)) && (!(((n % 100) == 11)))) || ((((0 == 2)) && (((0 % 10) == 1))) && (!(((0 % 100) == 11))))) || ((!((0 == 2))) && (((0 % 10) == 1))))) return 1;
     if ((((((n % 10) == 0)) || (((n % 100) >= 11 && (n % 100) <= 19))) || (((0 == 2)) && (((0 % 100) >= 11 && (0 % 100) <= 19))))) return 0;
     return 2;
+}
+if (locale == "mt") {
+    if (count == 4) {
+        if (n == 1) return 0;
+        if (n == 0 || (n % 100 >= 2 && n % 100 <= 10)) return 1;
+        if (n % 100 >= 11 && n % 100 <= 19) return 2;
+        return 3;
+    }
+    if (count != 5) return -1;
+    if (n == 1) return 0;
+    if (n == 2) return 1;
+    if (n == 0 || (n % 100 >= 3 && n % 100 <= 10)) return 2;
+    if (n % 100 >= 11 && n % 100 <= 19) return 3;
+    return 4;
 }
 if (locale == "pl") {
     if (count != 4) return -1;

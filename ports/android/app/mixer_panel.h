@@ -124,7 +124,7 @@ public:
                 return {
                     { u"Automatic", Action::MixerSound, true, {}, current == -1, -1 },
                     { u"MS Basic", Action::MenuSubmenu, true, {}, current != -1, int(EditorMenu::MixerBank) },
-                    { u"Sound library", Action::SoundLibrary, true, {}, false, 0, true }
+                    { u"Components", Action::SoundLibrary, true, {}, false, 0, true }
                 };
             }
             if (menu == EditorMenu::MixerBank || mixerCategoryMenu(menu)) {
@@ -155,7 +155,7 @@ public:
                 const OpenAlPlayback& audio, std::vector<MixerFader>& controls, const std::optional<MixerFader>& drag)
     {
         using namespace draw;
-        const Color text("#111132"), line("#CFD1D7"), blue("#96C5F1"), bg("#F5F5F6"), off("#DCDFE5");
+        const Color text(windowTheme::title), line(windowTheme::stroke), blue(windowTheme::active), bg(windowTheme::background), off(windowTheme::track);
         const size_t n = score.trackNames.size();
         const double gutter = panel.width() > 290. ? 98. : 36.;
         constexpr double width = 109.;
@@ -254,7 +254,7 @@ public:
                 if (!rect.isValid() || !rect.intersected(view).isValid()) {
                     return;
                 }
-                windowTheme::fill(painter, rect, active ? blue : off);
+                drawToggleSurface(painter,rect,action,arg,active,true,blue,off);
                 textButton(painter, buttons, rect, title, action, arg, false, true, false, view);
             };
             auto knob = [&](const RectF& bounds, int kind, float value) {
@@ -266,7 +266,7 @@ public:
                 painter.setBrush(bg);
                 painter.setPen(Pen(line, 4.));
                 painter.drawEllipse(RectF(cx-radius,cy-radius,2*radius,2*radius));
-                painter.setPen(Pen(Color("#848699"), 1.5));
+                painter.setPen(Pen(windowTheme::scrollbar, 1.5));
                 painter.drawEllipse(RectF(cx-radius+2.,cy-radius+2.,2*radius-4.,2*radius-4.));
                 painter.setPen(Pen(text, 2.));
                 painter.drawLine(PointF(cx,cy),PointF(cx+(radius-4.)*std::sin(angle),cy-(radius-4.)*std::cos(angle)));
@@ -341,7 +341,7 @@ public:
                     for (int db = 12; db >= -60; db -= 2) {
                         const double yTick = base - position(std::pow(10., db / 20.)) * travel;
                         const bool tick = db % (db < -12 && travel < 173. ? 12 : 6) == 0;
-                        painter.fillRect(RectF(X(tick ? 34. : 38.), yTick, W(tick ? 10. : 6.), 1.), Color("#9496AA"));
+                        painter.fillRect(RectF(X(tick ? 34. : 38.), yTick, W(tick ? 10. : 6.), 1.), windowTheme::scrollbar);
                         if (tick) {
                             const auto number = String::number(db);
                             label(painter, RectF(X(9.), yTick - 6., W(22.), 12.), number, 9, text, AlignRight | AlignVCenter);
@@ -351,7 +351,7 @@ public:
                         const RectF rail(X(27.), yGain, W(34.), travel);
                         painter.fillRect(RectF(X(46.), yGain, 1., travel), text);
                         const RectF thumb(X(39.), base - position(strip.volume) * travel - 15., W(15.), 30.);
-                        windowTheme::field(painter, thumb, Color("#505050"), Color("#FFFFFF"), windowTheme::Shape::Compact);
+                        windowTheme::field(painter, thumb, windowTheme::stroke, windowTheme::fieldColor, windowTheme::Shape::Compact);
                         painter.fillRect(RectF(thumb.left()+W(2.), thumb.center().y(), W(11.), 1.), text);
                         const auto hit=rail.adjusted(0.,-10.,0.,10.).intersected(view);
                         if(hit.isValid())controls.push_back({hit,i,0,strip.volume,rail});
@@ -364,7 +364,7 @@ public:
                         for (int db = 0; db >= -60; db -= 3) {
                             const double yTick = meterBase - (db+60.)/60.*meterHeight;
                             const bool tick = db % (travel < 173. ? 12 : 6) == 0;
-                            painter.fillRect(RectF(X(78.),yTick,W(tick ? 5. : 2.),1.),Color("#9496AA"));
+                            painter.fillRect(RectF(X(78.),yTick,W(tick ? 5. : 2.),1.),windowTheme::scrollbar);
                             if (tick) label(painter,RectF(X(84.),yTick-6.,W(23.),12.),String::number(db),9,text);
                         }
                         const auto fill = [&](const RectF& rect, MeterRgb rgb) {
@@ -404,7 +404,7 @@ public:
             }
             if (visible[Name]) {
                 const RectF name=fit(RectF(left+1.,bottom-23.,width-2.,22.),24.);
-                windowTheme::fill(painter, name, Color(master ? "#F4B9E8" : "#B5D7F7"));
+                windowTheme::fill(painter, name, Color(master ? windowTheme::master : windowTheme::selected));
                 const auto title = part ? String::fromStdString(score.trackNames[i])
                     : uiText(master ? u"Master channel" : i == n ? u"Metronome" : i == n + 1 ? u"Reverb" : u"Aux 2");
                 label(painter, name, title, 13, text, AlignCenter);

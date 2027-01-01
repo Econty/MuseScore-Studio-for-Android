@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "window_theme.h"
 #include "score_drumset.h"
 
 #include <algorithm>
@@ -212,7 +213,7 @@ void ScoreSession::paintEngravingSymbol(draw::Painter& painter, mu::engraving::S
     }
     const double scale = std::min({ 1., bounds.width() / box.width(), bounds.height() / box.height() });
     painter.save();
-    painter.setPen(draw::Color("#111132"));
+    painter.setPen(windowTheme::title);
     font->draw(symbol, &painter, scale, bounds.center() - box.center() * scale);
     painter.restore();
 }

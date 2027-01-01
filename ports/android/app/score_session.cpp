@@ -279,7 +279,7 @@ Ret ScoreSession::openExample()
     return open(demoPath);
 }
 
-Ret ScoreSession::openSharedScore(const ByteArray& contents, const String& fallbackTitle)
+Ret ScoreSession::openSharedScore(const ByteArray& contents, const String& fallbackTitle, bool importedFallback)
 {
     if (contents.empty()) {
         return make_ret(Err::FileBadFormat);
@@ -287,7 +287,8 @@ Ret ScoreSession::openSharedScore(const ByteArray& contents, const String& fallb
     const auto openImport = [&](const char* name) {
         const auto result = openScore(name, contents);
         if (result) {
-            m_openedTitle = fallbackTitle;
+            m_importedTitleFallback = importedFallback || fallbackTitle.empty();
+            m_openedTitle = m_importedTitleFallback ? String(u"Imported score") : fallbackTitle;
         }
         return result;
     };
@@ -375,6 +376,7 @@ Ret ScoreSession::openTemplate(const std::string& path)
     const Ret result = open(path);
     if (result) {
         m_score->setMetaTag(u"workTitle", u"Untitled score");
+        m_untitledTitleFallback = true;
         markSaved();
     }
     return result;
@@ -456,6 +458,7 @@ void ScoreSession::replaceScore(std::unique_ptr<MasterScore> score)
     finishSelectionDrag(false);
     finishScoreText(false);
     m_openedTitle.clear();
+    m_importedTitleFallback = m_untitledTitleFallback = false;
     m_closedPartTabs.clear();
     for (Score* part : score->scoreList()) {
         part->doLayout();
@@ -480,6 +483,8 @@ void ScoreSession::swapDocument(ScoreSession& other)
     swap(m_score, other.m_score);
     swap(m_closedPartTabs, other.m_closedPartTabs);
     swap(m_openedTitle, other.m_openedTitle);
+    swap(m_importedTitleFallback, other.m_importedTitleFallback);
+    swap(m_untitledTitleFallback, other.m_untitledTitleFallback);
     swap(m_savedArchive, other.m_savedArchive);
     swap(m_legacySource, other.m_legacySource);
     for (auto* session : { this, &other }) {
@@ -496,6 +501,7 @@ void ScoreSession::closeScore()
     finishSelectionDrag(false);
     finishScoreText(false);
     m_openedTitle.clear();
+    m_importedTitleFallback = m_untitledTitleFallback = false;
     m_closedPartTabs.clear();
     m_score = nullptr;
     m_masterScore.reset();
@@ -556,6 +562,15 @@ String ScoreSession::title() const
     }
     const String title = m_masterScore->metaTag(u"workTitle");
     return !title.empty() ? title : m_openedTitle.empty() ? m_masterScore->fileInfo()->displayName() : m_openedTitle;
+}
+
+const char16_t* ScoreSession::generatedTitleKey() const
+{
+    if (!m_masterScore) return nullptr;
+    const String name = m_masterScore->metaTag(u"workTitle");
+    if (name.empty() && m_importedTitleFallback) return u"Imported score";
+    if (m_untitledTitleFallback && name == u"Untitled score") return u"Untitled score";
+    return nullptr;
 }
 
 String ScoreSession::composer() const
@@ -826,9 +841,14 @@ bool ScoreSession::hasSelectedNote() const
 
 void ScoreSession::transposeSelectedNote(bool up)
 {
+    transposeSelectedNote(up, false);
+}
+
+void ScoreSession::transposeSelectedNote(bool up, bool octave)
+{
     if (hasSelectedNote() && !m_score->readOnly()) {
         m_score->startCmd(TranslatableString::untranslatable("Change note pitch"));
-        m_score->upDown(up, UpDownMode::CHROMATIC);
+        m_score->upDown(up, octave ? UpDownMode::OCTAVE : UpDownMode::CHROMATIC);
         m_score->endCmd();
         ++m_paintRevision;
         m_playbackEvents.reset();

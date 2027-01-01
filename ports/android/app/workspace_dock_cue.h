@@ -14,8 +14,10 @@ inline RectF headerDockRegion(Panel panel, const PointF& pointer,
 {
     if (panel == Panel::Playback && playback.accepts(pointer.x(), pointer.y()))
         return { playback.left, playback.top, playback.right - playback.left, playback.bottom - playback.top };
-    if (panel == Panel::ScoreControls && scoreControls.isValid() && scoreControls.contains(pointer))
-        return scoreControls;
+    if (panel == Panel::ScoreControls && scoreControls.isValid()) {
+        const PlaybackHeaderDockTarget target{scoreControls.left(),scoreControls.top(),scoreControls.right(),scoreControls.bottom()};
+        if(target.accepts(pointer.x(),pointer.y()))return scoreControls;
+    }
     return {};
 }
 

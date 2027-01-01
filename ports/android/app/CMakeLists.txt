@@ -8,6 +8,7 @@ add_library(android_score STATIC
     interface_preferences.cpp
     braille_music.cpp
     score_editor.cpp
+    score_keyboard.cpp
     score_palettes.cpp
     "${MU_ROOT}/src/palette/internal/palettecreator.cpp"
     "${MU_ROOT}/src/notationscene/utilities/engravingitempreviewpainter.cpp"
@@ -106,6 +107,9 @@ else()
     add_executable(android_window_gestures_test ../tests/window_gestures.cpp panel_deck.cpp)
     target_include_directories(android_window_gestures_test PRIVATE "${MU_ROOT}/src/framework")
     target_compile_options(android_window_gestures_test PRIVATE -UNDEBUG)
+    add_executable(android_ui_color_palette_test ../tests/ui_color_palette.cpp)
+    target_include_directories(android_ui_color_palette_test PRIVATE "${MU_ROOT}/src/framework" "${MU_ROOT}/src/framework/global")
+    target_compile_options(android_ui_color_palette_test PRIVATE -UNDEBUG)
     add_executable(android_export_dialog_test ../tests/export_dialog.cpp)
     target_include_directories(android_export_dialog_test PRIVATE "${MU_ROOT}/src/framework")
     target_compile_options(android_export_dialog_test PRIVATE -UNDEBUG)

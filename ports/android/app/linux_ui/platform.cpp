@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "platform.h"
+#include "page_export.h"
+#include <dlfcn.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <array>
@@ -66,7 +69,8 @@ ALooper looper;
 AChoreographer choreographer;
 std::string initialScore;
 std::optional<std::pair<int, std::string>> documentResult;
-std::array<SDL_Cursor*, 5> cursors {};
+std::array<SDL_Cursor*, 8> cursors {};
+bool approvedQuitPosted=false;
 
 int64_t timeNs()
 {
@@ -90,10 +94,17 @@ int keyCode(SDL_Keycode key)
     if (key >= SDLK_F1 && key <= SDLK_F12) {
         return AKEYCODE_F1 + key - SDLK_F1;
     }
+    // Android API 36 extended physical function key codes. The port uses
+    // NDK r27 headers, so preserve official numeric values on Linux too.
+    if(key>=SDLK_F13&&key<=SDLK_F24)return 326+key-SDLK_F13;
     if (key >= SDLK_KP_1 && key <= SDLK_KP_9) {
         return AKEYCODE_NUMPAD_1 + key - SDLK_KP_1;
     }
     switch (key) {
+    case SDLK_LCTRL: return AKEYCODE_CTRL_LEFT;
+    case SDLK_RCTRL: return AKEYCODE_CTRL_RIGHT;
+    case SDLK_LSHIFT: return AKEYCODE_SHIFT_LEFT;
+    case SDLK_RSHIFT: return AKEYCODE_SHIFT_RIGHT;
     case SDLK_ESCAPE: return AKEYCODE_ESCAPE;
     case SDLK_BACKSPACE: return AKEYCODE_DEL;
     case SDLK_DELETE: return AKEYCODE_FORWARD_DEL;
@@ -196,6 +207,10 @@ void dispatchInput(AInputQueue& queue, const SDL_Event& input, double scaleX, do
         event.text = keyText(input.key.keysym.sym, keyModifiers);
         break;
     }
+    case SDL_WINDOWEVENT:
+        if(input.window.event!=SDL_WINDOWEVENT_LEAVE)return;
+        event.action=AMOTION_EVENT_ACTION_HOVER_EXIT;
+        break;
     case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
         if (input.button.which == SDL_TOUCH_MOUSEID) {
             event.tool = AMOTION_EVENT_TOOL_TYPE_FINGER;
@@ -235,6 +250,20 @@ void dispatchInput(AInputQueue& queue, const SDL_Event& input, double scaleX, do
     dispatch(queue, event);
 }
 
+// SDL's external drag payload owns a heap allocation supplied by SDL.
+// Deliver only file paths to the normal document-opening pipeline. Plain
+// text/remote URI drops are intentionally not interpreted as local files.
+bool dispatchDrop(ANativeActivity* activity,const SDL_Event& event)
+{
+    if(event.type==SDL_DROPFILE||event.type==SDL_DROPTEXT){
+        if(event.type==SDL_DROPFILE&&event.drop.file)
+            muse::android::linux_ui::deliverDroppedDocument(activity,event.drop.file);
+        SDL_free(event.drop.file);
+        return true;
+    }
+    return event.type==SDL_DROPBEGIN||event.type==SDL_DROPCOMPLETE;
+}
+
 void deliverFrames()
 {
     for (;;) {
@@ -251,6 +280,91 @@ void deliverFrames()
 }
 
 namespace muse::android::linux_ui {
+void* gtkPrintLibrary()
+{
+    static void* gtk=dlopen("libgtk-3.so.0",RTLD_NOW|RTLD_LOCAL);return gtk;
+}
+bool printAvailable()
+{
+    static const bool available=[](){
+        auto* gtk=gtkPrintLibrary();if(!gtk)return false;
+        const char* required[]{"gtk_init_check","gtk_print_unix_dialog_new","gtk_dialog_run","gtk_widget_destroy",
+            "gtk_print_unix_dialog_get_selected_printer","gtk_print_unix_dialog_get_settings","gtk_print_unix_dialog_get_page_setup",
+            "gtk_printer_accepts_pdf","gtk_print_unix_dialog_set_manual_capabilities","gtk_print_unix_dialog_set_current_page",
+            "gtk_print_settings_get_print_pages","gtk_print_settings_get_page_ranges","gtk_print_settings_set_print_pages",
+            "gtk_print_job_new","gtk_print_job_set_source_file","gtk_print_job_send","g_object_unref","g_free","g_error_free","g_main_context_iteration"};
+        for(const char* symbol:required)if(!dlsym(gtk,symbol))return false;
+        auto init=reinterpret_cast<int(*)(int*,char***)>(dlsym(gtk,"gtk_init_check"));return init&&init(nullptr,nullptr);
+    }();return available;
+}
+// GTK is optional at runtime, so the normal Qt-free binary has no additional
+// toolkit dependency. No queue submission until the user accepts GTK's dialog.
+PrintResult printPdf(const PdfWriter& writer,int sourceFd,int subsetFd,size_t currentPage,const std::string& title)
+{
+    if(!writer.pageCount()||sourceFd<0||subsetFd<0)return PrintResult::Unavailable;
+    if(!printAvailable())return PrintResult::Unavailable;
+    auto* gtk=gtkPrintLibrary();
+    auto sym=[&](const char* name){return dlsym(gtk,name);};
+    using Init=int(*)(int*,char***);using Dialog=void*(*)(const char*,void*);using Ptr=void*(*)(void*);
+    using VoidPtr=void(*)(void*);using IntPtr=int(*)(void*);using SetInt=void(*)(void*,int);
+    struct Range{int start,end;};using GetRanges=Range*(*)(void*,int*);
+    using NewJob=void*(*)(const char*,void*,void*,void*);using SourceFile=int(*)(void*,const char*,void**);
+    using Completion=void(*)(void*,void*,void*);using Send=void(*)(void*,Completion,void*,void(*)(void*));
+    using Iterate=int(*)(void*,int);
+    const auto init=reinterpret_cast<Init>(sym("gtk_init_check"));
+    const auto dialogNew=reinterpret_cast<Dialog>(sym("gtk_print_unix_dialog_new"));
+    const auto run=reinterpret_cast<IntPtr>(sym("gtk_dialog_run"));
+    const auto destroy=reinterpret_cast<VoidPtr>(sym("gtk_widget_destroy"));
+    const auto printer=reinterpret_cast<Ptr>(sym("gtk_print_unix_dialog_get_selected_printer"));
+    const auto settings=reinterpret_cast<Ptr>(sym("gtk_print_unix_dialog_get_settings"));
+    const auto setup=reinterpret_cast<Ptr>(sym("gtk_print_unix_dialog_get_page_setup"));
+    const auto accepts=reinterpret_cast<IntPtr>(sym("gtk_printer_accepts_pdf"));
+    const auto caps=reinterpret_cast<SetInt>(sym("gtk_print_unix_dialog_set_manual_capabilities"));
+    const auto setCurrent=reinterpret_cast<SetInt>(sym("gtk_print_unix_dialog_set_current_page"));
+    const auto pageMode=reinterpret_cast<IntPtr>(sym("gtk_print_settings_get_print_pages"));
+    const auto getRanges=reinterpret_cast<GetRanges>(sym("gtk_print_settings_get_page_ranges"));
+    const auto setMode=reinterpret_cast<SetInt>(sym("gtk_print_settings_set_print_pages"));
+    const auto jobNew=reinterpret_cast<NewJob>(sym("gtk_print_job_new"));
+    const auto source=reinterpret_cast<SourceFile>(sym("gtk_print_job_set_source_file"));
+    const auto send=reinterpret_cast<Send>(sym("gtk_print_job_send"));
+    const auto unref=reinterpret_cast<VoidPtr>(sym("g_object_unref"));
+    const auto gfree=reinterpret_cast<VoidPtr>(sym("g_free"));
+    const auto errorFree=reinterpret_cast<VoidPtr>(sym("g_error_free"));
+    const auto iterate=reinterpret_cast<Iterate>(sym("g_main_context_iteration"));
+    if(!init||!dialogNew||!run||!destroy||!printer||!settings||!setup||!accepts||!caps||!setCurrent||!pageMode||!getRanges||!setMode||!jobNew||!source||!send||!unref||!gfree||!errorFree||!iterate||!init(nullptr,nullptr))return PrintResult::Unavailable;
+    auto* dialog=dialogNew(title.c_str(),nullptr);if(!dialog)return PrintResult::Unavailable;
+    // GTK_PRINT_CAPABILITY_GENERATE_PDF; no fake scaling/layout capabilities.
+    caps(dialog,1<<6);setCurrent(dialog,int(std::min(currentPage,writer.pageCount()-1)));
+    constexpr int gtkResponseOk=-5;
+    if(run(dialog)!=gtkResponseOk){destroy(dialog);return PrintResult::Cancelled;}
+    auto* selected=printer(dialog);auto* config=settings(dialog);auto* paper=setup(dialog);
+    if(!selected||!config||!paper||!accepts(selected)){if(config)unref(config);destroy(dialog);return PrintResult::Unavailable;}
+    std::vector<size_t> pages;const int mode=pageMode(config);
+    if(mode==1)pages.push_back(std::min(currentPage,writer.pageCount()-1));
+    else if(mode==2){
+        int n=0;auto* ranges=getRanges(config,&n);
+        for(int i=0;ranges&&i<n;i++)for(int page=std::max(0,ranges[i].start);page<=ranges[i].end&&size_t(page)<writer.pageCount();page++)pages.push_back(size_t(page));
+        if(ranges)gfree(ranges);
+        std::sort(pages.begin(),pages.end());pages.erase(std::unique(pages.begin(),pages.end()),pages.end());
+    }
+    int fd=sourceFd;
+    if(mode!=0){
+        if(pages.empty()||!writer.writeSelectedPages(subsetFd,pages)){unref(config);destroy(dialog);return PrintResult::Unavailable;}
+        fd=subsetFd;setMode(config,0); // range already materialized, never double-filter
+    }
+    auto* job=jobNew(title.c_str(),selected,config,paper);unref(config);destroy(dialog);
+    if(!job)return PrintResult::Unavailable;
+    void* error=nullptr;
+    const std::string path="/proc/self/fd/"+std::to_string(fd);
+    if(!source(job,path.c_str(),&error)){
+        if(error)errorFree(error);unref(job);return PrintResult::Unavailable;
+    }
+    struct Result{bool done=false,success=false;}result;
+    send(job,[](void*,void* data,void* error){auto& r=*static_cast<Result*>(data);r.success=!error;r.done=true;},&result,nullptr);
+    while(!result.done)iterate(nullptr,1);
+    unref(job);return result.success?PrintResult::Submitted:PrintResult::Unavailable;
+}
+
 const std::string& launchScore() { return initialScore; }
 char32_t unicodeKey(const AInputEvent* event) { return event->text; }
 #ifdef MUSE_PACKAGE_FIXTURE_TEST
@@ -262,6 +376,23 @@ void fixtureKey(AInputQueue* queue,int key)
     event.key=key; event.time=timeNs(); event.down=event.time;
     event.action=AKEY_EVENT_ACTION_DOWN; dispatch(*queue,event);
     event.action=AKEY_EVENT_ACTION_UP; dispatch(*queue,event);
+}
+void fixtureMouse(AInputQueue* queue,int action,float x,float y,uint8_t button,SDL_Keymod mods,float wheelX,float wheelY)
+{
+    if(!queue)return;
+    SDL_Event e{};
+    const auto previous=SDL_GetModState();SDL_SetModState(mods);
+    if(action==AMOTION_EVENT_ACTION_SCROLL){
+        e.type=SDL_MOUSEWHEEL;e.wheel.mouseX=int(x);e.wheel.mouseY=int(y);e.wheel.preciseX=wheelX;e.wheel.preciseY=wheelY;
+    }else if(action==AMOTION_EVENT_ACTION_MOVE||action==AMOTION_EVENT_ACTION_HOVER_MOVE){
+        e.type=SDL_MOUSEMOTION;e.motion.x=int(x);e.motion.y=int(y);
+        e.motion.state=action==AMOTION_EVENT_ACTION_MOVE?SDL_BUTTON(button):0;
+    }else{
+        e.type=action==AMOTION_EVENT_ACTION_DOWN?SDL_MOUSEBUTTONDOWN:SDL_MOUSEBUTTONUP;
+        e.button.button=button;e.button.x=int(x);e.button.y=int(y);
+    }
+    // Same real SDL-to-Android input conversion as mouse hardware.
+    dispatchInput(*queue,e,1.,1.);SDL_SetModState(previous);
 }
 void fixtureTouch(AInputQueue* queue,int action,float x,float y)
 {
@@ -298,7 +429,8 @@ void documentChosen(int request, std::string path) { documentResult.emplace(requ
 void setPointer(int shape)
 {
     constexpr std::array types { SDL_SYSTEM_CURSOR_ARROW, SDL_SYSTEM_CURSOR_SIZEWE, SDL_SYSTEM_CURSOR_SIZENS,
-                                 SDL_SYSTEM_CURSOR_SIZENWSE, SDL_SYSTEM_CURSOR_SIZENESW };
+                                 SDL_SYSTEM_CURSOR_SIZENWSE, SDL_SYSTEM_CURSOR_SIZENESW,
+                                 SDL_SYSTEM_CURSOR_HAND, SDL_SYSTEM_CURSOR_NO, SDL_SYSTEM_CURSOR_SIZEALL };
     if (shape >= 0 && static_cast<size_t>(shape) < types.size()) {
         if (!cursors[shape]) {
             cursors[shape] = SDL_CreateSystemCursor(types[shape]);
@@ -322,6 +454,14 @@ double displayDpi()
         return dpi;
     }
     return 96.;
+}
+
+bool requestApplicationExit()
+{
+    SDL_Event quit{};quit.type=SDL_QUIT;
+    if(SDL_PushEvent(&quit)!=1)return false;
+    approvedQuitPosted=true;
+    return true;
 }
 
 void toggleFullScreen()
@@ -537,6 +677,8 @@ int main(int argc, char** argv)
         } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_NATIVE_FX")) {
             exitCode = muse::android::linux_ui::verifyNativeFxUi(&activity,output) ? 0 : 1;
             running = false;
+        } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_MOUSE")) {
+            exitCode=muse::android::linux_ui::verifyMouseUi(&activity,output)?0:1;running=false;
         } else if (const char* output = std::getenv("MUSE_LINUX_UI_VERIFY_GUITAR")) {
             exitCode = muse::android::linux_ui::verifyGuitarUi(&activity, output) ? 0 : 1;
             running = false;
@@ -557,13 +699,19 @@ int main(int argc, char** argv)
         if (SDL_WaitEventTimeout(&event, 8)) {
             do {
                 if (event.type == SDL_QUIT) {
-                    running = false;
-                    break;
+                    if(approvedQuitPosted){running=false;break;}
+                    // Window-manager close and Ctrl+Q share the same
+                    // per-document save/discard/cancel workflow.
+                    muse::android::linux_ui::requestQuitFromWindow(&activity);
+                    continue;
                 }
+                if(dispatchDrop(&activity,event))continue;
                 if (event.type == SDL_WINDOWEVENT) {
                     if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED || event.window.event == SDL_WINDOWEVENT_EXPOSED
                         || event.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED) {
                         callbacks.onNativeWindowResized(&activity, &window);
+                    } else if(event.window.event==SDL_WINDOWEVENT_LEAVE) {
+                        dispatchInput(input,event,1.,1.);
                     }
                 } else {
                     int width = 0, height = 0, drawableWidth = 0, drawableHeight = 0;

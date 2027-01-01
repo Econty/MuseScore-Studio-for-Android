@@ -197,7 +197,7 @@
             painter.drawText(rect, AlignVCenter, title); painter.restore();
         };
         const auto flat = [&](const RectF& rect, const String& title, Action action, bool active = false, bool enabled = true, int arg = 0) {
-            windowTheme::fill(painter, rect, active ? windowTheme::selected : windowTheme::secondary);
+            drawToggleSurface(painter,rect,action,arg,active,enabled,windowTheme::selected,windowTheme::secondary);
             drawFormText(painter, rect.adjusted(3., 0., -3., 0.), title, enabled);
             formHit(m_buttons, rect, action, arg, title, enabled, panel, active);
         };
@@ -224,7 +224,7 @@
                 const bool checked = m_exportSelectedScores.contains(i);
                 const String title = i == 0 ? exportText(u"Main score") : parts[i - 1];
                 const RectF mark(row.left() + 5., row.center().y() - 10., 20., 20.);
-                drawCheckbox(painter, mark, checked);
+                drawCheckbox(painter,mark,checked,false,true,{windowTheme::check,windowTheme::onCheck},controlMotionKey(Action::ExportSelectScore,int(i),3));
                 const auto text = row.adjusted(32., 0., -4., 0.);
                 if (i == 0) bold(text, title);
                 else drawFormText(painter, text, title, true, {}, AlignVCenter);
@@ -257,8 +257,8 @@
                 const auto bounds = row();
                 if (!bounds.isValid()||!bounds.intersects(g.settings)) return;
                 const RectF mark(bounds.left() + 2., bounds.center().y() - 10., 20., 20.);
-                if (radio) drawFormRadio(painter, mark, checked, enable);
-                else drawCheckbox(painter, mark, checked, false, enable);
+                if (radio) drawFormRadio(painter,mark,checked,enable,{},radioMotionKey(action,arg));
+                else drawCheckbox(painter,mark,checked,false,enable,{windowTheme::check,windowTheme::onCheck},controlMotionKey(action,arg,3));
                 const auto textRect = bounds.adjusted(29., 0., 0., 0.);
                 Font font(u"Studio UI", Font::Type::Text);
                 font.setPointSizeF(12. * 72. / draw::DPI);

@@ -225,10 +225,12 @@ std::u16string_view interfaceLanguageName(InterfaceLanguage language)
     return localization::locales[index >= 0 && index < interfaceLanguageCount ? index : 1].name;
 }
 
-bool setInterfaceLanguage(InterfaceLanguage language, std::string_view systemLocale, const LanguageAssetReader& reader)
+bool setInterfaceLanguage(InterfaceLanguage language, std::string_view systemLocale, const LanguageAssetReader& reader, bool forceReload)
 {
     const auto selected = localization::resolve(language, systemLocale);
-    if (selected == activeLanguage) return true;
+    // A successfully downloaded newer package must replace the active old
+    // dictionary even when the selected locale did not change.
+    if (selected == activeLanguage && !forceReload) return true;
     if (selected == InterfaceLanguage::English) {
         activePack.reset();
     } else {
@@ -311,43 +313,8 @@ String uiInstrument(const String& name, const std::string& instrumentId, std::u1
     return !original.empty() ? String(std::u16string(original).c_str()) : uiInstrument(name);
 }
 
-draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme)
+draw::Color interfaceColor(const draw::Color& color, InterfaceTheme theme, int accent)
 {
-    using draw::Color;
-    if (theme == InterfaceTheme::Light) {
-        return color;
-    }
-    if(color.red()==interfaceLearningViewport.red()&&color.green()==interfaceLearningViewport.green()&&color.blue()==interfaceLearningViewport.blue())
-        return theme==InterfaceTheme::Dark?Color(15,18,24,color.alpha()):Color(232,232,232,color.alpha());
-    const double luminance = .2126 * color.red() + .7152 * color.green() + .0722 * color.blue();
-    const int alpha = color.alpha();
-    // Semantic checkbox colors, identical to the explicit preferences palette.
-    if(color.red()==0xD6&&color.green()==0xDC&&color.blue()==0xE4)
-        return theme==InterfaceTheme::Dark?Color(0x41,0x45,0x50,alpha):Color(0xD6,0xDC,0xE4,alpha);
-    if(color.red()==0x11&&color.green()==0x11&&color.blue()==0x33)
-        return theme==InterfaceTheme::Dark?Color(0xF1,0xF1,0xF4,alpha):Color(0,0,0,alpha);
-    if (theme == InterfaceTheme::HighContrast) {
-        if (luminance < 110.) {
-            return Color(0, 0, 0, alpha);
-        }
-        if (luminance < 174.) {
-            return Color(72, 79, 91, alpha);
-        }
-        return color.blue() - color.red() >= 30 ? Color(164, 211, 255, alpha) : Color(255, 255, 255, alpha);
-    }
-    if (luminance < 93.) {
-        return Color(236, 239, 246, alpha);
-    }
-    if (luminance < 181.) {
-        if (color.blue() - color.red() >= 40 && luminance < 145.) {
-            return Color(136, 190, 255, alpha);
-        }
-        return Color(176, 185, 200, alpha);
-    }
-    if (color.blue() - color.red() >= 30) {
-        return Color(49, 81, 114, alpha);
-    }
-    const int shade = static_cast<int>(std::clamp(253. - luminance, 22., 66.));
-    return Color(shade, shade + 3, shade + 9, alpha);
+    return resolveUiColor(color,theme,accent);
 }
 }

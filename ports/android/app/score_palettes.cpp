@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "window_theme.h"
 #include "score_palettes.h"
 #include "interface_preferences.h"
 #include "score_session.h"
@@ -244,7 +245,7 @@ bool ScorePalettes::paint(draw::Painter& painter, const Cell& cell, const RectF&
     painter.setClipRect(bounds);
     mu::notation::EngravingItemPreviewPainter::PaintParams params;
     params.painter = &painter;
-    params.color = Color(dragGhost ? "#0065BF" : "#111132");
+    params.color = Color(dragGhost ? windowTheme::link : windowTheme::title);
     params.mag = cell.paletteMag * cell.mag;
     params.xoffset = dragGhost ? 0. : cell.xoffset;
     params.yoffset = dragGhost ? 0. : cell.yoffset;

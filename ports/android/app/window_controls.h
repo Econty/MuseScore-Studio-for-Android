@@ -34,6 +34,9 @@ struct PreferencesView {
     int channelDrag = -1;
     EditorShortcuts shortcuts = defaultEditorShortcuts;
     std::optional<size_t> capture;
+    std::optional<size_t> shortcutSelected;
+    bool shortcutAppend=false;
+    String shortcutQuery;
     bool shortcutError = false;
     bool saveError = false;
     bool languageError = false;

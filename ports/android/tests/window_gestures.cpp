@@ -47,6 +47,8 @@ int main()
     static_assert(panelDestination(Panel::Mixer, DockEdge::BottomLeft) == bottom);
     static_assert(panelDestination(Panel::Properties, bottom) == DockEdge::None);
     static_assert(panelDestination(Panel::Piano, left) == DockEdge::None);
+    static_assert(panelDestination(Panel::ScoreControls,DockEdge::Top)==DockEdge::Top);
+    static_assert(panelDragDestination(Panel::ScoreControls,DockEdge::Top)==DockEdge::None);
     const RectF stage(0, 0, 1200, 800);
     DialogWindow dialog({ 250, 160 });
     const auto rect = dialog.layout(stage, { 500, 400 }, 0, true);
@@ -136,14 +138,16 @@ int main()
     layout[panelIndex(Panel::Timeline)] = { true, bottom, 0., 0., 0., 200., 3 };
     deck.restore(layout);
     assert(deck.sidebar(bottom) == Panel::Timeline);
+    const double dockHeight=deck.bounds(Panel::Timeline).height();
     deck.selectSidebar(Panel::Mixer);
     assert(deck.hit({ 450, 680 }) == Panel::Mixer);
     assert(deck.bounds(Panel::Mixer).left() == 300);
-    const PointF start(500, 599), end(500, 539);
+    assert(deck.bounds(Panel::Mixer).height()==dockHeight);
+    const PointF start(500, deck.bounds(Panel::Mixer).top()), end=start+PointF(0.,-60.);
     deck.begin(Panel::Mixer, start, true, 0);
     deck.update(end, 240);
     deck.finish(end, 250, false);
-    assert(deck.bounds(Panel::Mixer).height() == 270);
+    assert(deck.bounds(Panel::Mixer).height() == dockHeight+60.);
     assert(deck.bounds(Panel::Mixer).bottom() == stage.bottom());
     deck.begin(Panel::Palettes, { 299, 410 }, false, 300);
     deck.update({ 340, 410 }, 305);
@@ -153,15 +157,17 @@ int main()
 
     deck.setReducedMotion(false);
     deck.selectSidebar(Panel::Timeline, 400.);
-    bool displaced = false, background = false;
+    // A tab is a discrete content replacement, not two window animations.
+    // The one shared 215ms selection pill is painted by the active rail.
+    bool active = false, background = false;
     for (const auto& frame : deck.frames(480.)) {
         if (frame.panel == Panel::Timeline) {
-            displaced = frame.offset.y() < 0. && frame.interactive;
+            active = frame.offset.isNull()&&frame.scale==1.&&frame.opacity==1.&&frame.interactive;
         } else if (frame.panel == Panel::Mixer) {
-            background = !frame.interactive && frame.offset.y() > 0. && frame.opacity < 1.;
+            background = true;
         }
     }
-    assert(displaced && background && deck.animating(480.));
+    assert(active&&!background&&deck.sidebar(bottom)==Panel::Timeline);
     deck.advance(810.);
     deck.setOpen(Panel::Timeline, false, 820.);
     assert(deck.sidebar(bottom) == Panel::Mixer);
@@ -571,7 +577,7 @@ int main()
                 default: assert(false);
                 }
                 check.update(grip+delta,20.);
-                const auto expected=panelDestination(panel,edge);
+                const auto expected=panelDragDestination(panel,edge);
                 const auto cue=workspaceDockCue(check,{},{});
                 assert(check.candidate()==expected);
                 assert(cue.valid()==(expected!=DockEdge::None));
@@ -618,7 +624,7 @@ int main()
                         const auto cue=workspaceDockCue(check,target,slot);
                         assert(cue.valid()&&cue.edge==DockEdge::Top&&cue.stage==slot);
                         assert(headerDockRegion(panel,destination,target,slot)==cue.stage);
-                        if(panel==Panel::Playback) {
+                        {
                             const PointF touchBand(slot.center().x(),slot.bottom()+23.);
                             check.update(touchBand,31.);
                             assert(workspaceDockCue(check,target,slot).valid());

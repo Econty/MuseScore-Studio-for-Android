@@ -37,5 +37,14 @@ int main()
         assert(!scoreControlsLayout(all-1.,34.,widths).labelled);
         assert(scoreControlsCompactHeight(260.-scoreControlsHeaderInset,widths.size())<=68.);
     }
+    // A cutout removing only unused tail space must never shrink labels.
+    const std::vector<ScoreControlSlot> row{{0.,0.,83.,34.},{83.,0.,102.,34.},{185.,0.,114.,34.}};
+    const auto unchanged=scoreControlsFitLane(row,360.);
+    assert(unchanged.size()==row.size()&&unchanged[0].width==83.&&unchanged[1].width==102.&&unchanged[2].width==114.);
+    const auto compressed=scoreControlsFitLane(row,220.);
+    assert(compressed.size()==row.size()&&compressed[0].width>=34.&&compressed[1].width>=34.&&compressed[2].width>=34.);
+    assert(std::abs(compressed.back().x+compressed.back().width-220.)<.001);
+    const auto tiny=scoreControlsFitLane(row,90.);
+    assert(tiny.size()==row.size()&&std::abs(tiny.back().x+tiny.back().width-90.)<.001);
     std::cout<<"Score controls: measured labels, compact fallback, wrapping and 34-dp hit targets passed\n";
 }

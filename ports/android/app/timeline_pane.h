@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "window_theme.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -139,14 +140,14 @@ public:
         }
         clampScroll();
 
-        const Color ink("#111132");
-        const Color muted("#5B6071");
-        const Color separator("#DDDFE3");
+        const Color ink(windowTheme::title);
+        const Color muted(windowTheme::muted);
+        const Color separator(windowTheme::divider);
         const RectF heading(panel.left(), panel.top(), panel.width(), headerHeight);
         painter.save();
         painter.setClipRect(panel);
-        painter.fillRect(panel, Color("#F5F5F6"));
-        painter.fillRect(heading, Color("#E6E9ED"));
+        painter.fillRect(panel, windowTheme::background);
+        painter.fillRect(heading, windowTheme::secondary);
         painter.fillRect(RectF(panel.left(), panel.top(), panel.width(), 1.), separator);
         const double half = trackWidth / 2.;
         const RectF tools(panel.left(),panel.top(),trackWidth,headerHeight);
@@ -220,14 +221,14 @@ public:
                         const auto& part=m_data.tracks[*trackRow];
                         selectedPart=part.firstStaff<m_scoreSelection->endStaff&&part.endStaff>m_scoreSelection->firstStaff;
                     }
-                    if(m_selected==column||(selected&&(!trackRow||m_marksVisible||selectedPart)))painter.fillRect(rect,Color("#BCD9F3"));
+                    if(m_selected==column||(selected&&(!trackRow||m_marksVisible||selectedPart)))painter.fillRect(rect,windowTheme::selected);
                     painter.fillRect(RectF(rect.left(),rect.top(),1.,rect.height()),separator);
                     if(m_playing==column) {
-                        if(!trackRow)painter.fillRect(rect,Color("#0065BF"));
-                        else painter.fillRect(RectF(rect.left()+1.,rect.top(),std::min(2.,rect.width()),rect.height()),Color("#0065BF"));
+                        if(!trackRow)painter.fillRect(rect,windowTheme::link);
+                        else painter.fillRect(RectF(rect.left()+1.,rect.top(),std::min(2.,rect.width()),rect.height()),windowTheme::link);
                     }
                     if(!trackRow) {
-                        label(painter,rect,measure.irregular?String(u"–"):String::number(measure.number),12,m_playing==column?Color::WHITE:ink,AlignCenter);
+                        label(painter,rect,measure.irregular?String(u"–"):String::number(measure.number),12,m_playing==column?windowTheme::onAccent:ink,AlignCenter);
                     } else if(m_marksVisible) {
                         if(!measure.marks[*trackRow].empty()) {
                             painter.save();painter.setClipRect(rect);
@@ -236,7 +237,7 @@ public:
                         }
                     } else if(std::binary_search(measure.soundingTracks.begin(),measure.soundingTracks.end(),*trackRow)) {
                         const auto sound=rect.adjusted(3.,3.,-3.,-3.);
-                        if(sound.isValid())painter.fillRect(sound,m_data.tracks[*trackRow].visible?Color("#799EC3"):Color("#B7C1CD"));
+                        if(sound.isValid())painter.fillRect(sound,m_data.tracks[*trackRow].visible?windowTheme::active:windowTheme::scrollbar);
                     }
                     painter.fillRect(RectF(rect.left(),rect.bottom()-1.,rect.width(),1.),separator);
                     const auto part=m_marksVisible?std::optional<size_t>{}:trackRow;
@@ -258,27 +259,27 @@ public:
             const RectF header(left, panel.top(), columnWidth, headerHeight);
             const bool selected = firstSelected && lastSelected && column >= *firstSelected && column <= *lastSelected;
             if (m_selected == column || (selected && m_marksVisible)) {
-                painter.fillRect(RectF(left, panel.top() + 1., columnWidth, panel.height() - 1.), Color("#BCD9F3"));
+                painter.fillRect(RectF(left, panel.top() + 1., columnWidth, panel.height() - 1.), windowTheme::selected);
             } else if (selected) {
-                painter.fillRect(header, Color("#BCD9F3"));
+                painter.fillRect(header, windowTheme::selected);
                 for (size_t row = firstRow; row < lastRow; ++row) {
                     const auto& part = m_data.tracks[row];
                     if (part.firstStaff < m_scoreSelection->endStaff && part.endStaff > m_scoreSelection->firstStaff) {
                         const double top = std::max(heading.bottom(), rowTop(row));
                         const double bottom = std::min(panel.bottom(), rowTop(row) + rowHeight);
                         if (bottom > top) {
-                            painter.fillRect(RectF(left, top, columnWidth, bottom - top), Color("#BCD9F3"));
+                            painter.fillRect(RectF(left, top, columnWidth, bottom - top), windowTheme::selected);
                         }
                     }
                 }
             }
             painter.fillRect(RectF(left, panel.top(), 1., panel.height()), separator);
             if (m_playing == column) {
-                painter.fillRect(header, Color("#0065BF"));
-                painter.fillRect(RectF(left + 1., heading.bottom(), 2., m_rowsHeight), Color("#0065BF"));
+                painter.fillRect(header, windowTheme::link);
+                painter.fillRect(RectF(left + 1., heading.bottom(), 2., m_rowsHeight), windowTheme::link);
             }
             label(painter, header, measure.irregular ? String(u"–") : String::number(measure.number), 12,
-                  m_playing == column ? Color::WHITE : ink, AlignCenter);
+                  m_playing == column ? windowTheme::onAccent : ink, AlignCenter);
             buttons.push_back({ RectF(left, panel.top(), columnWidth, panel.height()).intersected(grid),
                                 Action::TimelineMeasure, static_cast<int>(column) });
 
@@ -299,7 +300,7 @@ public:
                     const double top = std::max(heading.bottom(), rowTop(*row) + 3.);
                     const double bottom = std::min(panel.bottom(), rowTop(*row) + rowHeight - 3.);
                     if (bottom > top) {
-                        const auto color = m_data.tracks[*row].visible ? Color("#799EC3") : Color("#B7C1CD");
+                        const auto color = m_data.tracks[*row].visible ? windowTheme::active : windowTheme::scrollbar;
                         painter.fillRect(RectF(left + 3., top, columnWidth - 6., bottom - top), color);
                     }
                 }

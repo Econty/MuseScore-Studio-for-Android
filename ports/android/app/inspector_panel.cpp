@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from src/inspector/qml/MuseScore/Inspector (MuseScore Limited and contributors).
+#include "ui_text_fit.h"
 #include "list_scrollbar.h"
 #include "inspector_panel.h"
 
@@ -11,6 +12,7 @@
 #include "reset_arrow.h"
 #include "score_session.h"
 #include "window_theme.h"
+#include <array>
 #include "form_controls.h"
 #include "ui_cutout_controls.h"
 
@@ -37,6 +39,7 @@ struct Cell {
     String glyph {};
     RectF clip {};
     std::vector<std::pair<int, int>> points {};
+    bool groupPainted=false;
 };
 
 
@@ -56,16 +59,16 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     if (cell.kind == Cell::TremoloCurve) {
         painter.save();
         painter.setClipRect(hit);
-        windowTheme::fill(painter, rect, Color::WHITE);
+        windowTheme::fill(painter, rect, windowTheme::fieldColor);
         const double dx = rect.width() / 13., dy = rect.height() / 33.;
         const double x0 = rect.left() + dx / 2, y0 = rect.top() + dy / 2;
         for (int col = 0; col < 13; ++col) {
-            Pen pen(col % 3 ? Color("#A0A0A0") : title);
+            Pen pen(col % 3 ? windowTheme::scrollbar : title);
             painter.setPen(pen);
             painter.drawLine(x0 + col * dx, y0, x0 + col * dx, y0 + 32 * dy);
         }
         for (int r = 0; r < 33; ++r) {
-            Pen pen(r % 8 ? Color("#A0A0A0") : title);
+            Pen pen(r % 8 ? windowTheme::scrollbar : title);
             if (r == 16) pen.setWidthF(3);
             painter.setPen(pen);
             painter.drawLine(x0, y0 + r * dy, x0 + 12 * dx, y0 + r * dy);
@@ -73,12 +76,12 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         std::vector<PointF> points;
         for (const auto& [time, pitch] : cell.points)
             points.emplace_back(x0 + std::round(time * 12. / 60) * dx, y0 + (16 - std::round(pitch * 32. / 400)) * dy);
-        Pen line(Color("#FF0000"));
+        Pen line(windowTheme::error);
         line.setWidthF(3.);
         painter.setPen(line);
         for (size_t i = 1; i < points.size(); ++i) painter.drawLine(points[i-1], points[i]);
         painter.setPen(PenStyle::NoPen);
-        painter.setBrush(Brush(Color("#2074BD")));
+        painter.setBrush(Brush(windowTheme::accent));
         for (const auto& point : points) painter.drawEllipse(point, 5, 5);
         painter.restore();
         if (cell.enabled) for (int col = 0; col < 13; ++col) for (int r = 0; r < 33; ++r) {
@@ -106,24 +109,24 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     switch (cell.kind) {
     case Cell::TremoloCurve: return;
     case Cell::Paint:
-        windowTheme::fill(painter, rect, Color((cell.argument >> 16) & 255, (cell.argument >> 8) & 255, cell.argument & 255));
+        {ScopedLiteralColors literal(uiCutoutPainter(painter));windowTheme::fill(painter,rect,Color((cell.argument >> 16)&255,(cell.argument >> 8)&255,cell.argument&255));}
         if (cell.active) {
             windowTheme::outline(painter, rect, accent, 2., windowTheme::controlRadius);
         }
         return;
     case Cell::GridBox:
-        windowTheme::fill(painter, rect, Color::WHITE);
+        windowTheme::fill(painter, rect, windowTheme::fieldColor);
         return;
     case Cell::Spinner:
         drawFormStepGlyph(painter,rect,cell.argument<0?-1:1,cell.enabled);
         return;
     case Cell::BigIcon:
-        windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
+        drawToggleSurface(painter,rect,cell.action,cell.argument,cell.active,cell.enabled,windowTheme::active,windowTheme::raised);
         drawEditorIcon(painter, RectF(rect.left(), rect.top() + 3., rect.width(), 39.), icon, cell.enabled);
         label(painter, rect.adjusted(0., 41., 0., 0.), cell.text, 12, cell.enabled ? title : stroke, AlignCenter);
         return;
     case Cell::Glyph: {
-        if (cell.active) windowTheme::fill(painter, rect, Color("#B5D9F7"));
+        drawToggleSurface(painter,rect,cell.action,cell.argument,cell.active,cell.enabled);
         Font music(u"Bravura", Font::Type::MusicSymbol);
         music.setPointSizeF(30. * 72. / draw::DPI);
         painter.setFont(music);
@@ -132,7 +135,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         return;
     }
     case Cell::TabLabel:
-        windowTheme::segmentedSurface(painter, rect, cell.active, cell.enabled);
+        if(!cell.groupPainted){auto off=windowTheme::raised;if(!cell.enabled)off.setAlpha(112);drawToggleSurface(painter,windowTheme::segmentedSurfaceBounds(rect),cell.action,cell.argument,cell.active&&cell.enabled,cell.enabled,windowTheme::selected,off,98);}
         centered = true;
         break;
     case Cell::Header:
@@ -143,7 +146,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         break;
     case Cell::Check: {
         const RectF box(rect.left(), rect.center().y() - 10., 20., 20.);
-        drawCheckbox(painter,box,cell.active,cell.mixed,cell.enabled);
+        drawCheckbox(painter,box,cell.active,cell.mixed,cell.enabled,{windowTheme::check,windowTheme::onCheck},controlMotionKey(cell.action,cell.argument,3));
         area = rect.adjusted(26., 0., 0., 0.);
         break;
     }
@@ -151,7 +154,7 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         icon = cell.active ? Icon::EYE_OPEN : Icon::EYE_CLOSED;
         break;
     case Cell::RadioGlyph:
-        if (cell.active) windowTheme::fill(painter, rect, Color("#B5D9F7"));
+        if(!cell.groupPainted)drawToggleSurface(painter,rect,cell.action,cell.argument,cell.active,cell.enabled);
         drawEditorIcon(painter, rect, icon, cell.enabled);
         return;
     case Cell::Symbol:
@@ -160,8 +163,8 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
     case Cell::Swatch:
         if (cell.kind == Cell::Swatch) {
             drawFormFieldSurface(painter,rect,cell.enabled);
-        } else if (cell.action != Action::InspectorReset && cell.action != Action::InspectorSaveStyle) {
-            windowTheme::fill(painter, rect, cell.active ? Color("#99C6F1") : Color("#DBE0E6"));
+        } else if (!cell.groupPainted && cell.action != Action::InspectorReset && cell.action != Action::InspectorSaveStyle) {
+            drawToggleSurface(painter,rect,cell.action,cell.argument,cell.active,cell.enabled,windowTheme::active,windowTheme::raised);
         }
         if (cell.action == Action::InspectorPopup && (icon == Icon::AUDIO || icon == Icon::POSITION_ARROWS)) {
             drawEditorIcon(painter, RectF(rect.left(), rect.top(), rect.width(), 25.), icon, cell.enabled);
@@ -175,50 +178,25 @@ void drawCellContent(Painter& painter, std::vector<EditorButton>& buttons, const
         }
         centered = true;
         if (cell.kind == Cell::Swatch && !cell.mixed) {
-            windowTheme::fillRadius(painter, rect.adjusted(1., 1., -1., -1.), Color::fromString(cell.text), controlRadius - 1.);
+            {ScopedLiteralColors literal(uiCutoutPainter(painter));windowTheme::fillRadius(painter,rect.adjusted(1.,1.,-1.,-1.),Color::fromString(cell.text),controlRadius-1.);}
             return;
         }
         break;
     case Cell::Caption: break;
     }
-    if (icon != Icon::NONE) {
-        const bool heading = cell.kind == Cell::Header || cell.kind == Cell::Expandable;
-        const double glyphWidth = heading ? 13. : cell.kind == Cell::Eye ? 30. : 22.;
-        const RectF glyph(area.left(), area.top(), glyphWidth, area.height());
-        drawEditorIcon(painter, glyph, icon, cell.enabled);
-        area = area.adjusted(glyphWidth + 1., 0., 0., 0.);
-    }
-    const auto color = cell.enabled ? title : Color("#868995");
-    const auto alignment = centered ? AlignCenter : AlignVCenter;
-    int size = 12;
-    Font font(u"Studio UI", Font::Type::Text);
-    font.setPointSizeF(size * 72. / draw::DPI);
-    if (cell.kind == Cell::Header || cell.kind == Cell::Expandable || cell.kind == Cell::TabLabel) {
-        font.setBold(true);
-        if (FontMetrics(font).width(cell.text) <= area.width()) {
-            painter.setFont(font);
-            painter.setPen(Pen(color));
-            painter.drawText(area, alignment, cell.text);
-            return;
-        }
-    }
-    const double advance = FontMetrics(font).width(cell.text);
-    if (advance > area.width() && advance > 0.) {
-        const auto text = cell.text.toStdU16String();
-        auto split = text.find(u' ', text.size() / 2);
-        const auto before = text.rfind(u' ', text.size() / 2);
-        if (before != text.npos && (split == text.npos || split + before > text.size())) {
-            split = before;
-        }
-        if (area.height() >= 28. && split != text.npos) {
-            auto top = area.adjusted(0., 0., 0., -area.height() / 2.);
-            label(painter, top, String(text.substr(0, split).c_str()), 11, color, alignment);
-            label(painter, top.translated(0., top.height()), String(text.substr(split + 1).c_str()), 11, color, alignment);
-            return;
-        }
-        size = std::max(10, int(size * area.width() / advance));
-    }
-    label(painter, area, cell.text, size, color, alignment);
+    const auto color=cell.enabled?title:windowTheme::disabled;
+    const auto alignment=centered?AlignCenter:AlignVCenter;
+    Font font(u"Studio UI",Font::Type::Text);font.setPointSizeF(12.*72./draw::DPI);
+    font.setBold(cell.kind==Cell::Header||cell.kind==Cell::Expandable||cell.kind==Cell::TabLabel);
+    if(icon!=Icon::NONE&&!cell.text.empty()){
+        const bool heading=cell.kind==Cell::Header||cell.kind==Cell::Expandable;
+        const double glyphWidth=heading?13.:cell.kind==Cell::Eye?30.:22.;
+        Font iconFont(u"MusescoreIcon",Font::Type::Icon);iconFont.setPointSizeF(18.*72./draw::DPI);
+        const std::array<UiInlineRun,2> runs{{{iconFont,String::fromUcs4(static_cast<char32_t>(icon)),color,UiInlineAnchor::OpticalCenter,glyphWidth},{font,cell.text,color}}};
+        drawInlineUiLabel(painter,area,runs,alignment,1.);
+    }else if(icon!=Icon::NONE)drawEditorIcon(painter,area,icon,cell.enabled);
+    else{painter.setPen(Pen(color));drawFittedUiText(painter,area,alignment,cell.text,font);}
+
 }
 
 void drawCell(Painter& painter, std::vector<EditorButton>& buttons, const RectF& panel, const Cell& cell, double scroll)
@@ -241,11 +219,9 @@ void drawCells(Painter& painter,std::vector<EditorButton>& buttons,const RectF& 
                const std::vector<Cell>& cells,double scroll)
 {
     const auto* provider=uiCutoutPainter(painter);
-    if(!provider||!provider->uiCutoutsActive()){
-        for(const auto& cell:cells)drawCell(painter,buttons,panel,cell,scroll);
-        return;
-    }
+    const bool cutout=provider&&provider->uiCutoutsActive();
     auto adjusted=cells;
+    if(cutout){
     std::vector<bool> done(cells.size(),false);
     for(size_t i=0;i<cells.size();++i){
         if(done[i])continue;
@@ -283,12 +259,40 @@ void drawCells(Painter& painter,std::vector<EditorButton>& buttons,const RectF& 
         for(size_t k=0;k<indices.size();++k)
             if(placed[k].isValid())adjusted[indices[k]].bounds=placed[k].translated(0.,scroll);
     }
+    }
+    // Group only exclusive model-backed choices, not independent checkboxes,
+    // mixed properties, swatches, or scrollable notehead grids.
+    const auto keyFor=[](const Cell& c)->std::optional<std::pair<Action,int>>{
+        if(c.kind==Cell::TabLabel||c.kind==Cell::RadioGlyph||c.action==Action::InspectorParentheses)
+            return std::pair(c.action,0);
+        if(c.action==Action::InspectorHead&&(c.kind==Cell::Button||c.kind==Cell::Symbol))
+            return std::pair(c.action,c.argument/100);
+        return std::nullopt;
+    };
+    std::map<std::pair<Action,int>,std::vector<size_t>> groups;
+    for(size_t i=0;i<adjusted.size();++i)if(auto key=keyFor(adjusted[i]))groups[*key].push_back(i);
+    for(const auto& c:adjusted)if(c.kind==Cell::GridBox)drawCell(painter,buttons,panel,c,scroll);
+    for(const auto& [key,indices]:groups){
+        if(indices.size()<2)continue;
+        std::vector<RectF> rects;std::vector<uint8_t> enabled;
+        int selected=-1;int activeCount=0;
+        for(size_t i:indices){
+            const auto& c=adjusted[i];rects.push_back(c.bounds.translated(0.,-scroll));enabled.push_back(c.enabled);
+            if(c.active&&c.enabled){selected=int(rects.size()-1);++activeCount;}
+        }
+        if(activeCount>1)continue;
+        painter.save();painter.setClipRect(panel);
+        drawSelectionGroup(painter,rects,selected,controlMotionKey(key.first,key.second,104),adjusted[indices.front()].kind==Cell::TabLabel||adjusted[indices.front()].kind==Cell::Button||adjusted[indices.front()].kind==Cell::Symbol,true,SelectionGroupStyle::Rounded,-1,enabled);
+        painter.restore();
+        for(size_t i:indices)adjusted[i].groupPainted=true;
+    }
     for(const auto& cell:adjusted){
+        if(cell.kind==Cell::GridBox)continue;
         const auto visible=cell.bounds.translated(0.,-scroll).intersected(panel);
         if(!visible.isValid())continue;
-        painter.save();painter.setClipRect(visible);
+        if(cutout){painter.save();painter.setClipRect(visible);}
         drawCell(painter,buttons,panel,cell,scroll);
-        painter.restore();
+        if(cutout)painter.restore();
     }
 }
 }
@@ -992,9 +996,8 @@ void InspectorPanel::paint(draw::Painter& painter, std::vector<EditorButton>& bu
         if (header.isValid()) {
             painter.setClipRect(header);
             windowTheme::fillRadius(painter, header, windowTheme::secondary, windowTheme::menuRadius - 1., windowTheme::TopCorners);
-            drawEditorIcon(painter, RectF(header.left() + 2., header.top(), 30., header.height()), Icon::ARROW_LEFT, true);
-            label(painter, RectF(header.left() + 35., header.top(), std::max(1., header.width() - 39.), header.height()),
-                  u"Back", 12, windowTheme::title);
+            drawInlineEditorLabel(painter,RectF(header.left()+2.,header.top(),std::min(75.,header.width()-4.),header.height()),
+                                  Icon::ARROW_LEFT,uiText(u"Back"),12,windowTheme::title,AlignVCenter,30.);
             const auto title = uiText(m_popup == Appearance ? u"Appearance" : m_popup == Playback ? u"Playback" : u"Hide empty staves settings");
             const RectF titleRect = header.adjusted(79., 0., -7., 0.);
             if (titleRect.isValid()) {

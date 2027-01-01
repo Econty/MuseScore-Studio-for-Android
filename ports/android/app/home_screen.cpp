@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+#include "ui_text_fit.h"
 #include "list_scrollbar.h"
 #include "home_screen.h"
 #include "window_theme.h"
@@ -15,6 +16,7 @@
 #include "gles_painter.h"
 #include "sound_download.h"
 #include "learning_grid.h"
+#include "home_gallery_layout.h"
 #include "ui_cutout_controls.h"
 
 namespace muse::android {
@@ -35,30 +37,46 @@ String librarySortKey(String title)
     return title;
 }
 
-void scoreRow(Painter& painter, std::vector<EditorButton>& buttons, const RecentScores::Entry& entry,
-              const RectF& row, const RectF& viewport, Action action, size_t index, bool enabled)
+void scorePaper(Painter& painter,const RectF& bounds)
 {
-    windowTheme::fill(painter, row, Color::WHITE);
-    const RectF cover(row.left() + 5., row.top() + 3., 29., row.height() - 6.);
+    if(auto* provider=dynamic_cast<GlesPainter*>(painter.provider().get())){
+        // Score paper is artwork rather than themed chrome. Batch its white
+        // rounded surface under Light, then restore the exact UI palette.
+        ScopedLiteralColors literal(provider);
+        windowTheme::fill(painter,bounds,Color::WHITE,windowTheme::Shape::Window);
+    }else windowTheme::fill(painter,bounds,Color::WHITE,windowTheme::Shape::Window);
+}
+
+void scoreRow(Painter& painter, std::vector<EditorButton>& buttons, const RecentScores::Entry& entry,
+              const RectF& row, const RectF& viewport, Action action, size_t index, bool enabled, bool selected)
+{
+    windowTheme::fill(painter,row,selected?windowTheme::selected:windowTheme::fieldColor,windowTheme::Shape::Window);
+    constexpr double pad=5.;
+    const RectF cover(row.left()+pad,row.top()+pad,29.,row.height()-2.*pad);
     if (entry.preview.isNull()) {
-        windowTheme::fill(painter, cover.adjusted(5., 0., -5., 0.), Color("#E6EBF3"), windowTheme::Shape::Compact);
-        label(painter, cover, u"♪", 14, Color("#5D6F8A"), AlignCenter);
+        windowTheme::fill(painter, cover.adjusted(5., 0., -5., 0.), windowTheme::secondary, windowTheme::Shape::Compact);
+        label(painter, cover, u"♪", 14, windowTheme::muted, AlignCenter);
     } else {
+        scorePaper(painter,cover);
         const auto& preview = entry.preview;
         const auto scale = std::min(cover.width() / preview.width(), cover.height() / preview.height());
-        painter.save();
-        painter.translate(cover.center() - PointF(preview.width(), preview.height()) * (scale / 2.));
-        painter.scale(scale, scale);
-        painter.drawPixmap(PointF(), preview);
-        painter.restore();
+        if(auto* provider=dynamic_cast<GlesPainter*>(painter.provider().get())){
+            const SizeF size(preview.width()*scale,preview.height()*scale);
+            const RectF image(cover.center()-PointF(size.width()/2.,size.height()/2.),size);
+            provider->drawRoundedPixmap(image,preview,windowTheme::radius(image,windowTheme::Shape::Window));
+        }else{
+            painter.save();
+            painter.translate(cover.center()-PointF(preview.width(),preview.height())*(scale/2.));
+            painter.scale(scale,scale);painter.drawPixmap(PointF(),preview);painter.restore();
+        }
     }
     const RectF title = row.adjusted(41., 0., -7., 0.);
     painter.save();
     painter.setClipRect(title);
-    label(painter, title, entry.title, 13, enabled ? Color("#111132") : Color("#A1A4B0"), AlignVCenter);
+    label(painter, title, entry.title, 13, enabled ? windowTheme::title : windowTheme::disabled, AlignVCenter);
     painter.restore();
     if (enabled) {
-        buttons.push_back({ row.intersected(viewport), action, static_cast<int>(index), entry.title });
+        buttons.push_back({row.intersected(viewport),action,static_cast<int>(index),entry.title,selected});
     }
 }
 
@@ -78,8 +96,8 @@ void heading(Painter& painter, const RectF& r, const String& value, int size)
     font.setBold(true);
     font.setPointSizeF(size * 72. / draw::DPI);
     painter.setFont(font);
-    painter.setPen(Pen(Color("#111132")));
-    painter.drawText(r, AlignVCenter, value);
+    painter.setPen(Pen(windowTheme::title));
+    drawFittedUiText(painter,r,AlignVCenter,value,font);
 }
 
 void coverImage(Painter& painter, const RectF& bounds, const Pixmap& pixmap, bool rounded=false)
@@ -200,6 +218,8 @@ void HomeScreen::show(Tab tab)
             && std::chrono::steady_clock::now()-m_coverAttemptAt>=std::chrono::seconds(30)) {
             m_coverAttempts=1;
         }
+        clearSelection();
+        m_orderMode=Order::Automatic;
         m_tab = tab;
         m_libraryQuery.clear();
         m_offset = 0.;
@@ -208,14 +228,238 @@ void HomeScreen::show(Tab tab)
 
 void HomeScreen::setLibraryQuery(const String& query)
 {
+    clearSelection();
     m_libraryQuery = query;
     m_offset = 0.;
 }
 
 void HomeScreen::toggleLibraryOrder()
 {
-    m_libraryByTitle = !m_libraryByTitle;
-    m_offset = 0.;
+    const auto mode=m_orderMode==Order::Automatic?(m_hasManualOrder?Order::Custom:Order::Recent):m_orderMode;
+    m_orderMode=mode==Order::Recent?Order::Title:mode==Order::Title&&m_hasManualOrder?Order::Custom:Order::Recent;
+    m_offset=0.;m_cardAnimations.clear();m_previousSlots.clear();
+}
+
+void HomeScreen::selectAllVisible()
+{
+    const bool all=!m_visibleIds.empty()&&std::all_of(m_visibleIds.begin(),m_visibleIds.end(),[&](const auto& id){return m_selection.has(id);});
+    for(const auto& id:m_visibleIds)if(all||!m_selection.has(id))m_selection.toggle(id);
+}
+
+void HomeScreen::clearSelection()
+{
+    m_selection.clear();m_reorderBase.clear();m_reorderPreview.clear();clearLift();
+    m_cardAnimations.clear();m_previousSlots.clear();m_reorderChanged=false;
+}
+
+bool HomeScreen::previewSelectionSweep(const PointF& point)
+{
+    if(!m_selection.sweeping()||!m_viewport.contains(point))return false;
+    const auto hit=std::find_if(m_cardSlots.begin(),m_cardSlots.end(),[&](const auto& card){return card.second.contains(point);});
+    return hit!=m_cardSlots.end()&&m_selection.sweepTo(m_visibleIds,hit->first);
+}
+bool HomeScreen::selectionEdgeScroll(const PointF& point)
+{
+    if(!m_selection.sweeping()||!m_viewport.contains(point))return false;
+    const double distance=std::min(point.y()-m_viewport.top(),m_viewport.bottom()-point.y());
+    return distance<25.&&scroll(point,point.y()<m_viewport.center().y()?-10.:10.);
+}
+void HomeScreen::clearLift()
+{
+    m_liftedCards.clear();m_liftAnchor.clear();m_liftSettling=false;m_compactDeck=false;
+}
+
+void HomeScreen::advanceCompactChain(Clock::time_point now,bool reducedMotion)
+{
+    if(!m_compactDeck||m_liftSettling)return;
+    const double elapsed=std::chrono::duration<double,std::milli>(now-m_chainUpdated).count();
+    galleryAdvanceChain(m_chain,{m_liftPointer.x(),m_liftPointer.y()},elapsed,reducedMotion);
+    m_chainUpdated=now;
+}
+
+bool HomeScreen::beginReorder(const std::string& anchor,const PointF& point,bool reducedMotion)
+{
+    if(!galleryTab()||!m_selection.has(anchor)||m_order.empty())return false;
+    if(!m_previousSlots.count(anchor))return false;
+    const auto now=Clock::now();
+    struct Resume { RectF shown; double lift,compact,tilt; };
+    std::map<std::string,Resume> resumed;
+    if(m_liftSettling&&!reducedMotion){
+        for(const auto& id:m_selection.ids()){
+            const auto from=m_previousSlots.find(id);
+            if(from!=m_previousSlots.end()&&m_liftedCards.count(id)){
+                double amount=0.,compactness=0.,tilt=0.;const auto pose=liftedCard(id,from->second,amount,compactness,tilt,false,now);
+                resumed[id]={pose,amount,compactness,tilt};
+            }
+        }
+    }
+    clearLift();m_reorderBase=m_order;m_reorderPreview=m_order;
+    m_liftOrigin=point;m_liftPointer=point;m_liftStart=now;m_liftReduced=reducedMotion;m_liftAnchor=anchor;
+    m_compactDeck=m_grid&&m_selection.ids().size()>1;
+    m_chain.reset({point.x(),point.y()});m_chainUpdated=now;
+    // Ordered by stable gallery order, not click order. Only cards visible at
+    // the start need art; all selected IDs remain in logical reorder state.
+    const auto add=[&](const std::string& id,unsigned rank){
+        auto from=m_previousSlots.find(id);
+        if(from==m_previousSlots.end()||!m_cardSlots.count(id))return false;
+        const auto pose=resumed.find(id);
+        const auto shown=pose!=resumed.end()?pose->second.shown:animatedCard(id,from->second,reducedMotion);
+        const double lift=pose!=resumed.end()?pose->second.lift:0.;
+        const double compactness=pose!=resumed.end()?pose->second.compact:0.;
+        const double tilt=pose!=resumed.end()?pose->second.tilt:0.;
+        m_liftedCards[id]={shown,shown,from->second,point,now,rank,lift,lift,compactness,compactness,tilt,tilt};
+        return true;
+    };
+    if(!add(anchor,0)){clearLift();m_reorderBase.clear();m_reorderPreview.clear();return false;}
+    unsigned rank=1;
+    for(const auto& id:m_order)if(id!=anchor&&m_selection.has(id)&&add(id,rank))++rank;
+    return true;
+}
+
+RectF HomeScreen::liftedCard(const std::string& id,const RectF& target,double& lift,double& compactness,double& tilt,bool reducedMotion,Clock::time_point now)
+{
+    lift=0.;compactness=0.;tilt=0.;const auto it=m_liftedCards.find(id);
+    if(it==m_liftedCards.end())return target;
+    auto& card=it->second;
+    const auto ms=[](auto delta){return std::chrono::duration<double,std::milli>(delta).count();};
+    const auto geometry=[](const RectF& r){return GalleryMotionRect{r.x(),r.y(),r.width(),r.height()};};
+    if(m_liftSettling){
+        const double t=galleryFanAmount(ms(now-m_settleStart),card.rank,reducedMotion);
+        lift=card.shownLift*(1.-t);compactness=card.shownCompact*(1.-t);tilt=card.shownTilt*(1.-t);
+        const auto r=gallerySettledBounds(geometry(card.shown),geometry(target),t);
+        return RectF(r.x,r.y,r.w,r.h);
+    }
+    const double elapsed=ms(now-m_liftStart);
+    const double progress=galleryGatherAmount(elapsed,card.rank,reducedMotion);
+    compactness=galleryCompactAmount(card.startCompact,progress,m_compactDeck);
+    lift=reducedMotion?0.:card.startLift+(1.-card.startLift)*progress;
+    const auto& anchor=m_liftedCards.at(m_liftAnchor);
+    const double anchorLift=reducedMotion?0.:anchor.startLift+(1.-anchor.startLift)*galleryLiftAmount(elapsed,false);
+    const double relativeLift=(galleryLiftScale(anchorLift)/galleryLiftScale(anchor.startLift)-1.)/.045;
+    const double dt=ms(now-card.updated);
+    card.follow=PointF(galleryDeckFollow(card.follow.x(),m_liftPointer.x(),dt,card.rank,reducedMotion),
+                       galleryDeckFollow(card.follow.y(),m_liftPointer.y(),dt,card.rank,reducedMotion));
+    card.updated=now;
+    GalleryMotionRect r;
+    if(m_compactDeck){
+        const auto shape=scoreGalleryCard(card.normal.width(),card.normal.height());
+        const auto rank=galleryDeckDepth(card.rank);
+        const auto follow=m_chain.position[rank];
+        const auto compactAnchor=galleryCompactAnchor(geometry(card.normal),shape.padding+shape.pageHeight/2.,follow.x,follow.y);
+        // Regrab can start with a tilted backing card. Ease from its actual
+        // previous angle; the new leader always converges to upright.
+        tilt=reducedMotion?0.:card.startTilt+(m_chain.angle[rank]-card.startTilt)*progress;
+        if(card.rank){
+            auto destination=galleryDeckTarget(compactAnchor,card.rank);
+            // Keep trailing papers inside the visible gallery when possible.
+            // The leader stays exactly under the finger; logical slots and
+            // the simulated chain are never clamped or moved by painting.
+            const double radians=std::abs(tilt)*3.141592653589793/180.;
+            const double extraX=std::sin(radians)*shape.pageHeight/2.+2.;
+            const double extraY=std::sin(radians)*shape.pageWidth/2.+2.;
+            const double minX=m_viewport.left()-shape.padding+extraX;
+            const double maxX=m_viewport.right()-shape.padding-shape.pageWidth-extraX;
+            const double minY=m_viewport.top()-shape.padding+extraY;
+            const double maxY=m_viewport.bottom()-shape.padding-shape.pageHeight-extraY;
+            if(minX<=maxX)destination.x=std::clamp(destination.x,minX,maxX);
+            if(minY<=maxY)destination.y=std::clamp(destination.y,minY,maxY);
+            r=gallerySettledBounds(geometry(card.start),destination,progress);
+        }else{
+            // Move the actual full-size card toward its finger-centered
+            // paper; only backdrop/caption opacity changes during this morph.
+            const auto moving=galleryLiftedBounds(geometry(card.start),m_liftOrigin.x(),m_liftOrigin.y(),follow.x,follow.y,0.);
+            r=gallerySettledBounds(moving,compactAnchor,progress);
+        }
+    }else{
+        tilt=reducedMotion?0.:card.startTilt*(1.-progress);
+        const auto anchorPose=galleryLiftedBounds(geometry(anchor.start),m_liftOrigin.x(),m_liftOrigin.y(),card.follow.x(),card.follow.y(),relativeLift);
+        r=card.rank?gallerySettledBounds(geometry(card.start),galleryDeckTarget(anchorPose,card.rank),progress):anchorPose;
+    }
+    card.shown=RectF(r.x,r.y,r.w,r.h);card.shownLift=lift;card.shownCompact=compactness;card.shownTilt=tilt;
+    return card.shown;
+}
+
+bool HomeScreen::previewReorder(const PointF& point)
+{
+    if(m_reorderPreview.empty())return false;
+    // Integrate the OLD pointer sample up to the event time, then move only
+    // the leader to the fresh position. Followers must not anticipate a
+    // pointer jump over the elapsed time *before* that event arrived.
+    if(m_compactDeck&&!m_liftSettling){
+        const auto now=Clock::now();
+        advanceCompactChain(now,m_liftReduced);
+        m_liftPointer=point;
+        galleryAdvanceChain(m_chain,{point.x(),point.y()},0.,m_liftReduced);
+        m_chainUpdated=now;
+    }else m_liftPointer=point;
+    if(!m_viewport.contains(point))return false;
+    const auto target=std::find_if(m_cardSlots.begin(),m_cardSlots.end(),[&](const auto& card){
+        return !m_selection.has(card.first)&&card.second.contains(point);
+    });
+    if(target==m_cardSlots.end())return false;
+    const bool after=m_grid?point.x()>=target->second.center().x():point.y()>=target->second.center().y();
+    auto reordered=moveGallerySelection(m_reorderPreview,m_selection.ids(),target->first,after);
+    if(reordered==m_reorderPreview)return false;
+    m_reorderPreview=std::move(reordered);m_reorderChanged=true;return true;
+}
+
+GalleryIds HomeScreen::finishReorder(bool commit)
+{
+    GalleryIds result;
+    if(commit&&!m_reorderPreview.empty()&&m_reorderPreview!=m_reorderBase){
+        result=m_reorderPreview;m_orderMode=Order::Custom;
+    }else if(m_reorderPreview!=m_reorderBase)m_reorderChanged=true;
+    if(!m_reorderPreview.empty()&&!m_liftedCards.empty()&&!m_liftReduced){
+        // Capture the last actual position before changing the baseline used
+        // by active lift interpolation, including the final pointer update.
+        const auto now=Clock::now();advanceCompactChain(now,false);
+        for(auto& [id,card]:m_liftedCards){double amount,compactness,tilt;liftedCard(id,card.start,amount,compactness,tilt,false,now);}
+        m_liftSettling=true;m_settleStart=now;
+    }else clearLift();
+    m_reorderBase.clear();m_reorderPreview.clear();
+    return result;
+}
+
+bool HomeScreen::reorderEdgeScrollAvailable(const PointF& point) const
+{
+    if(m_reorderPreview.empty()||!m_viewport.contains(point))return false;
+    return galleryEdgeScrollDirection(m_viewport.top(),m_viewport.bottom(),point.y(),m_offset,m_maxOffset)!=0;
+}
+
+bool HomeScreen::reorderEdgeScroll(const PointF& point)
+{
+    return reorderEdgeScrollAvailable(point)&&scroll(point,point.y()<m_viewport.center().y()?-10.:10.);
+}
+
+bool HomeScreen::animating() const
+{
+    const auto now=std::chrono::steady_clock::now();
+    return (!m_liftedCards.empty()&&(!m_liftSettling?now-m_liftStart<std::chrono::milliseconds(int(galleryGatherDuration)):now-m_settleStart<std::chrono::milliseconds(int(galleryFanDuration))))||std::any_of(m_cardAnimations.begin(),m_cardAnimations.end(),[&](const auto& a){return now-a.second.start<std::chrono::milliseconds(180);});
+}
+
+RectF HomeScreen::animatedCard(const std::string& id,const RectF& target,bool reducedMotion)
+{
+    const auto now=std::chrono::steady_clock::now();
+    const auto previous=m_previousSlots.find(id);
+    if(reducedMotion)m_cardAnimations.erase(id);
+    else if(m_reorderChanged&&previous!=m_previousSlots.end()&&previous->second!=target){
+        RectF from=previous->second;
+        if(const auto ongoing=m_cardAnimations.find(id);ongoing!=m_cardAnimations.end()){
+            const auto& a=ongoing->second;
+            const double t=galleryNeighborAmount(std::chrono::duration<double,std::milli>(now-a.start).count(),false);
+            const auto delta=(a.from.topLeft()-a.to.topLeft())*(1.-t);
+            from=a.to.translated(delta.x(),delta.y());
+        }
+        m_cardAnimations[id]={from,target,now};
+    }
+    m_previousSlots[id]=target;
+    const auto anim=m_cardAnimations.find(id);
+    if(anim==m_cardAnimations.end())return target;
+    const double t=std::clamp(std::chrono::duration<double,std::milli>(now-anim->second.start).count()/180.,0.,1.);
+    if(t>=1.||anim->second.to!=target){m_cardAnimations.erase(anim);return target;}
+    const double ease=galleryNeighborAmount(t*180.,false);
+    const auto delta=(anim->second.from.topLeft()-target.topLeft())*(1.-ease);
+    return target.translated(delta.x(),delta.y());
 }
 
 bool HomeScreen::scroll(const PointF& start, double delta)
@@ -233,40 +477,43 @@ bool HomeScreen::scroll(const PointF& start, double delta)
 
 void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, const RectF& screen,
                        const std::vector<RecentScores::Entry>& recent, const std::vector<RecentScores::Entry>& library,
-                       bool scoreOperationsAvailable, bool scoreAvailable, const String& notice)
+                       bool scoreOperationsAvailable, bool scoreAvailable, const String& notice, bool manualOrder, bool reducedMotion)
 {
     if (!screen.isValid()) {
         m_viewport = {};
         return;
     }
 
+    m_cardSlots.clear();m_visibleIds.clear();
+    m_hasManualOrder=manualOrder;
+    if(reducedMotion){m_cardAnimations.clear();if(m_liftSettling)clearLift();}
+    if(m_liftSettling&&Clock::now()-m_settleStart>=std::chrono::milliseconds(int(galleryFanDuration)))clearLift();
     using Icon = ui::IconCode::Code;
-    const Color text("#111132"), secondary("#55556E"), track("#D5DAE3"), accent("#70B6F7");
+    const Color text(windowTheme::title), secondary(windowTheme::muted), track(windowTheme::track), accent(windowTheme::accent);
     const bool learn = m_tab == Tab::Help;
     const bool recentTab = m_tab == Tab::Recent;
     const bool cloud = m_tab == Tab::Cloud;
     const auto cloudTitle = uiText(u"Cloud scores");
     const bool compact = screen.width() < 660. || screen.height() < 520.;
     const double rail = compact ? 43. : 76.;
-    const double left = screen.left() + rail + (learn ? 10. : compact ? 10. : 47.);
-    const double width = std::max(1., screen.right() - left - (learn ? 10. : compact ? 8. : 20.));
-    const double top = screen.top() + (learn ? 7. : compact ? 5. : 48.);
+    const double left = screen.left() + rail + 10.;
+    const double width = std::max(1., screen.right() - left - 10.);
+    const double top = screen.top() + (compact ? 5. : 7.);
     const double right = left + width;
-    painter.fillRect(screen, Color("#E6E9ED"));
-    painter.fillRect(RectF(screen.left(), screen.top(), rail, screen.height()), Color("#F5F5F6"));
+    painter.fillRect(screen, windowTheme::secondary);
+    painter.fillRect(RectF(screen.left(), screen.top(), rail, screen.height()), windowTheme::background);
     double railNext=top;
-    const auto navigation = [&](int row, Icon icon, Action action, const char16_t* title, bool selected) {
+    std::array<RectF,2> railCells;
+    for(int row=0;row<2;++row){
         const double preferredY=std::max(top+row*44.,railNext);
-        RectF area;
         for(double y=preferredY;y+44.<=screen.bottom();y+=8.) {
-            area=uiFitControl(painter,RectF(screen.left(),y,rail,44.),std::min(32.,rail),32.);
-            if(area.isValid()){railNext=y+44.;break;}
+            auto area=uiFitControl(painter,RectF(screen.left(),y,rail,44.),std::min(32.,rail),32.);
+            if(area.isValid()){railCells[row]=area;railNext=y+44.;break;}
         }
-        if(!area.isValid())return;
-        if (selected) {
-            windowTheme::fill(painter, area.adjusted(3., 2., -3., -2.), Color("#E7EFF6"));
-            windowTheme::fill(painter, RectF(area.left() + 1., area.top() + 5., 3., area.height() - 10.), accent, windowTheme::Shape::Track);
-        }
+    }
+    drawSelectionGroup(painter,railCells,learn?1:0,controlMotionKey(Action::HomeRecent,0,100),false,true,SelectionGroupStyle::Sidebar);
+    const auto navigation = [&](int row, Icon icon, Action action, const char16_t* title, bool selected) {
+        const auto area=railCells[row];if(!area.isValid())return;
         drawEditorIcon(painter, area, icon, true);
         buttons.push_back({ area, action, 0, uiText(title), selected });
     };
@@ -275,12 +522,20 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     const double searchWidth = cloud ? 0. : std::clamp(width * .42, 35., 220.);
     RectF search(right - searchWidth, top + 3., searchWidth, 31.);
     const auto titleText=uiText(learn?u"Learn":u"Scores");
-    const int titleSize=width<300.?17:learn?24:compact?22:30;
+    const int titleSize=width<300.?17:24;
     Font titleFont(u"Studio UI",Font::Type::Text);
     titleFont.setBold(true);titleFont.setPointSizeF(titleSize*72./draw::DPI);
     const double learnTabWidth=std::min(120.,width/2.);
-    const auto learnHeader=learningHeader(width,FontMetrics(titleFont).width(titleText),searchWidth,learnTabWidth);
-    const RectF headingPreferred(left,top,learn?learnHeader.titleWidth:width-searchWidth-4.,learn?36.:40.);
+    const auto learnHeader=learningHeader(width,uiTextRequiredWidth(FontMetrics(titleFont),titleText),searchWidth,learnTabWidth);
+    const double toolsWidth=learn||cloud?0.:98.;
+    Font tabFont(u"Studio UI",Font::Type::Text);
+    tabFont.setPointSizeF(14.*72./draw::DPI);
+    const FontMetrics tabMetrics(tabFont);
+    const double scoreTabWidth=std::clamp(std::max({tabMetrics.width(uiText(u"New & recent")),
+        tabMetrics.width(cloudTitle),tabMetrics.width(uiText(u"Library"))})+22.,110.,210.);
+    const auto scoresHeader=homeGalleryHeader(width,uiTextRequiredWidth(FontMetrics(titleFont),titleText),searchWidth,3,scoreTabWidth,toolsWidth);
+    if(!learn&&!cloud)search=RectF(left+scoresHeader.searchX,top+3.,scoresHeader.searchWidth,31.);
+    const RectF headingPreferred(left,top,learn?learnHeader.titleWidth:scoresHeader.titleWidth,36.);
     // A fully obstructed fixed header cell may wrap downward within its
     // own x interval. Following tabs/content reserve the wrapped height.
     double wrappedHeaderBottom=top;
@@ -307,12 +562,12 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         buttons.push_back({ search, Action::LibrarySearch, 0, uiText(u"Search") });
     }
 
-    const bool stacked = !learn && !cloud && width < 530.;
-    double tabs = top+(learn?learnHeader.tabsY:compact?42.:88.);
-    if(wrappedHeaderBottom>top)tabs=std::max(tabs,wrappedHeaderBottom+4.);
-    const int tabCount = learn ? 2 : 3;
-    const double tabWidth = std::min(learn ? 120. : 166., (width - (learn || cloud || stacked ? 0. : 98.)) / tabCount);
-    const double tabLeft=left+(learn&&wrappedHeaderBottom==top?learnHeader.tabsX:0.);
+    double tabs = top+(learn?learnHeader.tabsY:scoresHeader.tabsY);
+    const bool headerWrapped=wrappedHeaderBottom>top;
+    if(headerWrapped)tabs=std::max(tabs,wrappedHeaderBottom+4.);
+    const int tabCount=learn?2:3;
+    const double tabWidth=learn?learnTabWidth:scoresHeader.tabWidth;
+    const double tabLeft=left+(learn?(headerWrapped?0.:learnHeader.tabsX):scoresHeader.tabsX);
     std::vector<RectF> tabSlots;
     for (double y=tabs;y+32.<=screen.bottom();y+=8.) {
         std::vector<RectF> preferred;
@@ -323,9 +578,10 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             tabSlots=std::move(fitted);tabs=y;break;
         }
     }
+    drawSegmentedGroup(painter,tabSlots,learn?int(m_advanced):recentTab?0:cloud?1:2,controlMotionKey(learn?Action::LearnTab:Action::HomeRecent,0,83));
     for (int i = 0; i < tabCount; ++i) {
         if(size_t(i)>=tabSlots.size()||!tabSlots[i].isValid())continue;
-        const bool shortTab = tabWidth < 120.;
+        const bool shortTab = tabWidth < std::min(120.,scoreTabWidth);
         const String title = learn ? uiText(i ? u"Classes" : u"Get started")
                              : i == 0 ? (shortTab ? uiText(u"Recent") : uiText(u"New & recent"))
                              : i == 1 ? (shortTab ? uiText(u"Cloud") : cloudTitle)
@@ -335,14 +591,16 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         const RectF tab=tabSlots[i];
         painter.save();
         painter.setClipRect(tab);
-        windowTheme::segmentedSurface(painter, tab, selected);
-        label(painter, tab.adjusted(4., 0., -4., 0.), title, tabWidth < 135. ? 12 : 14, selected ? text : secondary, AlignCenter);
+
+        const double measured=tabMetrics.width(title);
+        const int fontSize=std::clamp(int(std::floor(14.*(tab.width()-8.)/std::max(1.,measured))),10,14);
+        label(painter, tab.adjusted(4., 0., -4., 0.), title, fontSize, selected ? text : secondary, AlignCenter);
         painter.restore();
         const auto action = learn ? Action::LearnTab : i == 0 ? Action::HomeRecent : i == 1 ? Action::HomeCloud : Action::HomeLibrary;
         buttons.push_back({ tab, action, i, title, selected });
     }
     if (cloud) {
-        const double start = tabs + 42.;
+        const double start = tabs + 40.;
         m_viewport = RectF(left, start, width, screen.bottom() - 7. - start);
         if (!m_viewport.isValid()) {
             return;
@@ -367,7 +625,7 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         double y = start - m_offset + 12.;
         painter.save();
         painter.setClipRect(m_viewport);
-        painter.fillRect(RectF(left, start - m_offset, width, contentHeight), Color("#F5F5F6"));
+        painter.fillRect(RectF(left, start - m_offset, width, contentHeight), windowTheme::background);
         const auto section = [&](const char16_t* title) {
             const auto bounds=uiFitRow(painter,RectF(x,y,available,26.),40.);
             if(bounds.isValid()){painter.save();painter.setClipRect(bounds);heading(painter,bounds,uiText(title),16);painter.restore();}
@@ -384,8 +642,8 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         const auto button = [&](const char16_t* title, Action action, bool enabled) {
             const RectF bounds=uiFitControl(painter,RectF(x,y,std::min(available,300.),36.),44.,26.);
             if (bounds.intersects(m_viewport)) {
-                windowTheme::field(painter, bounds, enabled ? Color("#A9B8CF") : track,
-                                   action == Action::CloudAccountWebsite ? Color("#B9DDF9") : Color::WHITE);
+                windowTheme::field(painter, bounds, enabled ? windowTheme::stroke : track,
+                                   action == Action::CloudAccountWebsite ? windowTheme::selected : windowTheme::fieldColor);
             }
             if(bounds.isValid())textButton(painter, buttons, bounds, title, action, 0, false, enabled, false, m_viewport);
             y += 44.;
@@ -404,37 +662,47 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         drawListScrollBar(painter, m_viewport, contentHeight, m_offset, &buttons);
         return;
     }
-    double toolbar = tabs + (stacked ? 32. : 0.);
+    double toolbar=top+scoresHeader.toolsY;
+    if(!learn&&scoresHeader.toolsY>=scoresHeader.tabsY)
+        toolbar=std::max(toolbar,tabs+scoresHeader.toolsY-scoresHeader.tabsY);
     if (!learn) {
+        const double toolsLeft=left+scoresHeader.toolsX;
         std::vector<RectF> slots;
         for(double y=toolbar;y+30.<=screen.bottom();y+=8.) {
-            auto fitted=uiFitControls(painter,{RectF(right-96.,y,30.,30.),RectF(right-64.,y,30.,30.),RectF(right-32.,y,30.,30.)},RectF(right-98.,y,98.,30.),24.);
+            const std::vector<RectF> requested=selecting()
+                ?std::vector<RectF>{RectF(toolsLeft+2.,y,62.,30.),RectF(toolsLeft+66.,y,30.,30.)}
+                :std::vector<RectF>{RectF(toolsLeft+2.,y,30.,30.),RectF(toolsLeft+34.,y,30.,30.),RectF(toolsLeft+66.,y,30.,30.)};
+            auto fitted=uiFitControls(painter,requested,RectF(toolsLeft,y,98.,30.),24.);
             if(y==toolbar)slots=fitted;
             if(std::all_of(fitted.begin(),fitted.end(),[](const RectF& r){return r.isValid();})){slots=std::move(fitted);toolbar=y;break;}
         }
-        if(slots.size()==3&&slots[0].isValid())iconButton(painter, buttons, slots[0], Icon::ARROW_DOWN,
-                   Action::LibrarySort, 0, m_libraryByTitle, true, {}, uiText(m_libraryByTitle ? u"Order: A–Z" : u"Order: Recent"));
-        if(slots.size()==3&&slots[1].isValid())iconButton(painter, buttons, slots[1], Icon::GRID, Action::HomeGrid, 0,
-                   m_grid, true, {}, uiText(u"Grid view"));
-        if(slots.size()==3&&slots[2].isValid())iconButton(painter, buttons, slots[2], Icon::LIST, Action::HomeList, 0,
-                   !m_grid, true, {}, uiText(u"List view"));
+        if(selecting()){
+            if(slots.size()==2&&slots[0].isValid())textButton(painter,buttons,slots[0],u"Cancel",Action::HomeSelectionDone);
+            if(slots.size()==2&&slots[1].isValid())iconButton(painter,buttons,slots[1],Icon::DELETE_TANK,Action::HomeRemoveSelected,0,false,true,{},uiText(u"Remove"));
+        }else{
+            const auto mode=m_orderMode==Order::Automatic?(m_hasManualOrder?Order::Custom:Order::Recent):m_orderMode;
+            if(slots.size()==3&&slots[0].isValid())iconButton(painter,buttons,slots[0],Icon::ARROW_DOWN,Action::LibrarySort,0,mode!=Order::Recent,true,{},
+                uiText(mode==Order::Title?u"Order: A–Z":mode==Order::Custom?u"Order: Custom":u"Order: Recent"));
+            if(slots.size()==3&&slots[1].isValid())iconButton(painter,buttons,slots[1],Icon::GRID,Action::HomeGrid,0,m_grid,true,{},uiText(u"Grid view"));
+            if(slots.size()==3&&slots[2].isValid())iconButton(painter,buttons,slots[2],Icon::LIST,Action::HomeList,0,!m_grid,true,{},uiText(u"List view"));
+        }
     }
-    double bottom = screen.bottom() - (compact ? 5. : 34.);
+    double bottom = screen.bottom() - 7.;
     const double buttonWidth = std::min(width / (learn ? 1. : 3.) - 4., 144.);
     auto footer = [&](const RectF& rect, const char16_t* title, Action action, bool primary) {
         if(!rect.isValid())return;
-        windowTheme::fill(painter, rect, primary ? Color("#91C4F1") : track);
-        textButton(painter, buttons, rect, title, action, 0, false, learn || scoreOperationsAvailable);
+        windowTheme::fill(painter, rect, primary ? windowTheme::active : track);
+        textButton(painter, buttons, rect, title, action, 0, false, !selecting() && (action == Action::SoundLibrary || learn || scoreOperationsAvailable));
     };
     if (!learn) {
         std::vector<RectF> slots;
-        for(double y=bottom-31.;y>=toolbar+30.;y-=8.) {
+        for(double y=bottom-31.;y>=std::max(toolbar+30.,tabs+32.);y-=8.) {
             auto fitted=uiFitControls(painter,{RectF(left,y,buttonWidth,31.),RectF(right-2.*buttonWidth-5.,y,buttonWidth,31.),RectF(right-buttonWidth,y,buttonWidth,31.)},RectF(left,y,width,31.),44.);
             if(y==bottom-31.)slots=fitted;
             if(std::all_of(fitted.begin(),fitted.end(),[](const RectF& r){return r.isValid();})){slots=std::move(fitted);bottom=y+31.;break;}
         }
         if(slots.size()==3){
-            footer(slots[0],u"Amazing Grace",Action::Example,false);
+            footer(slots[0],u"Components",Action::SoundLibrary,false);
             footer(slots[1],u"New score",Action::NewScore,true);
             footer(slots[2],u"Open other…",Action::OpenScore,false);
         }
@@ -442,9 +710,10 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
     if (learn) {
         navigation(2, Icon::QUESTION_MARK, Action::Handbook, u"Handbook", false);
     }
-    const double status = notice.empty() || learn ? 0. : 24.;
-    if(const auto statusRect=uiFitRow(painter,RectF(left,bottom-56.,width,status));statusRect.isValid())label(painter,statusRect,uiMessage(notice),13,secondary);
-    const double start = learn ? std::max(top+learnHeader.contentY,tabs+36.) : toolbar+(compact?38.:65.);
+    const auto statusText=selecting()?uiText(u"Selected")+u": "+String::number(int(selectedIds().size())):uiMessage(notice);
+    const double status=statusText.empty()||learn?0.:24.;
+    if(const auto statusRect=uiFitRow(painter,RectF(left,bottom-31.-status-4.,width,status));statusRect.isValid())label(painter,statusRect,statusText,13,secondary);
+    const double start = learn ? std::max(top+learnHeader.contentY,tabs+36.) : std::max({top+scoresHeader.contentY,tabs+36.,toolbar+36.});
     m_viewport = RectF(left, start, width, (learn ? screen.bottom() - 6. : bottom - 39. - status) - start);
     if (!m_viewport.isValid()) {
         return;
@@ -465,39 +734,55 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             }
         }
     } else {
-        if (m_grid && recentTab && query.empty()) {
-            matches.push_back(-1);
+        std::vector<int> ordered;
+        for(size_t i=0;i<entries.size();++i)ordered.push_back(int(i));
+        const auto mode=m_orderMode==Order::Automatic?(m_hasManualOrder?Order::Custom:Order::Recent):m_orderMode;
+        if(!m_reorderPreview.empty()){
+            std::stable_sort(ordered.begin(),ordered.end(),[&](int a,int b){return std::find(m_reorderPreview.begin(),m_reorderPreview.end(),entries[a].id)<std::find(m_reorderPreview.begin(),m_reorderPreview.end(),entries[b].id);});
+        }else if(mode==Order::Title){
+            std::stable_sort(ordered.begin(),ordered.end(),[&](int a,int b){return librarySortKey(entries[a].title)<librarySortKey(entries[b].title);});
+        }else if(mode==Order::Recent){
+            std::stable_sort(ordered.begin(),ordered.end(),[&](int a,int b){return entries[a].modified!=entries[b].modified?entries[a].modified>entries[b].modified:entries[a].id>entries[b].id;});
         }
-        for (size_t i = 0; i < entries.size(); ++i) {
-            if (query.empty() || librarySortKey(entries[i].title).contains(query)) {
-                matches.push_back(int(i));
-            }
+        m_order.clear();
+        for(int i:ordered){
+            m_order.push_back(entries[i].id);
+            if(query.empty()||librarySortKey(entries[i].title).contains(query)){matches.push_back(i);m_visibleIds.push_back(entries[i].id);}
         }
-        if (m_libraryByTitle) {
-            std::stable_sort(matches.begin() + (!matches.empty() && matches.front() == -1), matches.end(), [&](int a, int b) {
-                return librarySortKey(entries[a].title) < librarySortKey(entries[b].title);
-            });
-        }
+        m_selection.retain(m_order);
     }
-    const bool grid = m_grid || learn;
-    const double inset=learn&&!m_advanced?8.:0.;
-    const double available = std::max(1., width - scrollRailInset - 2.*inset);
+    const bool grid=m_grid||learn;
+    const bool addTile=!learn&&m_grid&&recentTab&&query.empty();
+    if(addTile)matches.insert(matches.begin(),-1); // fixed slot; never in selection/order IDs
+    const bool thumbnailGrid=grid&&!(learn&&m_advanced);
+    auto spacing=thumbnailGrid?(learn?gallerySpacing(compact):scoreGallerySpacing(compact)):galleryListSpacing(compact);
+    if(learn&&m_advanced)spacing.inset=0.;
+    const double inset=spacing.inset;
+    // The scrollbar stays at the viewport edge, inside the symmetric empty
+    // margin. Never subtract a second right-only gutter from thumbnails.
+    // The rail may touch the invisible selection pad, never the paper or text.
+    static_assert(scoreGallerySpacing(true).inset+scoreGalleryPaperPadding>scrollRailInset);
+    const double available=galleryContentWidth(width,spacing,thumbnailGrid?0.:scrollRailInset);
     const auto lessonGrid = learningGrid(available, compact);
-    const double gap = learn ? lessonGrid.gap : compact ? 14. : 60.;
-    const int columns = learn ? lessonGrid.columns : grid ? std::max(1, int((available + gap) / ((compact ? 118. : 172.) + gap))) : 1;
-    const double tile = learn ? lessonGrid.tile : std::min(172., (available + gap) / columns - gap);
-    const double cover = tile * (learn ? 9. / 16. : 1.30);
-    const double rowHeight = !grid ? 49. : cover + (learn ? 76. : 80.);
-    const double contentHeight = course.empty() ? ((matches.size() + columns - 1) / columns) * rowHeight+2.*inset
-                                                : 225. + 20. * course.size();
+    const auto scoreGrid=scoreGalleryGrid(available,compact);
+    const double gap=learn?lessonGrid.gap:scoreGrid.gap;
+    const int columns=learn?lessonGrid.columns:grid?scoreGrid.columns:1;
+    const double tile=learn?lessonGrid.tile:scoreGrid.tile;
+    const double cover=tile*(learn?9./16.:scoreGalleryPaperAspect);
+    const double cardHeight=learn?cover+learningCaptionHeight:grid?scoreGalleryCardHeight(tile):44.;
+    const double rowGap=spacing.rowGap;
+    const double rowHeight=cardHeight+rowGap;
+    const auto rows=(matches.size()+columns-1)/columns;
+    const double contentHeight=course.empty() ? GallerySpacing{inset,gap,rowGap}.contentHeight(rows,cardHeight)
+                                               : 225.+20.*course.size();
     m_maxOffset = std::max(0., contentHeight - m_viewport.height());
     m_offset = std::clamp(m_offset, 0., m_maxOffset);
     const double body = start - m_offset+inset;
-    if(learn&&!m_advanced)windowTheme::fill(painter,m_viewport,interfaceLearningViewport,windowTheme::Shape::Window);
+    if(!learn||!m_advanced)windowTheme::fill(painter,m_viewport,interfaceLearningViewport,windowTheme::Shape::Window);
     painter.save();
     painter.setClipRect(m_viewport);
     if (!course.empty()) {
-        painter.fillRect(RectF(left, body, available, contentHeight), Color("#F5F5F6"));
+        painter.fillRect(RectF(left, body, available, contentHeight), windowTheme::background);
         const double portrait = compact ? 60. : 110.;
         if(const auto r=uiFitControl(painter,RectF(left+16.,body+16.,portrait,portrait),32.,32.);r.isValid())coverImage(painter,r,instructor);
         const double x = left + portrait + 32.;
@@ -517,37 +802,84 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
         if(emptyRow.isValid())label(painter, emptyRow, learn ? u"No results found" : query.empty() && !recentTab
               ? u"Use File → Save to Library from an open score." : u"No scores match this search.", 14, secondary, AlignCenter);
     }
+    struct OverlayCard { int index; RectF slot,visual; double lift,compactness,tilt; unsigned rank; bool detailed; };
+    std::vector<OverlayCard> overlays;
+    const auto now=Clock::now();advanceCompactChain(now,reducedMotion);
+    const auto motionElapsed=std::chrono::duration<double,std::milli>(now-(m_liftSettling?m_settleStart:m_liftStart)).count();
+    const auto scoreAction=recentTab?Action::RecentScore:Action::LibraryScore;
+    const auto paintScoreCard=[&](int index,const RectF& card,bool overlay){
+        const bool selectedCard=m_selection.has(entries[index].id);
+        if(!grid){
+            scoreRow(painter,buttons,entries[index],card,m_viewport,scoreAction,index,!overlay&&scoreOperationsAvailable,selectedCard);
+            return;
+        }
+        const auto shape=scoreGalleryCard(card.width(),card.height());
+        const RectF paper(card.left()+shape.padding,card.top()+shape.padding,shape.pageWidth,shape.pageHeight);
+        const auto title=entries[index].title;
+        if(selectedCard)windowTheme::fill(painter,card,windowTheme::selected,windowTheme::Shape::Window);
+        scorePaper(painter,paper);
+        coverImage(painter,paper.adjusted(3.,3.,-3.,-3.),entries[index].preview,true);
+        painter.save();painter.setClipRect(card);
+        label(painter,RectF(paper.left(),card.top()+shape.titleY,paper.width(),22.),title,14,text,AlignCenter);
+        label(painter,RectF(paper.left(),card.top()+shape.dateY,paper.width(),18.),dateLabel(entries[index].modified),12,secondary,AlignCenter);
+        painter.restore();
+        if(!overlay&&scoreOperationsAvailable)buttons.push_back({card.intersected(m_viewport),scoreAction,index,title,selectedCard});
+    };
     std::vector<RectF> gridSlots;
     bool useGridSlots=false;
     for (size_t i = 0; i < matches.size(); ++i) {
         const int index = matches[i];
         const double nominalX=left+inset+(i%columns)*(tile+gap);
         const double nominalY=body+(i/columns)*rowHeight;
-        const RectF preferred(nominalX,nominalY,grid?tile:available,rowHeight-5.);
+        const RectF preferred(nominalX,nominalY,grid?tile:available,cardHeight);
         if(grid&&i%columns==0){
             std::vector<RectF> row;
             for(size_t col=0;col<size_t(columns)&&i+col<matches.size();++col)
-                row.emplace_back(left+inset+col*(tile+gap),nominalY,tile,rowHeight-5.);
-            gridSlots=uiFitControls(painter,row,RectF(left+inset,nominalY,available,rowHeight-5.),72.);
+                row.emplace_back(left+inset+col*(tile+gap),nominalY,tile,cardHeight);
+            gridSlots=uiFitControls(painter,row,RectF(left+inset,nominalY,available,cardHeight),72.);
             useGridSlots=std::all_of(gridSlots.begin(),gridSlots.end(),[](const RectF& r){return r.isValid();});
         }
-        if(!preferred.intersects(m_viewport))continue;
+        const bool lifted=!learn&&index>=0&&m_liftedCards.count(entries[index].id);
+        if(!preferred.intersects(m_viewport)&&!lifted)continue;
         // The common row allocator reserves unaffected cards; only blocked
         // siblings may move. When the row cannot hold all cards, fall back
         // to bounds inside each original cell (including vertical fitting)
         // without dropping or reordering any underlying scroll item.
-        const auto card=grid&&useGridSlots?gridSlots[i%columns]:
+        auto card=lifted&&!preferred.intersects(m_viewport)?preferred:grid&&useGridSlots?gridSlots[i%columns]:
             uiFitControl(painter,preferred,std::min(preferred.width(),grid?72.:55.),std::min(preferred.height(),grid?92.:32.));
-        if (!card.isValid() || !card.intersects(m_viewport)) {
+        if (!card.isValid() || (!card.intersects(m_viewport)&&!lifted)) {
             continue;
         }
-        const auto action = recentTab ? Action::RecentScore : Action::LibraryScore;
-        if (!grid) {
-            scoreRow(painter, buttons, entries[index], card, m_viewport, action, index, scoreOperationsAvailable);
-            continue;
+        const bool isAdd=!learn&&index<0;
+        if(!learn&&grid){
+            const auto shape=scoreGalleryCard(card.width(),card.height());
+            if(shape.pageWidth<=0.)continue;
+            // Refit the whole card as one rectangle; preserve equal padding.
+            card=RectF(card.left()+(card.width()-shape.width)/2.,card.top(),shape.width,shape.height);
+        }
+        if(!learn&&!isAdd){
+            const auto& id=entries[index].id;
+            if(card.intersects(m_viewport))m_cardSlots[id]=card.intersected(m_viewport);
+            if(m_liftedCards.count(id)){
+                // Lifted cards leave layout holes; hit-tests stay at logical slots.
+                m_previousSlots[id]=card;m_cardAnimations.erase(id);
+                double lift=0.,compactness=0.,tilt=0.;const auto visual=liftedCard(id,card,lift,compactness,tilt,reducedMotion,now);
+                const unsigned rank=m_liftedCards.at(id).rank;
+                const double gather=galleryGatherAmount(motionElapsed,rank,reducedMotion);
+                const double fan=galleryFanAmount(motionElapsed,rank,reducedMotion);
+                if(galleryDeckPaintCard(rank,gather,m_liftSettling))
+                    overlays.push_back({index,card,visual,lift,compactness,tilt,rank,galleryDeckDetailedCard(rank,m_liftSettling,fan)});
+                // Released overlays remain interactive during the staggered
+                // settle. Active drags still have no duplicate hit buttons.
+                if(m_liftSettling&&scoreOperationsAvailable&&card.intersects(m_viewport))
+                    buttons.push_back({card.intersected(m_viewport),scoreAction,index,entries[index].title,m_selection.has(id)});
+                continue;
+            }
+            card=animatedCard(id,card,reducedMotion);
+            paintScoreCard(index,card,false);continue;
         }
         const double x=card.left(),y=card.top(),tileWidth=card.width();
-        const double coverHeight=std::min({cover,tileWidth*(learn?9./16.:1.30),std::max(1.,card.height()-(learn?71.:75.))});
+        const double coverHeight=std::min({cover,tileWidth*9./16.,std::max(1.,card.height()-learningCaptionHeight)});
         const RectF page(x,y,tileWidth,coverHeight);
         if (learn) {
             const auto& video = videos[index];
@@ -555,15 +887,17 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             if (coverIt != m_covers.end()) {
                 coverImage(painter,page,coverIt->second,true);
             } else {
-                windowTheme::fill(painter,page,Color("#D9DFE7"),windowTheme::Shape::Window);
+                windowTheme::fill(painter,page,windowTheme::raised,windowTheme::Shape::Window);
                 drawEditorIcon(painter, page, Icon::PLAY_FILL, true);
             }
             painter.save();painter.setClipRect(card.intersected(m_viewport));
-            double lineY = page.bottom() + 5.;
-            for (const auto& line : wrap(uiText(video.title).toStdU16String(), size_t(std::max(6., tileWidth / 7.8)), 2)) {
-                heading(painter, RectF(x,lineY,tileWidth,18.),line,14);
-                lineY += 18.;
-            }
+            // A genuine video caption may occupy two lines. Use real glyph
+            // metrics and word boundaries rather than estimated characters.
+            Font captionFont(u"Studio UI",Font::Type::Text);
+            captionFont.setBold(true);captionFont.setPointSizeF(14.*72./draw::DPI);
+            painter.setPen(Pen(windowTheme::title));
+            drawFittedUiText(painter,RectF(x,page.bottom()+5.,tileWidth,36.),AlignLeft|AlignTop,
+                uiText(video.title),captionFont,UiTextFlow::Paragraph);
             char duration[20];
             std::snprintf(duration,sizeof(duration),"%d:%02d",video.seconds/60,video.seconds%60);
             const auto time=String::fromUtf8(duration);
@@ -571,26 +905,86 @@ void HomeScreen::paint(Painter& painter, std::vector<EditorButton>& buttons, con
             label(painter,RectF(x+std::max(0.,tileWidth-48.),page.bottom()+43.,std::min(48.,tileWidth),20.),time,12,secondary,AlignRight|AlignVCenter);
             painter.restore();
             buttons.push_back({ card.intersected(m_viewport), Action::LearnVideo, index, uiText(video.title) });
-        } else {
-            const String title = index < 0 ? uiText(u"New score") : entries[index].title;
-            if (index < 0) {
-                windowTheme::fill(painter, page.translated(1., 2.), Color("#DDE1E6"), windowTheme::Shape::Window);
-                windowTheme::field(painter, page, windowTheme::stroke, Color::WHITE, windowTheme::Shape::Window);
-                label(painter, page, u"+", 64, text, AlignCenter);
-            } else {
-                // A score thumbnail depicts actual rectangular sheet music.
-                painter.fillRect(page.translated(1., 2.), Color("#DDE1E6"));
-                painter.fillRect(page, Color::WHITE);
-                coverImage(painter, page.adjusted(3., 3., -3., -3.), entries[index].preview);
-                label(painter, RectF(x, page.bottom() + 38., tileWidth, 18.), dateLabel(entries[index].modified), 12, secondary, AlignCenter);
+        } else { // The fixed New score tile is never dragged or reordered.
+            const auto shape=scoreGalleryCard(card.width(),card.height());
+            const RectF paper(card.left()+shape.padding,card.top()+shape.padding,shape.pageWidth,shape.pageHeight);
+            const auto title=uiText(u"New score");
+            windowTheme::fill(painter,paper,windowTheme::background,windowTheme::Shape::Window);
+            label(painter,paper,u"+",64,selecting()?secondary:text,AlignCenter);
+            painter.save();painter.setClipRect(card.intersected(m_viewport));
+            label(painter,RectF(paper.left(),card.top()+shape.titleY,paper.width(),22.),title,14,text,AlignCenter);
+            painter.restore();
+            if(scoreOperationsAvailable&&!selecting())buttons.push_back({card.intersected(m_viewport),Action::NewScore,0,title,false});
+        }
+    }
+    // Back-to-front deck order remains stable as cards gather and fan out.
+    // Hide the fully gathered excess depth; all IDs still reorder together.
+    std::stable_sort(overlays.begin(),overlays.end(),[](const auto& a,const auto& b){return a.rank>b.rank;});
+    for(const auto& item:overlays){
+        const auto& rect=item.visual;
+        if(!rect.isValid()||!rect.intersects(m_viewport))continue;
+        const RectF local(0.,0.,item.slot.width(),item.slot.height());
+        const auto shape=scoreGalleryCard(local.width(),local.height());
+        const RectF paper(shape.padding,shape.padding,shape.pageWidth,shape.pageHeight);
+        const auto compact=galleryCompactSurface({0.,0.,local.width(),local.height()},
+            {paper.x(),paper.y(),paper.width(),paper.height()},item.compactness);
+        const RectF localSurface=grid?RectF(compact.x,compact.y,compact.w,compact.h):local;
+        const double sx=rect.width()/item.slot.width(),sy=rect.height()/item.slot.height();
+        const double scale=std::min(sx,sy);
+        const auto origin=grid?rect.center()-PointF(local.width()*scale/2.,local.height()*scale/2.):rect.topLeft();
+        const RectF surface=grid?RectF(origin.x()+localSurface.x()*scale,origin.y()+localSurface.y()*scale,
+            localSurface.width()*scale,localSurface.height()*scale):rect;
+        // Rotate the visible sheet and its shadow together around the same
+        // local center. Logical hitboxes and reorder slots do not rotate.
+        painter.save();
+        if(std::abs(item.tilt)>.01){painter.translate(surface.center());painter.rotate(item.tilt);painter.translate(PointF(-surface.center().x(),-surface.center().y()));}
+        if(item.lift>0.&&item.rank<=galleryDeckMaxDepth){
+            const auto radius=windowTheme::radius(surface,windowTheme::Shape::Window);
+            const int layers=item.compactness>0.&&item.rank>0?3:6;
+            const double shadowStrength=1.-item.compactness*(item.rank>0?.55:.15);
+            for(int depth=layers;depth>0;--depth){
+                const double spread=depth*1.5*item.lift;
+                auto shade=windowTheme::shadow(int(std::round(7.*item.lift*shadowStrength)));
+                windowTheme::fillRadius(painter,surface.padded(spread).translated(0.,4.*item.lift),shade,radius+spread);
             }
-            label(painter, RectF(x, page.bottom() + 12., tileWidth, 23.), title, 14, text, AlignCenter);
-            if (scoreOperationsAvailable) {
-                buttons.push_back({ card.intersected(m_viewport), index < 0 ? Action::NewScore : action, std::max(index, 0), title });
+        }
+        painter.save();painter.translate(origin);
+        // Uniform scaling keeps the paper A4 even if cutout fitting changes
+        // the target slot during the transition. No background under labels
+        // remains when the compact deck has gathered.
+        painter.scale(grid?scale:sx,grid?scale:sy);
+        if(grid&&item.compactness>0.){
+            windowTheme::fill(painter,localSurface,windowTheme::selected,windowTheme::Shape::Window);
+            scorePaper(painter,paper);
+            if(item.detailed)coverImage(painter,paper.adjusted(3.,3.,-3.,-3.),entries[item.index].preview,true);
+            const double caption=galleryCaptionOpacity(item.compactness);
+            if(caption>0.&&item.detailed){
+                auto ink=text,sub=secondary;ink.setAlpha(int(std::round(255.*caption)));sub.setAlpha(int(std::round(255.*caption)));
+                painter.save();painter.setClipRect(local);
+                label(painter,RectF(paper.left(),shape.titleY,paper.width(),22.),entries[item.index].title,14,ink,AlignCenter);
+                label(painter,RectF(paper.left(),shape.dateY,paper.width(),18.),dateLabel(entries[item.index].modified),12,sub,AlignCenter);
+                painter.restore();
             }
+        }else if(item.detailed)paintScoreCard(item.index,local,true);
+        else{
+            windowTheme::fill(painter,local,windowTheme::selected,windowTheme::Shape::Window);
+            if(grid)scorePaper(painter,paper);
+        }
+        painter.restore();painter.restore();
+        if(grid&&item.rank==0&&item.compactness>0.&&m_selection.ids().size()>1){
+            // One small count badge, not a check mark. Position and font use
+            // screen units so the count remains legible on a compact deck.
+            const auto count=String::number(int(m_selection.ids().size()));
+            const double badgeW=m_selection.ids().size()>99?28.:m_selection.ids().size()>9?24.:19.;
+            const RectF badge(surface.right()-badgeW*.64,surface.top()-7.,badgeW,19.);
+            auto fill=windowTheme::raised,ink=windowTheme::title;
+            const int alpha=int(std::round(255.*item.compactness));fill.setAlpha(alpha);ink.setAlpha(alpha);
+            windowTheme::fillRadius(painter,badge,fill,9.5);
+            label(painter,badge,count,11,ink,AlignCenter);
         }
     }
     painter.restore();
     drawListScrollBar(painter, m_viewport, contentHeight, m_offset, &buttons);
+    m_reorderChanged=false;
 }
 }

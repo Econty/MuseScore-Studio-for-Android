@@ -131,10 +131,10 @@ const std::vector<CatalogEntry>& instrumentCatalog()
 }
 
 Ret ScoreSession::newScoreFromInstruments(std::span<const size_t> indices, const NewScoreSettings& settings,
-                                          const ScoreMetadata& metadata, std::span<const size_t> soloists)
+                                          const ScoreMetadata& metadata, std::span<const size_t> soloists, std::optional<size_t> order)
 {
     const auto instruments = resolveInstruments(indices);
-    if (instruments.empty() || !validNewScoreSettings(settings)) {
+    if (instruments.empty() || !validNewScoreSettings(settings) || (order && *order>instrumentOrders.size())) {
         return make_ret(Ret::Code::UnknownError, "Choose instruments and valid score settings");
     }
 
@@ -148,7 +148,14 @@ Ret ScoreSession::newScoreFromInstruments(std::span<const size_t> indices, const
     score->sigmap()->add(0, meter);
     score->appendMeasures(settings.measures + (settings.pickupBeats > 0));
     replaceScore(std::move(score));
+    m_untitledTitleFallback = true;
     applyNewScoreSettings(settings);
+    if(order)edit("Set score order",[&]{
+        ScoreOrder preset;
+        if(*order)preset=instrumentOrders[*order-1];
+        else {preset.id=u"custom";preset.name=TranslatableString("engraving/scoreorder","Custom");}
+        EditPart::setScoreOrder(m_score,preset);
+    });
     markSaved();
     applyNewScoreMetadata(metadata);
     return make_ok();
@@ -157,12 +164,16 @@ Ret ScoreSession::newScoreFromInstruments(std::span<const size_t> indices, const
 bool ScoreSession::validNewScoreSettings(const NewScoreSettings& settings)
 {
     return settings.measures >= 1 && settings.measures <= 256
-           && settings.numerator >= 1 && settings.numerator <= 32 && settings.denominator >= 1 && settings.denominator <= 32
+           && settings.numerator >= 1 && settings.numerator <= 63 && settings.denominator >= 1 && settings.denominator <= 128
            && !(settings.denominator & (settings.denominator - 1))
-           && settings.pickupBeats >= 0 && settings.pickupBeats < settings.numerator
+           && settings.meterType >= 0 && settings.meterType <= 2
+           && (settings.meterType == 0 || (settings.meterType == 1 && settings.numerator == 4 && settings.denominator == 4) || (settings.meterType == 2 && settings.numerator == 2 && settings.denominator == 2))
+           && settings.pickupBeats >= 0 && settings.pickupDenominator >= 0 && settings.pickupDenominator <= 128
+           && (!settings.pickupDenominator || !(settings.pickupDenominator & (settings.pickupDenominator-1)))
+           && settings.pickupBeats * settings.denominator < settings.numerator * (settings.pickupDenominator ? settings.pickupDenominator : settings.denominator)
            && settings.keyFifths >= -7 && settings.keyFifths <= 7
-           && (settings.bpm == 0 || (settings.bpm >= 20 && settings.bpm <= 300))
-           && (settings.tempoBeatUnit == 2 || settings.tempoBeatUnit == 4 || settings.tempoBeatUnit == 8 || settings.tempoBeatUnit == 16);
+           && (settings.bpm == 0 || (settings.bpm >= 20 && settings.bpm <= 400))
+           && (settings.tempoBeatUnit == 1 || settings.tempoBeatUnit == 2 || settings.tempoBeatUnit == 4 || settings.tempoBeatUnit == 8 || settings.tempoBeatUnit == 16);
 }
 
 void ScoreSession::applyNewScoreSettings(const NewScoreSettings& settings)
@@ -175,7 +186,7 @@ void ScoreSession::applyNewScoreSettings(const NewScoreSettings& settings)
         const Fraction meter(settings.numerator, settings.denominator);
         auto* first = m_score->firstMeasure();
         auto* signature = Factory::createTimeSig(m_score->dummy()->segment());
-        signature->setSig(meter, TimeSigType::NORMAL);
+        signature->setSig(meter, TimeSigType(settings.meterType));
         m_score->cmdAddTimeSig(first, 0, signature, false);
         const size_t existing = measureCount();
         if (requested < existing) {
@@ -188,7 +199,7 @@ void ScoreSession::applyNewScoreSettings(const NewScoreSettings& settings)
             m_score->appendMeasures(static_cast<int>(requested - existing));
         }
         first = m_score->firstMeasure();
-        const Fraction firstDuration = settings.pickupBeats > 0 ? Fraction(settings.pickupBeats, settings.denominator) : meter;
+        const Fraction firstDuration = settings.pickupBeats > 0 ? Fraction(settings.pickupBeats, settings.pickupDenominator ? settings.pickupDenominator : settings.denominator) : meter;
         if (first->ticks() != firstDuration) {
             first->adjustToLen(firstDuration);
         }
@@ -196,7 +207,8 @@ void ScoreSession::applyNewScoreSettings(const NewScoreSettings& settings)
         for (auto* staff : m_score->staves()) {
             if (!staff->part()->instrument()->useDrumset()) {
                 KeySigEvent key;
-                key.setConcertKey(static_cast<Key>(settings.keyFifths));
+                if(settings.atonal){key.setCustom(true);key.setMode(KeyMode::NONE);}
+                else key.setConcertKey(static_cast<Key>(settings.keyFifths));
                 m_score->undoChangeKeySig(staff, first->tick(), key);
             }
         }
@@ -208,7 +220,7 @@ void ScoreSession::applyNewScoreSettings(const NewScoreSettings& settings)
                 }
             }
             if (settings.bpm > 0) {
-                const char16_t* symbol = settings.tempoBeatUnit == 2 ? u"metNoteHalfUp" : settings.tempoBeatUnit == 8 ? u"metNote8thUp"
+                const char16_t* symbol = settings.tempoBeatUnit == 1 ? u"metNoteWhole" : settings.tempoBeatUnit == 2 ? u"metNoteHalfUp" : settings.tempoBeatUnit == 8 ? u"metNote8thUp"
                                          : settings.tempoBeatUnit == 16 ? u"metNote16thUp" : u"metNoteQuarterUp";
                 auto* tempo = Factory::createTempoText(segment);
                 tempo->setParent(segment);

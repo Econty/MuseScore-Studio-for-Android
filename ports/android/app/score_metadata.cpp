@@ -115,6 +115,9 @@ void ScoreSession::applyNewScoreMetadata(const ScoreMetadata& info)
 
 void ScoreSession::applyMetadata(const ScoreMetadata& info, bool newScore, const ScoreProjectMetadata* project)
 {
+    // An explicitly supplied title, even one identical to a UI key, is user metadata.
+    if ((!newScore || !info.title.empty()) && (newScore || info.title != m_masterScore->metaTag(u"workTitle")))
+        m_untitledTitleFallback = false;
     auto tags = m_masterScore->metaTags();
     for (const auto& field : scoreMetadataFields) {
         const auto& value = info.*(field.value);

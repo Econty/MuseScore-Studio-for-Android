@@ -14,7 +14,7 @@ enum class DockedPlaybackItem : size_t {
 // enough room for standard values and share the same dimensions in both
 // modes; long values fit inside their cell without moving their neighbours.
 inline constexpr std::array<double,size_t(DockedPlaybackItem::Count)> dockedPlaybackWidths{
-    panelTouchGripSize,34.,34.,34.,34.,34.,34.,34.,34.,44.,0.,64.,36.,48.
+    panelTouchGripSize,34.,34.,34.,34.,34.,34.,34.,34.,44.,0.,64.,36.,60.
 };
 inline constexpr auto compactPlaybackWidths=[] {
     auto widths=dockedPlaybackWidths;

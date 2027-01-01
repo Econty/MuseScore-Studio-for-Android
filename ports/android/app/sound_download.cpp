@@ -641,31 +641,59 @@ PackageStatus PackageDownload::run(JavaVM* vm,const std::filesystem::path& root)
     return result!=Status::Ready?result.load():m_cancelled?Status::Cancelled:Status::Ready;
 }
 
+static std::vector<uint8_t> readExactLanguageCache(JavaVM* vm,const PackageSpec& spec,const std::filesystem::path& path)
+{
+    if(path.empty()||!validPackage(spec))return {};
+    const packageTransfer::File f(::open(path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
+    uint64_t bytes=0;
+    if(!packageTransfer::regularSize(f,bytes)||bytes!=spec.bytes)return {};
+#ifdef MUSE_LINUX_UI
+    if(!hashMatchesLinux(f,spec.sha256))return {};
+#else
+    JNIEnv* env=nullptr;
+    if(!vm||vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6)!=JNI_OK||
+       !hashMatches(env,f,spec.sha256))return {};
+#endif
+    if(::lseek(f.fd,0,SEEK_SET)<0)return {};
+    std::vector<uint8_t> data(size_t(bytes),uint8_t{});
+    for(size_t offset=0;offset<data.size();) {
+        auto n=::read(f.fd,data.data()+offset,data.size()-offset);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0)return {};
+        offset+=size_t(n);
+    }
+    if(!localization::LanguagePack::decode(data,spec.locale))return {};
+    return data;
+}
+std::vector<uint8_t> PackageDownload::readLegacyLanguage(JavaVM* vm,const std::filesystem::path& root,InterfaceLanguage language)
+{
+    try {
+        const PackageId id{PackageKind::Language,size_t(language)};
+        if(!packageSpec(id))return {};
+        if(auto legacy=legacyV68LanguagePackageSpec(id))
+            return readExactLanguageCache(vm,*legacy,legacyV68LanguagePackagePath(root,id));
+        return {};
+    }catch(...){return {};}
+}
+std::vector<uint8_t> PackageDownload::readCurrentLanguage(JavaVM* vm,const std::filesystem::path& root,InterfaceLanguage language)
+{
+    try {
+        const PackageId id{PackageKind::Language,size_t(language)};
+        if(auto current=packageSpec(id))
+            return readExactLanguageCache(vm,*current,packagePath(root,id));
+        return {};
+    }catch(...){return {};}
+}
 std::vector<uint8_t> PackageDownload::readLanguage(JavaVM* vm,const std::filesystem::path& root,InterfaceLanguage language)
 {
     try {
         const PackageId id{PackageKind::Language,size_t(language)};
-        const auto spec=packageSpec(id);
-        if(!spec)return {};
-        const packageTransfer::File f(::open(packagePath(root,id).c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
-        uint64_t bytes=0;
-        if(!packageTransfer::regularSize(f,bytes)||bytes!=spec->bytes)return {};
-#ifdef MUSE_LINUX_UI
-        if(!hashMatchesLinux(f,spec->sha256))return {};
-#else
-        JNIEnv* env=nullptr;
-        if(!vm||vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6)!=JNI_OK||
-           !hashMatches(env,f,spec->sha256))return {};
-#endif
-        if(::lseek(f.fd,0,SEEK_SET)<0)return {};
-        std::vector<uint8_t> data(size_t(bytes),uint8_t{});
-        for(size_t offset=0;offset<data.size();) {
-            auto n=::read(f.fd,data.data()+offset,data.size()-offset);
-            if(n<0&&errno==EINTR)continue;
-            if(n<=0)return {};
-            offset+=size_t(n);
-        }
-        return data;
+        const auto current=packageSpec(id);
+        if(!current)return {};
+        if(auto data=readCurrentLanguage(vm,root,language);!data.empty())return data;
+        // Existing v68 installed bytes are usable pending the current download.
+        // Exact previous digest and successful locale/schema decode required.
+        return readLegacyLanguage(vm,root,language);
     }catch(...){return {};}
 }
 

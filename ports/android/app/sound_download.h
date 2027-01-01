@@ -43,6 +43,9 @@ public:
     // Read only an exact verified installed language package from the private
     // versioned cache. Empty is unavailable/corrupt; never activate on size alone.
     static std::vector<uint8_t> readLanguage(JavaVM* vm,const std::filesystem::path& appRoot,InterfaceLanguage language);
+    // Detect verified current/old caches once on Components entry.
+    static std::vector<uint8_t> readCurrentLanguage(JavaVM* vm,const std::filesystem::path& appRoot,InterfaceLanguage language);
+    static std::vector<uint8_t> readLegacyLanguage(JavaVM* vm,const std::filesystem::path& appRoot,InterfaceLanguage language);
 
 private:
     struct Item {
