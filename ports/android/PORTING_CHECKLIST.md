@@ -1,6 +1,6 @@
 # MuseScore Studio porting checklist
 
-**Released improvements through v68 (not additional counted entries):** [v65](releases/v2026.12.65.md) unified sound/language downloads; [v66](releases/v2026.12.66.md) free windows, consistent controls, learning previews and E-Ink; [v67](releases/v2026.12.67.md) engine 4.7.8, six native FX, optional VST3 and new export formats; [v67.1](releases/v2026.12.67.1.md) four-edge docking and adaptive Navigator; [v68](releases/v2026.12.68.md) performance, TAB entry, Android file associations, immersive system bars and cutout layout. 43 downloadable language packs plus bundled English. APK 16.45 MB. Linux fixture/build results are distinguished from physical Android verification. The 250-entry denominator is preserved; one entry stays open when any functional requirement remains.
+**Released improvements through v2027.01.01 (not additional counted entries):** [v65](releases/v2026.12.65.md) unified sound/language downloads; [v66](releases/v2026.12.66.md) free windows, consistent controls, learning previews and E-Ink; [v67](releases/v2026.12.67.md) engine 4.7.8, six native FX, optional VST3 and new export formats; [v67.1](releases/v2026.12.67.1.md) four-edge docking and adaptive Navigator; [v68](releases/v2026.12.68.md) performance, TAB entry, Android file associations, immersive system bars and cutout layout. [v2027.01.01](releases/v2027.01.01.md) keyboard and mouse editing, 271/274 action IDs mapped and 314 binding records, 59/59 targeted Linux mouse checks, revised score wizard, Home gallery and Components. 45 downloadable language packs plus bundled English. APK 16.54 MB; Linux 17.51 MB. Physical Android HID testing remains open. Linux fixture/build results are distinguished from physical Android verification. The 250-entry denominator is preserved; one entry stays open when any functional requirement remains.
 
 
 [Russian translation](PORTING_CHECKLIST.ru.md) · [Desktop interface comparison](INTERFACE_PARITY.md)
@@ -11,7 +11,7 @@
 
 <!-- Recalculate the summary from all ✅ and ❌ task entries when updating the checklist. -->
 
-Release **v2026.12.68** for Android arm64-v8a and Linux x86-64. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2026.12.68) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checklist](RELEASE_CHECKLIST.md) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
+Release **v2027.01.01** for Android arm64-v8a and Linux x86-64. Visual comparisons use **MuseScore Studio 4.7.8 for Linux**. [Port release](https://github.com/Econty/MuseScore-Studio-for-Android/releases/tag/v2027.01.01) · [Desktop release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8) · [Release checklist](RELEASE_CHECKLIST.md) · [Release checks in Russian](RELEASE_CHECKLIST.ru.md)
 
 The Android port supports basic editing and engraving, 41 templates, an instrument catalog, linked parts, playback with a moving cursor and scrolling, mixer sends, Muse Reverb, pan, mute and solo. It opens MSCZ, MSCX, MusicXML, MXL, MEI, MIDI and KAR, saves MSCZ, and exports MusicXML, MXL, and MEI. The Android target builds without Qt. [Build and feature documentation](README.md)
 
@@ -312,8 +312,8 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Add RGB page and background colors, eight bundled textures, a background per theme and a separate appearance reset.
 - ✅ Pick custom page and background images using the system file browser and retain local copies across restarts. Verified on Linux; the Android provider still needs device verification.
 - ❌ Port the remaining color, canvas, input, percussion, audio, MIDI, path, import, saving, and publishing settings. All 15 sections now open. New pages expose a subset of desktop options.
-- ✅ Support system language and optional locale selection. English is bundled; Russian and 42 other completed locale variants are available as downloadable packs in v68, with stable IDs and migration. Main menus, Preferences, and primary controls are translated.
-- ❌ Complete the remaining 26 of the 70 locale variants, including compound labels, messages, help and catalogs. v68 ships 43 downloadable packs and bundled English; structural coverage and the new cutout keys are checked. Review translation quality, RTL and long-label layout separately.
+- ✅ Support system language and optional locale selection. English is bundled; Russian and 44 other completed locale variants are available as downloadable packs in v2027.01.01, with stable IDs and migration. Main menus, Preferences, and primary controls are translated.
+- ❌ Complete the remaining 24 of the 70 locale variants, including compound labels, messages, help and catalogs. v2027.01.01 ships 45 downloadable packs and bundled English, adding Scottish Gaelic and Vietnamese; all 45 public pack checksums were verified. Review translation quality, RTL and long-label layout separately.
 - ✅ Add an Android accessibility tree for named OpenGL controls, button activation, keyboard focus, and a high-contrast toggle.
 - ❌ Test TalkBack on a device. Add semantics for the score area, input fields, and scrolling lists.
 - ✅ Add a braille panel that reads selected notes and rests, navigates between notes, and accepts input from on-screen dots or six-key chords.
@@ -335,9 +335,9 @@ On Linux, testing covered note and measure context menus, element, measure, and 
 - ✅ Open sample MSCX 1.14 and 2.06 files and save them as MSCZ. Verify pitches, playback event and measure counts, metadata, and part names after reopening.
 - ❌ Test two-way interchange with desktop MuseScore. Compare ties and slurs, formatting, linked parts, and sound settings across score versions.
 - ❌ Test interface behavior, responsiveness, audio latency, memory usage, backgrounding, and restoration on physical devices.
-- ❌ Test clean installation and in-place upgrade from earlier supported public releases to v68 on physical Android; preserve scores and settings. Production signing/lineage, ZIP/DEX/ELF and alignment checks passed; device coverage is still open. [Release verification](RELEASE_CHECKLIST.md).
+- ❌ Test clean installation and in-place upgrade from earlier supported public releases to v2027.01.01 on physical Android; preserve scores and settings. Production signing/lineage, ZIP/DEX/ELF and alignment checks passed; device coverage is still open. [Release verification](RELEASE_CHECKLIST.md).
 
-- ✅ Verified final v2026.12.68 APK and Linux archive: release signing/lineage, SHA-256, ZIP/DEX/ELF, 16 KiB alignment, 32 lossless fonts and extracted Linux launch passed. Windows v63 preview remains separate. [v68 verification](releases/v2026.12.68.md).
+- ✅ Verified final v2027.01.01 APK and Linux archive: unchanged signing certificate, SHA-256 of both published assets, targeted Linux UI checks and extracted Linux launch; all 59 mouse checks passed. Windows v63 preview remains separate. [v2027.01.01 verification](releases/v2027.01.01.md).
 
 ## Proposed work order
 
